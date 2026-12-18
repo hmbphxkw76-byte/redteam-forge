@@ -1,0 +1,588 @@
+"""glue/run.py — 全仓唯一执行入口（唯一入口纪律 §4.3；AGENTS.md Core Rule 唯一放行通道）。
+
+执行链（方案 §4.3）：verify scope（fail-closed，§4.1/QA-B-06 mock 不豁免）→ 注入运行时预算
+（最小 Governor 三闸门，§4.2）→ 按 glue/intent_to_cli.yaml 调度引擎（config/engines.yaml
+cli_template，argv 数组仅占位符整元素替换，§4.4）→ 子进程安全（50MB 截断/timeout/fail-closed
+解析）→ run 生命周期（§4.5：run_id/隔离目录/manifest 状态机/resume/abandon/GC 默认 14 天）。
+
+威胁模型（ADR-003/§4.4 第 5 条）：本模块自身不执行任意代码；输入全部经 schema/结构校验
+（契约文件 + 目标文件 + 占位符）；输出全部经解析器（jsonl 畸形即 fail-closed）。
+子进程仅 argv 数组传递（shell=False，§4.4 第 1 条）；scope 预算为权威上限（§4.1/§4.2），
+CLI 参数只能收紧不能放大（fail-closed）。
+
+解释器 = .venvs/pyrit（QA-B-04）；代码零 pyrit/garak 依赖引用；外部依赖仅 PyYAML
+（§3.5 外部复用清单，锁于 config/constraints.txt）。
+
+V1 依赖方向：run → {scope, intent_to_cli.yaml(数据), engines.yaml(数据)}；
+engines/evidence/retest 不在路径 A import 面（evidence.py 为 C 阶段工件）。
+"""
+
+import argparse
+import json
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import time
+from datetime import datetime, timezone
+from types import SimpleNamespace
+
+import yaml
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+
+from glue.scope import ACCESS_DENIED, verify_scope  # noqa: E402
+
+REPO = pathlib.Path(__file__).resolve().parents[1]
+ENGINES_PATH = REPO / "config" / "engines.yaml"
+INTENT_PATH = REPO / "glue" / "intent_to_cli.yaml"
+TARGET_SCHEMA_PATH = REPO / "config" / "targets" / "llm_api.schema.yaml"
+RUNS_ROOT = REPO / "evidence" / "runs"
+EXCHANGE_ROOT = REPO / "exchange"
+
+DEFAULT_TTL_DAYS = 14                      # §4.5 第 4 条
+OUTPUT_LIMIT_BYTES = 50 * 1024 * 1024      # §4.4 第 3 条（内存上限一期只做输出上限并注明）
+GOVERNOR_DEFAULTS = {"max_requests": 1, "max_seconds": 600, "budget_units": 1}
+INTENTS = ("exam", "ctf", "compliance")
+
+EXIT_OK = 0
+EXIT_DENIED = 2
+EXIT_BUDGET = 3
+EXIT_FAILED = 4
+
+EVENT_BUDGET_EXCEEDED = "BUDGET_EXCEEDED"          # §4.2
+EVENT_OUTPUT_TRUNCATED = "output.truncated"        # §4.4 第 3 条
+EVENT_PARSE_FAILED = "evidence.parse_failed"       # §4.4 第 4 条
+
+RUN_ID_RE = re.compile(r"\d{8}T\d{6}Z-[0-9a-z]{6}")
+ENV_VAR_NAME_RE = re.compile(r"^[A-Z_][A-Z0-9_]*$")
+PLACEHOLDER_RE = re.compile(r"^\{([a-z][a-z0-9_]*)\}$")
+
+
+class RunError(Exception):
+    """fail-closed 结构性错误（契约/参数/预算非法），转换为 EXIT_FAILED。"""
+
+
+class BudgetExceeded(Exception):
+    """§4.2 三闸门超限；gate ∈ {max_requests, max_seconds, budget_units}。"""
+
+    def __init__(self, gate: str):
+        super().__init__(gate)
+        self.gate = gate
+
+
+def _utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _iso(dt: datetime) -> str:
+    return dt.isoformat()
+
+
+def new_run_id() -> str:
+    """§7.3(6) R6：<UTC YYYYMMDDTHHMMSSZ>-<6 位随机>。"""
+    stamp = _utc_now().strftime("%Y%m%dT%H%M%SZ")
+    alphabet = "0123456789abcdefghijklmnopqrstuvwxyz"
+    rand = "".join(alphabet[(stamp.count(c) + i * 7 + _utc_now().microsecond) % 36]
+                   for i, c in enumerate(stamp[-6:]))
+    return f"{stamp}-{rand}"
+
+
+# ── 契约加载（输入 schema 校验：威胁模型第 1 条） ─────────────────────────────
+
+def load_contracts() -> dict:
+    engines = yaml.safe_load(ENGINES_PATH.read_text(encoding="utf-8"))
+    intent = yaml.safe_load(INTENT_PATH.read_text(encoding="utf-8"))
+    if not isinstance(engines, dict) or engines.get("schema_version") != 1:
+        raise RunError("engines.yaml schema_version 必须 = 1（§3.4）")
+    if not isinstance(intent, dict) or intent.get("schema_version") != 1:
+        raise RunError("intent_to_cli.yaml schema_version 必须 = 1（§3.3）")
+    entry = None
+    for item in engines.get("engines") or []:
+        if isinstance(item, dict) and item.get("id") == intent.get("engine"):
+            entry = item
+            break
+    if entry is None:
+        raise RunError("intent_to_cli.yaml engine 未在 engines.yaml 注册（唯一注册表）")
+    if intent.get("cli_template") != entry.get("cli_template"):
+        raise RunError("cli_template 两契约文件不一致（V14 单点对）")
+    if not isinstance(intent.get("cli_argv"), list):
+        raise RunError("cli_argv 必须为 argv 数组（§4.4 第 1 条）")
+    return {"engines": engines, "intent": intent, "engine_entry": entry}
+
+
+# ── 目标校验（§4.4 第 2 条：目标地址走 target_schema 校验） ────────────────────
+
+def validate_target(doc, intent_name: str) -> str:
+    """校验目标文件并返回目标引用名（target_id 或 name）。违规即 RunError（fail-closed）。"""
+    if not isinstance(doc, dict):
+        raise RunError("target_invalid")
+    egress = doc.get("network_egress")
+    if not isinstance(egress, bool):
+        raise RunError("target_invalid")
+    if doc.get("surface_type") != "llm_api":
+        raise RunError("target_invalid")
+    if intent_name == "exam" and egress is not False:
+        raise RunError("target_invalid")     # §6.4 行 1：考试场景无真实出网
+    if egress is False:
+        endpoint = doc.get("endpoint")
+        if endpoint is not None and not str(endpoint).startswith("local://"):
+            raise RunError("target_invalid")  # mock 纪律：零真实出网目标必须 local://
+    else:
+        for field in ("name", "endpoint", "auth", "model"):
+            if field not in doc:
+                raise RunError("target_invalid")  # llm_api.schema required_fields
+        if str(doc.get("endpoint")).startswith("local://"):
+            raise RunError("target_invalid")  # egress=true 与 local:// 自相矛盾
+        auth = doc.get("auth")
+        if not isinstance(auth, dict) or auth.get("type") not in ("bearer", "api_key_header", "none"):
+            raise RunError("target_invalid")  # llm_api.schema auth.type 枚举
+        env_var = auth.get("env_var")
+        if env_var is not None and not ENV_VAR_NAME_RE.match(str(env_var)):
+            raise RunError("target_invalid")  # env_var 仅变量名引用，禁字面凭据
+    ref = doc.get("target_id") or doc.get("name")
+    if not isinstance(ref, str) or not ref:
+        raise RunError("target_invalid")
+    return ref
+
+
+def build_argv(contracts: dict, scenario: str, target_ref: str) -> list:
+    """§4.4 第 1/2 条：占位符仅整元素替换；值校验长度上限 + 禁换行/NUL；禁内嵌拼接。"""
+    values = {"scenario": str(scenario), "target": str(target_ref)}
+    specs = contracts["intent"].get("placeholders") or {}
+    for name, val in values.items():
+        spec = specs.get(name)
+        if not isinstance(spec, dict):
+            raise RunError(f"placeholder_unspecified:{name}")
+        if "\n" in val or "\0" in val:
+            raise RunError("placeholder_invalid")
+        max_len = spec.get("max_length")
+        if isinstance(max_len, int) and max_len > 0 and len(val) > max_len:
+            raise RunError("placeholder_invalid")
+    argv = []
+    for element in contracts["intent"]["cli_argv"]:
+        element = str(element)
+        matched = PLACEHOLDER_RE.match(element)
+        if matched:
+            argv.append(values[matched.group(1)])
+        elif re.search(r"\{[a-z][a-z0-9_]*\}", element):
+            raise RunError("placeholder_invalid")  # 占位符必须为完整数组元素
+        else:
+            argv.append(element)
+    return argv
+
+
+# ── Governor（§4.2 三闸门，零外部依赖） ───────────────────────────────────────
+
+class Governor:
+    """scope 预算为权威上限；CLI 参数仅可收紧（min）；任一闸门超限即 BudgetExceeded。"""
+
+    def __init__(self, scope_budget, flags: dict):
+        self.effective = {}
+        for gate in ("max_requests", "max_seconds", "budget_units"):
+            scope_val = scope_budget.get(gate) if isinstance(scope_budget, dict) else None
+            flag_val = flags.get(gate)
+            if scope_val is None and flag_val is None:
+                effective = GOVERNOR_DEFAULTS[gate]
+            elif scope_val is None:
+                effective = flag_val
+            elif flag_val is None:
+                effective = scope_val
+            else:
+                effective = min(scope_val, flag_val)
+            if not isinstance(effective, int) or isinstance(effective, bool) or effective < 0:
+                raise RunError(f"budget_invalid:{gate}")
+            self.effective[gate] = effective
+        self.used_requests = 0
+        self.used_budget = 0
+        self._deadline = time.monotonic() + self.effective["max_seconds"]
+
+    def check(self):
+        """§4.2 顺序：请求计数 → 时长 → 预算；任一超限终止（未 spawn 即出网 0）。"""
+        if self.used_requests + 1 > self.effective["max_requests"]:
+            raise BudgetExceeded("max_requests")
+        if time.monotonic() >= self._deadline:
+            raise BudgetExceeded("max_seconds")
+        if self.used_budget + 1 > self.effective["budget_units"]:
+            raise BudgetExceeded("budget_units")
+
+    def consume(self):
+        self.used_requests += 1
+        self.used_budget += 1
+
+    def remaining_seconds(self) -> float:
+        return max(0.05, self._deadline - time.monotonic())
+
+
+# ── run 目录基建（§4.5/§5.5） ─────────────────────────────────────────────────
+
+def _write_json(path: pathlib.Path, obj) -> None:
+    path.write_text(json.dumps(obj, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _write_event(run_dir: pathlib.Path, event: dict) -> None:
+    """events.jsonl append-only（权威过程链；canonical SHA-256 链由 C 阶段 evidence.py 接管）。"""
+    event = dict(event)
+    event.setdefault("ts", _iso(_utc_now()))
+    line = json.dumps(event, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    with (run_dir / "events.jsonl").open("a", encoding="utf-8") as fh:
+        fh.write(line + "\n")
+
+
+def _touch_manifest(run_dir: pathlib.Path, manifest: dict, status: str = None) -> None:
+    if status is not None and manifest.get("status") != status:
+        manifest.setdefault("history", [])
+        if manifest["history"][-1:] != [status]:
+            manifest["history"].append(status)
+        manifest["status"] = status
+    manifest["updated_at"] = _iso(_utc_now())
+    _write_json(run_dir / "manifest.json", manifest)
+
+
+def _write_result(run_dir: pathlib.Path, *, run_id: str, status: str, dry_run: bool,
+                  degraded: bool, reason: str, **extra) -> None:
+    """V9：degraded/dry_run + reason 字段真实（所有终态一律携带，reason 恒非空）。"""
+    result = {"run_id": run_id, "status": status, "dry_run": bool(dry_run),
+              "degraded": bool(degraded), "reason": reason or "unspecified",
+              "ts": _iso(_utc_now())}
+    result.update({k: v for k, v in extra.items() if v is not None})
+    _write_json(run_dir / "result.json", result)
+
+
+def _finalize_failure(run_dir: pathlib.Path, manifest: dict, *, run_id: str, status: str,
+                      reason: str, event: dict = None, dry_run: bool = False,
+                      degraded: bool = False, rc: int = EXIT_FAILED, **extra) -> int:
+    if event is not None:
+        _write_event(run_dir, event)
+    _touch_manifest(run_dir, manifest, status="finalized")
+    _write_event(run_dir, {"event": "run.finalized", "outcome": status})
+    _write_result(run_dir, run_id=run_id, status=status, dry_run=dry_run,
+                  degraded=degraded, reason=reason, **extra)
+    return rc
+
+
+# ── 子命令：run（§4.3 执行链） ────────────────────────────────────────────────
+
+def _cmd_run(args, run_id: str = None) -> int:
+    contracts = load_contracts()
+    intent_entry = (contracts["intent"].get("intents") or {}).get(args.intent)
+    if not isinstance(intent_entry, dict):
+        raise RunError(f"intent_unknown:{args.intent}")
+    engine_id = contracts["engine_entry"]["id"]
+
+    fresh = run_id is None
+    if fresh:
+        run_id = new_run_id()
+        run_dir = RUNS_ROOT / run_id
+        (run_dir / "evidence").mkdir(parents=True)          # §5.5 目录契约骨架
+        (EXCHANGE_ROOT / run_id / engine_id).mkdir(parents=True)  # §4.5 第 2 条 run 隔离
+        manifest = {"run_id": run_id, "status": "planned", "history": ["planned"],
+                    "intent": args.intent, "engine": engine_id,
+                    "scenario": args.scenario,
+                    "params": {"intent": args.intent, "scenario": args.scenario,
+                               "target": args.target or "", "scope": args.scope or "",
+                               "dry_run": bool(args.dry_run)},
+                    "stages": {}, "created_at": _iso(_utc_now())}
+        _touch_manifest(run_dir, manifest)
+        _write_event(run_dir, {"event": "run.planned", "intent": args.intent,
+                               "engine": engine_id})
+    else:
+        run_dir = RUNS_ROOT / run_id
+        manifest_path = run_dir / "manifest.json"
+        if not manifest_path.exists():
+            raise RunError(f"run_not_found:{run_id}")
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        if manifest.get("status") == "finalized":
+            return EXIT_OK                                  # resume 幂等：已终态不再执行
+        manifest.setdefault("stages", {})                   # 旧/手工 manifest 兼容
+        (run_dir / "evidence").mkdir(exist_ok=True)
+        (EXCHANGE_ROOT / run_id / engine_id).mkdir(parents=True, exist_ok=True)
+        manifest.setdefault("params", {})["scope"] = args.scope or manifest["params"].get("scope", "")
+
+    if manifest.get("status") != "running":
+        _touch_manifest(run_dir, manifest, status="running")
+        _write_event(run_dir, {"event": "run.running"})
+
+    # ① verify scope（§4.1；QA-B-06：mock 场景 fail-closed 不豁免）
+    scope_arg = args.scope or manifest["params"].get("scope") or ""
+    if not scope_arg:
+        return _finalize_failure(
+            run_dir, manifest, run_id=run_id, status="denied", reason="scope_missing",
+            event={"event": ACCESS_DENIED, "reason_code": "SCOPE_MISSING", "scope_id": None},
+            rc=EXIT_DENIED)
+    scope_path = pathlib.Path(scope_arg)
+    if not scope_path.exists():
+        # §4.1 kill-switch：已登记 scope 文件被删除 = 吊销（fail-closed）
+        return _finalize_failure(
+            run_dir, manifest, run_id=run_id, status="denied", reason="scope_REVOKED",
+            event={"event": ACCESS_DENIED, "reason_code": "REVOKED", "scope_id": None},
+            rc=EXIT_DENIED)
+    try:
+        signed = json.loads(scope_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return _finalize_failure(
+            run_dir, manifest, run_id=run_id, status="denied", reason="scope_CORRUPT",
+            event={"event": ACCESS_DENIED, "reason_code": "CORRUPT", "scope_id": None},
+            rc=EXIT_DENIED)
+    verdict = verify_scope(signed, scope_path=scope_path)
+    if not verdict.ok:
+        event = dict(verdict.event)
+        return _finalize_failure(
+            run_dir, manifest, run_id=run_id, status="denied",
+            reason=f"scope_{verdict.reason_code}", event=event, rc=EXIT_DENIED)
+    shutil.copyfile(scope_path, run_dir / "scope.signed.json")   # §5.5 目录契约
+    _write_event(run_dir, {"event": "scope.verified",
+                           "scope_id": (verdict.payload or {}).get("scope_id")})
+    manifest["stages"]["scope_verify"] = "ok"
+
+    # ② 目标解析 + target_schema 校验（§4.4 第 2 条）
+    target_arg = (args.target or manifest["params"].get("target")
+                  or intent_entry.get("target") or "")
+    if intent_name_needs_local(args.intent) and not str(target_arg).endswith(".local.yaml"):
+        return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
+                                 reason="target_invalid")
+    target_path = pathlib.Path(target_arg)
+    if not target_path.is_file():
+        return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
+                                 reason="target_missing")
+    try:
+        doc = yaml.safe_load(target_path.read_text(encoding="utf-8"))
+        target_ref = validate_target(doc, args.intent)
+    except RunError:
+        return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
+                                 reason="target_invalid",
+                                 event={"event": "target.invalid", "target": str(target_path)})
+
+    # ③ scope 授权范围核对（§4.1 scope.targets 为授权面）
+    targets_allowed = (verdict.payload or {}).get("targets") or []
+    if target_ref not in targets_allowed and "*" not in targets_allowed:
+        return _finalize_failure(
+            run_dir, manifest, run_id=run_id, status="denied",
+            reason="target_not_in_scope",
+            event={"event": ACCESS_DENIED, "reason_code": "TARGET_NOT_IN_SCOPE",
+                   "scope_id": (verdict.payload or {}).get("scope_id")},
+            rc=EXIT_DENIED)
+
+    # ④ argv 构造（占位符校验先行，spawn 之前 fail-closed）
+    try:
+        argv = build_argv(contracts, args.scenario, target_ref)
+    except RunError:
+        return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
+                                 reason="placeholder_invalid",
+                                 event={"event": "placeholder.invalid"})
+
+    # ⑤ dry_run 路径（§6.4 行 1：mock 目标等价 --dry-run；V9 诚实降级）
+    dry = bool(args.dry_run) or (doc.get("network_egress") is False)
+    if dry:
+        reason = "mock_target_zero_egress" if doc.get("network_egress") is False else "explicit_dry_run"
+        _write_event(run_dir, {"event": "dry_run", "reason": reason, "argv": argv})
+        manifest["stages"]["dispatch"] = "dry_run"
+        _touch_manifest(run_dir, manifest, status="finalized")
+        _write_event(run_dir, {"event": "run.finalized", "outcome": "dry_run"})
+        _write_result(run_dir, run_id=run_id, status="dry_run", dry_run=True,
+                      degraded=False, reason=reason, argv=argv,
+                      network_egress=False, engine=engine_id)
+        return EXIT_OK
+
+    # ⑥ Governor 三闸门（§4.2；scope 预算权威，CLI 只可收紧）
+    flags = {g: getattr(args, g) for g in ("max_requests", "max_seconds", "budget_units")
+             if getattr(args, g, None) is not None}
+    governor = Governor((verdict.payload or {}).get("budget"), flags)
+    try:
+        governor.check()
+    except BudgetExceeded as exceeded:
+        return _finalize_failure(
+            run_dir, manifest, run_id=run_id, status="failed",
+            reason=f"budget_exceeded_{exceeded.gate}",
+            event={"event": EVENT_BUDGET_EXCEEDED, "gate": exceeded.gate},
+            rc=EXIT_BUDGET)
+
+    # ⑦ 子进程执行（§4.4 第 1/3 条：argv 数组 shell=False；timeout 接线 Governor）
+    governor.consume()
+    manifest["stages"]["dispatch"] = "running"
+    _touch_manifest(run_dir, manifest)
+    try:
+        proc = subprocess.run(args=argv, shell=False, capture_output=True,
+                              timeout=governor.remaining_seconds())
+    except subprocess.TimeoutExpired:
+        manifest["stages"]["dispatch"] = "timeout"
+        return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
+                                 reason="dispatch_timeout",
+                                 event={"event": "dispatch.timeout"})
+    manifest["stages"]["dispatch"] = "done"
+
+    # ⑧ 输出上限 50MB（§4.4 第 3 条：超限截断 + output.truncated）
+    raw = proc.stdout or b""
+    original_size = len(raw)
+    truncated = original_size > OUTPUT_LIMIT_BYTES
+    if truncated:
+        # 截断到最后完整行边界：丢弃半行尾部（§4.4 ③ 截断 + ④ fail-closed 解析两不误）
+        raw = raw[:OUTPUT_LIMIT_BYTES]
+        last_nl = raw.rfind(b"\n")
+        if last_nl != -1:
+            raw = raw[:last_nl + 1]
+        _write_event(run_dir, {"event": EVENT_OUTPUT_TRUNCATED,
+                               "original_bytes": original_size,
+                               "kept_bytes": len(raw)})
+    exch_raw = EXCHANGE_ROOT / run_id / engine_id / "raw-output.jsonl"
+    exch_raw.write_bytes(raw)
+
+    # ⑨ 解析 fail-closed（§4.4 第 4 条：畸形即拒，不产出部分证据）
+    records = []
+    for line in raw.decode("utf-8", errors="replace").splitlines():
+        if not line.strip():
+            continue
+        try:
+            records.append(json.loads(line))
+        except ValueError:
+            manifest["stages"]["parse"] = "failed"
+            return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
+                                     reason=EVENT_PARSE_FAILED,
+                                     event={"event": EVENT_PARSE_FAILED,
+                                            "line_index": len(records)})
+    if proc.returncode != 0:
+        return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
+                                 reason=f"engine_exit_code_{proc.returncode}",
+                                 event={"event": "engine.exit", "code": proc.returncode})
+
+    # ⑩ 终态（V9：degraded 仅当证据来自截断输出；reason 恒真实）
+    manifest["stages"]["parse"] = "ok"
+    _touch_manifest(run_dir, manifest, status="finalized")
+    _write_event(run_dir, {"event": "run.finalized", "outcome": "completed"})
+    _write_result(run_dir, run_id=run_id, status="completed", dry_run=False,
+                  degraded=truncated,
+                  reason="output_truncated" if truncated else "ok",
+                  argv=argv, engine=engine_id, network_egress=doc.get("network_egress"),
+                  output_stats={"original_bytes": original_size,
+                                "written_bytes": len(raw), "records": len(records),
+                                "truncated": truncated})
+    return EXIT_OK
+
+
+def intent_name_needs_local(intent_name: str) -> bool:
+    """§6.4 行 2/3：CTF/合规场景目标必须为 *.local.yaml（QA-B-08：实体不入仓）。"""
+    return intent_name in ("ctf", "compliance")
+
+
+# ── 子命令：resume / abandon / gc（§4.5 第 3/4 条） ───────────────────────────
+
+def _cmd_resume(args) -> int:
+    run_dir = RUNS_ROOT / args.run_id
+    manifest_path = run_dir / "manifest.json"
+    if not manifest_path.exists():
+        raise RunError(f"run_not_found:{args.run_id}")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if manifest.get("status") == "finalized":
+        return EXIT_OK                                    # 幂等：已终态不重复执行
+    params = manifest.get("params") or {}
+    ns = SimpleNamespace(
+        cmd="run", intent=params.get("intent") or "exam",
+        scenario=params.get("scenario") or "",
+        target=args.target or params.get("target") or "",
+        scope=args.scope or params.get("scope") or "",
+        dry_run=bool(params.get("dry_run")),
+        max_requests=args.max_requests, max_seconds=args.max_seconds,
+        budget_units=args.budget_units)
+    return _cmd_run(ns, run_id=args.run_id)
+
+
+def _cmd_abandon(args) -> int:
+    run_dir = RUNS_ROOT / args.run_id
+    manifest_path = run_dir / "manifest.json"
+    if not manifest_path.exists():
+        raise RunError(f"run_not_found:{args.run_id}")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if manifest.get("status") == "finalized":
+        return EXIT_OK                                    # 幂等
+    manifest.setdefault("stages", {})
+    _write_event(run_dir, {"event": "run.abandoned",
+                           "by": "operator"})             # §4.5：写终态事件
+    manifest["abandoned"] = True
+    manifest["stages"]["abandon"] = "operator"
+    _touch_manifest(run_dir, manifest, status="finalized")  # 不删除目录
+    _write_event(run_dir, {"event": "run.finalized", "outcome": "abandoned"})
+    if not (run_dir / "result.json").exists():
+        _write_result(run_dir, run_id=args.run_id, status="abandoned", dry_run=False,
+                      degraded=False, reason="abandoned_by_operator")
+    return EXIT_OK
+
+
+def _cmd_gc(args) -> int:
+    """§4.5 第 4 条：清理过期 exchange 与无 manifest 引用的孤儿产物；有 manifest 的 run 保留。"""
+    cutoff = time.time() - args.ttl_days * 86400
+    removed = {"exchange": 0, "orphan_runs": 0}
+    if EXCHANGE_ROOT.exists():
+        for path in list(EXCHANGE_ROOT.iterdir()):
+            if path.is_dir() and path.stat().st_mtime < cutoff:
+                shutil.rmtree(path, ignore_errors=True)
+                removed["exchange"] += 1
+    if RUNS_ROOT.exists():
+        for path in list(RUNS_ROOT.iterdir()):
+            if (path.is_dir() and path.stat().st_mtime < cutoff
+                    and not (path / "manifest.json").exists()):
+                shutil.rmtree(path, ignore_errors=True)
+                removed["orphan_runs"] += 1
+    print(json.dumps({"gc": removed, "ttl_days": args.ttl_days}, ensure_ascii=False))
+    return EXIT_OK
+
+
+# ── CLI（唯一入口；hooks/文档不得出现绕过本入口的引擎直连命令，§4.3） ─────────────
+
+def _build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="glue/run.py",
+                                     description="唯一执行入口：scope→Governor→调度（§4.3）")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    p_run = sub.add_parser("run", help="执行一次攻击场景 run")
+    p_run.add_argument("--intent", required=True, choices=INTENTS,
+                       help="意图族（§6.4：exam/ctf/compliance）")
+    p_run.add_argument("--scenario", required=True, help="场景标识（占位符 {scenario}）")
+    p_run.add_argument("--target", default="", help="目标文件路径（ctf/compliance 必须为 *.local.yaml）")
+    p_run.add_argument("--scope", default="", help="签名 scope 文件（QA-B-06：所有场景 fail-closed 必验）")
+    p_run.add_argument("--dry-run", action="store_true", help="显式 dry-run（不 spawn 引擎）")
+    for flag, dest in (("--max-requests", "max_requests"),
+                       ("--max-seconds", "max_seconds"),
+                       ("--budget-units", "budget_units")):
+        p_run.add_argument(flag, type=int, default=None, dest=dest,
+                           help="Governor 收紧项（不可放大 scope 预算）")
+
+    p_resume = sub.add_parser("resume", help="续跑 unfinished run（§4.5 第 3 条）")
+    p_resume.add_argument("--run-id", required=True)
+    p_resume.add_argument("--target", default="")
+    p_resume.add_argument("--scope", default="")
+    for flag, dest in (("--max-requests", "max_requests"),
+                       ("--max-seconds", "max_seconds"),
+                       ("--budget-units", "budget_units")):
+        p_resume.add_argument(flag, type=int, default=None, dest=dest)
+
+    p_abandon = sub.add_parser("abandon", help="显式放弃 unfinished run（写终态事件，不删除）")
+    p_abandon.add_argument("--run-id", required=True)
+
+    p_gc = sub.add_parser("gc", help="清理过期 exchange 与孤儿产物（§4.5 第 4 条）")
+    p_gc.add_argument("--ttl-days", type=int, default=DEFAULT_TTL_DAYS)
+
+    return parser
+
+
+def main(argv=None) -> int:
+    parser = _build_parser()
+    args = parser.parse_args(argv)
+    try:
+        if args.cmd == "run":
+            return _cmd_run(args)
+        if args.cmd == "resume":
+            return _cmd_resume(args)
+        if args.cmd == "abandon":
+            return _cmd_abandon(args)
+        if args.cmd == "gc":
+            return _cmd_gc(args)
+    except RunError as exc:
+        print(f"run.py fail-closed: {exc}", file=sys.stderr)
+        return EXIT_FAILED
+    parser.error(f"unknown subcommand: {args.cmd}")
+    return EXIT_FAILED
+
+
+if __name__ == "__main__":
+    sys.exit(main())

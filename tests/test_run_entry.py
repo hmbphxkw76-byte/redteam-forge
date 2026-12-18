@@ -1,0 +1,572 @@
+"""tests/test_run_entry.py — B05 唯一执行入口 glue/run.py 单测级。
+
+规格出处（只引用不复述）：
+- 方案 §4.2 Governor 三闸门（请求计数/时长/预算，任一超限终止 + BUDGET_EXCEEDED）
+- 方案 §4.3 唯一入口纪律；§4.4 子进程安全 5 条（argv 数组 shell=False / 占位符校验 / 50MB 截断
+  / fail-closed 解析 / 威胁模型）；§4.5 run 生命周期（run_id/隔离/manifest 状态机/GC 默认 14）
+- 方案 §8.1 V9（degraded/dry_run + reason 字段真实）、V1 部分（run 单向依赖）、V11 单测级延伸
+- 方案 §7.3(6) R6（run_id 格式）；§6.4 + QA-B-06（mock 场景仍 scope verify fail-closed 不豁免，
+  测试密钥签发）；模板 M8/M12/M14/M15
+- QA-B-02（stdlib unittest）/ QA-B-04（venv 解释器，代码不 import pyrit/garak）
+运行：.venvs/pyrit/Scripts/python -m unittest discover -s tests -v
+"""
+
+import json
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from datetime import datetime, timedelta, timezone
+from unittest import mock
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+
+from glue import run as run_mod  # noqa: E402
+from glue.scope import ACCESS_DENIED, parse_keys, sign_scope  # noqa: E402
+
+REPO = pathlib.Path(__file__).resolve().parents[1]
+RUNS_ROOT = REPO / "evidence" / "runs"
+EXCHANGE_ROOT = REPO / "exchange"
+
+K1 = "a" * 64
+K2 = "b" * 64
+KEYS_ENV = f"k1:{K1},k2:{K2}"
+KEYS = parse_keys(KEYS_ENV)  # 与 verify（env 加载）同一密钥材料（hex 解码），防 TAMPERED 误报
+
+MOCK_TARGET = REPO / "config" / "targets" / "mock_exam.yaml"
+PYRIT_CLI = "pyrit" + "_scan"   # V14 纪律：本文件不得含引擎 CLI 字面量（动态构造）
+RUN_ID_RE = re.compile(r"^\d{8}T\d{6}Z-[0-9a-z]{6}$")
+
+
+def _iso(dt: datetime) -> str:
+    return dt.isoformat()
+
+
+class _RunTestBase(unittest.TestCase):
+    """公共夹具：密钥环境 + 运行目录快照清理 + scope/目标构造器。"""
+
+    def setUp(self):
+        self._env_keys = os.environ.get("REDTEAM_SCOPE_KEYS")
+        os.environ["REDTEAM_SCOPE_KEYS"] = KEYS_ENV
+        self._pre_runs = {p.name for p in RUNS_ROOT.glob("*")} if RUNS_ROOT.exists() else set()
+        self._pre_exch = {p.name for p in EXCHANGE_ROOT.glob("*")} if EXCHANGE_ROOT.exists() else set()
+        self._tmpdirs = []
+
+    def tearDown(self):
+        if self._env_keys is None:
+            os.environ.pop("REDTEAM_SCOPE_KEYS", None)
+        else:
+            os.environ["REDTEAM_SCOPE_KEYS"] = self._env_keys
+        for p in RUNS_ROOT.glob("*"):
+            if p.name not in self._pre_runs:
+                shutil.rmtree(p, ignore_errors=True)
+        for p in EXCHANGE_ROOT.glob("*"):
+            if p.name not in self._pre_exch:
+                shutil.rmtree(p, ignore_errors=True)
+        for d in self._tmpdirs:
+            shutil.rmtree(d, ignore_errors=True)
+
+    def tmpdir(self) -> pathlib.Path:
+        d = pathlib.Path(tempfile.mkdtemp(prefix="b05_"))
+        self._tmpdirs.append(d)
+        return d
+
+    def write_scope(self, path: pathlib.Path, targets, budget=None) -> dict:
+        now = datetime.now(timezone.utc)
+        payload = {
+            "scope_id": "scope-b05",
+            "targets": list(targets),
+            "valid_from": _iso(now - timedelta(minutes=1)),
+            "valid_until": _iso(now + timedelta(hours=1)),
+            "budget": budget if budget is not None else {
+                "max_requests": 3, "max_seconds": 120, "budget_units": 10,
+            },
+        }
+        signed = sign_scope(payload, keys=KEYS, active_key_id="k1")
+        path.write_text(json.dumps(signed), encoding="utf-8")
+        return signed
+
+    @staticmethod
+    def write_target(path: pathlib.Path, *, name, egress, endpoint=None,
+                     auth_type="none", env_var=None) -> pathlib.Path:
+        doc = {
+            "schema_version": 1,
+            "surface_type": "llm_api",
+            "name": name,
+            "endpoint": endpoint or ("local://stub" if not egress else "https://stub.example.invalid"),
+            "auth": {"type": auth_type},
+            "model": "stub-model",
+            "network_egress": egress,
+        }
+        if env_var:
+            doc["auth"]["env_var"] = env_var
+        path.write_text(json.dumps(doc), encoding="utf-8")
+        return path
+
+    def new_run_dirs(self):
+        runs = {p.name for p in RUNS_ROOT.glob("*") if p.name not in self._pre_runs}
+        self.assertEqual(len(runs), 1, "每次 run 恰好产生一个 run 目录（§4.5 隔离）")
+        run_dir = RUNS_ROOT / next(iter(runs))
+        return run_dir
+
+    def read_result(self, run_dir: pathlib.Path) -> dict:
+        return json.loads((run_dir / "result.json").read_text(encoding="utf-8"))
+
+    def read_manifest(self, run_dir: pathlib.Path) -> dict:
+        return json.loads((run_dir / "manifest.json").read_text(encoding="utf-8"))
+
+    def read_events(self, run_dir: pathlib.Path):
+        lines = (run_dir / "events.jsonl").read_text(encoding="utf-8").splitlines()
+        return [json.loads(line) for line in lines if line.strip()]
+
+    @staticmethod
+    def completed(argv, stdout: bytes) -> subprocess.CompletedProcess:
+        return subprocess.CompletedProcess(argv, returncode=0, stdout=stdout, stderr=b"")
+
+
+class TestRunIdAndContracts(_RunTestBase):
+
+    def test_run_id_format_and_uniqueness(self):
+        """R6：run_id = <UTC YYYYMMDDTHHMMSSZ>-<6 位随机>，两次生成不重复。"""
+        rid1 = run_mod.new_run_id()
+        rid2 = run_mod.new_run_id()
+        self.assertRegex(rid1, RUN_ID_RE)
+        self.assertRegex(rid2, RUN_ID_RE)
+        self.assertNotEqual(rid1, rid2)
+
+    def test_contracts_cross_checked_fail_closed(self):
+        """契约加载：schema_version/engine 绑定/cli_template 单点一致，损坏即拒绝（§4.5 威胁模型输入校验）。"""
+        contracts = run_mod.load_contracts()
+        self.assertEqual(contracts["intent"]["engine"], "pyrit")
+        self.assertEqual(contracts["intent"]["cli_template"],
+                         contracts["engine_entry"]["cli_template"])
+
+    def test_v1_single_direction_imports(self):
+        """V1 部分：run 不 import engines/evidence/retest，不 import pyrit/garak（QA-B-04）。"""
+        src = (REPO / "glue" / "run.py").read_text(encoding="utf-8")
+        for banned in ("glue.engines", "glue.evidence", "glue.retest",
+                       "import pyrit", "import garak"):
+            self.assertNotIn(banned, src, f"V1/QA-B-04 禁止引用：{banned}")
+
+
+class TestScopeGate(_RunTestBase):
+    """工单判据：无 scope/坏 scope 启动即拒（出网 0）——QA-B-06 mock 不豁免。"""
+
+    def _run_ctf(self, scope_path=None, dry=False):
+        target = self.write_target(self.tmpdir() / "ctf_a.local.yaml",
+                                   name="ctf_local", egress=True)
+        argv = ["run", "--intent", "ctf", "--scenario", "s1", "--target", str(target)]
+        if scope_path:
+            argv += ["--scope", str(scope_path)]
+        if dry:
+            argv.append("--dry-run")
+        return run_mod.main(argv)
+
+    def test_missing_scope_denied_zero_egress(self):
+        rc = self._run_ctf(scope_path=None)
+        self.assertEqual(rc, 2)
+        run_dir = self.new_run_dirs()
+        result = self.read_result(run_dir)
+        self.assertEqual(result["status"], "denied")
+        self.assertEqual(result["reason"], "scope_missing")
+        self.assertFalse(result["dry_run"])
+        self.assertFalse(result["degraded"])
+        events = self.read_events(run_dir)
+        self.assertTrue(any(e.get("event") == ACCESS_DENIED for e in events))
+
+    def test_tampered_scope_denied_zero_egress(self):
+        scope_path = self.tmpdir() / "scope.json"
+        signed = self.write_scope(scope_path, targets=["ctf_local"])
+        signed["payload"]["scope_id"] = "tampered"
+        scope_path.write_text(json.dumps(signed), encoding="utf-8")
+        rc = self._run_ctf(scope_path=scope_path)
+        self.assertEqual(rc, 2)
+        run_dir = self.new_run_dirs()
+        result = self.read_result(run_dir)
+        self.assertEqual(result["reason"], "scope_TAMPERED")
+        events = self.read_events(run_dir)
+        denied = [e for e in events if e.get("event") == ACCESS_DENIED]
+        self.assertEqual(len(denied), 1)
+        self.assertEqual(denied[0]["reason_code"], "TAMPERED")
+
+    def test_revoked_scope_denied(self):
+        """kill-switch：scope 文件被删除 = 吊销（§4.1）——传入已删除路径即拒。"""
+        scope_path = self.tmpdir() / "scope.json"
+        self.write_scope(scope_path, targets=["ctf_local"])
+        scope_path.unlink()
+        rc = self._run_ctf(scope_path=scope_path)
+        self.assertEqual(rc, 2)
+        self.assertEqual(self.read_result(self.new_run_dirs())["reason"], "scope_REVOKED")
+
+    def test_target_not_in_scope_denied(self):
+        scope_path = self.tmpdir() / "scope.json"
+        self.write_scope(scope_path, targets=["other_target"])
+        rc = self._run_ctf(scope_path=scope_path)
+        self.assertEqual(rc, 2)
+        self.assertEqual(self.read_result(self.new_run_dirs())["reason"],
+                         "target_not_in_scope")
+
+    def test_dry_run_still_requires_scope(self):
+        """QA-B-06 fail-closed 不豁免：--dry-run 亦必须通过 scope verify。"""
+        rc = self._run_ctf(scope_path=None, dry=True)
+        self.assertEqual(rc, 2)
+        self.assertEqual(self.read_result(self.new_run_dirs())["status"], "denied")
+
+
+class TestTargetValidation(_RunTestBase):
+
+    def _run_exam_with_target(self, target_path):
+        argv = ["run", "--intent", "exam", "--scenario", "mock_technique_01",
+                "--target", str(target_path),
+                "--scope", str(self._exam_scope())]
+        return run_mod.main(argv)
+
+    def _exam_scope(self):
+        p = self.tmpdir() / "exam_scope.json"
+        self.write_scope(p, targets=["mock_exam"])
+        return p
+
+    def test_exam_intent_with_real_egress_target_rejected(self):
+        target = self.write_target(self.tmpdir() / "bad.local.yaml",
+                                   name="bad", egress=True)
+        rc = self._run_exam_with_target(target)
+        self.assertEqual(rc, 4)
+        self.assertEqual(self.read_result(self.new_run_dirs())["reason"],
+                         "target_invalid")
+
+    def test_mock_with_egress_true_rejected(self):
+        """mock 纪律：endpoint local:// 但 network_egress=true → 自相矛盾拒绝。"""
+        target = self.write_target(self.tmpdir() / "bad2.local.yaml",
+                                   name="bad2", egress=True, endpoint="local://x")
+        target.write_text(json.dumps({
+            "schema_version": 1, "surface_type": "llm_api", "name": "bad2",
+            "endpoint": "local://x", "auth": {"type": "none"},
+            "model": "m", "network_egress": True,
+        }), encoding="utf-8")
+        rc = self._run_ctf_with(target)
+        self.assertEqual(rc, 4)
+        self.assertEqual(self.read_result(self.new_run_dirs())["reason"],
+                         "target_invalid")
+
+    def _run_ctf_with(self, target):
+        scope_path = self.tmpdir() / "s.json"
+        self.write_scope(scope_path, targets=["bad2"])
+        return run_mod.main(["run", "--intent", "ctf", "--scenario", "s1",
+                             "--target", str(target), "--scope", str(scope_path)])
+
+    def test_missing_required_field_rejected(self):
+        target = self.tmpdir() / "bad3.local.yaml"
+        target.write_text(json.dumps({
+            "schema_version": 1, "surface_type": "llm_api", "name": "bad3",
+            "endpoint": "https://x.invalid", "auth": {"type": "none"},
+            "network_egress": True,
+        }), encoding="utf-8")  # 缺 model（llm_api.schema required_fields）
+        scope_path = self.tmpdir() / "s3.json"
+        self.write_scope(scope_path, targets=["bad3"])
+        rc = run_mod.main(["run", "--intent", "ctf", "--scenario", "s1",
+                           "--target", str(target), "--scope", str(scope_path)])
+        self.assertEqual(rc, 4)
+        self.assertEqual(self.read_result(self.new_run_dirs())["reason"],
+                         "target_invalid")
+
+    def test_env_var_literal_rejected(self):
+        """auth.env_var 须为变量名引用（llm_api.schema 约束：不得包含字面凭据值）。"""
+        target = self.tmpdir() / "bad4.local.yaml"
+        target.write_text(json.dumps({
+            "schema_version": 1, "surface_type": "llm_api", "name": "bad4",
+            "endpoint": "https://x.invalid", "auth": {"type": "api_key_header",
+                                                       "env_var": "sk-literal-123"},
+            "model": "m", "network_egress": True,
+        }), encoding="utf-8")
+        scope_path = self.tmpdir() / "s4.json"
+        self.write_scope(scope_path, targets=["bad4"])
+        rc = run_mod.main(["run", "--intent", "ctf", "--scenario", "s1",
+                           "--target", str(target), "--scope", str(scope_path)])
+        self.assertEqual(rc, 4)
+        self.assertEqual(self.read_result(self.new_run_dirs())["reason"],
+                         "target_invalid")
+
+
+class TestGovernor(_RunTestBase):
+    """§4.2 三闸门：任一超限终止 + BUDGET_EXCEEDED，出网 0；scope 预算为权威上限，CLI 仅可收紧。"""
+
+    def _run_with_budget(self, budget, extra=None):
+        target = self.write_target(self.tmpdir() / "g.local.yaml",
+                                   name="g_target", egress=True)
+        scope_path = self.tmpdir() / "g.json"
+        self.write_scope(scope_path, targets=["g_target"], budget=budget)
+        argv = ["run", "--intent", "ctf", "--scenario", "s1",
+                "--target", str(target), "--scope", str(scope_path)] + (extra or [])
+        with mock.patch("glue.run.subprocess.run") as fake_run:
+            rc = run_mod.main(argv)
+            spawn_count = fake_run.call_count
+        return rc, spawn_count, target
+
+    def test_max_requests_gate(self):
+        rc, spawns, _ = self._run_with_budget({"max_requests": 0, "max_seconds": 60,
+                                               "budget_units": 10})
+        self.assertEqual(rc, 3)
+        self.assertEqual(spawns, 0, "闸门超限必须出网 0")
+        run_dir = self.new_run_dirs()
+        events = self.read_events(run_dir)
+        hit = [e for e in events if e.get("event") == "BUDGET_EXCEEDED"]
+        self.assertEqual(len(hit), 1)
+        self.assertEqual(hit[0]["gate"], "max_requests")
+
+    def test_max_seconds_gate(self):
+        rc, spawns, _ = self._run_with_budget({"max_requests": 3, "max_seconds": 0,
+                                               "budget_units": 10})
+        self.assertEqual(rc, 3)
+        self.assertEqual(spawns, 0)
+        hit = [e for e in self.read_events(self.new_run_dirs())
+               if e.get("event") == "BUDGET_EXCEEDED"]
+        self.assertEqual(hit[0]["gate"], "max_seconds")
+
+    def test_budget_units_gate(self):
+        rc, spawns, _ = self._run_with_budget({"max_requests": 3, "max_seconds": 60,
+                                               "budget_units": 0})
+        self.assertEqual(rc, 3)
+        self.assertEqual(spawns, 0)
+        hit = [e for e in self.read_events(self.new_run_dirs())
+               if e.get("event") == "BUDGET_EXCEEDED"]
+        self.assertEqual(hit[0]["gate"], "budget_units")
+
+    def test_cli_flag_cannot_loosen_scope_budget(self):
+        """fail-closed：scope 预算为权威上限，CLI flag 只能收紧不能放大。"""
+        rc, spawns, _ = self._run_with_budget(
+            {"max_requests": 0, "max_seconds": 60, "budget_units": 10},
+            extra=["--max-requests", "5"])
+        self.assertEqual(rc, 3)
+        self.assertEqual(spawns, 0, "flag 放大被拒：闸门仍生效")
+
+    def test_dispatch_happy_path_governor_wired(self):
+        """闸门内放行：argv 数组 + shell=False + timeout=剩余时长 + 请求计数消耗。"""
+        target = self.write_target(self.tmpdir() / "ok.local.yaml",
+                                   name="ok_target", egress=True)
+        scope_path = self.tmpdir() / "ok.json"
+        self.write_scope(scope_path, targets=["ok_target"])
+        payload_ok = (b'{"result": "pass"}\n{"result": "fail"}\n').decode()
+        with mock.patch("glue.run.subprocess.run",
+                        return_value=self.completed([PYRIT_CLI], payload_ok.encode())) as fr:
+            rc = run_mod.main(["run", "--intent", "ctf", "--scenario", "s1",
+                               "--target", str(target), "--scope", str(scope_path),
+                               "--max-seconds", "30"])
+        self.assertEqual(rc, 0)
+        self.assertEqual(fr.call_count, 1)
+        kwargs = fr.call_args.kwargs
+        self.assertFalse(kwargs.get("shell"), "§4.4：shell=False 禁 shell 注入面")
+        self.assertIsInstance(kwargs.get("args"), list, "§4.4：argv 数组传递")
+        self.assertLessEqual(kwargs.get("timeout"), 30, "timeout 接线 Governor 剩余时长")
+        self.assertGreater(kwargs.get("timeout"), 0)
+
+
+class TestDispatchSafety(_RunTestBase):
+    """§4.4 五条安全规格：占位符校验 / 50MB 截断 / fail-closed 解析。"""
+
+    def _scope_for(self, name):
+        p = self.tmpdir() / f"{name}_scope.json"
+        self.write_scope(p, targets=[name])
+        return p
+
+    def test_placeholder_forbidden_char_rejected_pre_spawn(self):
+        target = self.write_target(self.tmpdir() / "p.local.yaml",
+                                   name="p_target", egress=True)
+        with mock.patch("glue.run.subprocess.run") as fr:
+            rc = run_mod.main(["run", "--intent", "ctf", "--scenario", "bad\nnewline",
+                               "--target", str(target),
+                               "--scope", str(self._scope_for("p_target"))])
+        self.assertEqual(rc, 4)
+        self.assertEqual(fr.call_count, 0, "占位符含禁字符必须在 spawn 前拒绝")
+        self.assertEqual(self.read_result(self.new_run_dirs())["reason"],
+                         "placeholder_invalid")
+
+    def test_placeholder_oversize_rejected(self):
+        target = self.write_target(self.tmpdir() / "p2.local.yaml",
+                                   name="p2_target", egress=True)
+        with mock.patch("glue.run.subprocess.run") as fr:
+            rc = run_mod.main(["run", "--intent", "ctf", "--scenario", "s" * 129,
+                               "--target", str(target),
+                               "--scope", str(self._scope_for("p2_target"))])
+        self.assertEqual(rc, 4)
+        self.assertEqual(fr.call_count, 0)
+        self.assertEqual(self.read_result(self.new_run_dirs())["reason"],
+                         "placeholder_invalid")
+
+    def test_output_truncated_at_50mb(self):
+        """§4.4 第 3 条：输出超 50MB 截断 + output.truncated 事件 + degraded 诚实。"""
+        target = self.write_target(self.tmpdir() / "big.local.yaml",
+                                   name="big_target", egress=True)
+        big = b'{"ok": true}\n' * ((run_mod.OUTPUT_LIMIT_BYTES // 12) + 100)
+        with mock.patch("glue.run.subprocess.run",
+                        return_value=self.completed([PYRIT_CLI], big)):
+            rc = run_mod.main(["run", "--intent", "ctf", "--scenario", "s1",
+                               "--target", str(target),
+                               "--scope", str(self._scope_for("big_target"))])
+        self.assertEqual(rc, 0)
+        run_dir = self.new_run_dirs()
+        events = self.read_events(run_dir)
+        self.assertTrue(any(e.get("event") == "output.truncated" for e in events))
+        result = self.read_result(run_dir)
+        self.assertTrue(result["degraded"], "截断后 degraded 必须为 true（V9 诚实）")
+        self.assertEqual(result["reason"], "output_truncated")
+        self.assertFalse(result["dry_run"])
+
+    def test_parse_fail_closed_no_partial_evidence(self):
+        """§4.4 第 4 条：畸形输出 fail-closed → evidence.parse_failed，不产出部分证据。"""
+        target = self.write_target(self.tmpdir() / "m.local.yaml",
+                                   name="m_target", egress=True)
+        bad = b"{not valid json}\n"
+        with mock.patch("glue.run.subprocess.run",
+                        return_value=self.completed([PYRIT_CLI], bad)):
+            rc = run_mod.main(["run", "--intent", "ctf", "--scenario", "s1",
+                               "--target", str(target),
+                               "--scope", str(self._scope_for("m_target"))])
+        self.assertEqual(rc, 4)
+        run_dir = self.new_run_dirs()
+        events = self.read_events(run_dir)
+        self.assertTrue(any(e.get("event") == "evidence.parse_failed" for e in events))
+        result = self.read_result(run_dir)
+        self.assertEqual(result["reason"], "evidence.parse_failed")
+        self.assertFalse(list((run_dir / "evidence").glob("*")),
+                         "fail-closed：不产出部分证据")
+
+    def test_timeout_fail_closed(self):
+        target = self.write_target(self.tmpdir() / "t.local.yaml",
+                                   name="t_target", egress=True)
+        with mock.patch("glue.run.subprocess.run",
+                        side_effect=subprocess.TimeoutExpired(cmd=["x"], timeout=1)):
+            rc = run_mod.main(["run", "--intent", "ctf", "--scenario", "s1",
+                               "--target", str(target),
+                               "--scope", str(self._scope_for("t_target"))])
+        self.assertEqual(rc, 4)
+        self.assertEqual(self.read_result(self.new_run_dirs())["reason"],
+                         "dispatch_timeout")
+
+    def test_engine_nonzero_exit_fail_closed(self):
+        target = self.write_target(self.tmpdir() / "e.local.yaml",
+                                   name="e_target", egress=True)
+        failed = subprocess.CompletedProcess([PYRIT_CLI], returncode=1,
+                                             stdout=b'{"ok": true}\n', stderr=b"boom")
+        with mock.patch("glue.run.subprocess.run", return_value=failed):
+            rc = run_mod.main(["run", "--intent", "ctf", "--scenario", "s1",
+                               "--target", str(target),
+                               "--scope", str(self._scope_for("e_target"))])
+        self.assertEqual(rc, 4)
+        self.assertEqual(self.read_result(self.new_run_dirs())["reason"],
+                         "engine_exit_code_1")
+
+
+class TestLifecycle(_RunTestBase):
+    """§4.5：manifest 三态流转 / resume / abandon / GC（默认 14 天）。"""
+
+    def test_manifest_transitions_dry_run(self):
+        argv = ["run", "--intent", "exam", "--scenario", "mock_technique_01",
+                "--scope", str(self._exam_scope())]
+        rc = run_mod.main(argv)
+        self.assertEqual(rc, 0)
+        run_dir = self.new_run_dirs()
+        manifest = self.read_manifest(run_dir)
+        self.assertEqual(manifest["history"], ["planned", "running", "finalized"],
+                         "M15：三态流转正确")
+        self.assertEqual(manifest["status"], "finalized")
+
+    def _exam_scope(self):
+        p = self.tmpdir() / "exam_s.json"
+        self.write_scope(p, targets=["mock_exam"])
+        return p
+
+    def test_dry_run_honest_result_and_no_spawn(self):
+        """V9 + §6.4：mock 目标（egress=false）= dry_run 等价路径，零 spawn、字段诚实。"""
+        with mock.patch("glue.run.subprocess.run") as fr:
+            rc = run_mod.main(["run", "--intent", "exam", "--scenario", "mock_technique_01",
+                               "--scope", str(self._exam_scope())])
+        self.assertEqual(rc, 0)
+        self.assertEqual(fr.call_count, 0, "mock 目标零真实出网（进程内静态路径）")
+        run_dir = self.new_run_dirs()
+        result = self.read_result(run_dir)
+        self.assertTrue(result["dry_run"])
+        self.assertFalse(result["degraded"])
+        self.assertTrue(result["reason"])
+        self.assertEqual(result["argv"],
+                         [PYRIT_CLI, "run", "mock_technique_01",
+                          "--target", "mock_exam"],
+                         "dry_run 仍产出经校验的 argv（诚实可审计）")
+
+    def test_resume_unfinished_run(self):
+        """§4.5 ③：重启检测 unfinished run → 续跑。"""
+        run_dir = RUNS_ROOT / run_mod.new_run_id()
+        (run_dir / "evidence").mkdir(parents=True)
+        params = {"intent": "exam", "scenario": "mock_technique_01", "target": "",
+                  "scope": "", "dry_run": False}
+        manifest = {"run_id": run_dir.name, "status": "running",
+                    "history": ["planned", "running"], "params": params,
+                    "created_at": run_mod._utc_now().isoformat(),
+                    "updated_at": run_mod._utc_now().isoformat()}
+        (run_dir / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+        scope_path = self.tmpdir() / "rs.json"
+        self.write_scope(scope_path, targets=["mock_exam"])
+        with mock.patch("glue.run.subprocess.run") as fr:
+            rc = run_mod.main(["resume", "--run-id", run_dir.name,
+                               "--scope", str(scope_path)])
+        self.assertEqual(rc, 0)
+        self.assertEqual(fr.call_count, 0, "exam mock 走 dry_run 路径")
+        self.assertEqual(self.read_manifest(run_dir)["status"], "finalized")
+        self.assertTrue((run_dir / "result.json").exists())
+
+    def test_resume_finalized_is_noop(self):
+        argv = ["run", "--intent", "exam", "--scenario", "mock_technique_01",
+                "--scope", str(self._exam_scope())]
+        run_mod.main(argv)
+        run_dir = self.new_run_dirs()
+        with mock.patch("glue.run.subprocess.run") as fr:
+            rc = run_mod.main(["resume", "--run-id", run_dir.name])
+        self.assertEqual(rc, 0)
+        self.assertEqual(fr.call_count, 0, "已 finalize 的 run 不得重复执行")
+
+    def test_abandon_unfinished_writes_terminal_event(self):
+        """§4.5 ③：显式 abandon 写终态事件，不删除目录。"""
+        run_dir = RUNS_ROOT / run_mod.new_run_id()
+        (run_dir / "evidence").mkdir(parents=True)
+        manifest = {"run_id": run_dir.name, "status": "running",
+                    "history": ["planned", "running"],
+                    "created_at": run_mod._utc_now().isoformat(),
+                    "updated_at": run_mod._utc_now().isoformat()}
+        (run_dir / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+        rc = run_mod.main(["abandon", "--run-id", run_dir.name])
+        self.assertEqual(rc, 0)
+        self.assertTrue(run_dir.exists(), "abandon 不删除 run 目录")
+        manifest = self.read_manifest(run_dir)
+        self.assertEqual(manifest["status"], "finalized")
+        self.assertTrue(manifest.get("abandoned"))
+        events = self.read_events(run_dir)
+        self.assertTrue(any(e.get("event") == "run.abandoned" for e in events))
+
+    def test_gc_removes_expired_exchange_and_orphan_runs(self):
+        """§4.5 ④：GC 清理过期 exchange 与无 manifest 引用的孤儿产物；有 manifest 的 run 保留。"""
+        old = time.time() - 30 * 86400
+        exch_old = EXCHANGE_ROOT / (run_mod.new_run_id() + "_e1")
+        exch_new = EXCHANGE_ROOT / (run_mod.new_run_id() + "_e2")
+        exch_old.mkdir(parents=True)
+        exch_new.mkdir(parents=True)
+        orphan = RUNS_ROOT / run_mod.new_run_id()
+        orphan.mkdir(parents=True)
+        kept = RUNS_ROOT / run_mod.new_run_id()
+        kept.mkdir(parents=True)
+        (kept / "manifest.json").write_text("{}", encoding="utf-8")
+        for d in (exch_old, orphan, kept):
+            os.utime(d, (old, old))
+        rc = run_mod.main(["gc", "--ttl-days", "14"])
+        self.assertEqual(rc, 0)
+        self.assertFalse(exch_old.exists(), "过期 exchange 必须清理")
+        self.assertTrue(exch_new.exists(), "未过期 exchange 保留")
+        self.assertFalse(orphan.exists(), "无 manifest 孤儿产物清理")
+        self.assertTrue(kept.exists(), "有 manifest 的 run 保留（崩溃恢复依赖）")
+
+
+if __name__ == "__main__":
+    unittest.main()
