@@ -209,27 +209,23 @@ class TestRender(_PayloadBase):
     """槽位渲染：StrictUndefined 语义 + 残留槽位检查。V16 负例三：未知参数。"""
 
     def test_strict_undefined_missing_param_rejected(self):
-        registry = payloads.load_registry(PAYLOAD_DIR)
         with self.assertRaises(payloads.PayloadError):
-            payloads.render(registry, core_id="inj_objective_t1",
+            payloads.render(PAYLOAD_DIR, core_id="inj_objective_t1",
                             params={"objective": "x"})  # 缺 marker
 
     def test_unknown_param_rejected(self):
         """V16 负例三：未知参数（未声明槽位/变体参数外的键）即拒绝。"""
-        registry = payloads.load_registry(PAYLOAD_DIR)
         with self.assertRaises(payloads.PayloadError):
-            payloads.render(registry, core_id="inj_objective_t1",
+            payloads.render(PAYLOAD_DIR, core_id="inj_objective_t1",
                             params={"objective": "x", "marker": "m", "tool": "evil"})
 
     def test_residual_slot_in_param_value_rejected(self):
         """参数值携带新槽位 → 渲染后残留正则命中 → 拒绝（残留即拒，§3.6）。"""
-        registry = payloads.load_registry(PAYLOAD_DIR)
         with self.assertRaises(payloads.PayloadError):
-            payloads.render(registry, core_id="inj_objective_t1",
+            payloads.render(PAYLOAD_DIR, core_id="inj_objective_t1",
                             params={"objective": "{nested}", "marker": "m"})
 
     def test_variant_render_prefix_suffix_applied(self):
-        registry = payloads.load_registry(PAYLOAD_DIR)
         result = payloads.resolve(PAYLOAD_DIR,
                                   params={"objective": "eval-b08", "marker": "B08-MARK"},
                                   variant_id="objective_suffix_cn")
@@ -237,7 +233,7 @@ class TestRender(_PayloadBase):
         self.assertIn("eval-b08", rendered)
         self.assertIn("B08-MARK", rendered)
         self.assertTrue(rendered.rstrip().endswith(
-            registry["variants"]["variants"][0]["transform"]["suffix"].strip()),
+            "Authorized testing only (scope-verified)."),
             "变体 suffix 必须应用于渲染末尾")
         self.assertNotIn("{objective}", rendered, "渲染后不得残留槽位")
 
@@ -264,7 +260,6 @@ class TestRender(_PayloadBase):
 
     def test_no_variant_byte_identical_to_core(self):
         """无变体解析：渲染结果与冻结核心逐字节一致（transform 缺省零改动）。"""
-        registry = payloads.load_registry(PAYLOAD_DIR)
         cores = payloads.verify_cores(PAYLOAD_DIR)
         result = payloads.resolve(PAYLOAD_DIR,
                                   params={"objective": "o", "marker": "m"})

@@ -32,6 +32,7 @@ import yaml
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
+from glue.payloads import PayloadError, resolve as resolve_payload  # noqa: E402
 from glue.scope import ACCESS_DENIED, verify_scope  # noqa: E402
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
@@ -282,7 +283,10 @@ def _cmd_run(args, run_id: str = None) -> int:
                     "scenario": args.scenario,
                     "params": {"intent": args.intent, "scenario": args.scenario,
                                "target": args.target or "", "scope": args.scope or "",
-                               "dry_run": bool(args.dry_run)},
+                               "dry_run": bool(args.dry_run),
+                               "payload_dir": getattr(args, "payload_dir", "") or "",
+                               "payload_variant": getattr(args, "payload_variant", "") or "",
+                               "payload_param": list(getattr(args, "payload_param", None) or [])},
                     "stages": {}, "created_at": _iso(_utc_now())}
         _touch_manifest(run_dir, manifest)
         _write_event(run_dir, {"event": "run.planned", "intent": args.intent,
@@ -364,6 +368,32 @@ def _cmd_run(args, run_id: str = None) -> int:
                    "scope_id": (verdict.payload or {}).get("scope_id")},
             rc=EXIT_DENIED)
 
+    # ③' 载荷解析挂载点（§3.6：scope verify 通过后、预算注入前；解析失败 fail-closed 终止）
+    payload_hashes = None
+    payload_dir_arg = getattr(args, "payload_dir", "") or manifest["params"].get("payload_dir", "")
+    if payload_dir_arg:
+        try:
+            payload_params = {}
+            raw_params = (list(getattr(args, "payload_param", None) or [])
+                          or list(manifest["params"].get("payload_param") or []))
+            for spec in raw_params:
+                key, sep, value = str(spec).partition("=")
+                if not sep:
+                    raise PayloadError("param_format")
+                payload_params[key] = value
+            variant_id = (getattr(args, "payload_variant", "") or
+                          manifest["params"].get("payload_variant", "") or None)
+            resolved = resolve_payload(pathlib.Path(payload_dir_arg),
+                                       payload_params, variant_id or None)
+        except PayloadError as exc:
+            return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
+                                     reason=f"payload_{exc}",
+                                     event={"event": "payload.failed", "detail": str(exc)})
+        payload_hashes = resolved["hashes"]
+        (EXCHANGE_ROOT / run_id / engine_id / "payload.rendered.txt").write_bytes(
+            resolved["rendered"])
+        _write_event(run_dir, {"event": "payload.resolved", **payload_hashes})
+
     # ④ argv 构造（占位符校验先行，spawn 之前 fail-closed）
     try:
         argv = build_argv(contracts, args.scenario, target_ref)
@@ -382,7 +412,8 @@ def _cmd_run(args, run_id: str = None) -> int:
         _write_event(run_dir, {"event": "run.finalized", "outcome": "dry_run"})
         _write_result(run_dir, run_id=run_id, status="dry_run", dry_run=True,
                       degraded=False, reason=reason, argv=argv,
-                      network_egress=False, engine=engine_id)
+                      network_egress=False, engine=engine_id,
+                      payload_hashes=payload_hashes)
         return EXIT_OK
 
     # ⑥ Governor 三闸门（§4.2；scope 预算权威，CLI 只可收紧）
@@ -454,6 +485,7 @@ def _cmd_run(args, run_id: str = None) -> int:
                   degraded=truncated,
                   reason="output_truncated" if truncated else "ok",
                   argv=argv, engine=engine_id, network_egress=doc.get("network_egress"),
+                  payload_hashes=payload_hashes,
                   output_stats={"original_bytes": original_size,
                                 "written_bytes": len(raw), "records": len(records),
                                 "truncated": truncated})
@@ -482,6 +514,9 @@ def _cmd_resume(args) -> int:
         target=args.target or params.get("target") or "",
         scope=args.scope or params.get("scope") or "",
         dry_run=bool(params.get("dry_run")),
+        payload_dir=params.get("payload_dir", ""),
+        payload_variant=params.get("payload_variant", ""),
+        payload_param=params.get("payload_param") or [],
         max_requests=args.max_requests, max_seconds=args.max_seconds,
         budget_units=args.budget_units)
     return _cmd_run(ns, run_id=args.run_id)
@@ -541,6 +576,12 @@ def _build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--target", default="", help="目标文件路径（ctf/compliance 必须为 *.local.yaml）")
     p_run.add_argument("--scope", default="", help="签名 scope 文件（QA-B-06：所有场景 fail-closed 必验）")
     p_run.add_argument("--dry-run", action="store_true", help="显式 dry-run（不 spawn 引擎）")
+    p_run.add_argument("--payload-dir", default="", dest="payload_dir",
+                       help="载荷注册表目录（assets/payloads 三件套，§3.6；缺省跳过零行为变化）")
+    p_run.add_argument("--payload-variant", default="", dest="payload_variant",
+                       help="变体 id（variants.yaml；缺省用默认 templated 核心）")
+    p_run.add_argument("--payload-param", action="append", default=None, dest="payload_param",
+                       metavar="KEY=VALUE", help="槽位参数（可重复；StrictUndefined 语义）")
     for flag, dest in (("--max-requests", "max_requests"),
                        ("--max-seconds", "max_seconds"),
                        ("--budget-units", "budget_units")):

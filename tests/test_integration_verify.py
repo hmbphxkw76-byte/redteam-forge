@@ -248,6 +248,8 @@ class TestV1ImportGraph(_IntegrationBase):
     """V1（部分）：glue 已建文件单向 import 静态扫描（AST 级）。"""
 
     def test_glue_import_graph_single_direction(self):
+        # §3.6（v6.5/D13）：run.py 在 scope verify 后调用 glue/payloads.py → run→payloads
+        # 为规格内单向边（§3.3 路径 A 6 文件）；反向/越层 import 仍为 0。
         edges = set()
         for path in sorted((REPO / "glue").glob("*.py")):
             tree = ast.parse(path.read_text(encoding="utf-8"))
@@ -259,8 +261,8 @@ class TestV1ImportGraph(_IntegrationBase):
                     for alias in node.names:
                         if alias.name.startswith("glue."):
                             edges.add((path.stem, alias.name.split(".")[1]))
-        self.assertEqual(edges, {("run", "scope")},
-                         f"V1：glue import 面必须仅为 run→scope 单向；实际 {sorted(edges)}")
+        self.assertEqual(edges, {("run", "scope"), ("run", "payloads")},
+                         f"V1：glue import 面必须为 run→scope/payloads 单向；实际 {sorted(edges)}")
 
 
 if __name__ == "__main__":
