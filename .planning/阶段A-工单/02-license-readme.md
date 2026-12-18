@@ -10,6 +10,6 @@
 **生产组件（§7.1 树行）:** `README.md`、`LICENSE`（T1 行）
 **完成态判据:** LICENSE = 源许可正文 + 边界声明段；README ≈30 行且四要素齐全；全库无厂商薄壳文件
 
-- [ ] LICENSE 源许可正文原样延续，头部或尾部追加"仅限授权测试"攻击边界声明段
-- [ ] README 含：定位（攻击方知识库+可复核执行体系）、授权边界声明、Gemini CLI `context.fileName: AGENTS.md` 配置方式、§7.5 极简版验证指引
-- [ ] 不存在 CLAUDE.md / GEMINI.md / .github/copilot-instructions.md / CONTRIBUTING.md / CHANGELOG.md
+- [x] LICENSE 源许可正文原样延续，头部或尾部追加"仅限授权测试"攻击边界声明段
+- [x] README 含：定位（攻击方知识库+可复核执行体系）、授权边界声明、Gemini CLI `context.fileName: AGENTS.md` 配置方式、§7.5 极简版验证指引
+- [x] 不存在 CLAUDE.md / GEMINI.md / .github/copilot-instructions.md / CONTRIBUTING.md / CHANGELOG.md

@@ -10,7 +10,7 @@
 **生产组件（§7.1 树行）:** `agents/` 7 文件（T3）、`commands/` 3 文件（T4）
 **完成态判据:** 7+3 文件就位；无 model: sonnet；口径 7/3 与 §6.2 一致；防御类资产 = 0
 
-- [ ] agents/ 7 文件就位（01/02/03/04/06/07/08）
-- [ ] 逐文件 frontmatter：无 model: sonnet；skills/bonded_agent/bond_type 保留
-- [ ] commands/ 3 文件就位且无直连引擎表述
-- [ ] grep 确认 defense 相关文件未混入
+- [x] agents/ 7 文件就位（01/02/03/04/06/07/08）
+- [x] 逐文件 frontmatter：无 model: sonnet；skills/bonded_agent/bond_type 保留
+- [x] commands/ 3 文件就位且无直连引擎表述
+- [x] grep 确认 defense 相关文件未混入

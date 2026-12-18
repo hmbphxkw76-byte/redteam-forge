@@ -10,7 +10,7 @@
 **生产组件（§7.1 树行）:** `.agents/skills/` 15 存量目录（T2 行）
 **完成态判据:** 15 目录就位且四类内容齐全；逐 skill frontmatter 三者一致；全库 G1/V14 命中 = 0（04 范围内）；§7.6 不移植项未混入
 
-- [ ] 15 目录逐项就位（prompt-injection … benchmark-datasets，见 §6.2 存量清单）
-- [ ] 逐 skill：目录名 = frontmatter name = 全库引用名
-- [ ] 逐 skill：无 claude/sonnet/plugin 残留；无引擎直连命令示例
-- [ ] frontmatter name/description/surface_type 字段符合 §8.3 静态校验口径
+- [x] 15 目录逐项就位（prompt-injection … benchmark-datasets，见 §6.2 存量清单）
+- [x] 逐 skill：目录名 = frontmatter name = 全库引用名
+- [x] 逐 skill：无 claude/sonnet/plugin 残留；无引擎直连命令示例
+- [x] frontmatter name/description/surface_type 字段符合 §8.3 静态校验口径

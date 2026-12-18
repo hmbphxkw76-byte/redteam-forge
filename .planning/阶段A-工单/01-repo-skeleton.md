@@ -10,5 +10,5 @@
 **生产组件（§7.1 树行）:** `.gitignore`（T1 行）；`.planning/`（T13 行）
 **完成态判据:** .gitignore 内容与 §7.2 逐行一致（含 .workbuddy/）；.planning/ 被 git 跟踪；R1（.planning/ 中文命名允许）
 
-- [ ] .gitignore 与 §7.2 逐行一致（运行产物/敏感与本地/工具数据三段齐全）
-- [ ] git status 确认 .planning/ 入库、.workbuddy/ 被忽略
+- [x] .gitignore 与 §7.2 逐行一致（运行产物/敏感与本地/工具数据三段齐全）
+- [x] git status 确认 .planning/ 入库、.workbuddy/ 被忽略

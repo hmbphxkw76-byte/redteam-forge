@@ -10,7 +10,7 @@
 **生产组件（§7.1 树行）:** `scripts/generate_index.py`（T17 行，v6.4）；AGENTS.md 生成区块（§6.1）
 **完成态判据:** generate_index.py --check 退出码 0；全部 grep 断言通过；证据逐项写入模板 §三 矩阵对应行
 
-- [ ] scripts/generate_index.py 就位（扫描 .agents/skills/、agents/、commands/、rules/ 生成索引；支持 --check 比对模式）
-- [ ] AGENTS.md 生成区块回填并与目录树一致（--check 过）
-- [ ] G1/G2/G4/R1/R2/X 断言全过，输出留痕
-- [ ] 模板 §三 对应行三列回写
+- [x] scripts/generate_index.py 就位（扫描 .agents/skills/、agents/、commands/、rules/ 生成索引；支持 --check 比对模式）
+- [x] AGENTS.md 生成区块回填并与目录树一致（--check 过）
+- [x] G1/G2/G4/R1/R2/X 断言全过，输出留痕
+- [x] 模板 §三 对应行三列回写
