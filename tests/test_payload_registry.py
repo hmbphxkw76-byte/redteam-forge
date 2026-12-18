@@ -380,3 +380,26 @@ def parse_keys_env():
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestP3Remediation(_PayloadBase):
+    """P3 Standards 轴补救：载荷标识符白名单（防路径注入）+ 变体未知键即拒（§3.6）。"""
+
+    def test_core_id_traversal_rejected(self):
+        workdir = _tmp_payload_dir(self.tmpdir())
+        mp = workdir / "core_manifest.json"
+        doc = json.loads(mp.read_text(encoding="utf-8"))
+        doc["cores"][0]["id"] = "../evil"
+        mp.write_text(json.dumps(doc), encoding="utf-8")
+        with self.assertRaises(payloads.PayloadError):
+            payloads.load_registry(workdir)
+
+    def test_variant_unknown_key_rejected(self):
+        """§3.6：变体条目"仅"允许既定字段——禁声明工具/判据/重试（未知键即拒）。"""
+        workdir = _tmp_payload_dir(self.tmpdir())
+        vp = workdir / "variants.yaml"
+        doc = yaml.safe_load(vp.read_text(encoding="utf-8"))
+        doc["variants"][0]["tools"] = ["converter"]
+        vp.write_text(yaml.safe_dump(doc, allow_unicode=True), encoding="utf-8")
+        with self.assertRaises(payloads.PayloadError):
+            payloads.load_registry(workdir)
