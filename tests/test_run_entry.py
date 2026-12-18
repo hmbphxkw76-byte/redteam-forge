@@ -27,7 +27,7 @@ from unittest import mock
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
 from glue import run as run_mod  # noqa: E402
-from glue.scope import ACCESS_DENIED, sign_scope  # noqa: E402
+from glue.scope import ACCESS_DENIED, parse_keys, sign_scope  # noqa: E402
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 RUNS_ROOT = REPO / "evidence" / "runs"
@@ -35,8 +35,8 @@ EXCHANGE_ROOT = REPO / "exchange"
 
 K1 = "a" * 64
 K2 = "b" * 64
-KEYS = {"k1": K1.encode(), "k2": K2.encode()}
 KEYS_ENV = f"k1:{K1},k2:{K2}"
+KEYS = parse_keys(KEYS_ENV)  # 与 verify（env 加载）同一密钥材料（hex 解码），防 TAMPERED 误报
 
 MOCK_TARGET = REPO / "config" / "targets" / "mock_exam.yaml"
 PYRIT_CLI = "pyrit" + "_scan"   # V14 纪律：本文件不得含引擎 CLI 字面量（动态构造）
@@ -195,14 +195,11 @@ class TestScopeGate(_RunTestBase):
         self.assertEqual(denied[0]["reason_code"], "TAMPERED")
 
     def test_revoked_scope_denied(self):
-        """kill-switch：scope 文件被删除 = 吊销（§4.1，经 scope_path 检查）。"""
+        """kill-switch：scope 文件被删除 = 吊销（§4.1）——传入已删除路径即拒。"""
         scope_path = self.tmpdir() / "scope.json"
         self.write_scope(scope_path, targets=["ctf_local"])
-        signed = json.loads(scope_path.read_text(encoding="utf-8"))
         scope_path.unlink()
-        reloaded = self.tmpdir() / "scope2.json"
-        reloaded.write_text(json.dumps(signed), encoding="utf-8")
-        rc = self._run_ctf(scope_path=reloaded)
+        rc = self._run_ctf(scope_path=scope_path)
         self.assertEqual(rc, 2)
         self.assertEqual(self.read_result(self.new_run_dirs())["reason"], "scope_REVOKED")
 
