@@ -1,0 +1,23 @@
+# config/engines.yaml — 唯一执行注册表（schema v1，一期冻结）
+# 规格出处：方案 §3.4（唯一出处，此处只落字段不新增）｜§7.1 T9 树行｜模板 M9｜§11.4 C6
+# 登记范围：全部执行引擎 = pyrit 主条目 + 路径 B 扩展引擎（C6 裁决口径）
+# 结构纪律：结构变更必须递增 schema_version 并迁移（§7.3(9) R9）；键一律 snake_case
+# runtime 三态 venv|system|docker（§7.3(5) R5/ADR-005）；cli_template 与 glue/intent_to_cli.yaml
+# 为全仓引擎 CLI 语法仅有的两处出处（§8.1 V14）
+schema_version: 1
+engines:
+  - id: pyrit
+    surface_type: llm_api                       # 连接 §3.2 策略矩阵
+    runtime: venv                               # ADR-005：venv | system | docker；pyrit 主条目 = venv
+    target_schema: config/targets/llm_api.schema.yaml
+    venv_path: .venvs/pyrit                     # ADR-004：PyRIT 唯一安装位置
+    install_spec: config/engines/pyrit.lock
+    cli_template: "pyrit_scan run {scenario} --target {target}"   # 占位符仅做数组元素替换（§4.4）
+    output_format: jsonl
+    evidence_adapter: glue/evidence.py          # output_format: custom 时必须给出解析规格文件路径
+    license: MIT
+    maturity: microsoft/PyRIT（活跃）
+    invocation: oneshot                          # oneshot | session；session（交互/长时/流式）一期只占位不实现
+    provenance:
+      reviewed_at: 2026-12-18
+      license_verified: true

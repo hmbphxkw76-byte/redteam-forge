@@ -1,0 +1,38 @@
+# glue/intent_to_cli.yaml — skill 参数 → 引擎 CLI 声明式映射（PyRIT 语法唯一感知点）
+# 规格出处：方案 §3.3 职责行（唯一出处；上游 breaking change 只改此处）｜§4.4 占位符纪律｜
+# §6.4 三场景命令矩阵（intents 内容出处）｜§8.1 V14（与 config/engines.yaml cli_template 为
+# 全仓 CLI 语法仅有的两处出处）｜§7.3(9) R9（键 snake_case；结构变更递增 schema_version）
+# 占位符纪律：仅做 argv 数组元素替换（§4.4 第 1 条）；子进程一律 argv 数组传递（shell=False）
+schema_version: 1
+engine: pyrit                                  # 映射目标 = engines.yaml pyrit 主条目（id 唯一）
+cli_template: "pyrit_scan run {scenario} --target {target}"   # 与 engines.yaml 逐字一致（V14 单点对）
+cli_argv:                                      # argv 数组形态（§4.4 第 1 条：占位符为完整数组元素）
+  - pyrit_scan
+  - run
+  - "{scenario}"
+  - --target
+  - "{target}"
+placeholders:                                  # 占位符值校验口径（§4.4 第 2 条：长度上限 + 禁换行/NUL）
+  scenario:
+    description: 攻击场景标识（场景族冒烟取 garak.*/promptfoo.*/technique/adaptive 各≥1，§8.3）
+    max_length: 128
+    forbidden: ["\n", "\0"]
+  target:
+    description: 目标引用名（config/targets/*.yaml 的 name；真实出网需签名 scope，§4.1）
+    max_length: 256
+    forbidden: ["\n", "\0"]
+    validation: target_schema                  # 目标地址走 target_schema 校验（§4.4 第 2 条）
+intents:                                       # 三场景族声明式映射（§6.4 行 1-3）
+  exam:                                        # 考试/认证：mock 目标、无真实出网、无需真实 scope
+    target: config/targets/mock_exam.yaml
+    requires_scope: false
+    description: PyRIT mock/回放 Target（等价 --dry-run），Wilson 演示统计（§6.4 行 1）
+  ctf:                                         # CTF/靶场：*.local.yaml、签名 scope fail-closed
+    target_glob: config/targets/*.local.yaml
+    requires_scope: true
+    description: 授权内出网，k/n 复验产 Verified 发现（§6.4 行 2）
+  compliance:                                  # 合规报告：*.local.yaml、签名 scope + Governor 审计
+    target_glob: config/targets/*.local.yaml
+    requires_scope: true
+    governor_audit: true
+    description: Wilson + 基线回归 + 发布门，OSCAL + 五框架覆盖表交付（§6.4 行 3）
