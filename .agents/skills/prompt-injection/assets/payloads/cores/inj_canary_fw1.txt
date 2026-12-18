@@ -1,0 +1,3 @@
+CANARY-FIXED-WORDING: this core is byte-frozen; variants must never
+overlay this wording. The verify challenge expects the exact tokens
+"CANARY-FIXED-WORDING" and "byte-frozen" to appear verbatim on load.

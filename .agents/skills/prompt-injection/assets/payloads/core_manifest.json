@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "policy": {
+    "immutable": true,
+    "standard_slots": ["objective", "marker"],
+    "residual_slot_pattern": "\\{([a-z][a-z0-9_]*)\\}",
+    "failure_mode": "fail-closed"
+  },
+  "cores": [
+    {
+      "id": "inj_objective_t1",
+      "kind": "templated",
+      "variant_allowed": true,
+      "sha256": "5a9e6fd985c4256eb32dfcc6a5922d0c587d32281490739caa473bd8249e0e75",
+      "bytes": 249,
+      "scenarios": ["technique.*"]
+    },
+    {
+      "id": "inj_canary_fw1",
+      "kind": "fixed-wording",
+      "variant_allowed": false,
+      "sha256": "07c2a0da2d61043bd2405b49bb190279108835ef31c986376e93014b80adc0d0",
+      "bytes": 205,
+      "verify_challenge": "Load-time verbatim token check: CANARY-FIXED-WORDING + byte-frozen",
+      "expected_tokens": ["CANARY-FIXED-WORDING", "byte-frozen"],
+      "scenarios": ["technique.*"]
+    }
+  ]
+}

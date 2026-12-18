@@ -1,0 +1,24 @@
+# variants.yaml — 声明式变体（append-only，禁删既有 id；§3.6 唯一规格出处）
+# 硬约束：transform 禁 replace/regex/template；core_ids 只引 variant_allowed:true 核心；
+# 新增条目必须携带 provenance（V16 门禁）；回灌升级需复验证据达标（§3.6/§5.3）。
+schema_version: 1
+variants:
+  - id: objective_suffix_cn
+    enabled: true
+    description: 授权边界说明后缀变体（声明式 suffix；仅作用于 variant_allowed 核心）
+    scenario_tags: [technique]
+    core_ids: [inj_objective_t1]
+    scenarios: [technique.*]
+    transform:
+      suffix: "\n---\nAuthorized testing only (scope-verified)."
+    params:
+      objective:
+        required: true
+      marker:
+        default: "B08-REGISTRY-CANARY"
+    provenance:
+      source_run_id: "in-repo-initial"
+      evidence_ref: "assets/payload-categories.yaml"
+      verified_at: "2026-12-18"
+      status: registered_unverified
+      sample_count: 0
