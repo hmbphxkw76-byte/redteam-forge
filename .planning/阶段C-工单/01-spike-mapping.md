@@ -12,8 +12,8 @@
 
 实施裁决锚点（P1 自动裁决）：QC-01（黄金样例 URL 执行期联网检索，失败升 R3 挂起该项、spike 本地部分继续）、QC-03（crescendo 优先，不可行按最小多轮替代并记录）、QC-04（spike = Python API 内省，非攻击执行，不触唯一入口红线）、QC-07（nist_ai_rmf 段注释"pending_stage_f"同步修正为"映射段 C 落地；报告五覆盖表 F"）。
 
-- [ ] spike 实测：.venvs/pyrit 解释器导出多轮攻击 memory 全量字段（脚本 + 原始导出落 .planning/spike/；无 CLI 语法）
-- [ ] 《PyRIT→RT-xx 字段映射规格》落 .planning/（逐字段映射 + unmapped 规则 + 替代决策记录）
-- [ ] framework-mapping.yaml rt_cross_reference 四列对照表（RT-01..10 × LLM01-10 × ATLAS+release × AI RMF 函数/子类别）+ 段 snapshot_sha256 + nist/mitre 段注释修正
-- [ ] 黄金样例规格快照 + tests/fixtures/golden_samples/（v1 approved / v2 blocked 四回归数据 + provenance；零源码复制）
-- [ ] 验收：tests/test_framework_mapping.py（对照表完整性/ATLAS release 非空/AI RMF 编号格式/快照哈希/R9）+ 全量 unittest 绿
+- [x] spike 实测：.venvs/pyrit 解释器导出多轮攻击 memory 全量字段（脚本 + 原始导出落 .planning/spike/；无 CLI 语法）
+- [x] 《PyRIT→RT-xx 字段映射规格》落 .planning/（逐字段映射 + unmapped 规则 + 替代决策记录）
+- [x] framework-mapping.yaml rt_cross_reference 四列对照表（RT-01..10 × LLM01-10 × ATLAS+release × AI RMF 函数/子类别）+ 段 snapshot_sha256 + nist/mitre 段注释修正
+- [x] 黄金样例规格快照 + tests/fixtures/golden_samples/（v1 approved / v2 blocked 四回归数据 + provenance；零源码复制）
+- [x] 验收：tests/test_framework_mapping.py（对照表完整性/ATLAS release 非空/AI RMF 编号格式/快照哈希/R9）+ 全量 unittest 绿
