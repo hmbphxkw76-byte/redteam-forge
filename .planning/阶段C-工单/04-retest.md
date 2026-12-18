@@ -12,7 +12,7 @@
 
 实施裁决锚点（P1 自动裁决）：QC-05（独立 CLI + 经 run.py 复跑；实际边集测试登记）。
 
-- [ ] glue/retest.py 独立 CLI（k/n 复跑 + 三态聚合 + retest/<finding-id>.jsonl 写入）
-- [ ] tests/test_retest.py：V13 三态断言 + V6 准入联动（TDD 红→绿；mock 驱动零真实出网）
-- [ ] glue 路径 A 6/6 收口核验（V1 边集终态 + T6 矩阵行回填准备）
-- [ ] 全量 unittest 绿（既有测试零回归）
+- [x] glue/retest.py 独立 CLI（k/n 复跑 + 三态聚合 + retest/<finding-id>.jsonl 写入）
+- [x] tests/test_retest.py：V13 三态断言 + V6 准入联动（TDD 红→绿；mock 驱动零真实出网）
+- [x] glue 路径 A 6/6 收口核验（V1 边集终态 + T6 矩阵行回填准备）
+- [x] 全量 unittest 绿（既有测试零回归）
