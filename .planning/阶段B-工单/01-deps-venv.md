@@ -10,7 +10,7 @@
 **生产组件（§7.1 树行）:** `config/constraints.txt`（T8）｜`config/engines/pyrit.lock`（T9）｜`.venvs/pyrit`（树行 .venvs/）
 **完成态判据:** venv 内 `pyrit_scan --help` 退出码 0；`pip freeze` 与 pyrit.lock 一致；constraints.txt 无 `>=` 漂浮锁 pyrit/pyyaml；garak import 失败断言通过
 
-- [ ] config/constraints.txt 落盘（pyrit==1.2.1、pyyaml==⟨实测固化⟩）
-- [ ] .venvs/pyrit 建立 + 联网安装成功（R3 到达点：失败按 R3 挂起登记）
-- [ ] config/engines/pyrit.lock 快照 + 解释器版本注释
-- [ ] venv 隔离断言（pyrit 可用 / garak 缺失）
+- [x] config/constraints.txt 落盘（pyrit==1.2.1、PyYAML==6.0.5，精确等式锁）
+- [x] .venvs/pyrit 建立 + 联网安装成功（用户预装，2026-12-18 核实合规：Python 3.13.13 + pyrit==1.2.1 仅装仓内 venv，系统 Python 无 pyrit——ADR-004 通过）
+- [x] config/engines/pyrit.lock 快照（128 包，pip freeze 逐行一致 LOCK MATCH OK）+ 解释器版本注释
+- [x] venv 隔离断言（pyrit 可用 / garak 缺失 ModuleNotFoundError）

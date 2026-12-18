@@ -1,0 +1,6 @@
+# config/constraints.txt — 运行时直接依赖精确锁（方案 §3.5 + §7.1 T8 树行；ADR-004/D11）
+# 规则：精确等式锁（禁 >= 漂浮）；升级仅经 ADR-004 流程（改锁 → venv 重建 → 场景族冒烟 → V11/V12 回归 → 同步 AGENTS.md 环境行 → 提交）
+# 安装位置约束：本文件仅用于 repo 内 .venvs/pyrit（禁系统/全局安装，ADR-004）；禁同环境安装 garak（§3.5 依赖冲突事实）
+# Python 基线：3.13.13+（用户拍板 Q-B-01/决策 16；pyrit==1.2.1 requires_python <3.15,>=3.11，2026-12-18 PyPI 实测）
+pyrit==1.2.1
+PyYAML==6.0.5
