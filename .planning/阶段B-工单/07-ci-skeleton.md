@@ -10,7 +10,7 @@
 **生产组件（§7.1 树行）:** `.github/workflows/ci.yml`（T12）
 **完成态判据:** ci.yml 语法合法；静态校验 job 全步绿（本地模拟等价断言 + push 后 Actions 绿）；占位 job 有 F 收口标注；concurrency/缓存配置在位
 
-- [ ] ci.yml 骨架落盘（静态校验 job 实体 + 两占位 job）
-- [ ] 静态校验 job 本地等价实跑绿
-- [ ] concurrency + pip 缓存配置（§九 9.5）
-- [ ] push 后 GitHub Actions 首跑绿（触发 ③ 启用条件）
+- [x] ci.yml 骨架落盘（静态校验 job 实体 + 两占位 job）
+- [x] 静态校验 job 本地等价实跑绿
+- [x] concurrency + pip 缓存配置（§九 9.5）
+- [x] push 后 GitHub Actions 首跑绿（触发 ③ 启用条件）
