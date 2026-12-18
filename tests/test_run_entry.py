@@ -26,10 +26,12 @@ from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
+from glue import payloads  # noqa: E402
 from glue import run as run_mod  # noqa: E402
 from glue.scope import ACCESS_DENIED, parse_keys, sign_scope  # noqa: E402
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
+PAYLOAD_DIR = REPO / ".agents" / "skills" / "prompt-injection" / "assets" / "payloads"
 RUNS_ROOT = REPO / "evidence" / "runs"
 EXCHANGE_ROOT = REPO / "exchange"
 
@@ -570,3 +572,53 @@ class TestLifecycle(_RunTestBase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestP3Remediation(_RunTestBase):
+    """P3 双轴评审补救：run-id 白名单 / 目标 YAML 畸形 fail-closed / 载荷 argv 整元素（§3.6）。"""
+
+    def _exam_scope(self):
+        p = self.tmpdir() / "s.json"
+        self.write_scope(p, targets=["mock_exam"])
+        return p
+
+    def _ctf_scope(self, name):
+        p = self.tmpdir() / "c.json"
+        self.write_scope(p, targets=[name])
+        return p
+
+    def test_resume_run_id_traversal_rejected(self):
+        rc = run_mod.main(["resume", "--run-id", "../../evil"])
+        self.assertEqual(rc, 4, "run-id 白名单外必须 fail-closed 拒绝（P1 路径穿越修复）")
+
+    def test_abandon_run_id_traversal_rejected(self):
+        rc = run_mod.main(["abandon", "--run-id", "a/../b"])
+        self.assertEqual(rc, 4)
+
+    def test_malformed_target_yaml_fail_closed(self):
+        target = self.tmpdir() / "bad.local.yaml"
+        target.write_text("scenario: [unclosed", encoding="utf-8")
+        rc = run_mod.main(["run", "--intent", "ctf", "--scenario", "s1",
+                           "--target", str(target),
+                           "--scope", str(self._ctf_scope("bad"))])
+        self.assertEqual(rc, 4)
+        self.assertEqual(self.read_result(self.new_run_dirs())["reason"], "target_invalid")
+
+    def test_payload_argv_element_dispatch(self):
+        """§3.6：渲染结果经 §4.4 argv 数组进入引擎（整元素最后位，Spec P2 对齐）。"""
+        target = self.write_target(self.tmpdir() / "pv.local.yaml",
+                                   name="pv_target", egress=True)
+        with mock.patch("glue.run.subprocess.run",
+                        return_value=self.completed([PYRIT_CLI], b'{"ok": true}\n')) as fr:
+            rc = run_mod.main(["run", "--intent", "ctf", "--scenario", "s1",
+                               "--target", str(target),
+                               "--scope", str(self._ctf_scope("pv_target")),
+                               "--payload-dir", str(PAYLOAD_DIR),
+                               "--payload-param", "objective=eval-p3",
+                               "--payload-param", "marker=P3-MARK"])
+        self.assertEqual(rc, 0)
+        argv = fr.call_args.kwargs["args"]
+        expected_tail = payloads.resolve(
+            PAYLOAD_DIR, params={"objective": "eval-p3", "marker": "P3-MARK"}
+        )["rendered"].decode("utf-8")
+        self.assertEqual(argv[-1], expected_tail, "渲染载荷必须为 argv 最后整元素")

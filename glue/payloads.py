@@ -93,6 +93,8 @@ def load_registry(payload_dir: pathlib.Path) -> dict:
         missing = [f for f in _MANIFEST_REQUIRED_CORE_FIELDS if f not in core]
         if missing:
             raise PayloadError(f"core_missing_fields:{','.join(missing)}")
+        if not _SNAKE_RE.match(str(core["id"])):
+            raise PayloadError(f"core_id_format:{core['id']}")  # 白名单：阻断 ../ 路径注入（P3 补救）
         if not _SHA256_RE.match(str(core["sha256"])):
             raise PayloadError(f"core_sha256_format:{core['id']}")
         if not isinstance(core["bytes"], int) or core["bytes"] < 0:
@@ -123,6 +125,12 @@ def load_registry(payload_dir: pathlib.Path) -> dict:
         if variant["id"] in seen:
             raise PayloadError(f"variant_id_duplicate:{variant['id']}")
         seen.add(variant["id"])
+        if not _SNAKE_RE.match(str(variant["id"])):
+            raise PayloadError(f"variant_id_format:{variant['id']}")  # 白名单：阻断路径注入（P3 补救）
+        unknown_keys = set(variant) - set(_VARIANT_REQUIRED_FIELDS)
+        if unknown_keys:
+            # §3.6：变体条目"仅"允许既定字段——禁声明工具/判据/重试等（P3 补救：未知键即拒）
+            raise PayloadError(f"variant_unknown_key:{variant['id']}:{','.join(sorted(unknown_keys))}")
         transform = variant["transform"]
         if not isinstance(transform, dict) or not transform:
             raise PayloadError(f"variant_transform:{variant['id']}")

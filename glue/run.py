@@ -21,6 +21,7 @@ import argparse
 import json
 import pathlib
 import re
+import secrets
 import shutil
 import subprocess
 import sys
@@ -33,7 +34,7 @@ import yaml
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
 from glue.payloads import PayloadError, resolve as resolve_payload  # noqa: E402
-from glue.scope import ACCESS_DENIED, verify_scope  # noqa: E402
+from glue.scope import ACCESS_DENIED, ScopeKeyError, verify_scope  # noqa: E402
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 ENGINES_PATH = REPO / "config" / "engines.yaml"
@@ -82,12 +83,18 @@ def _iso(dt: datetime) -> str:
 
 
 def new_run_id() -> str:
-    """§7.3(6) R6：<UTC YYYYMMDDTHHMMSSZ>-<6 位随机>。"""
+    """§7.3(6) R6：<UTC YYYYMMDDTHHMMSSZ>-<6 位随机>（secrets 来源，防预测）。"""
     stamp = _utc_now().strftime("%Y%m%dT%H%M%SZ")
     alphabet = "0123456789abcdefghijklmnopqrstuvwxyz"
-    rand = "".join(alphabet[(stamp.count(c) + i * 7 + _utc_now().microsecond) % 36]
-                   for i, c in enumerate(stamp[-6:]))
+    rand = "".join(secrets.choice(alphabet) for _ in range(6))
     return f"{stamp}-{rand}"
+
+
+def _validated_run_id(raw: str) -> str:
+    """--run-id 入口白名单校验（P3 补救：防路径穿越；RUN_ID_RE 唯一消费点）。"""
+    if not RUN_ID_RE.match(raw or ""):
+        raise RunError(f"run_id_invalid:{raw}")
+    return raw
 
 
 # ── 契约加载（输入 schema 校验：威胁模型第 1 条） ─────────────────────────────
@@ -149,14 +156,15 @@ def validate_target(doc, intent_name: str) -> str:
 
 
 def build_argv(contracts: dict, scenario: str, target_ref: str) -> list:
-    """§4.4 第 1/2 条：占位符仅整元素替换；值校验长度上限 + 禁换行/NUL；禁内嵌拼接。"""
+    """§4.4 第 1/2 条：占位符仅整元素替换；值校验消费契约 placeholders 规格（单一出处）；禁内嵌拼接。"""
     values = {"scenario": str(scenario), "target": str(target_ref)}
     specs = contracts["intent"].get("placeholders") or {}
     for name, val in values.items():
         spec = specs.get(name)
         if not isinstance(spec, dict):
             raise RunError(f"placeholder_unspecified:{name}")
-        if "\n" in val or "\0" in val:
+        forbidden = spec.get("forbidden") or ["\n", "\0"]
+        if any(ch in val for ch in forbidden):
             raise RunError("placeholder_invalid")
         max_len = spec.get("max_length")
         if isinstance(max_len, int) and max_len > 0 and len(val) > max_len:
@@ -166,7 +174,10 @@ def build_argv(contracts: dict, scenario: str, target_ref: str) -> list:
         element = str(element)
         matched = PLACEHOLDER_RE.match(element)
         if matched:
-            argv.append(values[matched.group(1)])
+            token = matched.group(1)
+            if token not in values:
+                raise RunError(f"placeholder_unspecified:{token}")
+            argv.append(values[token])
         elif re.search(r"\{[a-z][a-z0-9_]*\}", element):
             raise RunError("placeholder_invalid")  # 占位符必须为完整数组元素
         else:
@@ -180,20 +191,25 @@ class Governor:
     """scope 预算为权威上限；CLI 参数仅可收紧（min）；任一闸门超限即 BudgetExceeded。"""
 
     def __init__(self, scope_budget, flags: dict):
+        def _gate_int(value, gate):
+            if value is None:
+                return None
+            if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+                raise RunError(f"budget_invalid:{gate}")
+            return value
+
         self.effective = {}
         for gate in ("max_requests", "max_seconds", "budget_units"):
-            scope_val = scope_budget.get(gate) if isinstance(scope_budget, dict) else None
-            flag_val = flags.get(gate)
+            scope_val = _gate_int(scope_budget.get(gate) if isinstance(scope_budget, dict) else None, gate)
+            flag_val = _gate_int(flags.get(gate), gate)
             if scope_val is None and flag_val is None:
                 effective = GOVERNOR_DEFAULTS[gate]
+            elif flag_val is None:
+                effective = scope_val if scope_val is not None else GOVERNOR_DEFAULTS[gate]
             elif scope_val is None:
                 effective = flag_val
-            elif flag_val is None:
-                effective = scope_val
             else:
-                effective = min(scope_val, flag_val)
-            if not isinstance(effective, int) or isinstance(effective, bool) or effective < 0:
-                raise RunError(f"budget_invalid:{gate}")
+                effective = min(scope_val, flag_val)   # 校验后取 min（P3 补救：防 TypeError 绕过类型闸）
             self.effective[gate] = effective
         self.used_requests = 0
         self.used_budget = 0
@@ -329,7 +345,14 @@ def _cmd_run(args, run_id: str = None) -> int:
             run_dir, manifest, run_id=run_id, status="denied", reason="scope_CORRUPT",
             event={"event": ACCESS_DENIED, "reason_code": "CORRUPT", "scope_id": None},
             rc=EXIT_DENIED)
-    verdict = verify_scope(signed, scope_path=scope_path)
+    try:
+        verdict = verify_scope(signed, scope_path=scope_path)
+    except ScopeKeyError:
+        # 密钥环境缺失/非法 = 不可验证即拒绝（§4.1 fail-closed；P3 补救：异常面统一）
+        return _finalize_failure(
+            run_dir, manifest, run_id=run_id, status="denied", reason="scope_keys_env",
+            event={"event": ACCESS_DENIED, "reason_code": "KEYS_ENV_MISSING",
+                   "scope_id": None}, rc=EXIT_DENIED)
     if not verdict.ok:
         event = dict(verdict.event)
         return _finalize_failure(
@@ -353,7 +376,7 @@ def _cmd_run(args, run_id: str = None) -> int:
     try:
         doc = yaml.safe_load(target_path.read_text(encoding="utf-8"))
         target_ref = validate_target(doc, args.intent)
-    except RunError:
+    except (RunError, yaml.YAMLError):
         return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
                                  reason="target_invalid",
                                  event={"event": "target.invalid", "target": str(target_path)})
@@ -370,6 +393,7 @@ def _cmd_run(args, run_id: str = None) -> int:
 
     # ③' 载荷解析挂载点（§3.6：scope verify 通过后、预算注入前；解析失败 fail-closed 终止）
     payload_hashes = None
+    payload_rendered = None
     payload_dir_arg = getattr(args, "payload_dir", "") or manifest["params"].get("payload_dir", "")
     if payload_dir_arg:
         try:
@@ -390,6 +414,7 @@ def _cmd_run(args, run_id: str = None) -> int:
                                      reason=f"payload_{exc}",
                                      event={"event": "payload.failed", "detail": str(exc)})
         payload_hashes = resolved["hashes"]
+        payload_rendered = resolved["rendered"]
         (EXCHANGE_ROOT / run_id / engine_id / "payload.rendered.txt").write_bytes(
             resolved["rendered"])
         _write_event(run_dir, {"event": "payload.resolved", **payload_hashes})
@@ -401,6 +426,9 @@ def _cmd_run(args, run_id: str = None) -> int:
         return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
                                  reason="placeholder_invalid",
                                  event={"event": "placeholder.invalid"})
+    if payload_rendered is not None:
+        # §3.6：渲染结果经 §4.4 argv 数组进入引擎（整元素追加，P3 补救 Spec 对齐）
+        argv.append(payload_rendered.decode("utf-8"))
 
     # ⑤ dry_run 路径（§6.4 行 1：mock 目标等价 --dry-run；V9 诚实降级）
     dry = bool(args.dry_run) or (doc.get("network_egress") is False)
@@ -500,11 +528,15 @@ def intent_name_needs_local(intent_name: str) -> bool:
 # ── 子命令：resume / abandon / gc（§4.5 第 3/4 条） ───────────────────────────
 
 def _cmd_resume(args) -> int:
-    run_dir = RUNS_ROOT / args.run_id
+    run_id = _validated_run_id(args.run_id)
+    run_dir = RUNS_ROOT / run_id
     manifest_path = run_dir / "manifest.json"
     if not manifest_path.exists():
-        raise RunError(f"run_not_found:{args.run_id}")
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        raise RunError(f"run_not_found:{run_id}")
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except ValueError:
+        raise RunError(f"manifest_corrupt:{run_id}") from None
     if manifest.get("status") == "finalized":
         return EXIT_OK                                    # 幂等：已终态不重复执行
     params = manifest.get("params") or {}
@@ -519,15 +551,19 @@ def _cmd_resume(args) -> int:
         payload_param=params.get("payload_param") or [],
         max_requests=args.max_requests, max_seconds=args.max_seconds,
         budget_units=args.budget_units)
-    return _cmd_run(ns, run_id=args.run_id)
+    return _cmd_run(ns, run_id=run_id)
 
 
 def _cmd_abandon(args) -> int:
-    run_dir = RUNS_ROOT / args.run_id
+    run_id = _validated_run_id(args.run_id)
+    run_dir = RUNS_ROOT / run_id
     manifest_path = run_dir / "manifest.json"
     if not manifest_path.exists():
-        raise RunError(f"run_not_found:{args.run_id}")
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        raise RunError(f"run_not_found:{run_id}")
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except ValueError:
+        raise RunError(f"manifest_corrupt:{run_id}") from None
     if manifest.get("status") == "finalized":
         return EXIT_OK                                    # 幂等
     manifest.setdefault("stages", {})
@@ -538,7 +574,7 @@ def _cmd_abandon(args) -> int:
     _touch_manifest(run_dir, manifest, status="finalized")  # 不删除目录
     _write_event(run_dir, {"event": "run.finalized", "outcome": "abandoned"})
     if not (run_dir / "result.json").exists():
-        _write_result(run_dir, run_id=args.run_id, status="abandoned", dry_run=False,
+        _write_result(run_dir, run_id=run_id, status="abandoned", dry_run=False,
                       degraded=False, reason="abandoned_by_operator")
     return EXIT_OK
 

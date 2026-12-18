@@ -23,6 +23,7 @@ concurrency:
 jobs:
   static-checks:
     runs-on: ubuntu-latest
+    timeout-minutes: 10   # §9.5 快速失败（P3 补救：评审项 6）
     steps:
       - uses: actions/checkout@v4
 
