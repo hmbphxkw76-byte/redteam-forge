@@ -93,7 +93,13 @@ def scan_assets() -> str:
                 if p.is_file() and not p.name.startswith(".")
             )
             lines.append(f"### {title} ({len(files)})")
-            lines.extend(f"- {f}" for f in files)
+            if rel in ("glue", "config"):
+                # §6.1 预算裁决（B07）：glue/config 随执行层工单持续增文件，逐文件展开
+                # 将突破 AGENTS.md ≤120 行硬预算——两节改紧凑单行（计数 + 文件清单内联），
+                # V2 漂移检测语义不变（计数与清单任一变化即 --check 失败）。
+                lines.append(f"- {rel}/ — " + " · ".join(files))
+            else:
+                lines.extend(f"- {f}" for f in files)
             lines.append("")
 
     return "\n".join(lines).rstrip() + "\n"
