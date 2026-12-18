@@ -33,6 +33,7 @@ import yaml
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
+from glue.evidence import append_event as evidence_append_event  # noqa: E402
 from glue.payloads import PayloadError, resolve as resolve_payload  # noqa: E402
 from glue.scope import ACCESS_DENIED, ScopeKeyError, verify_scope  # noqa: E402
 
@@ -239,12 +240,15 @@ def _write_json(path: pathlib.Path, obj) -> None:
 
 
 def _write_event(run_dir: pathlib.Path, event: dict) -> None:
-    """events.jsonl append-only（权威过程链；canonical SHA-256 链由 C 阶段 evidence.py 接管）。"""
+    """events.jsonl append-only canonical SHA-256 链（run.py:242 预留由 C 阶段接管，QC-10/决策 22）。
+
+    委托 glue/evidence.py 边写边链（扁平记录：链簿记字段 seq/prev_hash/hash 与事件
+    字段同层，既有消费方按顶层字段读取零破坏）；ts 时间戳随事件入链（V4 事件重放
+    时间来源）；V1 单向边 run→evidence。
+    """
     event = dict(event)
     event.setdefault("ts", _iso(_utc_now()))
-    line = json.dumps(event, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-    with (run_dir / "events.jsonl").open("a", encoding="utf-8") as fh:
-        fh.write(line + "\n")
+    evidence_append_event(run_dir, event)
 
 
 def _touch_manifest(run_dir: pathlib.Path, manifest: dict, status: str = None) -> None:

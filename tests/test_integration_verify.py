@@ -249,7 +249,9 @@ class TestV1ImportGraph(_IntegrationBase):
 
     def test_glue_import_graph_single_direction(self):
         # §3.6（v6.5/D13）：run.py 在 scope verify 后调用 glue/payloads.py → run→payloads
-        # 为规格内单向边（§3.3 路径 A 6 文件）；反向/越层 import 仍为 0。
+        # 为规格内单向边（§3.3 路径 A 6 文件）；§5.5/§8.1 V1（C 阶段）：run.py 事件写入
+        # 委托 glue/evidence.py（run.py:242 预留接管，决策 22 QC-10）→ run→evidence；
+        # 反向/越层 import 仍为 0；retest.py 独立 CLI 不引入反向边（QC-05）。
         edges = set()
         for path in sorted((REPO / "glue").glob("*.py")):
             tree = ast.parse(path.read_text(encoding="utf-8"))
@@ -261,8 +263,8 @@ class TestV1ImportGraph(_IntegrationBase):
                     for alias in node.names:
                         if alias.name.startswith("glue."):
                             edges.add((path.stem, alias.name.split(".")[1]))
-        self.assertEqual(edges, {("run", "scope"), ("run", "payloads")},
-                         f"V1：glue import 面必须为 run→scope/payloads 单向；实际 {sorted(edges)}")
+        self.assertEqual(edges, {("run", "scope"), ("run", "payloads"), ("run", "evidence")},
+                         f"V1：glue import 面必须为 run→scope/payloads/evidence 单向；实际 {sorted(edges)}")
 
 
 if __name__ == "__main__":

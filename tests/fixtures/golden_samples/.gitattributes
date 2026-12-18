@@ -1,0 +1,5 @@
+# Byte-freeze subtree: golden sample fixtures must survive git checkout byte-identically
+# (V12 assertion baseline, PROVENANCE.json recorded sha256). Same rationale as the B08
+# payload registry subtree rule (decision 20): no EOL normalization — CRLF conversion on
+# checkout would break the byte-integrity guarantees cross-platform.
+* -text
