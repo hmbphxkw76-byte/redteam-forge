@@ -1,0 +1,14 @@
+# 运行产物
+.venvs/
+exchange/
+evidence/runs/*
+!evidence/runs/.gitkeep
+__pycache__/
+*.pyc
+
+# 敏感与本地
+config/targets/*.local.yaml
+config/scope_keys.env
+
+# 工具数据（WorkBuddy 工作区数据，不入库）
+.workbuddy/
