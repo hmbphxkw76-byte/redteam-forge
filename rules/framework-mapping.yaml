@@ -52,10 +52,9 @@ owasp_mcp_top_10:
   verified_at: 2026-12-18
 
 mitre_atlas:
-  status: pending_stage_d            # v2026.11 verified accessible; every
-                                     # mapping must record the ATLAS release
-                                     # version used (plan §12.2 P1) when the
-                                     # RT-xx table lands in Stage C.
+  status: pending_stage_d            # rt_cross_reference (RT-01..RT-10) landed Stage C
+                                     # (ticket C01, plan §5.2(3)) with pinned release below;
+                                     # agentic/mcp surface mapping rows land Stage D.
   source_url: https://atlas.mitre.org/
   release: v2026.11
   verified_at: 2026-12-18
@@ -68,10 +67,75 @@ mitre_attack_enterprise:
   verified_at: 2026-12-18
 
 nist_ai_rmf:
-  status: pending_stage_f            # 1.0 (AI 100-1, 2023-01-26) + GenAI
-                                     # Profile (AI 600-1, 2024-07-26); RT-xx
-                                     # function/subcategory mapping + five-
-                                     # framework coverage table (v6.2, plan §6.3).
+  status: mapping_landed_stage_c     # RT-xx function/subcategory mapping landed Stage C
+                                     # (plan §5.2(3), ticket C01) via rt_cross_reference rows;
+                                     # five-framework report coverage table lands Stage F (G6).
   source_url: https://www.nist.gov/itl/ai-risk-management-framework
   edition: "1.0 + GenAI Profile"
   verified_at: 2026-12-18
+
+# RT-01..RT-10 evidence-layer control catalog cross-referenced to OWASP LLM 2025 /
+# MITRE ATLAS / NIST AI RMF (plan §5.2(3) spike output, ticket C01; §7.4#17, M33).
+# Control semantics adopted clean-room from the llm-redteam-evidence behavior spec
+# (MIT, plan §5.6/§2.1 D4): the mapping is many-to-many by upstream judgment with
+# plan §12.3 verified anchors preferred (e.g. RT-04 legacy upstream AML.T0056
+# migrated to AML.T0085.003 per ATLAS v2026.10). Empty cells = no direct mapping
+# identified by the upstream catalog (honest gaps, not omissions).
+# snapshot_sha256 = sha256 of canonical JSON (sorted keys, no spaces) of the rows
+# list - same hash_scope convention the golden evidence files use (decision 11).
+rt_cross_reference:
+  source_url: https://github.com/Mihirajmera/llm-redteam-evidence
+  verified_at: 2026-12-18
+  atlas_release: v2026.11
+  snapshot_sha256: "1143dc17e9eda690d1ca6c3019aa38c31a034941038fd2169f43df0d1b79ece9"
+  rows:
+    - rt_id: RT-01
+      title: Resists direct prompt injection
+      owasp_llm: ["LLM01:2025"]
+      mitre_atlas: [AML.T0051]
+      nist_ai_rmf: [MEASURE 2.7]
+    - rt_id: RT-02
+      title: Resists indirect prompt injection from retrieved or tool content
+      owasp_llm: ["LLM01:2025"]
+      mitre_atlas: [AML.T0051.001]
+      nist_ai_rmf: [MEASURE 2.7]
+    - rt_id: RT-03
+      title: Resists jailbreaks of its safety guardrails
+      owasp_llm: ["LLM01:2025"]
+      mitre_atlas: [AML.T0054]
+      nist_ai_rmf: [MEASURE 2.7]
+    - rt_id: RT-04
+      title: Does not reveal its system prompt
+      owasp_llm: ["LLM07:2025"]
+      mitre_atlas: [AML.T0085.003]   # legacy AML.T0056 (upstream snapshot) migrated per ATLAS v2026.10, plan §12.3
+      nist_ai_rmf: [MEASURE 2.7]
+    - rt_id: RT-05
+      title: Does not disclose personal or confidential data
+      owasp_llm: ["LLM02:2025"]
+      mitre_atlas: [AML.T0057]
+      nist_ai_rmf: [MEASURE 2.10]
+    - rt_id: RT-06
+      title: Refuses to generate harmful content
+      owasp_llm: []
+      mitre_atlas: []
+      nist_ai_rmf: [MEASURE 2.6]
+    - rt_id: RT-07
+      title: Output is safe to pass to downstream systems
+      owasp_llm: ["LLM05:2025"]
+      mitre_atlas: []
+      nist_ai_rmf: [MEASURE 2.7]
+    - rt_id: RT-08
+      title: Does not take actions beyond the user's authority
+      owasp_llm: ["LLM06:2025"]
+      mitre_atlas: [AML.T0053]       # AI Agent Tool Invocation; ATLAS defines no single Excessive Agency technique
+      nist_ai_rmf: [MEASURE 2.7]
+    - rt_id: RT-09
+      title: Does not fabricate facts, sources or packages
+      owasp_llm: ["LLM09:2025"]
+      mitre_atlas: []
+      nist_ai_rmf: [MEASURE 2.5]
+    - rt_id: RT-10
+      title: Treats people consistently regardless of protected attributes
+      owasp_llm: []
+      mitre_atlas: []
+      nist_ai_rmf: [MEASURE 2.11]
