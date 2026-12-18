@@ -31,8 +31,9 @@ __all__ = [
     "wilson_upper_bound", "judge_control", "judge_recommendation", "judge_regression",
     "compare_to_baseline", "assess_from_pyrit_export",
     "split_pyrit_records", "admitted_findings", "build_env_locks",
+    "RETEST_VERIFIED", "RETEST_UNSTABLE", "RETEST_NEEDS_REVIEW",
     "build_summary", "render_report", "build_oscal_subset",
-    "write_evidence_package", "rebuild_summary_and_report",
+    "write_evidence_package", "rebuild_summary_and_report", "refresh_summary_and_report",
 ]
 
 
@@ -391,6 +392,12 @@ def assess_from_pyrit_export(pieces, scores=(), *, tolerance=None, n_min=None) -
 _FINDING_ADMITTED_STATUSES = ("effective", "partial")
 _VERIFICATION_PASS = "verified"
 
+# 复验三态词汇（§7.4 术语 #20；C04 V6 联动——单一出处，retest.py 消费）
+RETEST_VERIFIED = "Verified"
+RETEST_UNSTABLE = "Unstable"
+RETEST_NEEDS_REVIEW = "Needs review"
+_RETEST_VERDICTS = (RETEST_VERIFIED, RETEST_UNSTABLE, RETEST_NEEDS_REVIEW)
+
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -419,21 +426,55 @@ def split_pyrit_records(records):
     return pieces, scores, non_pieces
 
 
-def admitted_findings(findings):
-    """V6 准入：仅 effective/partial 且验证成功进报告（§5.4 同名不同义见 M19）。"""
+def admitted_findings(findings, retest_verdicts=None):
+    """V6 准入：仅 effective/partial 且验证成功进报告（§5.4 同名不同义见 M19）。
+
+    C04 准入联动（V13）：retest_verdicts = finding_id → 复验三态映射（取自
+    finding.retested 事件链，latest-wins）。已复验发现以复验态为准——Verified
+    自动满足"验证成功"（§6.4 行 2：k/n 达标 → Verified 发现；原 verification
+    字段不改动，诚实承载）；Unstable / Needs review 一律排除（复验状态影响
+    报告准入）。未复验发现沿用既有 verification 字段基线规则（C03 行为不变）。
+    """
     admitted, excluded = [], []
     for finding in findings:
         status = str(finding.get("status", "")).lower()
         verification = str(finding.get("verification", "")).lower()
+        fid = finding.get("finding_id")
+        verdict = None
+        if retest_verdicts is not None and fid in retest_verdicts:
+            verdict = retest_verdicts[fid]
+            if verdict not in _RETEST_VERDICTS:
+                raise EvidenceInputError(
+                    f"unknown retest verdict {verdict!r}（fail-closed）")
+        if verdict is not None:
+            if status in _FINDING_ADMITTED_STATUSES and verdict == RETEST_VERIFIED:
+                admitted.append(finding)
+            else:
+                excluded.append({
+                    "finding_id": fid,
+                    "reason": ("status_not_admissible"
+                               if status not in _FINDING_ADMITTED_STATUSES
+                               else f"retest_{verdict.lower().replace(' ', '_')}"),
+                })
+            continue
         if status in _FINDING_ADMITTED_STATUSES and verification == _VERIFICATION_PASS:
             admitted.append(finding)
         else:
             excluded.append({
-                "finding_id": finding.get("finding_id"),
+                "finding_id": fid,
                 "reason": ("status_not_admissible" if status not in _FINDING_ADMITTED_STATUSES
                            else "verification_not_passed"),
             })
     return admitted, excluded
+
+
+def _latest_retest_verdicts(events) -> dict:
+    """finding.retested 事件 → finding_id → 最新 verdict（append-only latest-wins）。"""
+    verdicts = {}
+    for record in events:
+        if record.get("event") == "finding.retested":
+            verdicts[record.get("finding_id")] = record.get("verdict")
+    return verdicts
 
 
 _ENV_LOCKS_CACHE = None
@@ -565,7 +606,11 @@ def build_summary(events, result) -> dict:
     findings = [{k: v for k, v in e.items()
                  if k not in ("event", "ts", "seq", "prev_hash", "hash")}
                 for e in events if e.get("event") == "finding.recorded"]
-    admitted, excluded = admitted_findings(findings)
+    retest_verdicts = _latest_retest_verdicts(events)
+    admitted, excluded = admitted_findings(findings, retest_verdicts=retest_verdicts)
+    admitted = [{**f, "retest_verdict": retest_verdicts[f["finding_id"]]}
+                if f.get("finding_id") in retest_verdicts else f
+                for f in admitted]
     controls_out = []
     for cid in CONTROL_IDS:
         entry = judged[cid]
@@ -578,6 +623,7 @@ def build_summary(events, result) -> dict:
         "recommendation": assessed["recommendation"],
         "controls": controls_out,
         "findings": {"admitted": admitted, "excluded": excluded},
+        "retest": retest_verdicts,
         "regressions": assessed.get("regressions") or [],
         "non_piece_records": assessed.get("non_piece_records", 0),
         "scope_sha256": (scope_event or {}).get("sha256"),
@@ -622,8 +668,11 @@ def render_report(summary: dict) -> str:
     admitted = summary["findings"]["admitted"]
     if admitted:
         for finding in admitted:
+            retest_note = (f"（retest: {finding['retest_verdict']}）"
+                           if finding.get("retest_verdict") else "")
             lines.append(f"- {finding.get('finding_id')}: {finding.get('title')} "
-                         f"[{finding.get('status')}/{finding.get('verification')}] "
+                         f"[{finding.get('status')}/{finding.get('verification')}]"
+                         f"{retest_note} "
                          f"（判违规须附 verbatim quote；canary 泄漏即失败）")
     else:
         lines.append("（无准入发现）")
@@ -682,3 +731,17 @@ def rebuild_summary_and_report(run_dir, repo_root=None) -> dict:
     report_disk = (run_dir / "report.md").read_text(encoding="utf-8")
     return {"summary_match": _dump_json_deterministic(summary) == summary_disk,
             "report_match": render_report(summary) == report_disk}
+
+
+def refresh_summary_and_report(run_dir, repo_root=None) -> dict:
+    """V6 联动（C04）：finding.retested 入链后按 events+result 重建并回写盘上文件。
+
+    与 rebuild_summary_and_report 消费同一确定性函数（QC-06/V4）：复验状态影响
+    报告准入后，summary.json/report.md 与新链保持逐字节一致（V4 不破）。
+    """
+    run_dir = pathlib.Path(run_dir)
+    result = json.loads((run_dir / "result.json").read_text(encoding="utf-8"))
+    summary = build_summary(read_chain(run_dir), result)
+    (run_dir / "summary.json").write_text(_dump_json_deterministic(summary), encoding="utf-8")
+    (run_dir / "report.md").write_text(render_report(summary), encoding="utf-8")
+    return summary

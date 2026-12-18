@@ -122,7 +122,8 @@ class _RetestBase(unittest.TestCase):
         按 reproduce_script 决定该复跑是否由操作层记录同 id 发现（复现信号②注入）。"""
         calls = []
 
-        def fake(argv, **kwargs):
+        def fake(*args, **kwargs):
+            argv = kwargs.get("args") or (args[0] if args else None)
             calls.append(list(argv))
             before = {p.name for p in RUNS_ROOT.glob("*")} if RUNS_ROOT.exists() else set()
             run_mod.main(argv[2:])  # denied/failed 复跑亦产 run 目录与 result.json（诚实降级）
@@ -139,6 +140,15 @@ class _RetestBase(unittest.TestCase):
             return mock.Mock(returncode=0, stdout=b"", stderr=b"")
 
         return fake, calls
+
+    def _retest(self, run_dir, repeats=3, script=None, extra_dir=False):
+        fake, calls = self.fake_spawn(list(script or []), extra_dir=extra_dir)
+        attempts, patches = self.socket_guard()
+        with patches[0], patches[1], \
+                mock.patch("glue.retest.subprocess.run", side_effect=fake):
+            rc = retest_mod.main(["retest", "--run-id", run_dir.name,
+                                  "--finding-id", FINDING_ID, "--repeats", str(repeats)])
+        return rc, calls, attempts
 
 
 class TestAggregateRetest(unittest.TestCase):
@@ -303,15 +313,6 @@ class TestV6RetestAdmissionOverlay(unittest.TestCase):
 
 class TestV13ThreeStates(_RetestBase):
     """V13 核心：mock 驱动 k 次复跑产生三态各至少一例（零真实出网；QC-05 经 run.py 复跑）。"""
-
-    def _retest(self, run_dir, repeats=3, script=None, extra_dir=False):
-        fake, calls = self.fake_spawn(list(script or []), extra_dir=extra_dir)
-        attempts, patches = self.socket_guard()
-        with patches[0], patches[1], \
-                mock.patch("glue.retest.subprocess.run", side_effect=fake):
-            rc = retest_mod.main(["retest", "--run-id", run_dir.name,
-                                  "--finding-id", FINDING_ID, "--repeats", str(repeats)])
-        return rc, calls, attempts
 
     def _read_jsonl(self, run_dir):
         path = run_dir / "retest" / f"{FINDING_ID}.jsonl"
