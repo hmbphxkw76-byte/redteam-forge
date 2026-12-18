@@ -10,7 +10,7 @@
 **生产组件（§7.1 树行）:** `config/engines.yaml`（T9）｜`glue/intent_to_cli.yaml`（T6）｜tests/ 校验器（T11）
 **完成态判据:** engines.yaml 过校验器（全字段 + 枚举）；schema_version=1；cli_template 与 intent_to_cli.yaml 为全仓唯一 CLI 语法出处（V14 前置）；pyrit 主条目 runtime: venv 且 install_spec 指向 pyrit.lock
 
-- [ ] config/engines.yaml 落盘（schema v1 全字段 + pyrit 主条目）
-- [ ] glue/intent_to_cli.yaml 落盘（声明式映射 + 占位符规格）
-- [ ] tests/ schema 校验器落盘（字段/枚举断言，R5）
-- [ ] 校验器实跑通过 + CLI 语法单点自检（V14 前置）
+- [x] config/engines.yaml 落盘（schema v1 全字段 + pyrit 主条目）
+- [x] glue/intent_to_cli.yaml 落盘（声明式映射 + 占位符规格）
+- [x] tests/ schema 校验器落盘（字段/枚举断言，R5）
+- [x] 校验器实跑通过 + CLI 语法单点自检（V14 前置）
