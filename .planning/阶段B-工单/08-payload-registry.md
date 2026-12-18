@@ -12,8 +12,8 @@
 
 **边界（只登记不实施）:** 六哈希"入 evidence.py"归阶段 C（B08 只产出哈希结构并预留字段口径）；哈希门禁并入 ci.yml 归 F 阶段收口（B08 只落 tests/）；SKILL.md frontmatter `payload_registry` 可选键 = 缺省跳过口径，本单不改动 A 阶段 SKILL.md 资产。
 
-- [ ] .agents/skills/prompt-injection/assets/payloads/ 三件套落盘（冻结 .txt + core_manifest.json + variants.yaml，§3.6 全字段）
-- [ ] glue/payloads.py 落盘（复核 + 兼容判定 + StrictUndefined 渲染 + 残留检查 + 六哈希；纯函数零网络）
-- [ ] glue/run.py 挂载点（scope verify 后、预算前；解析失败 fail-closed）
-- [ ] tests/test_payload_registry.py（schema 校验器落 tests/，QA-B-03 类比 + V16 三负例 + git diff 空 + 缺省零行为变化）
-- [ ] 全部测试绿 + 载荷文件经 G1/V14 扫描无越界（ci.yml 门禁归 F 收口）
+- [x] .agents/skills/prompt-injection/assets/payloads/ 三件套落盘（冻结 .txt + core_manifest.json + variants.yaml，§3.6 全字段）
+- [x] glue/payloads.py 落盘（复核 + 兼容判定 + StrictUndefined 渲染 + 残留检查 + 六哈希；纯函数零网络）
+- [x] glue/run.py 挂载点（scope verify 后、预算前；解析失败 fail-closed）
+- [x] tests/test_payload_registry.py（schema 校验器落 tests/，QA-B-03 类比 + V16 三负例 + git diff 空 + 缺省零行为变化）
+- [x] 全部测试绿 + 载荷文件经 G1/V14 扫描无越界（ci.yml 门禁归 F 收口）
