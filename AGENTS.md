@@ -1,4 +1,4 @@
-> version: 0.1.0 | 2026-12-18 | plan: v6.4
+> version: 0.1.0 | 2026-12-18 | plan: v6.5
 
 # AI Red Team Offensive
 
@@ -43,6 +43,11 @@ intent_to_cli.yaml 调度引擎；禁止任何组件/文档/SKILL.md 出现绕�
 - **Quarterly review**: framework versions and snapshots re-verified
   quarterly (plan §6.3); every mapping records its ATLAS release version.
   （季度复核：框架版本与快照每季度复核；每条映射记录所用 ATLAS release 版本号。）
+- **Payload asset registry (D13, plan §3.6)**: frozen core payloads are
+  byte-fixed evidence assets (core_manifest.json SHA-256 re-verified on
+  load, fail-closed); scenario differences only via declarative variants
+  (prefix/suffix/params); accumulated entries require provenance.
+  （载荷资产注册表：冻结核心逐字节固定（core_manifest.json 加载复核 SHA-256，fail-closed）；场景差异仅走声明式变体（prefix/suffix/params）；回灌累计条目必须携带溯源。）
 
 ## Asset Index（资产索引 · generated block）
 
