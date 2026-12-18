@@ -10,8 +10,8 @@
 **生产组件（§7.1 树行）:** `glue/run.py`（T6）
 **完成态判据:** 无 scope/坏 scope 启动即拒（出网 0）；三闸门超限各触发 BUDGET_EXCEEDED；argv 数组构造无 shell 注入面；run_id 单测过（R6）；manifest 三态流转正确；degraded/dry_run 字段真实（V9）
 
-- [ ] glue/run.py 落盘（verify→Governor→调度→子进程→生命周期全链）
-- [ ] Governor 三闸门 + BUDGET_EXCEEDED 事件
-- [ ] §4.4 五条安全规格逐条兑现（argv/占位符/50MB/fail-closed 解析/威胁模型引用）
-- [ ] run_id 格式与 manifest 状态机单测通过（R6/M15）
-- [ ] dry_run 降级路径产出诚实 result.json（V9）
+- [x] glue/run.py 落盘（verify→Governor→调度→子进程→生命周期全链）
+- [x] Governor 三闸门 + BUDGET_EXCEEDED 事件
+- [x] §4.4 五条安全规格逐条兑现（argv/占位符/50MB/fail-closed 解析/威胁模型引用）
+- [x] run_id 格式与 manifest 状态机单测通过（R6/M15）
+- [x] dry_run 降级路径产出诚实 result.json（V9）
