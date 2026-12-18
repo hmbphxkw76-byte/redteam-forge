@@ -1,0 +1,67 @@
+> version: 0.1.0 | 2026-12-18 | plan: v6.4
+
+# AI Red Team Offensive
+
+## Positioning & Boundaries（定位与边界）
+
+Cross-agent AI red team knowledge base and verifiable execution framework.
+Pure offensive focus — zero defensive assets. **Authorized testing ONLY**:
+every execution requires a signed scope (fail-closed); testing systems you do
+not own or are not explicitly authorized to test is prohibited.
+（跨 agent 纯攻击方 AI 红队知识库与可复核执行体系；防御类资产 = 0；仅限授权测试——所有执行需签名 scope（fail-closed），未授权测试被禁止。）
+
+## Environment（环境）
+
+Python 3.11+ · `pyrit==1.2.1` installed ONLY in in-repo `.venvs/pyrit`
+(ADR-004) · dual-path execution: Path A = PyRIT single entry (default),
+Path B = engines isolation (on demand, D7/D12).
+（Python 3.11+；PyRIT 精确锁 1.2.1 仅装仓内 .venvs/pyrit（ADR-004）；双路径执行：路径 A = PyRIT 单一入口（默认），路径 B = 引擎隔离（按需，D7/D12）。）
+
+## Core Rule（核心规则 · EN/中文对照）
+
+ALL executions go through `glue/run.py`: verify scope (fail-closed) → inject
+runtime budget → dispatch engine via `glue/intent_to_cli.yaml`. NEVER bypass
+`run.py` to invoke `pyrit_scan` or any engine CLI directly — no component,
+document, or SKILL.md may contain such bypass commands.
+（所有执行经 glue/run.py：scope 校验（fail-closed）→ 注入运行时预算 → 按
+intent_to_cli.yaml 调度引擎；禁止任何组件/文档/SKILL.md 出现绕过 run.py 直连 pyrit_scan 或引擎 CLI 的命令。）
+
+## Extension Rules（扩展规则）
+
+- **Graded extension promise (S-EX-3)**: new skill on a known attack surface
+  = 1 config entry + 1 mapping entry; new skill crossing surfaces = 1
+  additional execution-strategy decision (§3.2) via change control.
+  （分级扩展承诺：已知攻击面新 skill = 1 配置 + 1 映射；跨攻击面新 skill = 追加 1 项执行策略决策，走变更控制。）
+- **Naming review entry**: new assets MUST pass the 10 naming rules (plan
+  §7.3): directory name = frontmatter name = reference name; lowercase
+  snake_case on the release surface.
+  （命名评审入口：新资产须过命名 10 硬规则——目录名 = frontmatter name = 引用名；发布面英文小写 snake_case。）
+- **Glue threat model (ADR-003 merged)**: glue executes no arbitrary code;
+  all inputs schema-validated; all outputs go through a parser; subprocess
+  argv-array only per plan §4.4.
+  （glue 威胁模型：自身不执行任意代码；输入全部经 schema 校验；输出全部经解析器；子进程仅 argv 数组（§4.4）。）
+- **Quarterly review**: framework versions and snapshots re-verified
+  quarterly (plan §6.3); every mapping records its ATLAS release version.
+  （季度复核：框架版本与快照每季度复核；每条映射记录所用 ATLAS release 版本号。）
+
+## Asset Index（资产索引 · generated block）
+
+<!-- generated:start -->
+<!-- generated:end -->
+
+## Glossary（术语摘录 · 完整定义见方案 §7.4，此处 ≤10 行）
+
+repo（本仓库）· SSOT（唯一真源：文档层=方案；内容层=AGENTS.md+.agents/skills/；执行层=五唯一组件）｜
+Skill（技能：.agents/skills/<name>/，SKILL.md+assets+references+scripts）· Subagent（子代理：agents/*.md）｜
+Command（命令：attack/test/report）· Glue（胶水层：glue/ 自研最小层）｜
+Engine（执行引擎：engines.yaml 注册的执行框架）· Engine Registry（执行注册表：config/engines.yaml，唯一）｜
+Framework Mapping（框架映射：rules/framework-mapping.yaml）· Surface Type（攻击面：llm_api/mcp_server/agent_framework/network_infra）｜
+Signed Scope（签名授权：HMAC 签名授权文件）· Run Entry（执行入口：glue/run.py，唯一，禁绕过）｜
+Governor（运行时预算：请求/时长/预算三闸门，超限 fail-closed）· Evidence Package（证据包：evidence/runs/<run_id>/）｜
+Env Locks（环境锁：按态区分 venv/system/docker）· Dual Path（双路径：路径 A PyRIT 单入口 / 路径 B engines 隔离）｜
+RT-xx（控制项：RT-01–RT-10 自研证据层控制分类）· Event Log（事件链：append-only events.jsonl，canonical SHA-256）｜
+Four-State（四态判定：PASS/FAIL/INCONCLUSIVE/NOT TESTED，Wilson 上界）· Finding Retest（复验：k/n 新会话复验，Verified/Unstable/Needs review）
+
+## Framework Mapping（框架映射）
+
+See `rules/framework-mapping.yaml`（见 rules/framework-mapping.yaml；版本元数据带 source_url/verified_at/快照哈希，禁 "latest"）。
