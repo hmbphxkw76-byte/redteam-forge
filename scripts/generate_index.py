@@ -91,6 +91,7 @@ def scan_assets() -> str:
                 p.relative_to(REPO).as_posix()
                 for p in d.rglob("*")
                 if p.is_file() and not p.name.startswith(".")
+                and "__pycache__" not in p.parts   # 运行时字节码产物非仓库资产（C04 实测教训）
             )
             lines.append(f"### {title} ({len(files)})")
             if rel in ("glue", "config"):

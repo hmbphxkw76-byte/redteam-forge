@@ -13,8 +13,10 @@ CLI 参数只能收紧不能放大（fail-closed）。
 解释器 = .venvs/pyrit（QA-B-04）；代码零 pyrit/garak 依赖引用；外部依赖仅 PyYAML
 （§3.5 外部复用清单，锁于 config/constraints.txt）。
 
-V1 依赖方向：run → {scope, intent_to_cli.yaml(数据), engines.yaml(数据)}；
-engines/evidence/retest 不在路径 A import 面（evidence.py 为 C 阶段工件）。
+V1 依赖方向：run → {scope, payloads, intent_to_cli.yaml(数据), engines.yaml(数据),
+evidence}（C02 起 run→evidence/run→payloads 为规格内单向边）；retest 不被路径 A
+import（独立 CLI 子进程调 run.py 复跑，QC-05/V1 无反向边）；engines.py 不被路径 A
+import（D7）。
 """
 
 import argparse
