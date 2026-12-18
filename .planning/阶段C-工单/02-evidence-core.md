@@ -12,8 +12,8 @@
 
 实施裁决锚点（P1 自动裁决）：QC-02（默认参数表来源）、QC-09（解释器与依赖面）、QC-10（事件链接管方式：边写边链；C 前旧 run 目录不迁移，verify 对无链旧目录诚实降级标注）、QC-11（baseline 可选 --baseline，缺省本次为基线记 reason）。
 
-- [ ] glue/evidence.py 判定域落地（eventlog 链 append/verify + PyRIT→RT-xx 适配 + Wilson/四态/基线回归 + recommendation 三值）
-- [ ] run.py 事件写入改经 evidence.eventlog（边写边链；ACCESS_DENIED/BUDGET_EXCEEDED 等既有事件结构不变）
-- [ ] tests/test_evidence_core.py：V3 + V12（黄金样例四回归）+ 链负例 + 四态/回归单测（TDD 红→绿）
-- [ ] V1 边集断言更新（run→{scope,payloads,evidence} 单向；retest 无反向边预留）
-- [ ] 全量 unittest 绿（既有 100 零回归）
+- [x] glue/evidence.py 判定域落地（eventlog 链 append/verify + PyRIT→RT-xx 适配 + Wilson/四态/基线回归 + recommendation 三值）
+- [x] run.py 事件写入改经 evidence.eventlog（边写边链；ACCESS_DENIED/BUDGET_EXCEEDED 等既有事件结构不变）
+- [x] tests/test_evidence_core.py：V3 + V12（黄金样例四回归）+ 链负例 + 四态/回归单测（TDD 红→绿）
+- [x] V1 边集断言更新（run→{scope,payloads,evidence} 单向；retest 无反向边预留）
+- [x] 全量 unittest 绿（既有 100 零回归）
