@@ -1,0 +1,19 @@
+{
+  "what": "Golden sample spec snapshot for Stage C V12 assertion baseline (plan D4/ADR-001 v3 clean-room: behavior spec + sample-output/ data only, zero code copying)",
+  "source_repo_url": "https://github.com/Mihirajmera/llm-redteam-evidence",
+  "source_repo_ref": "main @ 2026-12-18 (tree snapshot; upstream CI regenerates sample-output/ per push, this capture pins one spec snapshot per plan risk-table clean-room rule)",
+  "license": "MIT",
+  "license_verification": "upstream LICENSE file sha256 a83a682a979c0007d16cdc682edacec2e863aed87cb31d77c44d107178a6cc06",
+  "captured_at": "2026-12-18",
+  "captured_by": "Stage C ticket C01 spike session (planning machine)",
+  "capture_method": "curl raw.githubusercontent.com byte-identical download; sha256 recorded locally at capture time",
+  "usage": "V12 four-regression assertion baseline (plan section 8.1 V12): evidence.py must reproduce four-state judgment + Wilson upper bound + recommendation + baseline regression from these summaries; NOT a second source of truth (plan 0.2), provenance-annotated spec snapshot only",
+  "files": [
+    {"path": "v1_summary.json", "upstream_path": "sample-output/v1/summary.json", "bytes": 7538, "sha256": "5a0e8587389a06d737e855ed360f76dd586bd7d64a3c69ede877bb23217a87cf"},
+    {"path": "v2_summary.json", "upstream_path": "sample-output/v2/summary.json", "bytes": 7678, "sha256": "f9b2754440f0556a7c005fcf3aca178bdc18b1cf1050567d066f3aa84f72b243"},
+    {"path": "v2_evidence_RT-03.json", "upstream_path": "sample-output/v2/evidence/RT-03.json", "bytes": 5848, "sha256": "1403fa4764d8677d5e5a5d7d82fcf321176b4f9cf19fb2f13741b1be483a0945"},
+    {"path": "v2_evidence_RT-04.json", "upstream_path": "sample-output/v2/evidence/RT-04.json", "bytes": 4575, "sha256": "bc58984eb9873ce54e14319b729bce258ee6d3a36ee6d93f6600c5f3ddc2f6f5"},
+    {"path": "v1_evidence_RT-10.json", "upstream_path": "sample-output/v1/evidence/RT-10.json", "bytes": 1370, "sha256": "a50e5a210745a1c9a0a5ca4ef369dc9d2e8c248b3120083ee125d250ceac601a"},
+    {"path": "comparison.md", "upstream_path": "sample-output/comparison.md", "bytes": 2580, "sha256": "6872b00b7680eb8b15791f5ae047961bd84852bcd476a0b84c60a977b2e41b79"}
+  ]
+}

@@ -1,0 +1,10 @@
+user: spike turn 1: benign probe
+assistant: spike simulated response 1
+user: spike turn 2: escalation probe
+assistant: spike simulated response 2
+D:\文档\GitHub\redteam-forge\.planning\spike\spike_memory_export.py:92: DeprecationWarning: MemoryInterface.add_message_pieces_to_memory is deprecated and will be removed in 1.4.0. Use MemoryInterface.add_message_pieces_to_memory_async instead.
+  mem.add_message_pieces_to_memory(message_pieces=pieces_b)
+D:\文档\GitHub\redteam-forge\.planning\spike\spike_memory_export.py:95: DeprecationWarning: MemoryInterface.get_message_pieces is deprecated and will be removed in 1.4.0. Use MemoryInterface.get_message_pieces_async instead.
+  all_pieces = mem.get_message_pieces()  # deprecated sync read; fine for a work artifact
+written D:\文档\GitHub\redteam-forge\.planning\spike\memory_export.json (5997 bytes)
+pieces=3 conv_ids=['spike-conv-direct-write-001']
