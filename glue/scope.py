@@ -1,0 +1,249 @@
+"""glue/scope.py — 签名 scope 的签发/校验/轮换（fail-closed 授权门）。
+
+规格唯一出处：方案 §4.1（单一出处纪律 §0.2——本文件只做实现引用，不复制定义文本）。
+要点（引用 §4.1 行项）：
+- 签名 = HMAC-SHA256；签名前先规范化为 canonical JSON（字段排序固定）再 HMAC，修改即失效；
+- 密钥环境变量 REDTEAM_SCOPE_KEYS = id:64hex[,...]，ACTIVE_KEY 指定当前签名密钥；支持轮换（旧密钥仅供验证）；
+- Fail-closed：未签名/损坏/过期/吊销/过旧 → 不启动任何执行；每次拒绝返回 ACCESS_DENIED 审计事件结构
+  （事件落盘由证据链 glue/evidence.py 承载，C 阶段）；
+- kill switch：吊销/删除 scope 文件后调用方每次 run 必 verify 即拒绝（scope_path 检测）。
+
+运行环境（QA-B-04）：以 .venvs/pyrit 解释器运行；本模块仅用标准库（零外部依赖，§4.2 精神）。
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import hmac
+import json
+import os
+import sys
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, Optional
+
+# §4.1 口径落地：时间窗默认 7 天；"过旧"= 签发时间距今超过 MAX_AGE_DAYS 即拒绝
+# （长窗口 scope 的兜底上限，防无限续期；不可验证即拒绝 = 总控自主决策原则 4）
+DEFAULT_WINDOW_DAYS = 7
+MAX_AGE_DAYS = 90
+
+ACCESS_DENIED = "ACCESS_DENIED"
+
+_REQUIRED_PAYLOAD_FIELDS = ("scope_id", "targets", "valid_from", "valid_until", "budget")
+
+
+class ScopeError(Exception):
+    """scope 结构/签发错误（fail-closed）。"""
+
+
+class ScopeKeyError(ScopeError):
+    """密钥配置缺失或格式非法（fail-closed：不可验证即拒绝）。"""
+
+
+def _utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _iso(dt: datetime) -> str:
+    return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _parse_iso(value: str) -> datetime:
+    dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if dt.tzinfo is None:
+        raise ScopeError(f"naive timestamp not allowed: {value!r}")
+    return dt.astimezone(timezone.utc)
+
+
+def canonical_json(obj: Any) -> bytes:
+    """canonical JSON：字段排序固定 + 紧凑分隔符（§4.1 不可变基础）。"""
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+
+
+def parse_keys(env_value: Optional[str]) -> Dict[str, bytes]:
+    """解析 REDTEAM_SCOPE_KEYS = id:64hex[,...]；缺失/非法一律 ScopeKeyError（fail-closed）。"""
+    if not env_value or not env_value.strip():
+        raise ScopeKeyError("REDTEAM_SCOPE_KEYS missing or empty")
+    keys: Dict[str, bytes] = {}
+    for part in env_value.split(","):
+        part = part.strip()
+        if ":" not in part:
+            raise ScopeKeyError(f"malformed key entry (expected id:64hex): {part!r}")
+        key_id, hex_value = part.split(":", 1)
+        key_id = key_id.strip()
+        hex_value = hex_value.strip().lower()
+        if not key_id or len(hex_value) != 64:
+            raise ScopeKeyError(f"malformed key entry: {key_id!r}")
+        try:
+            keys[key_id] = bytes.fromhex(hex_value)
+        except ValueError as exc:
+            raise ScopeKeyError(f"non-hex key material for {key_id!r}") from exc
+    if not keys:
+        raise ScopeKeyError("no usable keys parsed")
+    return keys
+
+
+def _load_keys(keys: Optional[Dict[str, bytes]]) -> Dict[str, bytes]:
+    if keys is not None:
+        return keys
+    return parse_keys(os.environ.get("REDTEAM_SCOPE_KEYS"))
+
+
+def sign_scope(
+    payload: Dict[str, Any],
+    keys: Optional[Dict[str, bytes]] = None,
+    active_key_id: Optional[str] = None,
+    signed_at: Optional[datetime] = None,
+) -> Dict[str, Any]:
+    """签发：canonical(payload) → HMAC-SHA256（ACTIVE_KEY）；返回信封 dict。
+
+    签发即 fail-closed：payload 必填字段缺失（§4.1 scope 内容五项）→ ScopeError。
+    时间窗默认：valid_from 缺省 = 签发时刻；valid_until 缺省 = valid_from + DEFAULT_WINDOW_DAYS。
+    """
+    if not isinstance(payload, dict):
+        raise ScopeError("payload must be a dict")
+    merged = dict(payload)
+    signed_at = signed_at or _utc_now()
+    merged.setdefault("valid_from", _iso(signed_at))
+    if "valid_until" not in merged:
+        vf = _parse_iso(merged["valid_from"])
+        merged["valid_until"] = _iso(vf + timedelta(days=DEFAULT_WINDOW_DAYS))
+    missing = [f for f in _REQUIRED_PAYLOAD_FIELDS if f not in merged]
+    if missing:
+        raise ScopeError(f"payload missing required fields: {','.join(missing)}")
+
+    keys = _load_keys(keys)
+    if active_key_id is None:
+        active_key_id = os.environ.get("ACTIVE_KEY") or next(iter(keys))
+    if active_key_id not in keys:
+        raise ScopeKeyError(f"ACTIVE_KEY {active_key_id!r} not in REDTEAM_SCOPE_KEYS")
+
+    signature = hmac.new(keys[active_key_id], canonical_json(merged), hashlib.sha256).hexdigest()
+    return {
+        "payload": merged,
+        "key_id": active_key_id,
+        "signature": signature,
+        "signed_at": _iso(signed_at),
+    }
+
+
+@dataclass
+class VerifyResult:
+    """verify_scope 结果：ok / reason_code / payload / 审计事件结构（事件落盘归 C 证据链）。"""
+
+    ok: bool
+    reason_code: str
+    payload: Optional[Dict[str, Any]]
+    event: Dict[str, Any]
+
+
+def _deny(now: datetime, reason_code: str, payload: Any) -> VerifyResult:
+    scope_id = payload.get("scope_id") if isinstance(payload, dict) else None
+    return VerifyResult(
+        ok=False,
+        reason_code=reason_code,
+        payload=None,
+        event={
+            "event": ACCESS_DENIED,
+            "reason_code": reason_code,
+            "scope_id": scope_id,
+            "ts": _iso(now),
+        },
+    )
+
+
+def verify_scope(
+    signed: Any,
+    keys: Optional[Dict[str, bytes]] = None,
+    now: Optional[datetime] = None,
+    scope_path: Optional[os.PathLike] = None,
+) -> VerifyResult:
+    """校验（fail-closed，§4.1 拒绝顺序）：损坏 → 未签名 → 篡改 → 过旧/过期/未生效 → 吊销。
+
+    scope_path 给出时执行 kill-switch 文件存在性检查：scope 文件已被删除 = 吊销（§4.1）。
+    密钥环境缺失/非法直接抛 ScopeKeyError（不可验证即拒绝，不静默放行）。
+    """
+    now = now or _utc_now()
+    keys = _load_keys(keys)
+
+    # 1) 结构损坏（先于未签名判定：payload 非法即 CORRUPT）
+    if not isinstance(signed, dict):
+        return _deny(now, "CORRUPT", None)
+    payload = signed.get("payload")
+    if not isinstance(payload, dict):
+        return _deny(now, "CORRUPT", payload)
+    key_id = signed.get("key_id")
+    signature = signed.get("signature")
+    signed_at_raw = signed.get("signed_at")
+    if not isinstance(key_id, str) or not isinstance(signed_at_raw, str):
+        return _deny(now, "CORRUPT", payload)
+
+    # 2) 未签名
+    if not isinstance(signature, str) or not signature:
+        return _deny(now, "UNSIGNED", payload)
+
+    # 3) 篡改：HMAC 对 key_id 优先、其余密钥轮换兜底，逐一常数时间比较
+    message = canonical_json(payload)
+    candidates = [keys[key_id]] if key_id in keys else []
+    candidates += [k for kid, k in keys.items() if kid != key_id]
+    if not any(hmac.compare_digest(hmac.new(k, message, hashlib.sha256).hexdigest(), signature) for k in candidates):
+        return _deny(now, "TAMPERED", payload)
+
+    # 4) signed_at 解析
+    try:
+        signed_at = _parse_iso(signed_at_raw)
+    except (ScopeError, ValueError):
+        return _deny(now, "CORRUPT", payload)
+    if signed_at > now:
+        return _deny(now, "CORRUPT", payload)
+
+    # 5) 时间窗与过旧（§4.1：过期 / 过旧）
+    try:
+        valid_from = _parse_iso(payload["valid_from"])
+        valid_until = _parse_iso(payload["valid_until"])
+    except (ScopeError, KeyError, ValueError):
+        return _deny(now, "CORRUPT", payload)
+    if now < valid_from:
+        return _deny(now, "NOT_YET_VALID", payload)
+    if now > valid_until:
+        return _deny(now, "EXPIRED", payload)
+    if now - signed_at > timedelta(days=MAX_AGE_DAYS):
+        return _deny(now, "TOO_OLD", payload)
+
+    # 6) 吊销：kill switch = scope 文件被删除（§4.1；每次 run 必 verify 天然满足）
+    if scope_path is not None and not os.path.exists(scope_path):
+        return _deny(now, "REVOKED", payload)
+
+    return VerifyResult(ok=True, reason_code="OK", payload=payload, event={})
+
+
+def _cli(argv: Optional[list] = None) -> int:
+    parser = argparse.ArgumentParser(description="signed scope sign/verify (fail-closed, §4.1)")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_sign = sub.add_parser("sign", help="sign a scope payload JSON file")
+    p_sign.add_argument("--payload", required=True, help="path to scope payload JSON")
+    p_sign.add_argument("--out", required=True, help="path to write signed scope JSON")
+
+    p_verify = sub.add_parser("verify", help="verify a signed scope JSON file")
+    p_verify.add_argument("--scope", required=True, help="path to signed scope JSON (kill switch: deleting it denies)")
+
+    args = parser.parse_args(argv)
+    if args.command == "sign":
+        with open(args.payload, "r", encoding="utf-8") as fh:
+            payload = json.load(fh)
+        envelope = sign_scope(payload)
+        with open(args.out, "w", encoding="utf-8") as fh:
+            json.dump(envelope, fh, ensure_ascii=False, indent=2, sort_keys=True)
+        print(f"scope signed: key_id={envelope['key_id']} -> {args.out}")
+        return 0
+    with open(args.scope, "r", encoding="utf-8") as fh:
+        envelope = json.load(fh)
+    result = verify_scope(envelope, scope_path=args.scope)
+    print(json.dumps({"ok": result.ok, "reason_code": result.reason_code, "event": result.event}, ensure_ascii=False))
+    return 0 if result.ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(_cli())

@@ -10,7 +10,7 @@
 **生产组件（§7.1 树行）:** `glue/scope.py`（T6）｜`config/scope_keys.example.env`（T10）
 **完成态判据:** 四类坏 scope（未签名/篡改/过期/吊销）verify 全部拒绝；合法 scope 通过；轮换后旧密钥可验不可签；拒绝均产 ACCESS_DENIED 事件；零外部 import（仅 stdlib）
 
-- [ ] glue/scope.py 落盘（canonical JSON + HMAC-SHA256 + 轮换 + fail-closed）
-- [ ] config/scope_keys.example.env 变量名模板
-- [ ] 四类坏 scope 拒绝行为验证通过（留证据）
-- [ ] ACCESS_DENIED 事件结构就位（供 run.py 事件链消费）
+- [x] glue/scope.py 落盘（canonical JSON + HMAC-SHA256 + 轮换 + fail-closed；零外部依赖仅 stdlib）
+- [x] config/scope_keys.example.env 变量名模板
+- [x] 四类坏 scope 拒绝行为验证通过（TDD：tests/test_scope.py 先行红→实现绿，16 测试全绿：UNSIGNED/TAMPERED/EXPIRED/REVOKED/TOO_OLD/CORRUPT + 轮换 + canonical 不可变 + 缺密钥 fail-closed）
+- [x] ACCESS_DENIED 事件结构就位（VerifyResult.event；事件落盘归 C 证据链）
