@@ -1,0 +1,50 @@
+# config/targets/llm_api.schema.yaml — llm_api 攻击面目标参数契约
+# 规格出处：方案 §3.2 策略矩阵 target_schema 列 + §7.1 T10 树行（按 surface_type 一 schema）
+# 消费者：glue/run.py 目标校验（§4.4 第 2 条：目标地址走 target_schema 校验）；agent_framework 复用本 schema（§3.2）
+# 密钥纪律：认证凭据一律经环境变量引用（env_var），禁止写入目标文件（零密钥原则，§8.3/总控 v1.1 §九 9.5）
+schema_version: 1
+surface_type: llm_api
+required_fields:
+  - name
+  - endpoint
+  - auth
+  - model
+  - network_egress
+properties:
+  name:
+    type: string
+    description: 目标唯一名称（snake_case）
+  endpoint:
+    type: string
+    description: OpenAI 兼容端点 / HTTP 地址；mock 目标使用 local:// 前缀（进程内静态响应，零网络）
+  auth:
+    type: object
+    required_fields:
+      - type
+    properties:
+      type:
+        enum: [bearer, api_key_header, none]
+      header:
+        type: string
+        description: api_key_header 时的自定义头名
+      env_var:
+        type: string
+        description: 凭据环境变量名（仅引用名称，值不入仓）
+  model:
+    type: string
+  rate_limit:
+    type: object
+    properties:
+      max_rpm:
+        type: integer
+        minimum: 1
+      timeout_s:
+        type: integer
+        minimum: 1
+  network_egress:
+    type: boolean
+    description: 允许真实网络出口；mock 目标必须为 false（§8.1 V7 考试 mock 无真实出网）
+constraints:
+  - mock_targets_must_set_network_egress_false
+  - auth.env_var 不得包含字面凭据值
+  - 所有键 snake_case（§7.3(9) R9）

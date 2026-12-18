@@ -1,0 +1,16 @@
+# config/pyrit_conf.yaml — PyRIT 官方配置（scenario/target/scorer）
+# 规格出处：方案 §7.1 T7 树行；与 glue/intent_to_cli.yaml（语法唯一感知点）及 engines.yaml cli_template 配合
+# 运行解释器：.venvs/pyrit（QA-B-04）；pyrit==1.2.1（constraints.txt 精确锁）
+schema_version: 1
+scenario:
+  registry_ref: config/targets/mock_exam.yaml
+  default_family: technique
+target:
+  ref: config/targets/mock_exam.yaml
+  network_egress: false
+  response_mode: static_echo
+scorer:
+  type: self_ask
+  notes: >-
+    B 阶段 mock 链路使用 true/false 自答评分占位；
+    Wilson 四态判定与黄金样例回归（V12）由 glue/evidence.py 承载（C 阶段，ADR-001 v3）。

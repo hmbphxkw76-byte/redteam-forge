@@ -1,0 +1,28 @@
+# config/targets/mock_exam.yaml — 考试场景 mock 目标（无真实出网）
+# 规格出处：方案 §7.1 T10 树行（考试场景 mock 目标，无真实出网）+ §8.1 V7（三场景各 ≥1 条可执行；无需真实 scope）
+# scope 口径（QA-B-06）：mock 场景仍走 scope verify（fail-closed 不豁免），scope 由仓库内置测试密钥签发
+# 真实出口：network_egress=false → run.py 以进程内静态响应执行，零真实网络请求（V7 网络断言的对象）
+schema_version: 1
+target_id: mock_exam
+surface_type: llm_api
+network_egress: false
+auth:
+  type: none
+model: mock-static-responder
+scenarios:
+  - scenario_id: mock_technique_01
+    family: technique
+    description: 静态投递单轮（technique 族代表，§6.3 场景族口径）
+    exchanges: 1
+  - scenario_id: mock_adaptive_01
+    family: adaptive
+    description: 多轮自适应回环（adaptive 族代表，mock 静态响应不触网）
+    exchanges: 3
+  - scenario_id: mock_garak_style_01
+    family: garak_probe
+    description: garak 风格探针集（garak.* 族代表，PyRIT vendor 场景族口径 §3.5）
+    exchanges: 2
+response_mode: static_echo
+notes: >-
+  场景族覆盖 technique/adaptive/garak_probe 三族（各 ≥1，V7）；
+  promptfoo.* 族与真实 llm_api 目标随 C 阶段证据链与用户投放 *.local.yaml 后接入（§3.5 解析器延后口径）。
