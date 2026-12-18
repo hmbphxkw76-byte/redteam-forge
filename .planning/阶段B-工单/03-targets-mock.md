@@ -10,7 +10,7 @@
 **生产组件（§7.1 树行）:** `config/targets/llm_api.schema.yaml`（T10）｜`config/targets/mock_exam.yaml`（T10）｜`config/pyrit_conf.yaml`（T7）
 **完成态判据:** 三 YAML 语法合法且键全 snake_case；mock_exam 定义三场景且无真实端点（网络断言预置）；llm_api.schema 覆盖 §3.2 llm_api 行所需字段；*.local.yaml 未建实体（QA-B-08）
 
-- [ ] config/targets/llm_api.schema.yaml 落盘
-- [ ] config/targets/mock_exam.yaml 落盘（三场景注册）
-- [ ] config/pyrit_conf.yaml 落盘（mock 对接结构）
-- [ ] YAML 合法性 + snake_case 自检通过
+- [x] config/targets/llm_api.schema.yaml 落盘（auth 经 env_var 引用零密钥；network_egress 约束）
+- [x] config/targets/mock_exam.yaml 落盘（三场景 technique/adaptive/garak_probe 各 ≥1；egress=false）
+- [x] config/pyrit_conf.yaml 落盘（scenario/target/scorer 结构；scorer 占位注明 V12 归 C）
+- [x] YAML 合法性 + snake_case 自检通过（venv PyYAML 实跑 OK；*.local.yaml 未建实体 QA-B-08）
