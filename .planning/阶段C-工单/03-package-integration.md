@@ -12,8 +12,8 @@
 
 实施裁决锚点（P1 自动裁决）：QC-06（确定性重建）、QC-08（OSCAL 子集范围）、QC-10（链化存量事件由 C02 承接）、QC-11（baseline 可选参数在 finalize 暴露）、QC-12（CI job 不提前启用，测试载体本单就绪）。
 
-- [ ] run.py finalize 接 evidence.py：§5.5 契约文件全集产出（含 env_locks venv 态 + OSCAL 子集 + report.md）
-- [ ] summary/report 确定性产出 + V4 重建断言 + V5 两列 + V6 准入过滤（反幻觉规则字段落结构）
-- [ ] evidence/runs/.gitkeep 落库（T14）+ R7 目录契约断言
-- [ ] tests/test_evidence_package.py：V4/V5/V6/V8/R7 断言（TDD 红→绿；mock 驱动零真实出网）
-- [ ] 全量 unittest 绿（既有测试零回归）
+- [x] run.py finalize 接 evidence.py：§5.5 契约文件全集产出（含 env_locks venv 态 + OSCAL 子集 + report.md）
+- [x] summary/report 确定性产出 + V4 重建断言 + V5 两列 + V6 准入过滤（反幻觉规则字段落结构）
+- [x] evidence/runs/.gitkeep 落库（T14）+ R7 目录契约断言
+- [x] tests/test_evidence_package.py：V4/V5/V6/V8/R7 断言（TDD 红→绿；mock 驱动零真实出网）
+- [x] 全量 unittest 绿（既有测试零回归）
