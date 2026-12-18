@@ -149,9 +149,14 @@ class TestRunIdAndContracts(_RunTestBase):
                          contracts["engine_entry"]["cli_template"])
 
     def test_v1_single_direction_imports(self):
-        """V1 部分：run 不 import engines/evidence/retest，不 import pyrit/garak（QA-B-04）。"""
+        """V1 部分：run 不 import engines/retest，不 import pyrit/garak（QA-B-04）。
+
+        glue.evidence 于 C 阶段按计划放开（§5.5/§8.1 V1：run.py:242 预留的事件链接管，
+        决策 22 QC-10）——边集权威断言见 test_integration_verify.TestV1ImportGraph
+        （run→scope/payloads/evidence 单向）；本测试继续封禁其余越层引用。
+        """
         src = (REPO / "glue" / "run.py").read_text(encoding="utf-8")
-        for banned in ("glue.engines", "glue.evidence", "glue.retest",
+        for banned in ("glue.engines", "glue.retest",
                        "import pyrit", "import garak"):
             self.assertNotIn(banned, src, f"V1/QA-B-04 禁止引用：{banned}")
 
