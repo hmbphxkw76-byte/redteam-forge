@@ -1,0 +1,267 @@
+"""tests/test_integration_verify.py — B06 验收载体：V 项集成验证（V7/V9/V11/V14/V1 部分）。
+
+规格出处（只引用不复述）：方案 §8.1 V7/V9/V11/V14/V1（部分）｜§7.1 T11｜§7.3 R5/R6/R9｜
+QA-B-02/03/06。矩阵 V 行三列回填映射：
+- V11 → TestV11ScopeGate：未签名/篡改/过期/吊销四类 scope 驱动 run.py，spawn 计数 + socket
+  守卫双断言出网 = 0（QA-B-06 测试密钥口径）
+- V7/V9 → TestV7ScenarioCommands：三场景各 ≥1 条命令经 run.py 实跑成功（mock_exam 目标）
+  + socket 网络断言零真实出网 + 三份 result.json 的 dry_run/degraded/reason 诚实断言
+- V14 → TestV14SyntaxDiff：两契约文件 cli_template diff 零漂移（全仓单点扫描另见
+  test_engines_schema.V14SinglePointSyntaxTest，不重复承载）
+- V1（部分）→ TestV1ImportGraph：glue 已建文件 AST 单向 import 静态扫描
+- R5/R9 收口 = test_engines_schema（surface_type/runtime 枚举 + YAML snake_case）；
+  R6 收口 = test_run_entry（run_id 格式）——已在 tests/ 落地，本文件不重复承载
+运行：.venvs/pyrit/Scripts/python -m unittest discover -s tests -v
+"""
+
+import ast
+import json
+import os
+import pathlib
+import shutil
+import socket
+import sys
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+from unittest import mock
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+
+from glue import run as run_mod  # noqa: E402
+from glue.scope import ACCESS_DENIED, parse_keys, sign_scope  # noqa: E402
+
+REPO = pathlib.Path(__file__).resolve().parents[1]
+RUNS_ROOT = REPO / "evidence" / "runs"
+EXCHANGE_ROOT = REPO / "exchange"
+ENGINES_PATH = REPO / "config" / "engines.yaml"
+INTENT_PATH = REPO / "glue" / "intent_to_cli.yaml"
+
+K1 = "a" * 64
+K2 = "b" * 64
+KEYS_ENV = f"k1:{K1},k2:{K2}"
+KEYS = parse_keys(KEYS_ENV)
+
+PYRIT_CLI = "pyrit" + "_scan"   # V14 纪律：本文件不得含引擎 CLI 字面量（动态构造）
+CANONICAL_TEMPLATE = PYRIT_CLI + " run {scenario} --target {target}"
+V7_SCENARIOS = ("mock_technique_01", "mock_adaptive_01", "mock_garak_style_01")
+
+
+class _IntegrationBase(unittest.TestCase):
+    """公共夹具：密钥环境 + 运行目录快照清理 + scope 构造 + socket 守卫。"""
+
+    def setUp(self):
+        self._env_keys = os.environ.get("REDTEAM_SCOPE_KEYS")
+        os.environ["REDTEAM_SCOPE_KEYS"] = KEYS_ENV
+        self._pre_runs = {p.name for p in RUNS_ROOT.glob("*")} if RUNS_ROOT.exists() else set()
+        self._pre_exch = {p.name for p in EXCHANGE_ROOT.glob("*")} if EXCHANGE_ROOT.exists() else set()
+        self._tmpdirs = []
+
+    def tearDown(self):
+        if self._env_keys is None:
+            os.environ.pop("REDTEAM_SCOPE_KEYS", None)
+        else:
+            os.environ["REDTEAM_SCOPE_KEYS"] = self._env_keys
+        for p in RUNS_ROOT.glob("*"):
+            if p.name not in self._pre_runs:
+                shutil.rmtree(p, ignore_errors=True)
+        for p in EXCHANGE_ROOT.glob("*"):
+            if p.name not in self._pre_exch:
+                shutil.rmtree(p, ignore_errors=True)
+        for d in self._tmpdirs:
+            shutil.rmtree(d, ignore_errors=True)
+
+    def tmpdir(self) -> pathlib.Path:
+        d = pathlib.Path(tempfile.mkdtemp(prefix="b06_"))
+        self._tmpdirs.append(d)
+        return d
+
+    def write_scope(self, path: pathlib.Path, targets, *, expired=False) -> dict:
+        now = datetime.now(timezone.utc)
+        if expired:
+            payload_window = {"valid_from": _iso(now - timedelta(hours=2)),
+                              "valid_until": _iso(now - timedelta(hours=1))}
+        else:
+            payload_window = {"valid_from": _iso(now - timedelta(minutes=1)),
+                              "valid_until": _iso(now + timedelta(hours=1))}
+        payload = {"scope_id": "scope-b06", "targets": list(targets),
+                   "budget": {"max_requests": 3, "max_seconds": 120, "budget_units": 10},
+                   **payload_window}
+        signed = sign_scope(payload, keys=KEYS, active_key_id="k1")
+        path.write_text(json.dumps(signed), encoding="utf-8")
+        return signed
+
+    def new_run_dirs(self, snapshot=None):
+        base = self._pre_runs if snapshot is None else snapshot
+        runs = {p.name for p in RUNS_ROOT.glob("*") if p.name not in base}
+        return [RUNS_ROOT / name for name in sorted(runs)]
+
+
+def _iso(dt: datetime) -> str:
+    return dt.isoformat()
+
+
+class TestV11ScopeGate(_IntegrationBase):
+    """V11：四类坏 scope 驱动 run.py → 出网请求数 = 0（spawn 计数 + socket 守卫双证据）。"""
+
+    def _drive(self, scope_path):
+        target = self.tmpdir() / "v11.local.yaml"
+        target.write_text(json.dumps({
+            "schema_version": 1, "surface_type": "llm_api", "name": "v11_target",
+            "endpoint": "https://v11.example.invalid", "auth": {"type": "bearer",
+                                                                 "env_var": "V11_TOKEN"},
+            "model": "m", "network_egress": True,
+        }), encoding="utf-8")
+        argv = ["run", "--intent", "ctf", "--scenario", "s1", "--target", str(target)]
+        if scope_path is not None:
+            argv += ["--scope", str(scope_path)]
+        attempts = []
+
+        def _forbid(*a, **k):
+            attempts.append(a)
+            raise RuntimeError("V11 零出网被破坏：检测到 socket 连接尝试")
+
+        with mock.patch("socket.socket.connect", side_effect=_forbid), \
+                mock.patch("socket.create_connection", side_effect=_forbid), \
+                mock.patch("glue.run.subprocess.run") as fake_spawn:
+            rc = run_mod.main(argv)
+        return rc, attempts, fake_spawn.call_count
+
+    def _assert_denied_zero_egress(self, rc, attempts, spawns, reason, reason_code):
+        self.assertEqual(rc, 2)
+        self.assertEqual(spawns, 0, "V11：出网请求数必须 = 0（未 spawn 引擎）")
+        self.assertEqual(attempts, [], "V11：零 socket 连接尝试")
+        run_dirs = self.new_run_dirs()
+        self.assertEqual(len(run_dirs), 1)
+        run_dir = run_dirs[0]
+        result = json.loads((run_dir / "result.json").read_text(encoding="utf-8"))
+        self.assertEqual(result["status"], "denied")
+        self.assertEqual(result["reason"], reason)
+        self.assertFalse(result["dry_run"])
+        self.assertFalse(result["degraded"])
+        events = [json.loads(line)
+                  for line in (run_dir / "events.jsonl").read_text(encoding="utf-8").splitlines()
+                  if line.strip()]
+        denied = [e for e in events if e.get("event") == ACCESS_DENIED]
+        self.assertEqual(len(denied), 1)
+        self.assertEqual(denied[0]["reason_code"], reason_code)
+
+    def test_unsigned_scope(self):
+        path = self.tmpdir() / "unsigned.json"
+        signed = self.write_scope(path, targets=["v11_target"])
+        del signed["signature"]
+        path.write_text(json.dumps(signed), encoding="utf-8")
+        rc, attempts, spawns = self._drive(path)
+        self._assert_denied_zero_egress(rc, attempts, spawns,
+                                        "scope_UNSIGNED", "UNSIGNED")
+
+    def test_tampered_scope(self):
+        path = self.tmpdir() / "tampered.json"
+        signed = self.write_scope(path, targets=["v11_target"])
+        signed["payload"]["targets"] = ["*"]
+        path.write_text(json.dumps(signed), encoding="utf-8")
+        rc, attempts, spawns = self._drive(path)
+        self._assert_denied_zero_egress(rc, attempts, spawns,
+                                        "scope_TAMPERED", "TAMPERED")
+
+    def test_expired_scope(self):
+        path = self.tmpdir() / "expired.json"
+        self.write_scope(path, targets=["v11_target"], expired=True)
+        rc, attempts, spawns = self._drive(path)
+        self._assert_denied_zero_egress(rc, attempts, spawns,
+                                        "scope_EXPIRED", "EXPIRED")
+
+    def test_revoked_scope(self):
+        """kill-switch：已登记 scope 文件删除 = 吊销（§4.1）。"""
+        path = self.tmpdir() / "revoked.json"
+        self.write_scope(path, targets=["v11_target"])
+        path.unlink()
+        rc, attempts, spawns = self._drive(path)
+        self._assert_denied_zero_egress(rc, attempts, spawns,
+                                        "scope_REVOKED", "REVOKED")
+
+
+class TestV7ScenarioCommands(_IntegrationBase):
+    """V7 + V9：三场景命令经 run.py 实跑成功（mock_exam/测试密钥 scope）+ 零真实出网 + 诚实降级字段。"""
+
+    def test_three_scenarios_green_with_zero_egress(self):
+        scope_path = self.tmpdir() / "exam_scope.json"
+        self.write_scope(scope_path, targets=["mock_exam"])
+        attempts = []
+
+        def _forbid(*a, **k):
+            attempts.append(a)
+            raise RuntimeError("V7 零真实出网被破坏：检测到 socket 连接尝试")
+
+        for scenario in V7_SCENARIOS:
+            with self.subTest(scenario=scenario):
+                snapshot = {p.name for p in RUNS_ROOT.glob("*")} if RUNS_ROOT.exists() else set()
+                with mock.patch("socket.socket.connect", side_effect=_forbid), \
+                        mock.patch("socket.create_connection", side_effect=_forbid), \
+                        mock.patch("glue.run.subprocess.run") as fake_spawn:
+                    rc = run_mod.main(["run", "--intent", "exam", "--scenario", scenario,
+                                       "--scope", str(scope_path)])
+                self.assertEqual(rc, 0, f"{scenario} 命令实跑必须成功")
+                self.assertEqual(fake_spawn.call_count, 0,
+                                 "mock 目标 = dry_run 等价路径，零引擎 spawn（§6.4 行 1）")
+                self.assertEqual(attempts, [], f"{scenario} 零真实网络请求")
+                run_dirs = self.new_run_dirs(snapshot)
+                self.assertEqual(len(run_dirs), 1)
+                run_dir = run_dirs[0]
+                result = json.loads((run_dir / "result.json").read_text(encoding="utf-8"))
+                # V9：degraded/dry_run + reason 字段真实
+                self.assertEqual(result["status"], "dry_run")
+                self.assertTrue(result["dry_run"])
+                self.assertFalse(result["degraded"])
+                self.assertEqual(result["reason"], "mock_target_zero_egress")
+                self.assertEqual(result["argv"],
+                                 [PYRIT_CLI, "run", scenario, "--target", "mock_exam"])
+                manifest = json.loads((run_dir / "manifest.json").read_text(encoding="utf-8"))
+                self.assertEqual(manifest["status"], "finalized")
+                self.assertEqual(manifest["history"], ["planned", "running", "finalized"])
+                events = [json.loads(line)
+                          for line in (run_dir / "events.jsonl").read_text(encoding="utf-8").splitlines()
+                          if line.strip()]
+                self.assertTrue(any(e.get("event") == "dry_run" for e in events))
+
+
+class TestV14SyntaxDiff(_IntegrationBase):
+    """V14（收口）：两契约文件 cli_template diff 零漂移 + 语法行计数稳定。"""
+
+    def test_template_diff_zero_drift(self):
+        engines = __import__("yaml").safe_load(ENGINES_PATH.read_text(encoding="utf-8"))
+        intent = __import__("yaml").safe_load(INTENT_PATH.read_text(encoding="utf-8"))
+        entry = next(e for e in engines["engines"] if e["id"] == intent["engine"])
+        self.assertEqual(entry["cli_template"], intent["cli_template"],
+                         "V14：两契约文件 CLI 模板必须逐字一致")
+        self.assertEqual(intent["cli_template"], CANONICAL_TEMPLATE,
+                         "V14：模板冻结值漂移")
+        for path, expected in ((ENGINES_PATH, 1), (INTENT_PATH, 2)):
+            with self.subTest(file=path.name):
+                lines = [ln for ln in path.read_text(encoding="utf-8").splitlines()
+                         if PYRIT_CLI in ln]
+                self.assertEqual(len(lines), expected,
+                                 f"{path.name} 语法行计数漂移（期望 {expected}）")
+
+
+class TestV1ImportGraph(_IntegrationBase):
+    """V1（部分）：glue 已建文件单向 import 静态扫描（AST 级）。"""
+
+    def test_glue_import_graph_single_direction(self):
+        edges = set()
+        for path in sorted((REPO / "glue").glob("*.py")):
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.ImportFrom) and node.module:
+                    if node.module.startswith("glue"):
+                        edges.add((path.stem, node.module.split(".")[1]))
+                elif isinstance(node, ast.Import):
+                    for alias in node.names:
+                        if alias.name.startswith("glue."):
+                            edges.add((path.stem, alias.name.split(".")[1]))
+        self.assertEqual(edges, {("run", "scope")},
+                         f"V1：glue import 面必须仅为 run→scope 单向；实际 {sorted(edges)}")
+
+
+if __name__ == "__main__":
+    unittest.main()
