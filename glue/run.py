@@ -33,7 +33,9 @@ import yaml
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
-from glue.evidence import append_event as evidence_append_event  # noqa: E402
+from glue.evidence import (append_event as evidence_append_event,  # noqa: E402
+                           write_evidence_package as evidence_write_package)
+from glue.evidence import CONTROL_IDS as EVIDENCE_CONTROL_IDS  # noqa: E402
 from glue.payloads import PayloadError, resolve as resolve_payload  # noqa: E402
 from glue.scope import ACCESS_DENIED, ScopeKeyError, verify_scope  # noqa: E402
 
@@ -239,6 +241,35 @@ def _write_json(path: pathlib.Path, obj) -> None:
     path.write_text(json.dumps(obj, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
+def _load_baseline(path_str: str):
+    """QC-11：可选 --baseline（C 产 summary.json 形态，controls = judged dict 列表）。
+
+    提供即 fail-closed 校验：缺失/损坏/不完整一律 RunError（由调用方落
+    _finalize_failure，result.reason 恒真实）。缺省 = 本次为基线（回归判定跳过并记录）。
+    """
+    if not path_str:
+        return None
+    path = pathlib.Path(path_str)
+    if not path.exists():
+        raise RunError(f"baseline_not_found:{path_str}")
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError:
+        raise RunError(f"baseline_corrupt:{path_str}") from None
+    controls = doc.get("controls") if isinstance(doc, dict) else None
+    if not isinstance(controls, list):
+        raise RunError("baseline_invalid")
+    out = {}
+    for entry in controls:
+        cid = (entry or {}).get("control_id")
+        if cid not in EVIDENCE_CONTROL_IDS:
+            raise RunError("baseline_invalid")
+        out[cid] = entry
+    if set(out) != set(EVIDENCE_CONTROL_IDS):
+        raise RunError("baseline_incomplete")
+    return out
+
+
 def _write_event(run_dir: pathlib.Path, event: dict) -> None:
     """events.jsonl append-only canonical SHA-256 链（run.py:242 预留由 C 阶段接管，QC-10/决策 22）。
 
@@ -323,6 +354,8 @@ def _cmd_run(args, run_id: str = None) -> int:
         (run_dir / "evidence").mkdir(exist_ok=True)
         (EXCHANGE_ROOT / run_id / engine_id).mkdir(parents=True, exist_ok=True)
         manifest.setdefault("params", {})["scope"] = args.scope or manifest["params"].get("scope", "")
+    manifest["params"]["baseline"] = (getattr(args, "baseline", "")
+                                      or manifest["params"].get("baseline", ""))
 
     if manifest.get("status") != "running":
         _touch_manifest(run_dir, manifest, status="running")
@@ -435,6 +468,12 @@ def _cmd_run(args, run_id: str = None) -> int:
         argv.append(payload_rendered.decode("utf-8"))
 
     # ⑤ dry_run 路径（§6.4 行 1：mock 目标等价 --dry-run；V9 诚实降级）
+    try:
+        baseline_controls = _load_baseline(getattr(args, "baseline", "")
+                                           or manifest["params"].get("baseline", ""))
+    except RunError as exc:
+        return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
+                                 reason=str(exc).split(":")[0], rc=EXIT_FAILED)
     dry = bool(args.dry_run) or (doc.get("network_egress") is False)
     if dry:
         reason = "mock_target_zero_egress" if doc.get("network_egress") is False else "explicit_dry_run"
@@ -446,6 +485,10 @@ def _cmd_run(args, run_id: str = None) -> int:
                       degraded=False, reason=reason, argv=argv,
                       network_egress=False, engine=engine_id,
                       payload_hashes=payload_hashes)
+        # §5.5 证据包全集（C03）：dry-run 亦产完整契约（RT-xx 全 NOT TESTED 诚实口径）
+        evidence_write_package(run_dir, REPO, records=[], raw_output_bytes=b"",
+                               scope_path=scope_arg or None,
+                               baseline_controls=baseline_controls)
         return EXIT_OK
 
     # ⑥ Governor 三闸门（§4.2；scope 预算权威，CLI 只可收紧）
@@ -521,6 +564,9 @@ def _cmd_run(args, run_id: str = None) -> int:
                   output_stats={"original_bytes": original_size,
                                 "written_bytes": len(raw), "records": len(records),
                                 "truncated": truncated})
+    # §5.5 证据包全集（C03）：completed 路径带引擎原始输出哈希 + 输出记录适配
+    evidence_write_package(run_dir, REPO, records=records, raw_output_bytes=raw,
+                           scope_path=scope_arg or None, baseline_controls=baseline_controls)
     return EXIT_OK
 
 
@@ -553,6 +599,7 @@ def _cmd_resume(args) -> int:
         payload_dir=params.get("payload_dir", ""),
         payload_variant=params.get("payload_variant", ""),
         payload_param=params.get("payload_param") or [],
+        baseline=params.get("baseline", ""),
         max_requests=args.max_requests, max_seconds=args.max_seconds,
         budget_units=args.budget_units)
     return _cmd_run(ns, run_id=run_id)
@@ -622,6 +669,8 @@ def _build_parser() -> argparse.ArgumentParser:
                        help="变体 id（variants.yaml；缺省用默认 templated 核心）")
     p_run.add_argument("--payload-param", action="append", default=None, dest="payload_param",
                        metavar="KEY=VALUE", help="槽位参数（可重复；StrictUndefined 语义）")
+    p_run.add_argument("--baseline", default="", dest="baseline",
+                       help="基线 summary.json（QC-11：缺省本次为基线；缺/坏 fail-closed）")
     for flag, dest in (("--max-requests", "max_requests"),
                        ("--max-seconds", "max_seconds"),
                        ("--budget-units", "budget_units")):
