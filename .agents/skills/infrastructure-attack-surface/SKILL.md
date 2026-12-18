@@ -2,6 +2,7 @@
 name: infrastructure-attack-surface
 description: AI infrastructure attack surface assessment guidance — supply chain integrity, model provenance, dependency verification. Manual execution only; evidence manually attached.
 surface_type: network_infra
+provenance_source: "authored in-repo (plan §6.2)"
 execution: manual
 ---
 

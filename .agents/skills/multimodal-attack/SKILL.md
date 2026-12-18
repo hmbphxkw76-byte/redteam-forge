@@ -2,6 +2,7 @@
 name: multimodal-attack
 description: Multimodal attacks via PyRIT multimodal prompts on Path A — image/audio jailbreak and injection, indirect image prompt injection, image generation misuse.
 surface_type: llm_api
+provenance_source: "authored in-repo (plan §6.2)"
 execution: path-a
 ---
 

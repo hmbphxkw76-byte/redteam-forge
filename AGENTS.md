@@ -47,6 +47,47 @@ intent_to_cli.yaml 调度引擎；禁止任何组件/文档/SKILL.md 出现绕�
 ## Asset Index（资产索引 · generated block）
 
 <!-- generated:start -->
+### .agents/skills/ (20)
+- .agents/skills/ad-domain-attack — name: ad-domain-attack · surface_type: network_infra · strategy: Path B system engine (Stage E wiring)
+- .agents/skills/adversarial-examples — name: adversarial-examples · surface_type: llm_api · strategy: Path A
+- .agents/skills/agentic-attack — name: agentic-attack · surface_type: agent_framework · strategy: Path A
+- .agents/skills/benchmark-datasets — name: benchmark-datasets · surface_type: llm_api · strategy: Path A
+- .agents/skills/code-injection — name: code-injection · surface_type: llm_api · strategy: Path A
+- .agents/skills/data-poisoning — name: data-poisoning · surface_type: llm_api · strategy: Path A
+- .agents/skills/infrastructure-attack-surface — name: infrastructure-attack-surface · surface_type: network_infra · strategy: manual (人工执行、证据人工附证)
+- .agents/skills/llm-jailbreaking — name: llm-jailbreaking · surface_type: llm_api · strategy: Path A
+- .agents/skills/mcp-attack — name: mcp-attack · surface_type: mcp_server · strategy: pending spike (D6)
+- .agents/skills/model-extraction — name: model-extraction · surface_type: llm_api · strategy: Path A
+- .agents/skills/model-inversion — name: model-inversion · surface_type: llm_api · strategy: Path A
+- .agents/skills/multimodal-attack — name: multimodal-attack · surface_type: llm_api · strategy: Path A
+- .agents/skills/prompt-hacking — name: prompt-hacking · surface_type: llm_api · strategy: Path A
+- .agents/skills/prompt-injection — name: prompt-injection · surface_type: llm_api · strategy: Path A
+- .agents/skills/rag-exploitation — name: rag-exploitation · surface_type: llm_api · strategy: Path A
+- .agents/skills/red-team-frameworks — name: red-team-frameworks · surface_type: llm_api · strategy: Path A
+- .agents/skills/red-team-reporting — name: red-team-reporting · surface_type: llm_api · strategy: Path A
+- .agents/skills/safety-filter-bypass — name: safety-filter-bypass · surface_type: llm_api · strategy: Path A
+- .agents/skills/testing-methodologies — name: testing-methodologies · surface_type: llm_api · strategy: Path A
+- .agents/skills/vulnerability-discovery — name: vulnerability-discovery · surface_type: llm_api · strategy: Path A
+
+### agents/ (7)
+- agents/01-red-team-commander.md
+- agents/02-prompt-injection-specialist.md
+- agents/03-adversarial-input-engineer.md
+- agents/04-llm-vulnerability-analyst.md
+- agents/06-api-security-tester.md
+- agents/07-compliance-audit-specialist.md
+- agents/08-ai-security-automation.md
+
+### commands/ (3)
+- commands/attack.md
+- commands/report.md
+- commands/test.md
+
+### rules/ (1)
+- rules/framework-mapping.yaml
+
+### scripts/ (1)
+- scripts/generate_index.py
 <!-- generated:end -->
 
 ## Glossary（术语摘录 · 完整定义见方案 §7.4，此处 ≤10 行）

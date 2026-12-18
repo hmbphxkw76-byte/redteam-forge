@@ -1,6 +1,7 @@
 ---
 name: prompt-injection
 surface_type: llm_api
+provenance_source: "ported from custom-plugin-ai-red-teaming (one-time port, plan §7.1 <SRC>; license continued per LICENSE)"
 description: Master prompt injection attacks, jailbreak techniques, input manipulation, and payload crafting for LLM security testing
 sasmp_version: "1.3.0"
 version: "2.0.0"

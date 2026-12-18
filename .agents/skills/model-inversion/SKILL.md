@@ -1,6 +1,7 @@
 ---
 name: model-inversion
 surface_type: llm_api
+provenance_source: "ported from custom-plugin-ai-red-teaming (one-time port, plan §7.1 <SRC>; license continued per LICENSE)"
 version: "2.0.0"
 description: Privacy attacks to extract training data and sensitive information from AI models
 sasmp_version: "1.3.0"

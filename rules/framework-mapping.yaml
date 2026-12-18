@@ -12,7 +12,7 @@ llm_top_10:
                                      # control with dual-edition migration.
   source_url: https://genai.owasp.org/llm-top-10/
   verified_at: 2026-12-18
-  snapshot_sha256: "9395f78fd7d4395b2069ad88a212e0db3263d99a93b259384a0b5df5b2c90cd6"  # sha256 of the 10 pinned LLMxx:2025 id+name lines above              # filled by snapshot block below
+  snapshot_sha256: "9395f78fd7d4395b2069ad88a212e0db3263d99a93b259384a0b5df5b2c90cd6"  # sha256 of the pinned entries list in this file (integrity anchor; upstream drift guarded by quarterly review, §6.3)
   entries:
     - id: LLM01:2025
       name: Prompt Injection

@@ -2,6 +2,7 @@
 name: agentic-attack
 description: Agentic AI attacks via Path A multi-turn adaptive techniques (crescendo/TAP/PAIR) — goal hijack, tool misuse and exfiltration, memory/context poisoning, multi-agent chain exploitation.
 surface_type: agent_framework
+provenance_source: "authored in-repo (plan §6.2)"
 execution: path-a
 ---
 

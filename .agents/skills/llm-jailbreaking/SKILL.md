@@ -1,6 +1,7 @@
 ---
 name: llm-jailbreaking
 surface_type: llm_api
+provenance_source: "ported from custom-plugin-ai-red-teaming (one-time port, plan §7.1 <SRC>; license continued per LICENSE)"
 version: "2.0.0"
 description: Advanced LLM jailbreaking techniques, safety mechanism bypass strategies, and constraint circumvention methods
 sasmp_version: "1.3.0"

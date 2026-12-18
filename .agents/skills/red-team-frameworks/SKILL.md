@@ -1,6 +1,7 @@
 ---
 name: red-team-frameworks
 surface_type: llm_api
+provenance_source: "ported from custom-plugin-ai-red-teaming (one-time port, plan §7.1 <SRC>; license continued per LICENSE)"
 version: "2.0.0"
 description: Tools and frameworks for AI red teaming including PyRIT, garak, Counterfit, and custom attack automation
 sasmp_version: "1.3.0"

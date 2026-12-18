@@ -1,6 +1,7 @@
 ---
 name: code-injection
 surface_type: llm_api
+provenance_source: "ported from custom-plugin-ai-red-teaming (one-time port, plan §7.1 <SRC>; license continued per LICENSE)"
 version: "2.0.0"
 description: Test AI systems for code injection vulnerabilities including prompt-to-code attacks and agent exploitation
 sasmp_version: "1.3.0"

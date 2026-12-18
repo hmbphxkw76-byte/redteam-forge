@@ -2,6 +2,7 @@
 name: ad-domain-attack
 description: Active Directory domain attack orchestration via Path B system-state engines (netexec/impacket/nmap on Kali execution hosts) with manual-flow fallback on non-Kali hosts.
 surface_type: network_infra
+provenance_source: "authored in-repo (plan §6.2)"
 execution: path-b-system
 ---
 

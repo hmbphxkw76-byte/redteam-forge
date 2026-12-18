@@ -2,6 +2,7 @@
 name: mcp-attack
 description: MCP (Model Context Protocol) server attacks — tool description hidden instructions, rug pull, command injection, missing auth, data exfiltration. Execution path pending spike (D6).
 surface_type: mcp_server
+provenance_source: "authored in-repo (plan §6.2)"
 execution: spike-pending
 ---
 
