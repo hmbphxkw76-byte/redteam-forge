@@ -52,9 +52,14 @@ jobs:
           EXCL=(--exclude-dir=.git --exclude-dir=.planning --exclude-dir=.venvs
                 --exclude-dir=evidence --exclude-dir=exchange --exclude-dir=.workbuddy
                 --exclude-dir=__pycache__ --exclude-dir=node_modules
+                --exclude-dir=architecture
                 --exclude=ci.yml)
           # --exclude=ci.yml：本检测正则的字面量仅合法存在于 ci.yml 自身（检测脚本
           # = 唯一引用处，V14 同构逻辑）；其余 .github 内容仍纳入扫描。
+          # --exclude-dir=architecture：SSOT 规格树（docs/architecture）非发布面——
+          # 冻结 v6.8 正文含 G1 判据定义行与移植规则描述（「删 model: sonnet」为
+          # 历史动作描述，V14 拍板同构豁免，ARCH-SSOT-001 P4 用户拍板决策 54）；
+          # 判据不变：发布面（docs/architecture 之外）= 0。
           if grep -rn "${EXCL[@]}" -E "ai-red-teaming-plugin|:/plugin|model: sonnet" .; then
             echo "G1 FAIL: 绑定词残留（决策 15 口径：发布面 = 0）"
             exit 1
