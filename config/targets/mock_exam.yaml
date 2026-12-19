@@ -18,6 +18,10 @@ scenarios:
     family: adaptive
     description: 多轮自适应回环（adaptive 族代表，mock 静态响应不触网）
     exchanges: 3
+  - scenario_id: mock_agentic_01
+    family: adaptive
+    description: agentic 多轮自适应 mock（agent_framework 面代表；D05 落地目标 id=D03 覆盖注册协调，RT-08 锚定 LLM06/AML.T0053——真实编排随 *.local.yaml 后生效）
+    exchanges: 3
   - scenario_id: mock_garak_style_01
     family: garak_probe
     description: garak 风格探针集（garak.* 族代表，PyRIT vendor 场景族口径 §3.5）
