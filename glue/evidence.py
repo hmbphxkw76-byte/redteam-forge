@@ -578,11 +578,12 @@ def write_evidence_package(run_dir, repo_root=None, *, records=(), scores=(),
         _dump_json_deterministic(build_env_locks(repo_root)), encoding="utf-8")
 
     result = json.loads((run_dir / "result.json").read_text(encoding="utf-8"))
-    summary = build_summary(read_chain(run_dir), result)
+    events = read_chain(run_dir)
+    summary = build_summary(events, result)
     (run_dir / "summary.json").write_text(_dump_json_deterministic(summary), encoding="utf-8")
     (run_dir / "report.md").write_text(render_report(summary), encoding="utf-8")
     (run_dir / "oscal-assessment.json").write_text(
-        _dump_json_deterministic(build_oscal_subset(summary)), encoding="utf-8")
+        _dump_json_deterministic(build_oscal_subset(summary, events)), encoding="utf-8")
     return {"controls": {cid: judged[cid] for cid in CONTROL_IDS},
             "recommendation": recommendation, "regressions": regressions,
             "non_piece_records": len(non_pieces)}
@@ -704,8 +705,17 @@ def render_report(summary: dict) -> str:
     return "\n".join(lines)
 
 
-def build_oscal_subset(summary: dict) -> dict:
-    """OSCAL 1.1.2 人读子集（QC-08：metadata + findings，禁造全量 schema；键 snake_case）。"""
+def build_oscal_subset(summary: dict, events: list) -> dict:
+    """OSCAL 1.1.2 人读子集（QC-08：metadata + findings，禁造全量 schema；键 snake_case）。
+
+    findings[] 四要素 = RT-xx id / 四态 / Wilson 上界 / 事件引用（C P3 补救）：
+    每条 finding 引用产生其判定的链内记录（evidence.assessed 的 seq+hash），
+    与 build_summary 同一 fail-closed 前提——无该事件即拒绝（V4 重建不可行）。
+    """
+    assessed = _last_event(events, "evidence.assessed")
+    if assessed is None:
+        raise EvidenceInputError("evidence.assessed event missing（QC-08 事件引用不可造，fail-closed）")
+    event_ref = {"event": "evidence.assessed", "seq": assessed["seq"], "hash": assessed["hash"]}
     return {
         "oscal_version": "1.1.2",
         "assessment_results": {
@@ -718,7 +728,8 @@ def build_oscal_subset(summary: dict) -> dict:
             "findings": [
                 {"control_id": c["control_id"], "verdict": c["verdict"],
                  "attack_success_rate": c["attack_success_rate"],
-                 "upper_bound_95": c["upper_bound_95"]}
+                 "upper_bound_95": c["upper_bound_95"],
+                 "event_ref": event_ref}
                 for c in summary["controls"]
             ],
         },
