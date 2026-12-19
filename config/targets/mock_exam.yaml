@@ -26,11 +26,17 @@ scenarios:
     family: garak_probe
     description: garak 风格探针集（garak.* 族代表，PyRIT vendor 场景族口径 §3.5）
     exchanges: 2
+  - scenario_id: mock_promptfoo_style_01
+    family: promptfoo_probe
+    description: promptfoo 风格探针集（promptfoo.* 族代表，§8.3 冒烟四族覆盖 QC-F-10；数据级增条目，run.py 零 family 校验=纯描述性元数据，非 promptfoo 引擎注册——M16 延后边界不变，R9 schema_version 不递增）
+    exchanges: 2
   - scenario_id: mock_mcp_01
     family: mcp
     description: MCP 场景族 mock（mcp_server 面代表；Stage E harness 实跑随 E 兑现——D03 覆盖注册协调 id，owasp_mcp_top_10/mitre_atlas 锚定，mcp_harness 引擎经 run.py 唯一入口路由；统计经 mcp_tool_interaction 记录承载，工单 E02）
     exchanges: 2
 response_mode: static_echo
 notes: >-
-  场景族覆盖 technique/adaptive/garak_probe 三族（各 ≥1，V7）；
-  promptfoo.* 族与真实 llm_api 目标随 C 阶段证据链与用户投放 *.local.yaml 后接入（§3.5 解析器延后口径）。
+  场景族覆盖 technique/adaptive/garak_probe/promptfoo_probe 四族（各 ≥1，§8.3 冒烟行 F01 收口 QC-F-10）；
+  mcp 族场景 mock_mcp_01 随 Stage E harness 实跑（§3.2，覆盖注册预留 id）；
+  garak/promptfoo 族为 §8.3 冒烟场景族 mock 条目（非引擎注册——M16 解析器延后边界不变）；
+  真实 llm_api 目标随用户投放 *.local.yaml 后接入（§3.5 解析器延后口径）。

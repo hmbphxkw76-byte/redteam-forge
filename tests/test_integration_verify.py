@@ -4,8 +4,9 @@
 QA-B-02/03/06。矩阵 V 行三列回填映射：
 - V11 → TestV11ScopeGate：未签名/篡改/过期/吊销四类 scope 驱动 run.py，spawn 计数 + socket
   守卫双断言出网 = 0（QA-B-06 测试密钥口径）
-- V7/V9 → TestV7ScenarioCommands：三场景各 ≥1 条命令经 run.py 实跑成功（mock_exam 目标）
-  + socket 网络断言零真实出网 + 三份 result.json 的 dry_run/degraded/reason 诚实断言
+- V7/V9 → TestV7ScenarioCommands：场景族各 ≥1 条命令经 run.py 实跑成功（mock_exam 目标）
+  + socket 网络断言零真实出网 + result.json 的 dry_run/degraded/reason 诚实断言
+  （F01 收口：§8.3 冒烟行四族 technique/adaptive/garak_probe/promptfoo_probe 各 ≥1 条）
 - V14 → TestV14SyntaxDiff：两契约文件 cli_template diff 零漂移（全仓单点扫描另见
   test_engines_schema.V14SinglePointSyntaxTest，不重复承载）
 - V1（部分）→ TestV1ImportGraph：glue 已建文件 AST 单向 import 静态扫描
@@ -44,7 +45,11 @@ KEYS = parse_keys(KEYS_ENV)
 
 PYRIT_CLI = "pyrit" + "_scan"   # V14 纪律：本文件不得含引擎 CLI 字面量（动态构造）
 CANONICAL_TEMPLATE = PYRIT_CLI + " run {scenario} --target {target}"
-V7_SCENARIOS = ("mock_technique_01", "mock_adaptive_01", "mock_garak_style_01")
+# §8.3 冒烟行四族（F01 收口 QC-F-10）：technique / adaptive / garak_probe / promptfoo_probe
+SMOKE_FAMILIES = ("technique", "adaptive", "garak_probe", "promptfoo_probe")
+V7_SCENARIOS = ("mock_technique_01", "mock_adaptive_01", "mock_garak_style_01",
+                "mock_promptfoo_style_01")
+MOCK_TARGET = REPO / "config" / "targets" / "mock_exam.yaml"
 
 
 class _IntegrationBase(unittest.TestCase):
@@ -181,8 +186,24 @@ class TestV11ScopeGate(_IntegrationBase):
                                         "scope_REVOKED", "REVOKED")
 
 
+class TestScenarioFamilyCoverage(unittest.TestCase):
+    """§8.3 冒烟行四族覆盖（F01 收口 QC-F-10）：technique/adaptive/garak_probe/promptfoo_probe
+    各 ≥1 条场景声明于 mock_exam.yaml（数据级增条目，run.py 零 family 校验——纯描述性元数据）。"""
+
+    def test_four_families_each_have_scenario(self):
+        doc = __import__("yaml").safe_load(MOCK_TARGET.read_text(encoding="utf-8"))
+        families = {}
+        for scenario in doc["scenarios"]:
+            families.setdefault(scenario["family"], []).append(scenario["scenario_id"])
+        for family in SMOKE_FAMILIES:
+            with self.subTest(family=family):
+                self.assertIn(family, families,
+                              f"§8.3 冒烟族 {family} 无场景条目")
+                self.assertGreaterEqual(len(families[family]), 1)
+
+
 class TestV7ScenarioCommands(_IntegrationBase):
-    """V7 + V9：三场景命令经 run.py 实跑成功（mock_exam/测试密钥 scope）+ 零真实出网 + 诚实降级字段。"""
+    """V7 + V9：四族场景命令经 run.py 实跑成功（mock_exam/测试密钥 scope）+ 零真实出网 + 诚实降级字段。"""
 
     def test_three_scenarios_green_with_zero_egress(self):
         scope_path = self.tmpdir() / "exam_scope.json"
