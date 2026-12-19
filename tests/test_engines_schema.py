@@ -1,9 +1,12 @@
-"""tests/test_engines_schema.py — B04 引擎注册表 schema v1 校验器 + CLI 语法单点自检（V14 前置）。
+"""tests/test_engines_schema.py — 引擎注册表 schema v2 校验器 + CLI 语法单点自检（V14 前置）。
 
 规格出处（只引用不复述）：
-- 方案 §3.4：engines.yaml schema v1 全字段（唯一出处；M9/C6）
-- 方案 §3.3：glue/intent_to_cli.yaml 职责行（PyRIT 语法唯一感知点）
-- 方案 §7.3(5) R5：surface_type 四值 + runtime 三值枚举；§7.3(9) R9：YAML 键 snake_case
+- 方案 §3.4：engines.yaml 全字段（唯一出处；M9/C6）；schema v2 = v1 + execution + scenarios
+  （R9 递增迁移，QC-E-07/工单 E01：V15⑤ 场景路由要求 + §3.6 cores[].scenarios 类比先例）
+- 方案 §3.3：glue/intent_to_cli.yaml 职责行（PyRIT 语法唯一感知点；保持 schema v1，V14
+  单点对仅辖 path_a——QC-E-07 裁决）
+- 方案 §7.3(5) R5：surface_type 四值 + runtime 三值枚举；§7.3(9) R9：YAML 键 snake_case +
+  schema_version 递增迁移
 - 方案 §4.4：占位符仅 argv 数组元素替换；占位符值校验（长度上限 + 禁换行/NUL；目标走 target_schema）
 - 方案 §6.4：三场景命令矩阵（intent 映射内容出处）
 - 方案 §8.1 V14 前置：引擎 CLI 调用语法仅存在于 engines.yaml cli_template 与 intent_to_cli.yaml；
@@ -28,8 +31,9 @@ INTENT_PATH = REPO / "glue" / "intent_to_cli.yaml"
 SURFACE_TYPES = {"llm_api", "mcp_server", "agent_framework", "network_infra"}
 RUNTIMES = {"venv", "system", "docker"}
 INVOCATIONS = {"oneshot", "session"}
+EXECUTIONS = {"path_a", "path_b"}          # §3.4 schema v2（QC-E-07：分派权威路由字段）
 ENGINE_REQUIRED_FIELDS = (
-    "id", "surface_type", "runtime", "target_schema", "install_spec",
+    "id", "surface_type", "runtime", "execution", "target_schema", "install_spec",
     "cli_template", "output_format", "license", "maturity", "invocation",
     "provenance",
 )
@@ -88,8 +92,9 @@ def _pyrit_entry(engines_doc: dict) -> dict:
     raise AssertionError("engines.yaml 缺少 pyrit 主条目（§3.4/C6：登记范围含 pyrit 主条目）")
 
 
-class EnginesSchemaV1Test(unittest.TestCase):
-    """config/engines.yaml schema v1：字段齐全性 + 枚举 + 引用存在性（QA-B-03/R5）。"""
+class EnginesSchemaV2Test(unittest.TestCase):
+    """config/engines.yaml schema v2：字段齐全性 + 枚举 + 引用存在性 + 场景路由契约
+    （R9 v1→v2 迁移：execution + scenarios，QC-E-07；QA-B-03/R5 先例延续）。"""
 
     @classmethod
     def setUpClass(cls):
@@ -97,8 +102,9 @@ class EnginesSchemaV1Test(unittest.TestCase):
         cls.engines = cls.doc.get("engines")
         cls.pyrit = _pyrit_entry(cls.doc)
 
-    def test_schema_version_is_1(self):
-        self.assertEqual(self.doc.get("schema_version"), 1, "§3.4：一期冻结 schema_version: 1")
+    def test_schema_version_is_2(self):
+        self.assertEqual(self.doc.get("schema_version"), 2,
+                         "§3.4/R9：schema v2（v1→v2 = execution + scenarios 迁移，工单 E01）")
 
     def test_engines_nonempty_and_ids_unique(self):
         self.assertIsInstance(self.engines, list, "engines 必须为列表（§3.4）")
@@ -115,6 +121,38 @@ class EnginesSchemaV1Test(unittest.TestCase):
                 self.assertIn("reviewed_at", engine["provenance"], "provenance.reviewed_at 必填（§3.4）")
                 self.assertIs(engine["provenance"].get("license_verified"), True,
                               "provenance.license_verified 必须 true（§3.4）")
+
+    def test_execution_enum_two_values(self):
+        """v2 新增：execution 分派权威路由（path_a = run.py 直跑；path_b = engines.py 执行器）。"""
+        for engine in self.engines:
+            self.assertIn(engine.get("execution"), EXECUTIONS,
+                          f"{engine.get('id')}: execution 违反 v2 枚举（QC-E-07）")
+
+    def test_scenarios_shape_and_cross_engine_unique(self):
+        """v2 新增：scenarios 场景路由字段——形状校验 + 跨引擎唯一（多重命中 = run.py
+        ambiguous_scenario_routing fail-closed 的静态前置保障）。"""
+        seen = {}
+        for engine in self.engines:
+            eid = engine.get("id")
+            if "scenarios" not in engine:
+                continue
+            scenarios = engine["scenarios"]
+            with self.subTest(engine=eid):
+                self.assertIsInstance(scenarios, list,
+                                      f"{eid}: scenarios 必须为列表（QC-E-07）")
+                for scenario in scenarios:
+                    self.assertIsInstance(scenario, str, f"{eid}: 场景标识必须为字符串")
+                    self.assertTrue(scenario.strip(), f"{eid}: 场景标识非空")
+                    self.assertRegex(scenario, SNAKE_CASE_RE,
+                                     f"{eid}: 场景标识必须 snake_case（R9 惯例）")
+                self.assertEqual(len(scenarios), len(set(scenarios)),
+                                 f"{eid}: scenarios 条目重复")
+        for engine in self.engines:
+            for scenario in engine.get("scenarios") or []:
+                self.assertNotIn(scenario, seen,
+                                 f"场景 {scenario} 被多引擎声明（{seen.get(scenario)} / "
+                                 f"{engine.get('id')}）——路由歧义禁止（fail-closed 静态保障）")
+                seen[scenario] = engine.get("id")
 
     def test_surface_type_enum_four_values(self):
         for engine in self.engines:
@@ -160,6 +198,8 @@ class EnginesSchemaV1Test(unittest.TestCase):
     def test_pyrit_entry_frozen_values(self):
         """§3.4 pyrit 主条目冻结值（evidence_adapter 为 C 阶段文件路径占位，仅断言值不断言存在性）。"""
         self.assertEqual(self.pyrit.get("runtime"), "venv", "ADR-005：pyrit 主条目 runtime=venv")
+        self.assertEqual(self.pyrit.get("execution"), "path_a",
+                         "QC-E-07：pyrit 主条目 = 路径 A 直跑（run.py 既有路径，零行为变化）")
         self.assertEqual(self.pyrit.get("venv_path"), ".venvs/pyrit", "ADR-004：PyRIT 唯一安装位")
         self.assertEqual(self.pyrit.get("install_spec"), "config/engines/pyrit.lock",
                          "install_spec 指向 pyrit.lock（工单完成态判据）")

@@ -154,10 +154,14 @@ class TestRunIdAndContracts(_RunTestBase):
         glue.evidence 于 C 阶段按计划放开（§5.5/§8.1 V1：run.py:242 预留的事件链接管，
         决策 22 QC-10）——边集权威断言见 test_integration_verify.TestV1ImportGraph
         （run→scope/payloads/evidence 单向）；本测试继续封禁其余越层引用。
+        E01 细化（QC-E-06 子进程边界）：`glue.engines` 禁令收窄为 import 形态——
+        run.py 经 argv 数组 spawn `python -m glue.engines` 子进程为规格内分派缝
+        （§8.1 V1"engines.py 不被路径 A import"最强满足 = 零 import 边；argv 引用
+        非 import）。import 形态禁令保持 fail-closed。
         """
         src = (REPO / "glue" / "run.py").read_text(encoding="utf-8")
-        for banned in ("glue.engines", "glue.retest",
-                       "import pyrit", "import garak"):
+        for banned in ("import glue.engines", "from glue.engines", "from glue import engines",
+                       "glue.retest", "import pyrit", "import garak"):
             self.assertNotIn(banned, src, f"V1/QA-B-04 禁止引用：{banned}")
 
 
