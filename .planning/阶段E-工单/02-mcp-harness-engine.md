@@ -18,9 +18,12 @@
 - **AGENTS.md 索引回填**（QC-E-17）：config/ 计数 8→9（mcp_harness.lock）。
 - 红线：V14（harness 脚本/SKILL.md 零引擎语法复制——SKILL.md 现状已合规复核即可）；G1（零绑定词）；R9（mock_exam 数据级增条目不递增 schema_version）；§12.4 A2A 不动工（触发条件未满足——a2a-sdk extra 未装，D01 留档诚实口径，防越界）。
 
-- [ ] 验收准则 1：.venvs/mcp_harness 建立且 pip freeze 落 config/engines/mcp_harness.lock（R3 到达点；失败升 R3 挂起登记）
-- [ ] 验收准则 2：engines.yaml mcp_harness 条目注册（schema v2 全字段 + execution: path_b + scenarios: [mock_mcp_01]；校验器/CI 绿）
-- [ ] 验收准则 3：harness 执行器落 mcp-attack/scripts/（协议层复用官方 mcp SDK；local:// 进程内 mock 零网络；D04 契约校验 + tool_scope/scope 授权核对 + max_turns 与 Governor 取 min）
-- [ ] 验收准则 4：evidence.py 路径 B 输出适配（unmapped fail-closed 不变；V15④ 断言绿；V4 重建/V8 全集零回归）
-- [ ] 验收准则 5：mock_mcp_01 全链实跑绿（V7 口径 socket 守卫零真实出网 + 报告覆盖行渲染 + M25 mcp 收口）
-- [ ] 验收准则 6：AGENTS.md config/ 8→9 回填 V2 绿 + license/maturity provenance 落档
+- [x] 验收准则 1：.venvs/mcp_harness 建立且 pip freeze 落 config/engines/mcp_harness.lock（R3 到达点；失败升 R3 挂起登记）
+- [x] 验收准则 2：engines.yaml mcp_harness 条目注册（schema v2 全字段 + execution: path_b + scenarios: [mock_mcp_01]；校验器/CI 绿）
+- [x] 验收准则 3：harness 执行器落 mcp-attack/scripts/（协议层复用官方 mcp SDK；local:// 进程内 mock 零网络；D04 契约校验 + tool_scope/scope 授权核对 + max_turns 与 Governor 取 min）
+- [x] 验收准则 4：evidence.py 路径 B 输出适配（unmapped fail-closed 不变；V15④ 断言绿；V4 重建/V8 全集零回归）
+- [x] 验收准则 5：mock_mcp_01 全链实跑绿（V7 口径 socket 守卫零真实出网 + 报告覆盖行渲染 + M25 mcp 收口）
+- [x] 验收准则 6：AGENTS.md config/ 8→9 回填 V2 绿 + license/maturity provenance 落档
+
+---
+> **闭环记录（2026-12-19 · PR#23 MERGED @ 24f8828，CI 必检绿 44s auto-merge）**：六项验收准则全兑现；全量 291/291 OK 零回归 + V2/V14/G1 绿；R3 已满足（联网 pip 成功，mcp==2.3.0）；设计裁决 4 条详录决策 38（exam 演示 D05 先例同构 dry_run 等价路径 / harness 全链测试双载体 / 记录契约 mcp_tool_interaction / 真实传输 fail-closed 诚实拒绝）。TDD 红→绿轨迹 = e5adc6b → 8029697。
