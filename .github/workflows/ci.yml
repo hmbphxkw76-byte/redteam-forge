@@ -86,9 +86,12 @@ jobs:
 
       - name: G8 步骤 4 绝对路径 grep（§7.5 步骤 4；QC-F-07；决策 19 同构）
         run: |
-          # tracked 面 − .planning/（编排层文件路径引用合法）− 检测命令自身（本步骤正则字面量）
+          # tracked 面 − .planning/（编排层文件路径引用合法）− docs/architecture/（SSOT
+          # 规格树：冻结正文路径引用合法——豁免面随 SSOT 迁移，决策 54/55 同构）
+          # − 检测命令自身（本步骤正则字面量）
           if git grep -I -n -E 'D:\\|C:\\|/Users/' -- . \
-              ':(exclude).planning/**' ':(exclude).github/workflows/ci.yml'; then
+              ':(exclude).planning/**' ':(exclude)docs/architecture/**' \
+              ':(exclude).github/workflows/ci.yml'; then
             echo "G8 FAIL: 发布面含 repo 外绝对路径（§7.5 步骤 4）"
             exit 1
           fi
