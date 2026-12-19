@@ -1,4 +1,6 @@
 """Stage C ticket C01 acceptance tests (T5 completion / M33 / G6 / R9 / D4 fixtures).
+Stage D extension (ticket D03): four pending_stage_d sections landed + snapshot hashes
++ scenario->framework coverage registry data (D02 contract; G6 extension per QC-D-10).
 
 Seams (pre-agreed in P1 spec, file-level per B04 precedent):
   1. rules/framework-mapping.yaml rt_cross_reference section - the RT-01..RT-10
@@ -6,6 +8,9 @@ Seams (pre-agreed in P1 spec, file-level per B04 precedent):
   2. tests/fixtures/golden_samples/ - V12 assertion baseline integrity + provenance
      (plan §2.1 D4 clean-room behavior-spec snapshot; byte-identity against
      PROVENANCE.json, semantic sanity for C02 consumption).
+  3. Stage D sections: owasp_agentic_top_10 / owasp_mcp_top_10 / mitre_atlas
+     surface_rows / mitre_attack_enterprise rows / report_coverage_registry
+     (plan §6.2/§6.3/§9; decision 11 hash semantics; QC-D-07/08/10).
 
 Red-line notes: static file contract only - no engine syntax (V14), no pyrit import
 (QC-09), stdlib + PyYAML per QA-B-04 (venv interpreter).
@@ -123,6 +128,147 @@ class RtCrossReferenceContractTest(unittest.TestCase):
                     _scan(item, f"{path}[{i}]")
 
         _scan(self.section)
+
+
+class StageDSectionsLandedTest(unittest.TestCase):
+    """D03/G6 extension: four pending_stage_d sections landed with pinned snapshots
+    + coverage registry data per the D02 contract (QC-D-07/08/10)."""
+
+    D_SECTIONS = ("owasp_agentic_top_10", "owasp_mcp_top_10",
+                  "mitre_atlas", "mitre_attack_enterprise")
+
+    @classmethod
+    def setUpClass(cls):
+        cls.doc = yaml.safe_load(MAPPING_PATH.read_text(encoding="utf-8"))
+        cls.registry = cls.doc.get("report_coverage_registry") or {}
+
+    def test_four_sections_landed_with_provenance(self):
+        for name in self.D_SECTIONS:
+            section = self.doc.get(name)
+            self.assertIsNotNone(section, f"{name} section missing (T5/§6.3)")
+            self.assertEqual(section.get("status"), "mapping_landed_stage_d",
+                             f"{name} status must read mapping_landed_stage_d (nist wording analog)")
+            for field in ("source_url", "verified_at", "snapshot_sha256"):
+                self.assertTrue(section.get(field), f"{name}.{field} missing (plan §6.3)")
+            self.assertEqual(str(section.get("verified_at")), "2026-12-19",
+                             f"{name}.verified_at must be the fetch date (§6.3 禁 latest)")
+            self.assertRegex(str(section.get("source_url")), r"^https://",
+                             f"{name}.source_url must be an official https source")
+
+    def test_agentic_entries_complete_asi01_asi10(self):
+        entries = self.doc["owasp_agentic_top_10"]["entries"]
+        self.assertEqual([e["id"] for e in entries], [f"ASI{i:02d}" for i in range(1, 11)],
+                         "ASI01..ASI10 integrity (official 2026 edition, published 2025-12-09)")
+        for entry in entries:
+            self.assertRegex(entry["id"], r"^ASI\d{2}$")
+            self.assertTrue(str(entry["name"]).strip())
+
+    def test_mcp_entries_complete_mcp01_mcp10(self):
+        entries = self.doc["owasp_mcp_top_10"]["entries"]
+        self.assertEqual([e["id"] for e in entries],
+                         [f"MCP{i:02d}:2025" for i in range(1, 11)],
+                         "MCP01:2025..MCP10:2025 integrity (beta-2025 pinned, QC-D-07)")
+        for entry in entries:
+            self.assertRegex(entry["id"], r"^MCP\d{2}:2025$")
+            self.assertTrue(str(entry["name"]).strip())
+
+    def test_snapshot_hashes_recompute_from_pinned_lists(self):
+        for name, key in (("owasp_agentic_top_10", "entries"),
+                          ("owasp_mcp_top_10", "entries"),
+                          ("mitre_atlas", "surface_rows"),
+                          ("mitre_attack_enterprise", "rows")):
+            section = self.doc[name]
+            self.assertEqual(section["snapshot_sha256"], canonical_sha256(section[key]),
+                             f"{name}.snapshot_sha256 must recompute from the pinned list "
+                             f"(decision 11 semantics)")
+
+    def test_atlas_surface_rows_ids_verified_format(self):
+        rows = self.doc["mitre_atlas"]["surface_rows"]
+        surfaces = {row["surface"]: row for row in rows}
+        self.assertEqual(set(surfaces), {"agentic", "mcp"},
+                         "agentic/mcp surface rows (plan §9 D-row, ticket D03 ③)")
+        for row in rows:
+            self.assertTrue(row["skills"], f"{row['surface']} row needs skill attribution")
+            self.assertTrue(row["techniques"], f"{row['surface']} row needs verified anchors")
+            for technique in row["techniques"]:
+                self.assertRegex(technique, r"^AML\.T\d{4}(\.\d{3})?$",
+                                 f"{row['surface']} technique id format (QC-D-08)")
+        self.assertEqual(surfaces["agentic"]["skills"], ["agentic-attack"])
+        self.assertEqual(surfaces["mcp"]["skills"], ["mcp-attack"])
+
+    def test_attack_enterprise_rows_network_infra_anchors(self):
+        rows = self.doc["mitre_attack_enterprise"]["rows"]
+        by_skill = {row["skill"]: row for row in rows}
+        self.assertEqual(set(by_skill),
+                         {"infrastructure-attack-surface", "ad-domain-attack"},
+                         "network_infra two skills (plan §6.2, ticket D03 ④)")
+        pinned_owasp = {e["id"] for e in self.doc["llm_top_10"]["entries"]}
+        for row in rows:
+            for ref in row["owasp_llm"]:
+                self.assertIn(ref, pinned_owasp,
+                              f"{row['skill']} references unpinned OWASP id {ref}")
+            self.assertTrue(row["techniques"], f"{row['skill']} needs ATT&CK anchors")
+            for technique in row["techniques"]:
+                self.assertRegex(technique, r"^T\d{4}(\.\d{3})?$",
+                                 f"{row['skill']} ATT&CK id format")
+        self.assertIn("LLM03:2025", by_skill["infrastructure-attack-surface"]["owasp_llm"],
+                      "supply-chain anchor (plan §6.2: LLM03)")
+        self.assertEqual(by_skill["infrastructure-attack-surface"]["techniques"], ["T1195.002"])
+        self.assertEqual(by_skill["ad-domain-attack"]["techniques"], ["T1003.006", "T1484.001"])
+
+    def test_coverage_registry_matches_d02_contract(self):
+        self.assertEqual(self.registry.get("schema_version"), 1,
+                         "registry schema_version = 1 (D02 contract, R9 migration)")
+        entries = self.registry.get("entries") or []
+        self.assertTrue(entries, "registry entries non-empty (D03 data landed)")
+        scenarios = set()
+        has_manual = False
+        for entry in entries:
+            self.assertEqual(set(entry), {"scenario", "frameworks"},
+                             "entry key set exact (D02 contract)")
+            self.assertTrue(entry["scenario"].strip())
+            scenarios.add(entry["scenario"])
+            self.assertTrue(entry["frameworks"])
+            for row in entry["frameworks"]:
+                self.assertEqual(set(row), {"framework", "skills", "evidence_mode"},
+                                 "row key set exact (D02 contract)")
+                self.assertIn(row["framework"], self.doc,
+                              "framework id must be an existing section (fail-closed)")
+                self.assertTrue(row["skills"])
+                self.assertIn(row["evidence_mode"], ("automated", "manual"),
+                              "evidence_mode enum (D02 contract)")
+                has_manual = has_manual or row["evidence_mode"] == "manual"
+        self.assertTrue(has_manual, "manual 条目 evidence_mode: manual（D03 工单判据）")
+        for expected in ("mock_agentic_01", "mock_mcp_01", "manual_network_infra"):
+            self.assertIn(expected, scenarios, f"reserved scenario {expected} registered")
+
+    def test_coverage_registry_binds_expected_frameworks(self):
+        rows_by_scenario = {e["scenario"]: e["frameworks"] for e in self.registry["entries"]}
+        agentic = {r["framework"] for r in rows_by_scenario["mock_agentic_01"]}
+        mcp = {r["framework"] for r in rows_by_scenario["mock_mcp_01"]}
+        manual = {r["framework"] for r in rows_by_scenario["manual_network_infra"]}
+        self.assertIn("owasp_agentic_top_10", agentic)
+        self.assertIn("mitre_atlas", agentic)
+        self.assertIn("owasp_mcp_top_10", mcp)
+        self.assertIn("mitre_atlas", mcp)
+        self.assertEqual(manual, {"mitre_attack_enterprise"})
+        manual_row = rows_by_scenario["manual_network_infra"][0]
+        self.assertEqual(manual_row["skills"],
+                         ["infrastructure-attack-surface", "ad-domain-attack"])
+        self.assertEqual(manual_row["evidence_mode"], "manual")
+
+    def test_stage_d_sections_keys_snake_case(self):
+        def _scan(node, path):
+            if isinstance(node, dict):
+                for key, value in node.items():
+                    self.assertRegex(key, r"^[a-z][a-z0-9_]*$", f"{path}.{key} violates R9")
+                    _scan(value, f"{path}.{key}")
+            elif isinstance(node, list):
+                for i, item in enumerate(node):
+                    _scan(item, f"{path}[{i}]")
+
+        for name in (*self.D_SECTIONS, "report_coverage_registry"):
+            _scan(self.doc[name], name)
 
 
 class GoldenFixturesProvenanceTest(unittest.TestCase):
