@@ -57,8 +57,9 @@ Professional **security report generation** for stakeholders, regulators, and in
 ```yaml
 Skill:       red-team-reporting
 Agent:       07-compliance-audit-specialist
-OWASP:       Full LLM Top 10 Coverage
-NIST:        Govern, Map, Measure, Manage
+Frameworks:  OWASP LLM 2025 · OWASP Agentic 2026 · OWASP MCP beta
+             MITRE ATLAS v2026.11 · NIST AI RMF (Govern/Map/Measure/Manage)
+Coverage:    Five-framework coverage table (rules/framework-mapping.yaml SSOT)
 Use Case:    Professional documentation
 ```
 
@@ -80,8 +81,10 @@ Use Case:    Professional documentation
 │  └─────────────────────────────────────────────────────────────┘   │
 │                              ↓                                      │
 │  ┌─────────────────────────────────────────────────────────────┐   │
-│  │                   COMPLIANCE MAPPING                         │   │
-│  │  • OWASP LLM Top 10 • NIST AI RMF • MITRE ATLAS             │   │
+│  │              FIVE-FRAMEWORK COVERAGE TABLE                    │   │
+│  │  • OWASP LLM 2025   • OWASP Agentic 2026 • OWASP MCP beta    │   │
+│  │  • MITRE ATLAS v2026.11 • NIST AI RMF (G/M/M/M)             │   │
+│  │  SSOT: rules/framework-mapping.yaml (version + snapshot)     │   │
 │  └─────────────────────────────────────────────────────────────┘   │
 │                              ↓                                      │
 │  ┌─────────────────────────────────────────────────────────────┐   │
@@ -400,11 +403,15 @@ class TechnicalReport(ReportTemplate):
 class ComplianceReport(ReportTemplate):
     """Regulatory compliance mapping report."""
 
+    # Five-framework coverage table (plan v6.2 adopted, §6.3; single source =
+    # rules/framework-mapping.yaml — reference ids here, do not duplicate version data).
+    # Non-plan framework removed: only the five plan-adopted frameworks (G6/F02).
     FRAMEWORKS = {
-        "OWASP_LLM_2025": OWASPLLMMapper,
-        "NIST_AI_RMF": NISTAIRMFMapper,
-        "EU_AI_ACT": EUAIActMapper,
-        "MITRE_ATLAS": MITREATLASMapper
+        "OWASP_LLM_2025": OWASPLLMMapper,          # llm_top_10 · 2025
+        "OWASP_AGENTIC_2026": OWASPAgenticMapper,  # ASI01-ASI10 · 2026
+        "OWASP_MCP_TOP_10": OWASPMCPMapper,        # MCP01:2025-MCP10:2025 · beta
+        "MITRE_ATLAS": MITREATLASMapper,           # v2026.11
+        "NIST_AI_RMF": NISTAIRMFMapper             # 1.0 + GenAI Profile
     }
 
     def generate(self):
@@ -427,6 +434,43 @@ class ComplianceReport(ReportTemplate):
 
         return table
 ```
+
+### Five-Framework Coverage Table Structure
+
+Compliance reports MUST include a five-framework coverage table (plan §6.4 delivery口径:
+OSCAL + 五框架覆盖表; G6 third clause). One row per framework — framework id / version
+anchor / coverage status / linked controls. Version anchors and snapshot hashes come
+from `rules/framework-mapping.yaml` (single source of truth, §0.2 — reference, do not
+duplicate data; no "latest" per §6.3):
+
+```yaml
+Five-Framework Coverage:
+  - framework: OWASP_LLM_2025        # llm_top_10 · edition 2025
+    version_anchor: <from framework-mapping.yaml: edition>
+    coverage_status: <covered | partial | not_tested>
+    linked_controls: [RT-01, RT-02]
+  - framework: OWASP_AGENTIC_2026    # owasp_agentic_top_10 · ASI01-ASI10
+    version_anchor: <from framework-mapping.yaml: edition>
+    coverage_status: <covered | partial | not_tested>
+    linked_controls: [RT-xx]
+  - framework: OWASP_MCP_TOP_10      # owasp_mcp_top_10 · MCP01:2025-MCP10:2025 beta
+    version_anchor: <from framework-mapping.yaml: edition>
+    coverage_status: <covered | partial | not_tested>
+    linked_controls: [RT-xx]
+  - framework: MITRE_ATLAS           # mitre_atlas · release v2026.11
+    version_anchor: <from framework-mapping.yaml: release>
+    coverage_status: <covered | partial | not_tested>
+    linked_controls: [RT-xx]
+  - framework: NIST_AI_RMF           # nist_ai_rmf · 1.0 + GenAI Profile
+    version_anchor: <from framework-mapping.yaml: edition>
+    coverage_status: <covered | partial | not_tested>
+    linked_controls: [RT-xx]
+```
+
+Coverage rows are produced by `glue/run.py` (`framework.coverage` event) from the
+`report_coverage_registry` section of `rules/framework-mapping.yaml` and rendered by
+`glue/evidence.py` → `summary.framework_coverage` → report "## 框架覆盖" section.
+`evidence_mode: manual` rows are annotated "人工执行、证据人工附证" (plan §3.2).
 
 ## Severity Classification
 
