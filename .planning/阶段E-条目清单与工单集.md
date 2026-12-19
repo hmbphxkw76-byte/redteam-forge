@@ -106,3 +106,32 @@ E01-path-b-runtime-core（无阻塞）
 ## 六、技能执行记录（总控 §六 三铁律）
 
 grill-with-docs → 路由两次调用：① grilling（references/grilling.md 原文加载——设计树轮次裁决，事实调查自主完成：engines schema 校验器必填集/run.py 调度缝 EXCHANGE_ROOT/intent_to_cli 现状/SKILL.md frontmatter 现状；决策按总控 §三 自主决策原则自动裁决，本项目既定最小人工干预口径）；② domain-modeling（references/domain-modeling.md 原文加载——三判据核查无触发，QC-E-18）。to-spec → references/to-spec.md 原文加载（接缝裁决：优先既有接缝 run.py CLI 外部行为 + 静态契约文件；唯一新接缝 = 方案钦定 engines.py 专用文件 CLI 面——B/C/D 先例"seams 零新增"口径延续）。to-tickets → references/to-tickets.md 原文加载（tracer-bullet 垂直切片 + prefactoring 前置 + 阻塞边声明；"quiz the user"步 = 门-P1 自动门替代，总控 §二 既有口径）。三铁律全程合规：原文优先/一次一份/附件换算（无附件触发）。
+
+## 七、门-P3 覆盖率回填（20 行三列 · 2026-12-19 · E P3 验收）
+
+> 覆盖率 = 20/20 = 100%（全部已落实；P3 实跑复验补救 = E05 PR 聚合载体子进程化，决策 42）。模板 §三矩阵对应行同步回写（17 行：T6/T15/T16/V1/M25 已随工单回写，本节不重复）。
+
+| # | 行 | 实施工件路径 | 验证证据 | 状态 |
+|---|---|---|---|---|
+| 1 | T6（收口） | glue/engines.py（三合一：venv 生命周期+§4.4 五条子进程调度+exchange 文件交换）+ glue/run.py `_dispatch_path_b` 分派缝 | V1 零 import 边断言（test_integration_verify TestV1ImportGraph）+ 全量零回归 + AGENTS.md glue/ 7 文件（V2 绿）+ CI PR#22 必检绿 | 已落实（E01——glue 七文件 7/7） |
+| 2 | T15 | glue/engines.py 交换协议（exchange/<run_id>/<engine_id>/：request.json/engine_output.jsonl/engine_result.json/engine_events.jsonl/engine_stderr.txt 五文件；run.py EXCHANGE_ROOT 既有缝承接） | tests/test_engines_path_b.py 交换契约断言（五文件全集+fail-closed）+ test_mcp_harness_engine.py 全链双载体交换文件断言 | 已落实（E01+E02） |
+| 3 | T16（收口） | glue/engines.py venv 生命周期（ensure 幂等/destroy/ADR-004 安装位守卫/§4.5② O_EXCL 文件锁陈旧接管）+ .venvs/pyrit（B01）+ .venvs/mcp_harness（E02 R3 联网 pip mcp==2.3.0）+ 测试动态 venv | tests/test_engines_path_b.py 生命周期断言 + test_mcp_harness_engine.py 真实 venv verify + test_v15_acceptance.py V15① 三 venv 哈希互不污染 | 已落实（E01+E02+E04 收口） |
+| 4 | T9（部分收口） | config/engines.yaml + config/engines/mcp_harness.lock（E02 pip freeze 29 包）+ config/engines/ad_system.lock（E03 工具版本快照）| test_engines_schema.py 校验器全字段 + E03 license 官方核实（spike/e03_license_evidence.md）| 已落实（⟨engine_id⟩.lock 通配符兑现：pyrit+mcp_harness+ad_system 三锁） |
+| 5 | V15（主判据） | tests/test_v15_acceptance.py（①②⑦收口+③④⑤⑥子进程聚合复跑——决策 42）+ test_engines_path_b.py（③⑤⑥）+ test_mcp_harness_engine.py（④全链双载体）+ test_engines_system_runtime.py（⑦system） | 七断言逐条勾稽全绿（E04 工单04 checklist 闭环注记）+ P3 全量实跑复验（310 全量 + E05 补救后复跑绿） | 已落实（E04 收口 + E05 P3 补救——聚合载体子进程化） |
+| 6 | V1（收口） | tests/test_integration_verify.py TestV1ImportGraph 扩展（engines.py 零 glue import + 全 glue 模块零 import engines） | 零 import 边最强满足（QC-E-06 子进程边界）+ V14 单点绿 + run.py spawn argv 分派 | 已落实（E01） |
+| 7 | D6（部分收口） | engines.yaml mcp_harness 条目 + mcp_harness.lock + mcp_harness_runner.py（官方 SDK 协议层）+ mcp_server.schema.yaml（D04 契约接线）+ ad_system 条目（network_infra system 态） | mock_mcp_01 全链实跑绿（零真实出网）+ license/maturity 官方核实留档 + CI PR#23/#24 必检绿 | 已落实（D 收口 mcp 行 + E02/E03 兑现——D01 定案"无"分支落地） |
+| 8 | D7（收口） | glue/engines.py 路径 B 运行时（E01）+ engines.yaml schema v2 | V15 七断言全过（E04）+"定契约不建运行时"→ 运行时兑现 | 已落实（V15 条件验收转正式判定） |
+| 9 | D12 | engines.yaml（mcp_harness runtime:venv + ad_system runtime:system 条目）+ glue/engines.py（venv/system 分支 + docker fail-closed 拒绝）+ glue/run.py 唯一入口分派缝 + ad_system.lock | test_engines_system_runtime.py（system stub 全链+非 Kali 诚实降级）+ test_v15_acceptance.py docker 收口（决策 37 口径）| 已落实（venv=E02｜system=E03｜docker=枚举在册无条目诚实口径 QC-E-10） |
+| 10 | C4（收口） | glue/evidence.py build_env_locks（venv=pip freeze+lock 哈希；system=工具版本快照）+ glue/engines.py 按引擎态采集（engine_env_locks 入包） | test_engines_path_b.py V15⑥ 断言 + test_engines_system_runtime.py system 态快照断言（lock_file_sha256 确定性）+ CI static-checks 降级路径 | 已落实（三态收口：venv/system 落地，docker 在册无条目） |
+| 11 | C6（收口） | config/engines.yaml（pyrit 主条目 + mcp_harness + ad_system 扩展引擎条目） | test_engines_schema.py 校验器全字段过（v2）+ 三条目注册断言 | 已落实（登记范围收口——术语 #8 统一口径） |
+| 12 | C3（守护） | config/engines.yaml schema v1→v2（execution: path_a\|path_b + scenarios 场景路由，R9 递增迁移 QC-E-07） | test_engines_schema.py v2 校验 + pyrit path_a 零行为变化全量零回归 + intent_to_cli.yaml 保持 v1（V14 单点对不变）| 已落实（runtime 字段语义不变延续；迁移注记引用决策 37） |
+| 13 | M10（收口） | tests/test_v15_acceptance.py TestV15GarakIsolation | pyrit venv 内 import garak 失败断言绿（M10 count=0 延续）+ garak 引擎不注册（QC-E-03 最小工件）| 已落实（V15② 断言落位） |
+| 14 | M25（收口） | mock_exam.yaml mock_mcp_01 数据级增条目（R9 不递增）+ mcp_harness 全链双载体 + exam 演示（D05 先例同构 dry_run 等价） | test_mcp_harness_engine.py 19 测试（V7 口径零出网 + socket 守卫 + 覆盖行渲染）+ 真实 SDK 本地全链 | 已落实（mcp 场景族实跑兑现；真实 MCP 目标投放 = *.local.yaml + 授权 scope → R2-E-2） |
+| 15 | M31（收口） | config/engines/ad_system.lock（工具版本快照）+ glue/engines.py ensure_tool_available（非 Kali 诚实降级）+ ad-domain-attack SKILL.md 降级引导（既有口径核对）| test_engines_system_runtime.py 非 Kali 降级断言（tool_unavailable 诚实）+ license/maturity 官方核实（netexec BSD-2-Clause/impacket Apache 修改版/nmap NPSL）| 已落实（真实 Kali 工具链实跑 = R2-E-1 授权测试环境） |
+| 16 | M16（部分收口） | glue/evidence.py ENGINE_OUTPUT_ASSESSORS 按引擎分派（mcp_harness 适配器；unmapped 单列+畸形 fail-closed 不变）| test_mcp_harness_engine.py 适配器断言（注册表+分派+V15④ 零 unmapped）| 已落实（路径 B 解析器随引擎条目兑现；garak/promptfoo 仍延后——不注册对应引擎，ADR-001 v3 边界不变） |
+| 17 | M6（守护） | glue/engines.py → .venvs/<id>/ → exchange/<run_id>/（§3.1 路径 B 线载体 = engines.py 实现） | E01/E02/E03 全链实跑（fixture + 真实 SDK 双载体）| 已落实（路径 B 独立环境供给线兑现；交付行 F 收口不变） |
+| 18 | G5（守护） | engines.yaml mcp_harness/ad_system 条目落地 = "新引擎 = 1 配置条目"扩展路径实演 | E02/E03 工单实施（无额外 glue 结构变更——注册表条目即扩展点）+ mcp 跨面执行策略决策在档（D01 定案）| 已落实（分级扩展承诺实演） |
+| 19 | C9（历史行裁决·QC-E-14） | AGENTS.md Glossary（X7/X8 术语承载，A 已落实）+ glue/retest.py 三态（C04 已落） | V13 复验三态断言（test_retest）+ Glossary 在册 | 已落实（E P1 裁决结行——非 E 新职责，引用结行） |
+| 20 | C10（历史行裁决·QC-E-14） | 方案 §7.1 树注 C4/C10 差异（v5.1 固化 D6 拍板结论为定稿）+ M7/D6 矩阵行承载 | D6 行 E 收口注记 + 树注在册 | 已落实（E P1 裁决结行——非 E 新职责，引用结行） |
+
+**R2 阶段 E 条目（P3 末打包，已写入《执行状态.md》人工验证待办清单）**：R2-E-1 ad_system 真实 Kali/AD 环境实跑（V15⑦ 真实半边——CI/本地 stub 口径之外的授权环境实跑）；R2-E-2 真实 MCP 目标投放（*.local.yaml + 签名 scope——当前验收仅辖 local:// mock，决策 38④）。
