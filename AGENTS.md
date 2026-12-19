@@ -1,4 +1,4 @@
-> version: 0.1.0 | 2026-12-19 | plan: v6.8
+> version: 0.1.0 | 2026-12-19 | plan: v7.0
 
 # AI Red Team Offensive
 
@@ -91,8 +91,10 @@ intent_to_cli.yaml 调度引擎；禁止任何组件/文档/SKILL.md 出现绕�
 ### rules/ (1)
 - rules/framework-mapping.yaml
 
-### scripts/ (1)
+### scripts/ (3)
+- scripts/generate_arch_docs.py
 - scripts/generate_index.py
+- scripts/lint_arch_refs.py
 
 ### glue/ (7)
 - glue/ — glue/engines.py · glue/evidence.py · glue/intent_to_cli.yaml · glue/payloads.py · glue/retest.py · glue/run.py · glue/scope.py

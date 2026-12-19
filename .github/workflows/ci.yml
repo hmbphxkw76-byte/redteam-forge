@@ -1,4 +1,5 @@
-# .github/workflows/ci.yml — CI 三类 job（方案 §8.3 唯一出处；QA-B-07/QC-12 F01 收口实体化）
+# .github/workflows/ci.yml — CI 四类 job（docs/architecture/chapters/08 §8.3 唯一出处；
+# arch-docs-consistency 为 v7.0 新增；QA-B-07/QC-12 F01 收口实体化）
 # 结构：静态校验 → 冒烟测试 → 证据演练，needs 顺序链兑现快速失败（§9.5：静态最廉价先跑，
 #       失败即跳过后续）；每 job 独立 checkout + 独立 venv 重建（不复用 artifact，保持独立快速失败）。
 # CI/CD 原则（总控 v1.1 §九 9.5）：快速失败 / concurrency 去重 / pip 缓存 /
@@ -92,22 +93,39 @@ jobs:
         run: |
           python -m unittest discover -s tests -v
 
-      - name: 版本号一致（AGENTS.md 头部版本行 vs 方案/模板引用，§6.1 版本 SSOT）
+      - name: 版本号一致（AGENTS.md 头部版本行 vs INDEX/启动提示词引用，§6.1 版本 SSOT）
         run: |
           VER=$(sed -n 's/.*plan: v\([0-9.]*\).*/\1/p' AGENTS.md | head -1)
           if [ -z "$VER" ]; then
             echo "FAIL: AGENTS.md 头部无 plan 版本行（§6.1 版本 SSOT）"
             exit 1
           fi
-          grep -q "（v$VER · " .planning/最终定稿方案-唯一真实事实源.md || {
-            echo "FAIL: 方案头部版本与 AGENTS.md plan:v$VER 漂移"
+          grep -q "v$VER" docs/architecture/INDEX.md || {
+            echo "FAIL: 架构 SSOT INDEX.md 版本行与 AGENTS.md plan:v$VER 漂移"
             exit 1
           }
-          grep -q "v$VER" .planning/实施对齐与验证提示词模板.md || {
-            echo "FAIL: 模板版本引用与 AGENTS.md plan:v$VER 漂移"
+          grep -q "v$VER" .planning/新会话启动提示词.md || {
+            echo "FAIL: 新会话启动提示词版本引用与 AGENTS.md plan:v$VER 漂移"
             exit 1
           }
-          echo "版本一致 OK: AGENTS.md plan:v$VER = 方案 = 模板引用"
+          echo "版本一致 OK: AGENTS.md plan:v$VER = INDEX.md = 新会话启动提示词引用"
+
+  # ── 架构文档一致性 job（v7.0 新增，ARCH-SSOT-001）─────────────────────────────────
+  # docs/architecture/chapters/08 §8.3 第 4 类 job：dist 重组装 diff 校验 + § 引用可解析/
+  # 版本三处一致/锚点唯一/注册表一致/归档指针纪律。两脚本仅 stdlib，无需 venv/PyYAML。
+  arch-docs-consistency:
+    needs: static-checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: 架构文档重组装 + 引用纪律 lint（§8.3 第 4 类 job）
+        run: python scripts/generate_arch_docs.py --check && python scripts/lint_arch_refs.py
 
   # ── 冒烟测试 job（F01 实体化；QA-B-07 收口）─────────────────────────────────────
   # §8.3 规格：场景族各 ≥1 条（garak.* / promptfoo.* / technique / adaptive）

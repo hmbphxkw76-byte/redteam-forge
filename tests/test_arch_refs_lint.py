@@ -1,0 +1,200 @@
+"""tests/test_arch_refs_lint.py — lint_arch_refs 治理契约单测（ARCH-SSOT-001 · P2）。
+
+规格出处：docs/architecture/chapters/08_acceptance_ci.md §8.3（引用/版本/注册表/
+归档纪律四类探测）；双源解析与活文档范围 = 架构文档重构执行提示词 v1.4。
+覆盖：悬空引用报错、INDEX 注册表行与磁盘不一致报错、锚点重复报错、
+归档缺指针头报错、活文档引用归档路径报错；附基线全绿用例（fixture 有效性）。
+运行：.venvs/pyrit/Scripts/python -m unittest discover -s tests -v
+注意：本源文件内的引用字符与归档路径一律以转义/拼接构造，避免测试源自身
+触发 lint 检查（活文档范围含 tests/）。
+"""
+
+import pathlib
+import shutil
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO_ROOT / "scripts"))
+
+import generate_arch_docs as gen  # noqa: E402
+import lint_arch_refs as lint  # noqa: E402
+
+SEC = "\u00a7"  # 引用字符（§），转义构造防自触发
+ARCHIVE_PATH_MARK = ".planning/" + "archive/"  # 归档路径标记，拼接构造防自触发
+
+CHAPTER_SLUGS = [
+    "charter", "positioning", "adr", "execution", "runtime", "evidence",
+    "alignment", "naming", "acceptance", "roadmap", "risk", "governance",
+    "audit",
+]
+
+SUP_CHAPTERS = (0, 5, 10)  # 带待实施增补的假章（覆盖注册表/frontmatter 一致分支）
+
+AGENTS_TEXT = "> version: 0.1.0 | 2026-12-19 | plan: v7.0\n\n# 测试 AGENTS\n"
+
+ARCHIVED_TEXT = (
+    "> 已归档 · 权威去向 = docs/architecture/chapters/00_charter_change_control.md\n"
+    "\n# 归档样例\n\n历史留档正文。\n"
+)
+
+
+def chapter_text(num):
+    sup = num in SUP_CHAPTERS
+    fm = (
+        "---\n"
+        'section: "%d"\n'
+        "status: 已实施\n"
+        "source: 定稿方案v6.8\n"
+        "supplement: %s\n"
+        "supplement_status: %s\n"
+        "---\n\n"
+    ) % (num, "LLM优化v0.10.0" if sup else "无", "待实施" if sup else "无")
+    body = "## %d. 章标题\n\n### %d.1 子节\n\n正文段落。\n" % (num, num)
+    return fm + body
+
+
+def index_text():
+    rows = ["| 章号 | 文件路径 | status | 来源 | 摘要 |", "|---|---|---|---|---|"]
+    for n, slug in enumerate(CHAPTER_SLUGS):
+        status = "已实施＋待实施增补" if n in SUP_CHAPTERS else "已实施"
+        rows.append("| %s%d | chapters/%02d_%s.md | %s | 测试源 | 摘要 %d |"
+                    % (SEC, n, n, slug, status, n))
+    return ("# 测试架构 SSOT INDEX\n\n"
+            "> plan: v7.0 | 2026-12-19 | 测试 INDEX\n\n"
+            "## 一、章节注册表\n\n" + "\n".join(rows) + "\n")
+
+
+class LintFixture:
+    """临时仓库：13 假章 + 假 INDEX（注册表 13 行）+ AGENTS + dist + 活文档/归档。"""
+
+    def __init__(self):
+        self.root = pathlib.Path(tempfile.mkdtemp(prefix="archlint_test_"))
+        self.arch = self.root / "docs" / "architecture"
+        ch = self.arch / "chapters"
+        ch.mkdir(parents=True)
+        for i, slug in enumerate(CHAPTER_SLUGS):
+            (ch / ("%02d_%s.md" % (i, slug))).write_text(
+                chapter_text(i), encoding="utf-8")
+        self.index_path = self.arch / "INDEX.md"
+        self.index_path.write_text(index_text(), encoding="utf-8")
+        (self.root / "AGENTS.md").write_text(AGENTS_TEXT, encoding="utf-8")
+        (self.arch / "dist").mkdir()
+        self.planning = self.root / ".planning"
+        self.planning.mkdir()
+        self.live_doc = self.planning / "活文档样例.md"
+        self.live_doc.write_text("# 活文档\n\n本文件不引用任何归档。\n",
+                                 encoding="utf-8")
+        self.archive_dir = self.planning / "archive"
+        self.archive_dir.mkdir()
+        (self.archive_dir / "归档样例.md").write_text(ARCHIVED_TEXT,
+                                                     encoding="utf-8")
+
+    def dist_path(self):
+        return self.arch / "dist" / "merged_full.md"
+
+    def cleanup(self):
+        shutil.rmtree(self.root, ignore_errors=True)
+
+
+class TestLintArchRefs(unittest.TestCase):
+    """同步 patch gen 与 lint 两模块常量（lint import generate_arch_docs）。"""
+
+    def setUp(self):
+        self.fx = LintFixture()
+        self.addCleanup(self.fx.cleanup)
+        self._patch_all()
+        # dist 经组装函数产出（gen 常量已指向临时仓库），保证基线 diff 为空
+        gen.write_text(str(self.fx.dist_path()),
+                       gen.assemble(*gen.index_version_line()))
+
+    def _patch_all(self):
+        fx = self.fx
+        gen_vals = {
+            "REPO": str(fx.root),
+            "ARCH": str(fx.arch),
+            "CH_DIR": str(fx.arch / "chapters"),
+            "DIST_PATH": str(fx.dist_path()),
+            "INDEX_PATH": str(fx.index_path),
+            "AGENTS_PATH": str(fx.root / "AGENTS.md"),
+        }
+        lint_vals = dict(gen_vals)
+        lint_vals.update({
+            "PLANNING": str(fx.planning),
+            "ARCHIVE_DIR": str(fx.archive_dir),
+            "REQ_DIR": str(fx.planning / "req"),
+            "OPT010": str(fx.planning / "req" / "最终LLM安全优化方案.md"),
+            "PYOPT": str(fx.planning / "req" / "Python目录结构与模块拆分优化方案.md"),
+            "SNAPSHOT68": str(fx.archive_dir / "最终定稿方案-唯一真实事实源.md"),
+            "TASK_SPEC": str(fx.planning / "req" / "架构文档重构执行提示词.md"),
+        })
+        for mod, vals in ((gen, gen_vals), (lint, lint_vals)):
+            for attr, val in vals.items():
+                p = mock.patch.object(mod, attr, val)
+                p.start()
+                self.addCleanup(p.stop)
+
+    def test_baseline_green(self):
+        # fixture 有效性：五类检查全过，main 返回 0
+        self.assertEqual(0, lint.main())
+
+    def test_dangling_ref_reported(self):
+        # 活文档引用不可解析编号（9.9 不在任何锚点集）→ 悬空引用报错
+        self.fx.live_doc.write_text(
+            "# 活文档\n\n见 %s9.9 的规格定义。\n" % SEC, encoding="utf-8")
+        problems = []
+        lint.check_refs(problems)
+        self.assertTrue(any("悬空引用" in p and "9.9" in p for p in problems))
+        self.assertEqual(1, lint.main())
+
+    def test_registry_row_mismatch_reported(self):
+        # 注册表第 3 行指向不存在文件 → 注册表与磁盘不一致报错
+        text = self.fx.index_path.read_text(encoding="utf-8")
+        bad = text.replace("chapters/03_execution.md", "chapters/03_missing.md")
+        self.assertNotEqual(text, bad)
+        self.fx.index_path.write_text(bad, encoding="utf-8")
+        problems = []
+        lint.check_registry(problems)
+        self.assertTrue(any("指向不存在文件" in p for p in problems))
+        self.assertEqual(1, lint.main())
+
+    def test_duplicate_anchor_reported(self):
+        # 05 章追加与 03 章重复的编号标题 → 锚点唯一性违反报错
+        ch5 = self.fx.arch / "chapters" / "05_evidence.md"
+        ch5.write_text(ch5.read_text(encoding="utf-8") + "### 3.1 重复锚点\n",
+                       encoding="utf-8")
+        problems = []
+        lint.check_refs(problems)
+        self.assertTrue(any("锚点唯一性违反" in p for p in problems))
+
+    def test_archive_pointer_missing_reported(self):
+        # 归档文件缺「已归档 · 权威去向」指针头 → 归档纪律报错
+        (self.fx.archive_dir / "无指针头样例.md").write_text(
+            "# 旧文档\n\n缺指针头正文。\n", encoding="utf-8")
+        problems = []
+        lint.check_archive(problems)
+        self.assertTrue(any("缺指针头" in p for p in problems))
+        self.assertEqual(1, lint.main())
+
+    def test_live_doc_archive_ref_reported(self):
+        # 目录级机制性提及（路径后无文件名，如冻结章/规则文本的「拷入」句式）→ 放行
+        self.fx.live_doc.write_text(
+            "# 活文档\n\n处置建议：拷入 %s，仅供追溯（非权威）。\n" % ARCHIVE_PATH_MARK,
+            encoding="utf-8")
+        problems = []
+        lint.check_archive(problems)
+        self.assertFalse(problems)
+        # 引用具体归档文件为权威来源 → 归档纪律报错
+        self.fx.live_doc.write_text(
+            "# 活文档\n\n权威来源见 %s归档样例.md\n" % ARCHIVE_PATH_MARK,
+            encoding="utf-8")
+        problems = []
+        lint.check_archive(problems)
+        self.assertTrue(any("正文引用" in p for p in problems))
+        self.assertEqual(1, lint.main())
+
+
+if __name__ == "__main__":
+    unittest.main()

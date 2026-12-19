@@ -45,9 +45,12 @@ PYRIT_CLI_TEMPLATE = PYRIT_CLI + " run {scenario} --target {target}"
 PLACEHOLDER_RE = re.compile(r"\{([a-z][a-z0-9_]*)\}")
 SNAKE_CASE_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 
-# V14 扫描豁免目录：.planning=SSOT 非发布面；.venvs/.git/运行产物=非仓库内容
+# V14 扫描豁免目录：.planning=编排/需求级非发布面；architecture=架构 SSOT（v7.0
+# 自 .planning 迁入 docs/architecture，ARCH-SSOT-001 用户拍板豁免面随迁 2026-12-19——
+# SSOT 契约规格文本非发布语法面，与原 .planning 豁免口径同构；判据不变：契约文件外
+# 零语法面仍强制）；.venvs/.git/运行产物=非仓库内容
 SCAN_SKIP_DIRS = {".git", ".planning", ".venvs", "evidence", "exchange",
-                  "__pycache__", ".workbuddy", "node_modules"}
+                  "__pycache__", ".workbuddy", "node_modules", "architecture"}
 
 
 def _load_yaml_or_fail(path: pathlib.Path) -> dict:

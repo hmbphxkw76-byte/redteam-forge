@@ -1,0 +1,279 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""docs/architecture 引用与纪律 lint（ARCH-SSOT-001 · v7.0 治理契约一部分）。
+
+检查项（退出码非零 = 漂移）：
+  1. §x.y 引用可解析——活文档范围；实现 = 双源并集判可解析（v6.8 锚点 ∪ 保留
+     v0.10.0 锚点 ∪ 需求级配套《Python目录结构与模块拆分优化方案》锚点；
+     带「优化方案」限定词的引用优先对保留原文/配套方案锚点集校验）；
+     归档 v6.8 快照中即已悬空的历史溯源引用（逐字吸收保留）不判漂移。
+  2. 版本三处一致：INDEX.md = AGENTS.md 头部 = dist/merged_full.md 头部。
+  3. 章节锚点唯一 + INDEX 章节注册表与磁盘一致（章文件 frontmatter 固定 schema）。
+  4. 重组装 diff 为空（防手改 dist；复用 scripts/generate_arch_docs.py 的组装逻辑）。
+  5. 归档纪律：.planning/archive/ 文件指针头齐全；活文档正文不得引用具体归档文件
+     （.planning/archive/<文件>.md 形态）为权威来源——目录级机制性提及放行
+     （归档机制自身的描述性文字，如「拷入/快照入 .planning/archive/」，含冻结章
+     v6.8 原文与自检规则文本；引具体文件仍判漂移）；INDEX.md 吸收映射表、
+     执行状态.md 决策日志与架构文档重构执行提示词.md 任务规格的处置行提及除外。
+
+活文档范围 = AGENTS.md、docs/（不含 dist/）、scripts/、config/、tests/、rules/、
+.agents/、.github/、.planning/ 活文档（显式排除 archive/、99-归档/、spike/、
+04-专题/ 历史留档——归档留历史原貌，不参与校验也不被校验）。仅 stdlib。
+"""
+from __future__ import annotations
+
+import io
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import generate_arch_docs as gen  # noqa: E402
+
+REPO = gen.REPO
+ARCH = gen.ARCH
+CH_DIR = gen.CH_DIR
+INDEX_PATH = gen.INDEX_PATH
+DIST_PATH = gen.DIST_PATH
+AGENTS_PATH = gen.AGENTS_PATH
+PLANNING = os.path.join(REPO, ".planning")
+ARCHIVE_DIR = os.path.join(PLANNING, "archive")
+REQ_DIR = os.path.join(PLANNING, "01-规格与编排", "llm-security-optimization")
+OPT010 = os.path.join(REQ_DIR, "最终LLM安全优化方案.md")
+PYOPT = os.path.join(REQ_DIR, "Python目录结构与模块拆分优化方案.md")
+SNAPSHOT68 = os.path.join(ARCHIVE_DIR, "最终定稿方案-唯一真实事实源.md")
+TASK_SPEC = os.path.join(REQ_DIR, "架构文档重构执行提示词.md")
+
+TEXT_EXTS = {".md", ".py", ".yaml", ".yml", ".txt"}
+PLANNING_EXCLUDE_DIRS = {"archive", "99-归档", "spike", "04-专题"}
+HEAD_RE = re.compile(r"^(#{2,6})\s+(\d+(?:\.\d+)*)[\.\s]")
+REF_RE = re.compile(r"§\s*(\d+(?:\.\d+)*)")
+REGISTRY_RE = re.compile(r"^\|\s*§(\d+)\s*\|\s*(chapters/\S+?)\s*\|\s*([^|]+?)\s*\|")
+# 具体归档文件引用形态（目录级机制性提及不匹配——路径后须跟文件名）
+ARCHIVE_REF_RE = re.compile(r"\.planning/archive/[\w\-.]+\.md")
+
+
+def read_text(path):
+    with io.open(path, "r", encoding="utf-8") as fh:
+        return fh.read().replace("\r\n", "\n").replace("\r", "\n")
+
+
+def iter_files(root, recursive=True):
+    if os.path.isfile(root):
+        yield root
+        return
+    for dirpath, dirnames, filenames in os.walk(root):
+        if not recursive:
+            dirnames[:] = []
+        for name in sorted(filenames):
+            ext = os.path.splitext(name)[1].lower()
+            if ext in TEXT_EXTS:
+                yield os.path.join(dirpath, name)
+
+
+def live_files():
+    """活文档范围（v1.4 定义）；.planning 剪除排除子目录。"""
+    out = [AGENTS_PATH]
+    for d in ("docs", "scripts", "config", "tests", "rules", ".agents", ".github"):
+        p = os.path.join(REPO, d)
+        if os.path.isdir(p):
+            out.extend(iter_files(p))
+    for dirpath, dirnames, filenames in os.walk(PLANNING):
+        dirnames[:] = [d for d in dirnames if d not in PLANNING_EXCLUDE_DIRS]
+        for name in sorted(filenames):
+            if os.path.splitext(name)[1].lower() in TEXT_EXTS:
+                out.append(os.path.join(dirpath, name))
+    seen, uniq = set(), []
+    for f in out:
+        if f not in seen and os.path.isfile(f):
+            seen.add(f)
+            uniq.append(f)
+    return uniq
+
+
+def collect_anchors(path):
+    """编号标题锚点（跳过代码围栏；装饰标题天然不匹配）。"""
+    anchors = set()
+    fence = False
+    for ln in read_text(path).split("\n"):
+        if ln.lstrip().startswith("```"):
+            fence = not fence
+            continue
+        if fence:
+            continue
+        m = HEAD_RE.match(ln)
+        if m:
+            anchors.add(m.group(2))
+    return anchors
+
+
+def v68_anchors():
+    out = {}
+    for name in gen.chapter_files():
+        for a in collect_anchors(os.path.join(CH_DIR, name)):
+            out.setdefault(a, []).append(name)
+    return out
+
+
+def parse_frontmatter(text):
+    m = re.match(r"^---\n(.*?)\n---\n", text, re.S)
+    if not m:
+        return None
+    fm = {}
+    for ln in m.group(1).split("\n"):
+        if ":" in ln:
+            k, v = ln.split(":", 1)
+            fm[k.strip()] = v.strip().strip('"')
+    return fm
+
+
+# ---- 检查 1：§ 引用可解析（双源规则，实现 = 并集判可解析） ----
+def check_refs(problems):
+    a68 = v68_anchors()
+    a010 = collect_anchors(OPT010) if os.path.isfile(OPT010) else set()
+    apy = collect_anchors(PYOPT) if os.path.isfile(PYOPT) else set()
+    union = set(a68) | a010 | apy
+    dup = {k: v for k, v in a68.items() if len(v) > 1}
+    if dup:
+        problems.append("锚点唯一性违反（v6.8 命名空间重复锚点）：%s" % dup)
+    # 历史悬空引用白名单：归档 v6.8 快照中即已悬空的引用（如对已删除《目录结构与
+    # 命名清单.md》§2.3 的溯源引用）——逐字吸收保留历史语义，不判漂移。
+    snap_dangling = set()
+    if os.path.isfile(SNAPSHOT68):
+        snap_dangling = set(REF_RE.findall(read_text(SNAPSHOT68))) - union
+    for path in live_files():
+        rel = os.path.relpath(path, REPO).replace("\\", "/")
+        if rel.startswith("docs/architecture/dist/"):
+            continue
+        try:
+            text = read_text(path)
+        except (OSError, UnicodeDecodeError):
+            continue
+        for m in REF_RE.finditer(text):
+            ref = m.group(1)
+            if ref in snap_dangling:
+                continue
+            ctx = text[max(0, m.start() - 14):m.start()]
+            if "优化方案" in ctx:
+                if ref not in (a010 | apy):
+                    problems.append("%s：「优化方案 §%s」在保留原文/配套方案锚点集中不可解析"
+                                    % (rel, ref))
+            elif ref not in union:
+                problems.append("%s：悬空引用 §%s（v6.8 ∪ v0.10.0 ∪ 配套方案锚点集均无）"
+                                % (rel, ref))
+
+
+# ---- 检查 2：版本三处一致 ----
+def check_versions(problems):
+    iv, _ = gen.index_version_line()
+    av = gen.agents_version()
+    dv = None
+    m = gen.VERSION_RE.search(read_text(DIST_PATH))
+    if m:
+        dv = "v" + m.group(1)
+    if not (iv == av == dv):
+        problems.append("版本三处不一致：INDEX=%s AGENTS=%s dist=%s" % (iv, av, dv))
+
+
+# ---- 检查 3：INDEX 注册表与磁盘一致 ----
+def check_registry(problems):
+    rows = {}
+    in_table = False
+    for ln in read_text(INDEX_PATH).split("\n"):
+        if ln.startswith("| §") and "文件路径" not in ln:
+            m = REGISTRY_RE.match(ln)
+            if m:
+                rows[int(m.group(1))] = (m.group(2), m.group(3))
+            in_table = True
+        elif in_table and not ln.startswith("|"):
+            break
+    if sorted(rows) != list(range(13)):
+        problems.append("INDEX 注册表 § 行不完整：%s" % sorted(rows))
+        return
+    for n, (path, status) in rows.items():
+        full = os.path.join(ARCH, path)
+        if not os.path.isfile(full):
+            problems.append("INDEX §%d 指向不存在文件 %s" % (n, path))
+            continue
+        fm = parse_frontmatter(read_text(full))
+        if fm is None:
+            problems.append("%s 缺 frontmatter" % path)
+            continue
+        if fm.get("section") != str(n):
+            problems.append("%s frontmatter section=%r != §%d" % (path, fm.get("section"), n))
+        if fm.get("status") not in ("已实施", "deprecated"):
+            problems.append("%s frontmatter status=%r 非法枚举" % (path, fm.get("status")))
+        want_sup = "＋待实施增补" in status
+        has_sup = fm.get("supplement_status") == "待实施"
+        if want_sup != has_sup:
+            problems.append("%s 注册表 status（%s）与 frontmatter supplement_status=%r 不一致"
+                            % (path, status, fm.get("supplement_status")))
+    for name in gen.chapter_files():
+        fm = parse_frontmatter(read_text(os.path.join(CH_DIR, name)))
+        if not fm or not all(k in fm for k in
+                             ("section", "status", "source", "supplement", "supplement_status")):
+            problems.append("%s frontmatter 固定 schema 字段缺失" % name)
+
+
+# ---- 检查 4：重组装 diff 为空 ----
+def check_assembly(problems):
+    version, date = gen.index_version_line()
+    expected = gen.assemble(version, date)
+    if not os.path.exists(DIST_PATH):
+        problems.append("dist/merged_full.md 不存在")
+        return
+    if read_text(DIST_PATH) != expected:
+        problems.append("dist/merged_full.md 与 chapters/ 重组装不一致（手改 dist 或未重组装）")
+
+
+# ---- 检查 5：归档纪律 ----
+def check_archive(problems):
+    if not os.path.isdir(ARCHIVE_DIR):
+        return
+    # 活文档正文不得引用具体归档文件为权威来源（目录级机制性提及放行）；
+    # 允许清单 = INDEX.md（吸收映射表）、执行状态.md（决策日志历史性提及）、
+    # 架构文档重构执行提示词.md（任务规格处置行）。
+    allow = {os.path.normcase(INDEX_PATH),
+             os.path.normcase(os.path.join(PLANNING, "执行状态.md")),
+             os.path.normcase(TASK_SPEC)}
+    for name in sorted(os.listdir(ARCHIVE_DIR)):
+        full = os.path.join(ARCHIVE_DIR, name)
+        if not os.path.isfile(full):
+            continue
+        head = "\n".join(read_text(full).split("\n")[:6])
+        if "已归档" not in head or "权威去向" not in head:
+            problems.append("归档文件 %s 缺指针头（已归档 · 权威去向）" % name)
+    for f in live_files():
+        if os.path.normcase(f) in allow:
+            continue
+        if os.path.normcase(f) == os.path.normcase(DIST_PATH):
+            continue
+        try:
+            text = read_text(f)
+        except (OSError, UnicodeDecodeError):
+            continue
+        if ARCHIVE_REF_RE.search(text.replace("\\", "/")):
+            problems.append("活文档 %s 正文引用 .planning/archive/ 归档文件（归档禁作权威来源）"
+                            % os.path.relpath(f, REPO))
+
+
+def main(argv=None):
+    problems = []
+    check_refs(problems)
+    check_versions(problems)
+    check_registry(problems)
+    check_assembly(problems)
+    check_archive(problems)
+    if problems:
+        sys.stderr.write("lint_arch_refs: %d 项漂移\n" % len(problems))
+        for p in problems[:60]:
+            sys.stderr.write("  - %s\n" % p)
+        return 1
+    sys.stdout.write("lint_arch_refs: OK（引用可解析/版本三处一致/锚点唯一/注册表一致/"
+                     "重组装一致/归档纪律全过）\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
