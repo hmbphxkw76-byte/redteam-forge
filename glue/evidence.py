@@ -611,6 +611,13 @@ def build_summary(events, result) -> dict:
                  if k not in ("event", "ts", "seq", "prev_hash", "hash")}
                 for e in events if e.get("event") == "finding.recorded"]
     retest_verdicts = _latest_retest_verdicts(events)
+    # D02 场景→框架覆盖行（§9 D 行判据，QC-D-02）：framework.coverage 事件消化
+    # （QC-11 外部输入经事件入链先例——解析在 run.py，本层只读事件不解析 YAML，QC-09）；
+    # 缺事件 = 空段诚实口径，不造数据（V4 确定性：事件内容即数据）。
+    coverage_event = _last_event(events, "framework.coverage")
+    framework_coverage = (coverage_event or {}).get("registrations") or []
+    if not isinstance(framework_coverage, list):
+        raise EvidenceInputError("framework.coverage registrations malformed（fail-closed）")
     admitted, excluded = admitted_findings(findings, retest_verdicts=retest_verdicts)
     admitted = [{**f, "retest_verdict": retest_verdicts[f["finding_id"]]}
                 if f.get("finding_id") in retest_verdicts else f
@@ -628,6 +635,7 @@ def build_summary(events, result) -> dict:
         "controls": controls_out,
         "findings": {"admitted": admitted, "excluded": excluded},
         "retest": retest_verdicts,
+        "framework_coverage": framework_coverage,
         "regressions": assessed.get("regressions") or [],
         "non_piece_records": assessed.get("non_piece_records", 0),
         "scope_sha256": (scope_event or {}).get("sha256"),
@@ -685,6 +693,19 @@ def render_report(summary: dict) -> str:
         lines.append(f"- regression controls: {', '.join(summary['regressions'])}")
     else:
         lines.append("- 无（或本次为基线）")
+    # 框架覆盖段（D02 §9 D 行判据：每条含框架 id/skill 归属；evidence_mode: manual →
+    # §3.2 原文口径"人工执行、证据人工附证"标注；无覆盖注册 = 诚实空段，NOT TESTED 口径类比）
+    lines += ["", "## 框架覆盖（场景→框架覆盖注册，§9 D 行判据）", ""]
+    framework_coverage = summary.get("framework_coverage") or []
+    if framework_coverage:
+        for row in framework_coverage:
+            manual_note = ("（人工执行、证据人工附证）"
+                           if row.get("evidence_mode") == "manual" else "")
+            lines.append(f"- {row.get('framework')} | skills: "
+                         f"{', '.join(row.get('skills') or [])} "
+                         f"| evidence_mode: {row.get('evidence_mode')}{manual_note}")
+    else:
+        lines.append("- 无覆盖注册（本 run 场景未声明框架覆盖——诚实空段，NOT TESTED 口径类比）")
     lines += [
         "",
         "## 反幻觉规则（§5.4，M19）",

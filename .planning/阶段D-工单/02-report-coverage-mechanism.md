@@ -12,10 +12,29 @@
 
 实施裁决锚点（P1 自动裁决）：QC-D-02（事件链承载机制 + evidence.py 不读 YAML）、QC-D-03（机制层 manual 标注 / 证据层 R2 回填两层分离）、QC-D-10（覆盖注册结构契约本单定、数据 D03 落）。风险注记：若黄金断言存在全量 dict 等值比较面，按行为规格扩展断言（QC-02 clean-room 口径——§9 D 判据 = 方案行为，非字面冲突）。
 
-- [ ] TDD 红：覆盖注册解析→事件→summary 段→报告段全链断言（fixtures 事件先行）
-- [ ] run.py：场景→框架覆盖注册解析（framework-mapping.yaml 读取——yaml 既有 import）+ fail-closed（注册结构非法即拒）+ 事件入链（复用 evidence.eventlog 边写边链）
-- [ ] evidence.py：build_summary 消化覆盖事件 → summary.framework_coverage（缺事件 = 空段诚实口径，不造数据）
-- [ ] render_report："框架覆盖"段渲染 + evidence_mode: manual → "人工执行、证据人工附证"标注
-- [ ] V4 重建含新段逐字节一致断言 + V5/V8/V12 零回归断言
-- [ ] 覆盖注册结构契约留档（键名/条目字段/evidence_mode 枚举）供 D03
-- [ ] 验收：全量 unittest 绿 + CI static-checks 绿（PR 流程并入）
+- [x] TDD 红：覆盖注册解析→事件→summary 段→报告段全链断言（fixtures 事件先行）
+- [x] run.py：场景→框架覆盖注册解析（framework-mapping.yaml 读取——yaml 既有 import）+ fail-closed（注册结构非法即拒）+ 事件入链（复用 evidence.eventlog 边写边链）
+- [x] evidence.py：build_summary 消化覆盖事件 → summary.framework_coverage（缺事件 = 空段诚实口径，不造数据）
+- [x] render_report："框架覆盖"段渲染 + evidence_mode: manual → "人工执行、证据人工附证"标注
+- [x] V4 重建含新段逐字节一致断言 + V5/V8/V12 零回归断言
+- [x] 覆盖注册结构契约留档（键名/条目字段/evidence_mode 枚举）供 D03
+- [x] 验收：全量 unittest 绿 + CI static-checks 绿（PR 流程并入）
+
+## 覆盖注册结构契约留档（QC-D-10 · 本单定契约，D03 按此落数据）
+
+**段名**：`report_coverage_registry`（framework-mapping.yaml 顶层段；段缺失 = 无注册 → 诚实空段）
+
+```yaml
+report_coverage_registry:
+  schema_version: 1                # 整数，恒 = 1（R9 迁移口径：递增走 §0.4 变更控制）
+  entries:                          # 非空 list；条目 = 场景 → 框架行绑定
+    - scenario: <run.py --scenario 精确匹配>   # 非空 str
+      frameworks:                   # 非空 list；一场景可绑多框架行（多条目同场景全部入选）
+        - framework: <本文件既有顶层段 id>      # R9 snake_case；不在本文件 = fail-closed 拒跑
+          skills: [<skill 目录名>]              # 非空 list；小写连字符（发布面目录名，§7.3）
+          evidence_mode: automated | manual     # 枚举二值；manual = 人工执行、证据人工附证（§3.2）
+```
+
+**语义**：run.py 执行期按 `--scenario` 精确匹配 entries，选中行作 `framework.coverage` 事件入链（scenario + registrations 字段）；evidence.build_summary 消化为 `summary.framework_coverage`（行列表，缺事件 = 空段）；render_report 渲染"框架覆盖"段——每行 = 框架 id | skills | evidence_mode，manual 行附"（人工执行、证据人工附证）"标注。无匹配/无注册 = 诚实空段（"无覆盖注册"行，NOT TESTED 口径类比）。
+
+**fail-closed 面**（全部 → RunError `coverage_registry_invalid` / `coverage_registry_unknown_framework`）：段非 dict / 键集不精确（含未知键）/ schema_version ≠ 1 / entries 非列表或空 / 条目键集不精确 / scenario 空 / frameworks 非列表或空 / 行键集不精确 / framework 非 snake_case 或不在本文件 / skills 空或含非法名 / evidence_mode 越枚举。解析位置 = scope 校验与授权范围核对之后、载荷解析之前（scope 校验先于一切，Spec #5 先例）；dry-run 亦消费。
