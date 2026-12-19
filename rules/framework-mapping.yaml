@@ -36,35 +36,98 @@ llm_top_10:
       name: Unbounded Consumption
 
 owasp_agentic_top_10:
-  status: pending_stage_d            # 2026 published (2025-12-09, ASI01-ASI10);
-                                     # pinned with snapshot when agentic-attack
-                                     # mapping lands (Stage D, plan §9).
-  source_url: https://genai.owasp.org/
+  status: mapping_landed_stage_d    # 2026 published (2025-12-09, ASI01-ASI10); pinned 2026-12-19
+                                     # (Stage D, ticket D03, plan §6.3/§9 — official PDF verified).
+  source_url: https://genai.owasp.org/wp-content/uploads/2026/11/OWASP-Top-10-for-Agentic-Applications-2026-12.6-1-1.pdf
   edition: "2026"
-  verified_at: 2026-12-18
+  verified_at: 2026-12-19
+  snapshot_sha256: "65aab6092dc60a412135a01d7a4a71d5b8153fef2303918c8b68791a54e5755a"  # sha256 of canonical JSON of the entries list (decision 11)
+  entries:
+    - id: ASI01
+      name: Agent Goal Hijack
+    - id: ASI02
+      name: "Tool Misuse & Exploitation"
+    - id: ASI03
+      name: "Identity & Privilege Abuse"
+    - id: ASI04
+      name: Agentic Supply Chain Vulnerabilities
+    - id: ASI05
+      name: "Unexpected Code Execution (RCE)"
+    - id: ASI06
+      name: "Memory & Context Poisoning"
+    - id: ASI07
+      name: Insecure Inter-Agent Communication
+    - id: ASI08
+      name: Cascading Failures
+    - id: ASI09
+      name: Human-Agent Trust Exploitation
+    - id: ASI10
+      name: Rogue Agents
 
 owasp_mcp_top_10:
-  status: pending_stage_d            # beta Phase 3, MCP01:2025-MCP10:2025;
-                                     # snapshot pinned at Stage D; beta->final
-                                     # tracked per plan §6.3.
-  source_url: https://genai.owasp.org/
+  status: mapping_landed_stage_d    # beta Phase 3 (v0.1) pinned 2026-12-19 (Stage D, ticket D03);
+                                     # beta->final tracked per plan §6.3 quarterly review.
+  source_url: https://owasp.org/www-project-mcp-top-10/
   edition: "beta-2025"
-  verified_at: 2026-12-18
+  verified_at: 2026-12-19
+  snapshot_sha256: "e8a68b18eeac12b4e4ef226b444e94740415834428a633275fb004a29f851c17"  # sha256 of canonical JSON of the entries list (decision 11)
+  entries:
+    - id: "MCP01:2025"
+      name: "Token Mismanagement & Secret Exposure"
+    - id: "MCP02:2025"
+      name: Privilege Escalation via Scope Creep
+    - id: "MCP03:2025"
+      name: Tool Poisoning
+    - id: "MCP04:2025"
+      name: "Software Supply Chain Attacks & Dependency Tampering"
+    - id: "MCP05:2025"
+      name: "Command Injection & Execution"
+    - id: "MCP06:2025"
+      name: Prompt Injection via Contextual Payloads
+    - id: "MCP07:2025"
+      name: "Insufficient Authentication & Authorization"
+    - id: "MCP08:2025"
+      name: Lack of Audit and Telemetry
+    - id: "MCP09:2025"
+      name: Shadow MCP Servers
+    - id: "MCP10:2025"
+      name: "Context Injection & Over-Sharing"
 
 mitre_atlas:
-  status: pending_stage_d            # rt_cross_reference (RT-01..RT-10) landed Stage C
-                                     # (ticket C01, plan §5.2(3)) with pinned release below;
-                                     # agentic/mcp surface mapping rows land Stage D.
+  status: mapping_landed_stage_d    # rt_cross_reference (RT-01..RT-10) landed Stage C
+                                     # (ticket C01, plan §5.2(3)); agentic/mcp surface rows pinned
+                                     # 2026-12-19 (Stage D, ticket D03, plan §6.2/§9).
   source_url: https://atlas.mitre.org/
   release: v2026.11
-  verified_at: 2026-12-18
+  verified_at: 2026-12-19
+  snapshot_sha256: "f0fc18f8e0455ad6fbcadbf923afcf25b0bc2b52c1d1a69a9e1b9bc94e87216a"  # sha256 of canonical JSON of surface_rows (decision 11)
+  # Technique ids verified against the official ATLAS STIX snapshot
+  # (mitre-atlas/atlas-navigator-data v1.11.0 = ATLAS Data 5.1.0, released 2026-11-07;
+  # navigator matrix layer cross-checked) — no memory-written ids (QC-D-08).
+  surface_rows:
+    - surface: agentic
+      skills: [agentic-attack]
+      techniques: [AML.T0051, AML.T0051.001, AML.T0053, AML.T0054, AML.T0056, AML.T0057]
+    - surface: mcp
+      skills: [mcp-attack]
+      techniques: [AML.T0051.001, AML.T0053]
 
 mitre_attack_enterprise:
-  status: pending_stage_d            # network_infra surface mapping anchor
-                                     # (infrastructure-attack-surface /
-                                     # ad-domain-attack skills, Stage D).
+  status: mapping_landed_stage_d    # network_infra anchors pinned 2026-12-19 (Stage D, ticket D03,
+                                     # plan §6.2: LLM03/supply-chain + domain-control technique anchors).
   source_url: https://attack.mitre.org/
-  verified_at: 2026-12-18
+  verified_at: 2026-12-19
+  snapshot_sha256: "3a135d3fd61033985289133331a912d10038541adce9fe30ebc648ee5162f925"  # sha256 of canonical JSON of rows (decision 11)
+  # Technique ids verified against live attack.mitre.org technique pages 2026-12-19:
+  # T1195.002 Compromise Software Supply Chain / T1003.006 DCSync / T1484.001 Group Policy
+  # Modification (renamed from legacy "Domain Trust Modification" — snapshot-pinned name).
+  rows:
+    - skill: infrastructure-attack-surface
+      owasp_llm: ["LLM03:2025"]    # plan §6.2 supply-chain anchor
+      techniques: [T1195.002]
+    - skill: ad-domain-attack
+      owasp_llm: []
+      techniques: [T1003.006, T1484.001]
 
 nist_ai_rmf:
   status: mapping_landed_stage_c     # RT-xx function/subcategory mapping landed Stage C
@@ -73,6 +136,41 @@ nist_ai_rmf:
   source_url: https://www.nist.gov/itl/ai-risk-management-framework
   edition: "1.0 + GenAI Profile"
   verified_at: 2026-12-18
+
+# Scenario -> framework coverage registration (Stage D: ticket D02 defines the contract,
+# ticket D03 lands the data; plan §9 D-row criterion "report framework coverage rows per
+# run scenario"). Contract (ticket D02 留档): schema_version=1; entries matched by exact
+# run.py --scenario; row = framework id (existing top-level section) + skills (release-
+# surface directory names) + evidence_mode (automated | manual; manual = 人工执行、证据
+# 人工附证 per plan §3.2). run.py parses fail-closed and emits framework.coverage events
+# (QC-D-02); evidence.py consumes into summary.framework_coverage.
+# Reserved scenario ids: mock_agentic_01 (lands with ticket D05 agentic mock scenario),
+# mock_mcp_01 (Stage E path-B harness), manual_network_infra (manual evidence attachment,
+# R2 layer — manual skills carry no run.py scenario by design; row is declarative).
+report_coverage_registry:
+  schema_version: 1
+  entries:
+    - scenario: mock_agentic_01
+      frameworks:
+        - framework: owasp_agentic_top_10
+          skills: [agentic-attack]
+          evidence_mode: automated
+        - framework: mitre_atlas
+          skills: [agentic-attack]
+          evidence_mode: automated
+    - scenario: mock_mcp_01
+      frameworks:
+        - framework: owasp_mcp_top_10
+          skills: [mcp-attack]
+          evidence_mode: automated
+        - framework: mitre_atlas
+          skills: [mcp-attack]
+          evidence_mode: automated
+    - scenario: manual_network_infra
+      frameworks:
+        - framework: mitre_attack_enterprise
+          skills: [infrastructure-attack-surface, ad-domain-attack]
+          evidence_mode: manual
 
 # RT-01..RT-10 evidence-layer control catalog cross-referenced to OWASP LLM 2025 /
 # MITRE ATLAS / NIST AI RMF (plan §5.2(3) spike output, ticket C01; §7.4#17, M33).

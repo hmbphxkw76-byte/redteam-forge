@@ -12,8 +12,8 @@
 
 实施裁决锚点（P1 自动裁决）：QC-D-07（beta-2025/2026 固化 + beta→final 季度复核口径）、QC-D-08（surface rows 行结构类比 rt_cross_reference + 禁凭记忆写 id）、QC-D-10（G6 断言扩展归属本单）、QC-D-12（联网失败 → R3）。
 
-- [ ] 联网抓取：OWASP Agentic Top 10（ASI01–10）/ OWASP MCP Top 10（MCP01–10）/ MITRE ATLAS v2026.11 相关条目 / ATT&CK Enterprise 技术锚——官方源核实 + 抓取留档
-- [ ] framework-mapping.yaml 四段 entries + snapshot_sha256 + status → landed_stage_d（占用登记）
-- [ ] 覆盖注册段数据落位（按 D02 契约；agentic/mcp/manual 条目）
-- [ ] tests/test_framework_mapping.py 增段级断言（四段完整性/哈希重算/id 格式/status/snake_case）
-- [ ] 验收：全量 unittest 绿（含既有 14 映射测试零回归）+ CI static-checks 绿 + V14 口径不破
+- [x] 联网抓取：OWASP Agentic Top 10（ASI01–10）/ OWASP MCP Top 10（MCP01–10）/ MITRE ATLAS v2026.11 相关条目 / ATT&CK Enterprise 技术锚——官方源核实 + 抓取留档（.planning/spike/d03_fetch_evidence.md；T1484.001 官方已改名 Group Policy Modification 按现名固化——禁凭记忆规则实证）
+- [x] framework-mapping.yaml 四段 entries + snapshot_sha256 + status → landed_stage_d（占用登记）
+- [x] 覆盖注册段数据落位（按 D02 契约；agentic/mcp/manual 条目）
+- [x] tests/test_framework_mapping.py 增段级断言（四段完整性/哈希重算/id 格式/status/snake_case）
+- [x] 验收：全量 unittest 绿（含既有映射测试零回归）+ CI static-checks 绿 + V14 口径不破
