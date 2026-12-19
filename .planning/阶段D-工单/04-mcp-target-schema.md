@@ -12,8 +12,8 @@
 
 实施裁决锚点（P1 自动裁决）：QC-D-05（两分支同落点不同字段形态）、QC-D-06（类比 llm_api.schema.yaml + QA-B-03 校验载体）、QC-D-12（无新增环境依赖）。
 
-- [ ] mcp_server.schema.yaml 落位（字段形态按 D01 分支；分支引用显式记录于文件头注释）
-- [ ] 校验测试落 tests/（正例 + 负例 fail-closed；R5 枚举守护断言）
-- [ ] AGENTS.md config/ 索引回填（V2 --check 绿；占用登记 + 解除记录）
-- [ ] 若无分支：决策日志登记"路径 B harness 触发阶段 E" + 执行状态.md E 行注记联动
-- [ ] 验收：全量 unittest 绿 + CI static-checks 绿（PR 流程并入）
+- [x] mcp_server.schema.yaml 落位（字段形态按 D01 分支；分支引用显式记录于文件头注释）
+- [x] 校验测试落 tests/（正例 + 负例 fail-closed；R5 枚举守护断言）
+- [x] AGENTS.md config/ 索引回填（V2 --check 绿；占用登记 + 解除记录）
+- [x] 若无分支：决策日志登记"路径 B harness 触发阶段 E" + 执行状态.md E 行注记联动
+- [x] 验收：全量 unittest 绿 + CI static-checks 绿（PR 流程并入）
