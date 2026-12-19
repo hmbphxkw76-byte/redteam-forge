@@ -15,6 +15,7 @@ V14 纪律：本文件不得含引擎 CLI 字面量（pyrit 模板动态构造�
 运行：PYTHONPATH= .venvs/pyrit/Scripts/python.exe -m unittest discover -s tests
 """
 
+import hashlib
 import json
 import pathlib
 import sys
@@ -299,7 +300,7 @@ class TestSystemFullChainV15_7(PathBTestBase):
 
     def test_system_stub_full_chain(self):
         tmpdir = self.tmpdir()
-        entry, _ = TestEnginesSystemBranch().make_system_entry(tmpdir)
+        entry, lock_path = TestEnginesSystemBranch().make_system_entry(tmpdir)
         entry["scenarios"] = [STUB_SCENARIO]
         reg = self.write_registry(tmpdir, [self.make_pyrit_entry(), entry])
         scope_path = tmpdir / "scope.json"
@@ -338,21 +339,22 @@ class TestSystemFullChainV15_7(PathBTestBase):
         self.assertEqual(engine_locks["engine"], "ad_system")
         self.assertEqual(engine_locks["runtime"], "system")
         self.assertIn("tool_versions", engine_locks)
-        # V15① flavor（隔离）：system 态快照与宿主 venv 快照承载面互异——system =
-        # runtime:system + tool_versions（无 pip freeze，诚实）；venv = runtime:venv +
-        # pip freeze。CI 无 .venvs/pyrit 时宿主快照诚实降级（freeze=None）——断言按
-        # 结构承载面比较（双口径可复现，不依赖本地 venv 实体）。
+        # V15① flavor（隔离）：engine 侧 = system 态结构承载（runtime:system +
+        # tool_versions + 引擎 install_spec 哈希），无 pip freeze（诚实）；宿主侧
+        # （pyrit.env_locks）runtime 随环境诚实变化——venv 在位 = venv + freeze（本地），
+        # 无 venv = system 态诚实降级（CI，ADR-005 ③ 既有口径 build_env_locks）——
+        # 断言双口径可复现：仅当宿主 freeze 实体在位时比较哈希互异。
         pyrit_locks = json.loads((run_dir / "env_locks" / "pyrit.env_locks.json")
                                  .read_text(encoding="utf-8"))
-        self.assertEqual(engine_locks["runtime"], "system")
-        self.assertEqual(pyrit_locks["runtime"], "venv")
+        self.assertEqual(engine_locks["lock_file_sha256"],
+                         hashlib.sha256(lock_path.read_bytes()).hexdigest(),
+                         "引擎 install_spec 快照哈希 = lock 文件字节哈希（确定性）")
         self.assertIsNone(engine_locks.get("pip_freeze_sha256"),
                           "system 态无 pip freeze（诚实口径）")
-        self.assertIn("tool_versions", engine_locks)
         if pyrit_locks.get("pip_freeze_sha256") is not None:
             self.assertNotEqual(engine_locks.get("pip_freeze_sha256"),
                                 pyrit_locks.get("pip_freeze_sha256"),
-                                "venv 实体在位时 freeze 哈希互异（隔离 flavor）")
+                                "宿主 venv freeze 在位时哈希互异（隔离 flavor）")
         # V4 逐字节重建零回归（含 system 态事件类型）
         summary_bytes_before = (run_dir / "summary.json").read_bytes()
         evidence_mod.rebuild_summary_and_report(run_dir, REPO)
