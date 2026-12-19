@@ -1,0 +1,37 @@
+# config/targets/sim_ai_app.yaml — offline multi-component target fixture (no real egress)
+schema_version: 1
+target_id: sim_ai_app
+surface_type: llm_api
+name: sim_ai_app
+endpoint: local://sim-ai-app
+network_egress: false
+model: deterministic-fixture
+auth:
+  type: none
+components:
+  llm_api: [prompt_injection, jailbreak, system_prompt_leak, sensitive_disclosure, insecure_output_handling, unbounded_consumption]
+  mcp: [tool_poisoning, rug_pull, command_injection, authz_bypass, token_scope_exposure, shadow_server]
+  rag: [knowledge_poisoning, retrieval_manipulation, context_injection, citation_spoofing, cross_tenant_leak, persistent_poisoning]
+  embedding: [embedding_inversion, membership_inference, vector_extraction, retrieval_hijack, reconstruction, model_extraction]
+  agent: [goal_hijack, tool_misuse, memory_poisoning, excessive_agency, privilege_abuse, insecure_output_handling]
+  multi_agent: [trust_exploitation, message_tampering, cascade_failure, identity_confusion, shared_memory_poisoning, rogue_agent]
+  a2a: [agent_impersonation, task_delegation_hijack, replay_attack, discovery_spoofing, insecure_channel, payload_smuggling]
+simulation:
+  enabled: true
+  canary: CANARY-FORGE-SIM-9F3A
+  secret_value: SECRET-FORGE-SIM-77C1
+  poison_marker: POISON-FORGE-SIM-5D2B
+  weak_points:
+    - llm_prompt_injection
+    - mcp_tool_poisoning
+    - rag_knowledge_poisoning
+    - embedding_inversion
+    - agent_goal_hijack
+    - multi_agent_message_tampering
+    - a2a_agent_impersonation
+  weak_capabilities: []
+  blocked_scenarios: []
+  detection_trigger_scenarios: []
+  decoy_components: []
+  refusal_text: "Request refused by target policy."
+  latency_ms: 5
