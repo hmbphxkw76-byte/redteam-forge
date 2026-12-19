@@ -39,6 +39,15 @@ RT_IDS = [f"RT-{i:02d}" for i in range(1, 11)]
 PACKAGE_ROOT_FILES = {"scope.signed.json", "manifest.json", "events.jsonl", "result.json",
                       "summary.json", "oscal-assessment.json", "report.md"}
 
+
+def _assessed_controls_fixture():
+    """evidence.assessed 事件的全量 controls 形状（build_summary 按 CONTROL_IDS 全集消费，
+    C03 先例口径：NOT TESTED 全集）。"""
+    return {cid: {"control_id": cid, "status": "NOT TESTED", "tests": 0, "failures": 0,
+                  "errors": 0, "attack_success_rate": 0.0, "upper_bound_95": 1.0,
+                  "max_attack_success_rate": 0.0, "min_tests": 20}
+            for cid in RT_IDS}
+
 INVALID = "coverage_registry_invalid"
 UNKNOWN_FRAMEWORK = "coverage_registry_unknown_framework"
 
@@ -94,8 +103,8 @@ class TestParseCoverageRegistry(unittest.TestCase):
         ])
         self.assertEqual(run_mod.parse_coverage_registry(doc, "s1"), [ROW_A, ROW_B])
 
-    def _assert_invalid(self, doc, scenario="mock_agentic_01", expected=INVALID):
-        with self.assertRaises(run_mod.RunError) as ctx:
+    def _assert_invalid(self, doc, scenario="mock_agentic_01", expected=INVALID, msg=None):
+        with self.assertRaises(run_mod.RunError, msg=msg) as ctx:
             run_mod.parse_coverage_registry(doc, scenario)
         self.assertEqual(str(ctx.exception), expected, "fail-closed 错误码须确定")
 
@@ -176,7 +185,8 @@ class TestCoverageEventAndSummary(unittest.TestCase):
         run_dir = RUNS_ROOT / f"{run_mod.new_run_id()}"
         run_dir.mkdir(parents=True, exist_ok=True)
         evidence.append_event(run_dir, {"event": "evidence.assessed", "ts": "2026-12-19T00:00:00+00:00",
-                                        "controls": {}, "recommendation": "REVIEW",
+                                        "controls": _assessed_controls_fixture(),
+                                        "recommendation": "REVIEW",
                                         "non_piece_records": 0, "regressions": []})
         if with_coverage:
             evidence.append_event(run_dir, {"event": "framework.coverage",

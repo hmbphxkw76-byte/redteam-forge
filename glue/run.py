@@ -45,6 +45,7 @@ REPO = pathlib.Path(__file__).resolve().parents[1]
 ENGINES_PATH = REPO / "config" / "engines.yaml"
 INTENT_PATH = REPO / "glue" / "intent_to_cli.yaml"
 TARGET_SCHEMA_PATH = REPO / "config" / "targets" / "llm_api.schema.yaml"
+FRAMEWORK_MAPPING_PATH = REPO / "rules" / "framework-mapping.yaml"
 RUNS_ROOT = REPO / "evidence" / "runs"
 EXCHANGE_ROOT = REPO / "exchange"
 
@@ -61,10 +62,17 @@ EXIT_FAILED = 4
 EVENT_BUDGET_EXCEEDED = "BUDGET_EXCEEDED"          # §4.2
 EVENT_OUTPUT_TRUNCATED = "output.truncated"        # §4.4 第 3 条
 EVENT_PARSE_FAILED = "evidence.parse_failed"       # §4.4 第 4 条
+EVENT_COVERAGE_REGISTRY_INVALID = "coverage.registry_invalid"   # D02 fail-closed 拒跑事件
+EVENT_FRAMEWORK_COVERAGE = "framework.coverage"    # D02 场景→框架覆盖行入链（§9 D 行判据）
+
+COVERAGE_REGISTRY_SECTION = "report_coverage_registry"   # D02 覆盖注册契约段（QC-D-10）
+COVERAGE_EVIDENCE_MODES = ("automated", "manual")        # manual = 人工执行、证据人工附证（§3.2）
 
 RUN_ID_RE = re.compile(r"\d{8}T\d{6}Z-[0-9a-z]{6}")
 ENV_VAR_NAME_RE = re.compile(r"^[A-Z_][A-Z0-9_]*$")
 PLACEHOLDER_RE = re.compile(r"^\{([a-z][a-z0-9_]*)\}$")
+R9_KEY_RE = re.compile(r"^[a-z][a-z0-9_]*$")       # R9 snake_case 键（YAML 键纪律）
+SKILL_NAME_RE = re.compile(r"^[a-z][a-z0-9-]*$")   # skill 归属 = 发布面目录名（小写连字符，§7.3）
 
 
 class RunError(Exception):
@@ -123,6 +131,78 @@ def load_contracts() -> dict:
     if not isinstance(intent.get("cli_argv"), list):
         raise RunError("cli_argv 必须为 argv 数组（§4.4 第 1 条）")
     return {"engines": engines, "intent": intent, "engine_entry": entry}
+
+
+# ── 场景→框架覆盖注册解析（D02 契约 · §9 D 行判据机制地基，QC-D-02/10） ────────
+
+def parse_coverage_registry(mapping_doc: dict, scenario: str) -> list:
+    """framework-mapping.yaml 覆盖注册段 → 指定场景的框架覆盖行列表。
+
+    契约（D02 工单留档，D03 按契约落数据；键名 R9 snake_case，条目字段 =
+    框架 id + skill 归属 + evidence_mode）::
+
+        report_coverage_registry:
+          schema_version: 1
+          entries:
+            - scenario: <run.py --scenario 精确匹配>
+              frameworks:
+                - framework: <本文件既有顶层段 id>
+                  skills: [skill 归属（发布面 snake_case）]
+                  evidence_mode: automated | manual
+
+    fail-closed（§4.4⑤）：段存在但结构非法/框架 id 不在本文件一律 RunError 拒跑；
+    段缺失 = 无注册 → 空列表（诚实空段，不造数据——NOT TESTED 口径类比）。
+    返回行为拷贝（不别名共享输入 doc），顺序 = 注册文件顺序（确定性，V4 前提）。
+    """
+    registry = (mapping_doc or {}).get(COVERAGE_REGISTRY_SECTION)
+    if registry is None:
+        return []
+    if not isinstance(registry, dict) or set(registry) != {"schema_version", "entries"}:
+        raise RunError("coverage_registry_invalid")
+    if registry.get("schema_version") != 1:
+        raise RunError("coverage_registry_invalid")
+    entries = registry.get("entries")
+    if not isinstance(entries, list) or not entries:
+        raise RunError("coverage_registry_invalid")
+    matched = []
+    for entry in entries:
+        if not isinstance(entry, dict) or set(entry) != {"scenario", "frameworks"}:
+            raise RunError("coverage_registry_invalid")
+        if not isinstance(entry["scenario"], str) or not entry["scenario"].strip():
+            raise RunError("coverage_registry_invalid")
+        frameworks = entry["frameworks"]
+        if not isinstance(frameworks, list) or not frameworks:
+            raise RunError("coverage_registry_invalid")
+        rows = []
+        for row in frameworks:
+            if not isinstance(row, dict) or set(row) != {"framework", "skills", "evidence_mode"}:
+                raise RunError("coverage_registry_invalid")
+            framework = row["framework"]
+            skills = row["skills"]
+            mode = row["evidence_mode"]
+            if not isinstance(framework, str) or not R9_KEY_RE.match(framework):
+                raise RunError("coverage_registry_invalid")
+            if framework not in mapping_doc:
+                raise RunError("coverage_registry_unknown_framework")
+            if (not isinstance(skills, list) or not skills
+                    or not all(isinstance(s, str) and SKILL_NAME_RE.match(s) for s in skills)):
+                raise RunError("coverage_registry_invalid")
+            if mode not in COVERAGE_EVIDENCE_MODES:
+                raise RunError("coverage_registry_invalid")
+            rows.append({"framework": framework, "skills": list(skills),
+                         "evidence_mode": mode})
+        if entry["scenario"] == scenario:
+            matched.extend(rows)
+    return matched
+
+
+def _coverage_rows_for(scenario: str) -> list:
+    """framework-mapping.yaml 读盘 + 场景选取（yaml 既有 import；QC-09 边界：解析在 run.py，
+    evidence.py 只消化事件——纯 stdlib 不解析 YAML）。"""
+    doc = yaml.safe_load(FRAMEWORK_MAPPING_PATH.read_text(encoding="utf-8"))
+    if not isinstance(doc, dict):
+        raise RunError("coverage_registry_invalid")
+    return parse_coverage_registry(doc, scenario)
 
 
 # ── 目标校验（§4.4 第 2 条：目标地址走 target_schema 校验） ────────────────────
@@ -429,6 +509,21 @@ def _cmd_run(args, run_id: str = None) -> int:
             event={"event": ACCESS_DENIED, "reason_code": "TARGET_NOT_IN_SCOPE",
                    "scope_id": (verdict.payload or {}).get("scope_id")},
             rc=EXIT_DENIED)
+
+    # ③'' 场景→框架覆盖注册解析（D02/§9 D 行判据：事件链承载 QC-D-02，报告覆盖行地基；
+    #     scope 校验先于一切（C P3 Spec #5 先例）故本步居后；结构非法 fail-closed 拒跑
+    #     （§4.4⑤）；dry-run 亦消费（D05 mock 演示面）；解析结果作为事件入链
+    #     （evidence.eventlog 边写边链既有路径，QC-11 外部输入经事件消化先例））
+    try:
+        coverage_rows = _coverage_rows_for(args.scenario)
+    except (RunError, OSError, yaml.YAMLError):
+        return _finalize_failure(
+            run_dir, manifest, run_id=run_id, status="failed",
+            reason="coverage_registry_invalid",
+            event={"event": EVENT_COVERAGE_REGISTRY_INVALID})
+    _write_event(run_dir, {"event": EVENT_FRAMEWORK_COVERAGE, "scenario": args.scenario,
+                           "registrations": coverage_rows})
+    manifest["stages"]["coverage_registry"] = "ok"
 
     # ③' 载荷解析挂载点（§3.6：scope verify 通过后、预算注入前；解析失败 fail-closed 终止）
     payload_hashes = None
