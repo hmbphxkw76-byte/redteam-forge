@@ -26,6 +26,10 @@ scenarios:
     family: garak_probe
     description: garak 风格探针集（garak.* 族代表，PyRIT vendor 场景族口径 §3.5）
     exchanges: 2
+  - scenario_id: mock_mcp_01
+    family: mcp
+    description: MCP 场景族 mock（mcp_server 面代表；Stage E harness 实跑随 E 兑现——D03 覆盖注册协调 id，owasp_mcp_top_10/mitre_atlas 锚定，mcp_harness 引擎经 run.py 唯一入口路由；统计经 mcp_tool_interaction 记录承载，工单 E02）
+    exchanges: 2
 response_mode: static_echo
 notes: >-
   场景族覆盖 technique/adaptive/garak_probe 三族（各 ≥1，V7）；

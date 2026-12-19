@@ -40,5 +40,10 @@ the PyRIT component are the license/maturity review objects at Stage E.
 
 ## Execution Discipline（执行纪律）
 
-All executions go through `glue/run.py` (plan §4.3). Until the harness engine
-is registered at Stage E, this skill carries knowledge only（harness 引擎注册随阶段 E 落地前，本 skill 仅承载知识；场景实跑口径见 D05 诚实注记）.
+All executions go through `glue/run.py` (plan §4.3). The harness engine is
+registered at Stage E (ticket E02, 2026-12-19): engines.yaml entry
+`mcp_harness` (path B, venv `.venvs/mcp_harness`, official `mcp` SDK 2.3.0 as
+the protocol layer, lock at `config/engines/mcp_harness.lock`); the executor
+script lives at `scripts/mcp_harness_runner.py`（本地 mock 口径：scenario
+mock_mcp_01 经 run.py 唯一入口路由至本 harness——进程内静态响应零网络；
+harness 引擎注册已随阶段 E 落地）.

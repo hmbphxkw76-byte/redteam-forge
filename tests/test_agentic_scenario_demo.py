@@ -110,9 +110,14 @@ class TestMockExamAgenticEntry(unittest.TestCase):
         ids = [s.get("scenario_id") for s in self.scenarios]
         self.assertEqual(len(ids), len(set(ids)), "场景 id 必须唯一（run.py --scenario 精确匹配前提）")
 
-    def test_no_mcp_scenario_in_stage_d(self):
-        self.assertNotIn(MCP_SCENARIO, self.by_id,
-                         "mcp 场景 D 阶段不落 mock_exam（诚实口径：实跑随 E，QC-D-05/D01 定案）")
+    def test_mcp_scenario_landed_stage_e(self):
+        """E02 翻转（D05 阶段 D 断言的诚实演进——"实跑随 E"已兑现）：mcp 场景于
+        阶段 E 落 mock_exam（QC-E-13 数据级增条目；引擎注册与 harness 实跑 =
+        工单 E02 / tests/test_mcp_harness_engine.py 载体）。"""
+        entry = self.by_id.get(MCP_SCENARIO)
+        self.assertIsNotNone(entry, f"{MCP_SCENARIO} 场景条目缺失（阶段 E 工单 E02 落地）")
+        self.assertEqual(entry.get("family"), "mcp",
+                         "mcp 场景族（D03 覆盖注册协调口径）")
 
 
 class TestAgenticScenarioFullChain(_RunTestBase):
@@ -252,19 +257,22 @@ class TestManualRegistryRealData(unittest.TestCase):
 
 
 class TestMcpDemoHonestNote(unittest.TestCase):
-    """mcp 演示按 spike 分支 = 无（D01 定案）：注册预留 + 无 mock 场景 → 实跑随 E 诚实注记。"""
+    """mcp 演示诚实注记的演进：D 阶段 = 注册预留 + 无 mock 场景（实跑随 E）；
+    E 阶段（工单 E02）= 场景落地 + 引擎注册，注记兑现。本类断言随阶段推进诚实更新。"""
 
-    def test_mcp_registry_rows_reserved_for_stage_e(self):
+    def test_mcp_registry_rows_consumed_at_stage_e(self):
         rows = _real_registry_rows(MCP_SCENARIO)
         self.assertEqual(rows, MCP_ROWS_EXPECTED,
-                         "mock_mcp_01 注册行 = Stage E harness 预留（D03 声明式条目在册）")
+                         "mock_mcp_01 注册行 = Stage E harness 实跑消费（D03 条目在册，"
+                         "E02 引擎注册后经 run.py 唯一入口路由）")
 
-    def test_no_mcp_mock_scenario_honest_note(self):
+    def test_mcp_mock_scenario_landed_stage_e_honest_note(self):
         doc = _load_yaml(MOCK_TARGET_PATH)
         ids = {s.get("scenario_id") for s in doc.get("scenarios") or []}
-        self.assertNotIn(MCP_SCENARIO, ids,
-                         "mcp 覆盖行演示诚实注记：实跑随 E（§3.2 触发阶段 E 口径，D01 无分支定案）——"
-                         "D 阶段 mock_exam 不落 mcp 场景，覆盖注册保留声明式预留条目")
+        self.assertIn(MCP_SCENARIO, ids,
+                      "E02 翻转（原 D 阶段'实跑随 E'诚实注记已兑现）：mock_exam 落 "
+                      "mock_mcp_01 场景（QC-E-13 数据级增条目）——引擎注册与全链载体见 "
+                      "tests/test_mcp_harness_engine.py")
 
 
 if __name__ == "__main__":
