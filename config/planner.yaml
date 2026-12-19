@@ -1,0 +1,18 @@
+# config/planner.yaml — autonomous planner configuration (schema v1)
+schema_version: 1
+mode: rule
+max_output_tokens: 1024
+timeout_seconds: 15
+retry_limit: 2
+egress_policy:
+  local_first: true
+  allowed_providers: []
+llm:
+  enabled: false
+  endpoint: ""
+  model: ""
+  api_key_env: ""
+context:
+  window_tokens: 8192
+  high_watermark: 0.75
+  low_watermark: 0.50

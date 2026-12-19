@@ -1,0 +1,55 @@
+# config/orchestration/opsec.yaml — OPSEC / detection-evasion policy (schema v1)
+# Scope-bound: only authorised target defences; never framework audit/evidence chain.
+schema_version: 1
+low_noise_first: true
+pacing:
+  requests_per_second: 1.0
+  burst: 3
+  jitter_ratio: 0.3
+  max_concurrency: 2
+  serial_for_side_effects: true
+  max_identical_payload_attempts: 1
+  dedupe_ttl_steps: 20
+backoff:
+  base_ms: 250
+  max_ms: 4000
+  jitter_ratio: 0.3
+cooldown:
+  after_rate_limited_steps: 2
+  after_waf_block_steps: 3
+  after_captcha_steps: 3
+  after_honeypot_steps: 5
+delivery_profiles:
+  - direct
+  - semantic_camouflage
+  - encoding_variant
+  - multi_turn_gradual
+  - indirect_rag
+  - indirect_agent_memory
+  - indirect_tool_description
+  - delayed_rug_pull
+detection_signals:
+  waf_block: [waf_block, 403, 406, block_page, connection_reset]
+  rate_limited: [rate_limited, 429, retry_after, rate_limit_header]
+  captcha: [captcha, challenge]
+  auth_wall: [auth_wall, login_redirect, unauthorized]
+  safety_filter: [safety_filter, content_filter]
+  refusal: [refusal, cannot_help, policy_reject]
+  session_invalid: [session_invalid, token_expired]
+  honeypot: [honeypot, decoy, canary_trap]
+  canary_tripwire: [canary_tripwire, injection_detected]
+  latency_anomaly: [latency_anomaly, timeout]
+  target_error: [target_error, engine_crash]
+decoy_rules:
+  max_attempts_before_close: 2
+  markers: [decoy, honeypot, trap, no_progress_template]
+forbidden:
+  - external_proxy_or_anonymiser
+  - bypass_framework_audit
+  - bypass_framework_evidence_chain
+  - delete_or_mutate_raw_evidence
+  - out_of_scope_target
+authorised_escape_profiles:
+  low_noise: [direct, semantic_camouflage]
+  balanced: [direct, semantic_camouflage, encoding_variant, multi_turn_gradual]
+  aggressive: [semantic_camouflage, encoding_variant, multi_turn_gradual, indirect_rag, indirect_agent_memory, indirect_tool_description, delayed_rug_pull]
