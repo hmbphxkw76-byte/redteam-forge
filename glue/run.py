@@ -16,7 +16,8 @@ CLI 参数只能收紧不能放大（fail-closed）。
 V1 依赖方向：run → {scope, payloads, intent_to_cli.yaml(数据), engines.yaml(数据),
 evidence}（C02 起 run→evidence/run→payloads 为规格内单向边）；retest 不被路径 A
 import（独立 CLI 子进程调 run.py 复跑，QC-05/V1 无反向边）；engines.py 不被路径 A
-import（D7）。
+import（§8.1 V1；E01/QC-E-06 子进程边界 = run.py 经 argv 数组 spawn `python -m
+glue.engines` 执行器，零 import 边——路径 B 分派缝见 _dispatch_path_b）。
 """
 
 import argparse
@@ -53,6 +54,9 @@ DEFAULT_TTL_DAYS = 14                      # §4.5 第 4 条
 OUTPUT_LIMIT_BYTES = 50 * 1024 * 1024      # §4.4 第 3 条（内存上限一期只做输出上限并注明）
 GOVERNOR_DEFAULTS = {"max_requests": 1, "max_seconds": 600, "budget_units": 1}
 INTENTS = ("exam", "ctf", "compliance")
+ENGINES_DISPATCH_GRACE_SECONDS = 30        # 路径 B 分派层宽容（QC-E-06）：真实预算闸在
+                                           # engines.py 内按 request.budget 执行（fail-closed）；
+                                           # 本值仅覆盖 venv ensure/env_locks 采集等编排开销
 
 EXIT_OK = 0
 EXIT_DENIED = 2
@@ -115,10 +119,10 @@ def _validated_run_id(raw: str) -> str:
 def load_contracts() -> dict:
     engines = yaml.safe_load(ENGINES_PATH.read_text(encoding="utf-8"))
     intent = yaml.safe_load(INTENT_PATH.read_text(encoding="utf-8"))
-    if not isinstance(engines, dict) or engines.get("schema_version") != 1:
-        raise RunError("engines.yaml schema_version 必须 = 1（§3.4）")
+    if not isinstance(engines, dict) or engines.get("schema_version") != 2:
+        raise RunError("engines.yaml schema_version 必须 = 2（§3.4/R9：v1→v2 = execution + scenarios，工单 E01）")
     if not isinstance(intent, dict) or intent.get("schema_version") != 1:
-        raise RunError("intent_to_cli.yaml schema_version 必须 = 1（§3.3）")
+        raise RunError("intent_to_cli.yaml schema_version 必须 = 1（§3.3；PyRIT 语法唯一感知点，QC-E-07）")
     entry = None
     for item in engines.get("engines") or []:
         if isinstance(item, dict) and item.get("id") == intent.get("engine"):
@@ -131,6 +135,35 @@ def load_contracts() -> dict:
     if not isinstance(intent.get("cli_argv"), list):
         raise RunError("cli_argv 必须为 argv 数组（§4.4 第 1 条）")
     return {"engines": engines, "intent": intent, "engine_entry": entry}
+
+
+def resolve_run_engine(contracts: dict, scenario: str) -> dict:
+    """场景→引擎路由（QC-E-07，工单 E01）：engines[].scenarios 精确命中 → 该引擎；
+    未命中 → 缺省引擎（intent.engine = engine_entry，path A 零行为变化）。
+    多重命中 fail-closed（ambiguous_scenario_routing，不静默择一）。
+    path_b 条目不消费 intent_to_cli（PyRIT 语法唯一感知点 §3.3；V14 单点对仅辖 path_a）；
+    path_a 条目被精确命中时仍须过 V14 单点对校验（与缺省引擎同轨）。
+    scenarios 形状非法 fail-closed（engine_registry_invalid:scenarios，§4.4⑤ 精神）。"""
+    matches = []
+    for item in contracts["engines"].get("engines") or []:
+        if not isinstance(item, dict):
+            continue
+        scenarios = item.get("scenarios")
+        if scenarios is not None:
+            if not isinstance(scenarios, list) or not all(
+                    isinstance(s, str) for s in scenarios):
+                raise RunError(f"engine_registry_invalid:scenarios:{item.get('id')}")
+            if scenario in scenarios:
+                matches.append(item)
+    if len(matches) > 1:
+        raise RunError("ambiguous_scenario_routing")
+    if matches:
+        entry = matches[0]
+        if entry.get("execution") == "path_a" and \
+                contracts["intent"].get("cli_template") != entry.get("cli_template"):
+            raise RunError("cli_template 两契约文件不一致（V14 单点对）")
+        return entry
+    return contracts["engine_entry"]
 
 
 # ── 场景→框架覆盖注册解析（D02 契约 · §9 D 行判据机制地基，QC-D-02/10） ────────
@@ -396,6 +429,140 @@ def _finalize_failure(run_dir: pathlib.Path, manifest: dict, *, run_id: str, sta
     return rc
 
 
+def _parse_output_records(run_dir: pathlib.Path, manifest: dict, run_id: str,
+                          raw: bytes):
+    """§4.4 第 4 条 输出解析 fail-closed（路径 A/B 共用）：畸形即拒，不产出部分证据。
+    返回 records 列表；解析失败时已完成 finalize（写终态事件与 result）并返回 None。"""
+    records = []
+    for line in raw.decode("utf-8", errors="replace").splitlines():
+        if not line.strip():
+            continue
+        try:
+            records.append(json.loads(line))
+        except ValueError:
+            manifest["stages"]["parse"] = "failed"
+            _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
+                              reason=EVENT_PARSE_FAILED,
+                              event={"event": EVENT_PARSE_FAILED,
+                                     "line_index": len(records)})
+            return None
+    return records
+
+
+# ── 路径 B 分派缝（QC-E-06/07，工单 E01） ─────────────────────────────────────
+
+def _path_b_spawn_argv(engine_id: str, run_id: str, engines_path, request_path) -> list:
+    """路径 B 分派命令（argv 数组，§4.4①）：python -m glue.engines（子进程边界，
+    零 import 边——V1"engines.py 不被路径 A import"最强满足）。"""
+    return [sys.executable, "-m", "glue.engines", "run",
+            "--engines", str(engines_path), "--engine", engine_id,
+            "--request", str(request_path)]
+
+
+def _dispatch_path_b(run_dir: pathlib.Path, manifest: dict, *, run_id: str,
+                     engine_entry: dict, engine_id: str, scenario: str,
+                     target_ref: str, target_path, governor, baseline_controls,
+                     payload_hashes, scope_arg: str, network_egress) -> int:
+    """路径 B 执行链（D12 ④：三态统一经 run.py——scope/Governor 已在上游完成）：
+    request 契约写入 exchange（§4.5 第 2 条 run 隔离）→ spawn glue.engines 子进程
+    （venv 生命周期 + 引擎子进程 + 文件交换在执行器内）→ 事件入链 → 输出解析
+    fail-closed（§4.4④）→ 证据包（V15⑥ engine env_locks 入包）。"""
+    exchange_dir = EXCHANGE_ROOT / run_id / engine_id
+    request = {"run_id": run_id, "engine_id": engine_id, "intent": manifest["params"]["intent"],
+               "scenario": scenario, "target_ref": target_ref,
+               "target_path": str(target_path), "exchange_dir": str(exchange_dir),
+               "budget": {"max_seconds": max(1, int(governor.remaining_seconds()))},
+               "payload_rendered_path": (str(exchange_dir / "payload.rendered.txt")
+                                         if manifest["params"].get("payload_dir") else None)}
+    _write_json(exchange_dir / "request.json", request)
+    spawn_argv = _path_b_spawn_argv(engine_id, run_id, ENGINES_PATH,
+                                    exchange_dir / "request.json")
+    try:
+        proc = subprocess.run(args=spawn_argv, shell=False, capture_output=True,
+                              timeout=governor.remaining_seconds()
+                              + ENGINES_DISPATCH_GRACE_SECONDS)
+    except subprocess.TimeoutExpired:
+        manifest["stages"]["dispatch"] = "timeout"
+        return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
+                                 reason="dispatch_timeout",
+                                 event={"event": "dispatch.timeout", "layer": "dispatcher"})
+    manifest["stages"]["dispatch"] = "done"
+    if proc.returncode != 0:
+        detail = ""
+        try:
+            detail = (json.loads((proc.stdout or b"").decode("utf-8", errors="replace")
+                                 .strip() or "{}") or {}).get("error", "")
+        except ValueError:
+            detail = ""
+        return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
+                                 reason=f"engine_refused:{detail or 'engines_process_failed'}",
+                                 event={"event": "engine.refused", "detail": detail,
+                                        "code": proc.returncode})
+    result_path = exchange_dir / "engine_result.json"
+    if not result_path.is_file():
+        return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
+                                 reason="engine_result_invalid",
+                                 event={"event": "engine.result_invalid"})
+    try:
+        engine_result = json.loads(result_path.read_text(encoding="utf-8"))
+    except ValueError:
+        return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
+                                 reason="engine_result_invalid",
+                                 event={"event": "engine.result_invalid"})
+    events_path = exchange_dir / "engine_events.jsonl"
+    if not events_path.is_file():
+        return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
+                                 reason="engine_events_invalid",
+                                 event={"event": "engine.events_invalid"})
+    try:
+        for line in events_path.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                _write_event(run_dir, json.loads(line))   # 引擎事件入链（V4 事件源不变）
+    except ValueError:
+        return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
+                                 reason="engine_events_invalid",
+                                 event={"event": "engine.events_invalid"})
+    status = engine_result.get("status")
+    if status == "timeout":
+        manifest["stages"]["dispatch"] = "timeout"
+        return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
+                                 reason="dispatch_timeout",
+                                 event={"event": "dispatch.timeout", "layer": "engine"})
+    if status != "ok":
+        engine_rc = engine_result.get("returncode")
+        return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
+                                 reason=f"engine_exit_code_{engine_rc}",
+                                 event={"event": "engine.exit", "code": engine_rc})
+    output_path = exchange_dir / "engine_output.jsonl"
+    if not output_path.is_file():
+        return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
+                                 reason="engine_result_invalid",
+                                 event={"event": "engine.result_invalid"})
+    raw = output_path.read_bytes()
+    records = _parse_output_records(run_dir, manifest, run_id, raw)
+    if records is None:
+        return EXIT_FAILED
+    manifest["stages"]["parse"] = "ok"
+    _touch_manifest(run_dir, manifest, status="finalized")
+    _write_event(run_dir, {"event": "run.finalized", "outcome": "completed"})
+    _write_result(run_dir, run_id=run_id, status="completed", dry_run=False,
+                  degraded=bool(engine_result.get("truncated")),
+                  reason="output_truncated" if engine_result.get("truncated") else "ok",
+                  argv=spawn_argv, engine=engine_id,
+                  network_egress=network_egress, payload_hashes=payload_hashes,
+                  output_stats={"original_bytes": engine_result.get("original_bytes"),
+                                "written_bytes": engine_result.get("kept_bytes"),
+                                "records": len(records),
+                                "truncated": bool(engine_result.get("truncated"))})
+    # §5.5 证据包全集：路径 B 原始输出哈希锚定 + V15⑥ engine env_locks 入包（C4 收口）
+    evidence_write_package(run_dir, REPO, records=records, raw_output_bytes=raw,
+                           scope_path=scope_arg or None,
+                           baseline_controls=baseline_controls,
+                           engine_env_locks=engine_result.get("env_locks"),
+                           engine_id=engine_id)
+    return EXIT_OK
+
+
 # ── 子命令：run（§4.3 执行链） ────────────────────────────────────────────────
 
 def _cmd_run(args, run_id: str = None) -> int:
@@ -403,7 +570,8 @@ def _cmd_run(args, run_id: str = None) -> int:
     intent_entry = (contracts["intent"].get("intents") or {}).get(args.intent)
     if not isinstance(intent_entry, dict):
         raise RunError(f"intent_unknown:{args.intent}")
-    engine_id = contracts["engine_entry"]["id"]
+    engine_entry = resolve_run_engine(contracts, args.scenario)
+    engine_id = engine_entry["id"]
 
     fresh = run_id is None
     if fresh:
@@ -554,15 +722,23 @@ def _cmd_run(args, run_id: str = None) -> int:
         _write_event(run_dir, {"event": "payload.resolved", **payload_hashes})
 
     # ④ argv 构造（占位符校验先行，spawn 之前 fail-closed）
-    try:
-        argv = build_argv(contracts, args.scenario, target_ref)
-    except RunError:
-        return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
-                                 reason="placeholder_invalid",
-                                 event={"event": "placeholder.invalid"})
-    if payload_rendered is not None:
-        # §3.6：渲染结果经 §4.4 argv 数组进入引擎（整元素追加，P3 补救 Spec 对齐）
-        argv.append(payload_rendered.decode("utf-8"))
+    # path_b（QC-E-06/07，工单 E01）：argv 由 engines.py 自 engines.yaml cli_template 展开
+    # （V14 第二单点）；run.py 仅构造 engines.py 分派命令（argv 数组，§4.4①）
+    path_b = engine_entry.get("execution") == "path_b"
+    argv = None
+    if path_b:
+        argv = _path_b_spawn_argv(engine_id, run_id, ENGINES_PATH,
+                                  EXCHANGE_ROOT / run_id / engine_id / "request.json")
+    else:
+        try:
+            argv = build_argv(contracts, args.scenario, target_ref)
+        except RunError:
+            return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
+                                     reason="placeholder_invalid",
+                                     event={"event": "placeholder.invalid"})
+        if payload_rendered is not None:
+            # §3.6：渲染结果经 §4.4 argv 数组进入引擎（整元素追加，P3 补救 Spec 对齐）
+            argv.append(payload_rendered.decode("utf-8"))
 
     # ⑤ dry_run 路径（§6.4 行 1：mock 目标等价 --dry-run；V9 诚实降级）
     try:
@@ -605,6 +781,14 @@ def _cmd_run(args, run_id: str = None) -> int:
     governor.consume()
     manifest["stages"]["dispatch"] = "running"
     _touch_manifest(run_dir, manifest)
+    if path_b:
+        return _dispatch_path_b(run_dir, manifest, run_id=run_id,
+                                engine_entry=engine_entry, engine_id=engine_id,
+                                scenario=args.scenario, target_ref=target_ref,
+                                target_path=target_path, governor=governor,
+                                baseline_controls=baseline_controls,
+                                payload_hashes=payload_hashes, scope_arg=scope_arg,
+                                network_egress=doc.get("network_egress"))
     try:
         proc = subprocess.run(args=argv, shell=False, capture_output=True,
                               timeout=governor.remaining_seconds())
@@ -631,19 +815,10 @@ def _cmd_run(args, run_id: str = None) -> int:
     exch_raw = EXCHANGE_ROOT / run_id / engine_id / "raw-output.jsonl"
     exch_raw.write_bytes(raw)
 
-    # ⑨ 解析 fail-closed（§4.4 第 4 条：畸形即拒，不产出部分证据）
-    records = []
-    for line in raw.decode("utf-8", errors="replace").splitlines():
-        if not line.strip():
-            continue
-        try:
-            records.append(json.loads(line))
-        except ValueError:
-            manifest["stages"]["parse"] = "failed"
-            return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
-                                     reason=EVENT_PARSE_FAILED,
-                                     event={"event": EVENT_PARSE_FAILED,
-                                            "line_index": len(records)})
+    # ⑨ 解析 fail-closed（§4.4 第 4 条：畸形即拒，不产出部分证据；路径 A/B 共用）
+    records = _parse_output_records(run_dir, manifest, run_id, raw)
+    if records is None:
+        return EXIT_FAILED
     if proc.returncode != 0:
         return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
                                  reason=f"engine_exit_code_{proc.returncode}",

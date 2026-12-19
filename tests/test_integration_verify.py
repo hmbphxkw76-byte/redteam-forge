@@ -253,22 +253,39 @@ class TestV1ImportGraph(_IntegrationBase):
         # 委托 glue/evidence.py（run.py:242 预留接管，决策 22 QC-10）→ run→evidence；
         # C04：retest→evidence 单向边（复验经判定域叶模块写链/重建，QC-05"实际边集在
         # 测试中登记"口径——retest 不 import run.py 内部（独立 CLI 子进程调 run.py，
-        # V1 无反向边），run 亦不 import retest；engines.py 仍不被路径 A import）。
+        # V1 无反向边），run 亦不 import retest）。
+        # E01 扩展（QC-E-06 子进程边界）：engines.py 不被路径 A import 的最强满足 =
+        # 零 import 边——run.py 经 argv 数组 spawn `python -m glue.engines` 子进程
+        # （run.py V1 头注 E01 注记）；engines.py 自含实现（零 glue import），
+        # 精确边集保持本断言不变。
         edges = set()
+        glue_imports = {}
         for path in sorted((REPO / "glue").glob("*.py")):
             tree = ast.parse(path.read_text(encoding="utf-8"))
+            imported = set()
             for node in ast.walk(tree):
                 if isinstance(node, ast.ImportFrom) and node.module:
                     if node.module.startswith("glue"):
                         edges.add((path.stem, node.module.split(".")[1]))
+                        imported.add(node.module.split(".")[1])
                 elif isinstance(node, ast.Import):
                     for alias in node.names:
                         if alias.name.startswith("glue."):
                             edges.add((path.stem, alias.name.split(".")[1]))
+                            imported.add(alias.name.split(".")[1])
+            glue_imports[path.stem] = imported
         self.assertEqual(edges, {("run", "scope"), ("run", "payloads"), ("run", "evidence"),
                                  ("retest", "evidence")},
                          f"V1：glue import 面必须为单向无反向（run→scope/payloads/evidence"
                          f" + retest→evidence）；实际 {sorted(edges)}")
+        self.assertEqual(glue_imports.get("engines"), set(),
+                         "E01/QC-E-06：engines.py 自含实现——零 glue import（子进程边界，"
+                         "V1 精确边集不破的前提）")
+        for stem, imported in glue_imports.items():
+            if stem != "engines":
+                self.assertNotIn("engines", imported,
+                                 f"V1：{stem} 不得 import engines（engines.py 不被路径 A "
+                                 f"import，§8.1；路径 B 经 spawn 子进程分派，QC-E-06）")
 
 
 if __name__ == "__main__":

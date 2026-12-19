@@ -1,0 +1,492 @@
+"""glue/engines.py — 路径 B 专用执行器（三合一：venv 生命周期 + 子进程调度 + 文件交换）。
+
+规格出处（只引用不复述）：方案 §3.3 engines.py 行（路径 B 专用，E 阶段启用实现）｜
+§4.4 子进程执行安全 5 条｜§4.5 run 生命周期（venv 只读共享，禁并发 create/destroy 同一
+venv——文件锁）｜§8.1 V15③⑤⑥（本模块 = 载体生产组件）｜ADR-005/D12（runtime 三态，
+环境供给差异）｜§7.3(6) R6（run_id 白名单）。
+
+进程边界（工单 E01/QC-E-06）：run.py 经 argv 数组 spawn 本模块（python -m glue.engines），
+零 import 边——§8.1 V1"engines.py 不被路径 A import"最强满足；本模块自含实现（零 glue
+import，V1 精确边集不破的前提），R6/§4.4 校验口径就地复制并注明出处。
+威胁模型（ADR-003/§4.4⑤）：自身不执行任意代码；输入全部经结构校验（注册表条目 +
+request 契约 + 占位符值）；输出全部经解析器消费方（engine_output.jsonl 交 run.py
+fail-closed 解析，§4.4④）。
+
+分派权威分离：本模块只接受 execution=path_b 条目（path_a = run.py 直跑路径专属，
+path_a 条目一律拒绝）；runtime 分派范围（E01）：venv = 全量；system = 随 E03 落地
+（fail-closed 拒绝）；docker = fail-closed 拒绝（一期无 docker 引擎条目，D12 ③ 口径
+在册，不自行发明容器语义——总控 §三.3 最小工件）。
+
+CLI（本模块唯一公开面）::
+    python -m glue.engines run    --engines ENGINES_YAML --engine ID --request REQUEST_JSON
+    python -m glue.engines venv   --action ensure|destroy --engines ENGINES_YAML --engine ID
+
+request 契约（run.py 写入 exchange/<run_id>/<engine_id>/request.json）::
+    run_id（R6 白名单）｜engine_id（须与 --engine 一致）｜scenario｜target_ref｜
+    target_path｜exchange_dir（须 = <repo>/exchange/<run_id>/<engine_id>，防任意写）｜
+    budget.max_seconds（引擎子进程超时权威，run.py Governor min 收紧后下发）｜
+    payload_rendered_path（可选；渲染载荷作为末位 argv 元素整元素追加，§3.6）
+
+占位符解析（cli_template → argv）：shlex 分词后整元素替换（§4.4①）；值来源 =
+request 上下文（scenario/target/target_path/exchange_dir/run_id/budget_seconds）→
+条目字段（任意标量键，如 stub_path）→ 未知占位符 fail-closed；全部值过 §4.4②
+（长度上限 + 禁换行/NUL）。
+"""
+
+import argparse
+import hashlib
+import json
+import os
+import pathlib
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import time
+from datetime import datetime, timezone
+
+import yaml  # PyYAML 锁于 constraints.txt（§3.5 外部复用清单；engines.py 运行环境 = run.py 同解释器）
+
+REPO = pathlib.Path(__file__).resolve().parents[1]
+
+OUTPUT_LIMIT_BYTES = 50 * 1024 * 1024      # §4.4 第 3 条（与 run.py 同口径；内存上限一期只做输出上限并注明）
+DEFAULT_MAX_SECONDS = 3600                 # 引擎子进程超时兜底（request.budget 权威，缺省 fail-closed 拒绝）
+LOCK_STALE_SECONDS = 600                   # 文件锁陈旧判定（崩溃残留锁可被接管）
+VENV_ENSURE_TIMEOUT_SECONDS = 300          # venv 创建（含 ensurepip）超时
+PIP_FREEZE_TIMEOUT_SECONDS = 120           # env_locks freeze 超时（evidence.build_env_locks 同口径）
+
+EXIT_OK = 0
+EXIT_DENIED = 2                            # 请求/条目/运行时非法（拒绝执行）
+EXIT_ENGINE_FAILED = 4                     # 引擎非零退出/超时（run.py 映射 dispatch 失败语义）
+
+RUN_ID_RE = re.compile(r"\d{8}T\d{6}Z-[0-9a-z]{6}")            # §7.3(6) R6（与 run.py 同源口径）
+PLACEHOLDER_RE = re.compile(r"^\{([a-z][a-z0-9_]*)\}$")        # 整元素占位符（§4.4①）
+EMBEDDED_PLACEHOLDER_RE = re.compile(r"\{[a-z][a-z0-9_]*\}")   # 内嵌占位符检测（禁拼接）
+R9_KEY_RE = re.compile(r"^[a-z][a-z0-9_]*$")                   # R9 snake_case（条目 id 文件名安全）
+
+REQUEST_CONTEXT_LIMITS = {          # §4.4 第 2 条：长度上限（run.py intent 契约同源口径）
+    "scenario": 128,
+    "target": 256,
+    "target_path": 1024,
+    "exchange_dir": 1024,
+    "run_id": 64,
+    "budget_seconds": 16,
+}
+
+
+class EnginesError(Exception):
+    """fail-closed 结构性错误（request/条目/运行时非法）。"""
+
+
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def cap_output(raw: bytes, limit: int = OUTPUT_LIMIT_BYTES) -> bytes:
+    """§4.4 第 3 条：50MB 上限行边界截断（丢半行尾部；纯函数）。"""
+    if len(raw) <= limit:
+        return raw
+    raw = raw[:limit]
+    last_nl = raw.rfind(b"\n")
+    if last_nl != -1:
+        raw = raw[:last_nl + 1]
+    return raw
+
+
+# ── 输入结构校验（威胁模型第 1 条；自含实现，口径注明出处） ─────────────────────
+
+def _check_value(name: str, value: str) -> str:
+    """§4.4 第 2 条：长度上限 + 禁换行/NUL（fail-closed）。"""
+    if not isinstance(value, str):
+        raise EnginesError(f"placeholder_invalid:{name}")
+    for ch in ("\n", "\0"):
+        if ch in value:
+            raise EnginesError(f"placeholder_invalid:{name}")
+    max_len = REQUEST_CONTEXT_LIMITS.get(name, 256)
+    if len(value) > max_len:
+        raise EnginesError(f"placeholder_invalid:{name}")
+    return value
+
+
+def _validate_run_id(raw: str) -> str:
+    """§7.3(6) R6 白名单（防路径穿越；与 run.py._validated_run_id 同口径）。"""
+    if not RUN_ID_RE.match(raw or ""):
+        raise EnginesError(f"run_id_invalid:{raw}")
+    return raw
+
+
+def load_registry(path: pathlib.Path) -> list:
+    """注册表加载（schema v2 强制，R9；条目形状 fail-closed）。"""
+    if not path.is_file():
+        raise EnginesError(f"registry_missing:{path}")
+    doc = yaml.safe_load(path.read_text(encoding="utf-8"))
+    if not isinstance(doc, dict) or doc.get("schema_version") != 2:
+        raise EnginesError("registry_schema_version_must_be_2")
+    engines = doc.get("engines")
+    if not isinstance(engines, list) or not engines:
+        raise EnginesError("registry_engines_invalid")
+    return engines
+
+
+def find_entry(engines: list, engine_id: str) -> dict:
+    if not isinstance(engine_id, str) or not R9_KEY_RE.match(engine_id):
+        raise EnginesError(f"engine_id_invalid:{engine_id}")
+    for item in engines:
+        if isinstance(item, dict) and item.get("id") == engine_id:
+            return item
+    raise EnginesError(f"engine_not_registered:{engine_id}")
+
+
+def load_request(path: pathlib.Path, engine_id: str) -> dict:
+    """request 契约校验（缺字段/类型/交换目录不符一律拒绝——威胁模型输入校验）。"""
+    if not path.is_file():
+        raise EnginesError(f"request_missing:{path}")
+    try:
+        request = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError:
+        raise EnginesError("request_corrupt") from None
+    required = ("run_id", "engine_id", "scenario", "target_ref", "target_path",
+                "exchange_dir", "budget")
+    missing = [k for k in required if k not in request]
+    if missing:
+        raise EnginesError(f"request_missing_fields:{','.join(missing)}")
+    if request["engine_id"] != engine_id:
+        raise EnginesError("request_engine_mismatch")
+    _validate_run_id(request["run_id"])
+    _check_value("scenario", str(request["scenario"]))
+    _check_value("target", str(request["target_ref"]))
+    budget = request["budget"]
+    if not isinstance(budget, dict) or not isinstance(budget.get("max_seconds"), int) \
+            or isinstance(budget.get("max_seconds"), bool) or budget["max_seconds"] < 1:
+        raise EnginesError("request_budget_invalid")
+    if budget["max_seconds"] > DEFAULT_MAX_SECONDS:
+        budget = {**budget, "max_seconds": DEFAULT_MAX_SECONDS}   # 收紧口径（不可放大）
+    target_path = pathlib.Path(request["target_path"])
+    if not target_path.is_file():
+        raise EnginesError(f"request_target_missing:{request['target_path']}")
+    # 交换目录契约：<repo>/exchange/<run_id>/<engine_id>（§4.5 第 2 条 run 隔离；防任意写）
+    expected_exchange = REPO / "exchange" / request["run_id"] / engine_id
+    if pathlib.Path(request["exchange_dir"]) != expected_exchange:
+        raise EnginesError("request_exchange_dir_contract")
+    if not expected_exchange.is_dir():
+        raise EnginesError("request_exchange_dir_missing")
+    if request.get("payload_rendered_path") is not None:
+        if not pathlib.Path(request["payload_rendered_path"]).is_file():
+            raise EnginesError("request_payload_missing")
+    return request
+
+
+# ── venv 生命周期（§4.5 第 2 条：只读共享 + 禁并发 create/destroy 文件锁） ──────
+
+class _FileLock:
+    """跨平台互斥锁（stdlib：O_CREAT|O_EXCL 独占创建 + 陈旧接管）。"""
+
+    def __init__(self, path: pathlib.Path):
+        self.path = path
+        self._fd = None
+
+    def acquire(self, timeout: float = 60.0) -> None:
+        deadline = time.monotonic() + timeout
+        while True:
+            try:
+                self._fd = os.open(str(self.path), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+                os.write(self._fd, str(os.getpid()).encode("utf-8"))
+                return
+            except FileNotFoundError:
+                self.path.parent.mkdir(parents=True, exist_ok=True)   # 锁文件父目录自愈
+            except FileExistsError:
+                if self._stale():
+                    os.unlink(self.path)          # 陈旧锁接管（崩溃残留）
+                    continue
+                if time.monotonic() >= deadline:
+                    raise EnginesError("venv_lock_timeout")
+                time.sleep(0.1)
+
+    def _stale(self) -> bool:
+        try:
+            return (time.time() - self.path.stat().st_mtime) > LOCK_STALE_SECONDS
+        except OSError:
+            return False
+
+    def release(self) -> None:
+        if self._fd is not None:
+            os.close(self._fd)
+            self._fd = None
+            try:
+                self.path.unlink()
+            except OSError:
+                pass
+
+    def __enter__(self):
+        self.acquire()
+        return self
+
+    def __exit__(self, *exc):
+        self.release()
+
+
+def resolve_venv_path(entry: dict) -> pathlib.Path:
+    raw = entry.get("venv_path")
+    if not isinstance(raw, str) or not raw.strip():
+        raise EnginesError("venv_path_missing")
+    path = pathlib.Path(raw)
+    return path if path.is_absolute() else (REPO / path)
+
+
+def _venv_python(venv_path: pathlib.Path) -> pathlib.Path:
+    for candidate in (venv_path / "Scripts" / "python.exe",
+                      venv_path / "bin" / "python",
+                      venv_path / "bin" / "python3"):
+        if candidate.is_file():
+            return candidate
+    raise EnginesError("venv_interpreter_missing")
+
+
+def ensure_venv(entry: dict, events: list) -> dict:
+    """ensure = create-or-verify（幂等）；创建/校验全程持锁（§4.5②）。"""
+    venv_path = resolve_venv_path(entry)
+    lock_path = venv_path.parent / (venv_path.name + ".lock")
+    created = False
+    venv_path.parent.mkdir(parents=True, exist_ok=True)
+    with _FileLock(lock_path):
+        python = None
+        try:
+            python = _venv_python(venv_path)
+        except EnginesError:
+            python = None
+        if python is None:
+            import venv as venv_mod
+            venv_path.parent.mkdir(parents=True, exist_ok=True)
+            venv_mod.create(str(venv_path), with_pip=True)
+            created = True
+            events.append({"ts": _now_iso(), "event": "engine.venv.created",
+                           "venv_path": str(venv_path)})
+        else:
+            events.append({"ts": _now_iso(), "event": "engine.venv.verified",
+                           "venv_path": str(venv_path)})
+        python = _venv_python(venv_path)   # 复核（创建后解释器必须就绪）
+        probe = subprocess.run([str(python), "-c", "import sys; print(sys.version_info[0])"],
+                               capture_output=True, text=True, timeout=60, shell=False)
+        if probe.returncode != 0 or probe.stdout.strip() not in ("3",):
+            raise EnginesError("venv_interpreter_broken")
+    return {"venv_path": str(venv_path), "created": created,
+            "python": str(_venv_python(venv_path))}
+
+
+def destroy_venv(entry: dict) -> dict:
+    venv_path = resolve_venv_path(entry)
+    if venv_path == REPO / ".venvs" / "pyrit":
+        # ADR-004：PyRIT 唯一安装位（只读共享），destroy 拒绝
+        raise EnginesError("destroy_refused_pyrit_install_position")
+    lock_path = venv_path.parent / (venv_path.name + ".lock")
+    with _FileLock(lock_path):
+        if venv_path.exists():
+            shutil.rmtree(venv_path)
+    return {"destroyed": True, "venv_path": str(venv_path)}
+
+
+# ── 子进程调度（§4.4 第 1/2/3 条） ─────────────────────────────────────────────
+
+def expand_argv(entry: dict, request: dict, budget_seconds: int) -> list:
+    """cli_template → argv：shlex 分词 + 整元素占位符替换（§4.4①②；值来源 = request
+    上下文 → 条目字段 → fail-closed）。"""
+    context = {
+        "scenario": _check_value("scenario", str(request["scenario"])),
+        "target": _check_value("target", str(request["target_ref"])),
+        "target_path": _check_value("target_path", str(request["target_path"])),
+        "exchange_dir": _check_value("exchange_dir", str(request["exchange_dir"])),
+        "run_id": _validate_run_id(str(request["run_id"])),
+        "budget_seconds": _check_value("budget_seconds", str(int(budget_seconds))),
+    }
+    argv = []
+    for element in shlex.split(str(entry.get("cli_template") or "")):
+        matched = PLACEHOLDER_RE.match(element)
+        if matched:
+            token = matched.group(1)
+            if token in context:
+                argv.append(context[token])
+            elif token in entry and isinstance(entry[token], (str, int, float, bool)):
+                argv.append(_check_value(token, str(entry[token])))
+            else:
+                raise EnginesError(f"placeholder_unspecified:{token}")
+        elif EMBEDDED_PLACEHOLDER_RE.search(element):
+            raise EnginesError("placeholder_invalid")   # 占位符必须为完整数组元素
+        else:
+            argv.append(element)
+    if not argv:
+        raise EnginesError("cli_template_empty")
+    return argv
+
+
+def collect_env_locks(entry: dict, venv_python: pathlib.Path, registry_path: pathlib.Path) -> dict:
+    """V15⑥/C4：env_locks 按态采集（venv 态 = 受管 venv pip freeze 快照 + 哈希）。
+    结构对齐 evidence.build_env_locks（engine/runtime/python_version/pip_freeze_*/lock/
+    registry 快照）。freeze 失败 = 诚实降级（空快照 + note，不造数据）。"""
+    locks = {"engine": entry.get("id"),
+             "runtime": "venv",
+             "python_version": None,
+             "venv_path": str(entry.get("venv_path")),
+             "lock_file_sha256": None,
+             "registry_snapshot_sha256": None}
+    install_spec = entry.get("install_spec")
+    if isinstance(install_spec, str) and install_spec.strip():
+        lock_path = pathlib.Path(install_spec)
+        lock_path = lock_path if lock_path.is_absolute() else (REPO / lock_path)
+        if lock_path.is_file():
+            locks["lock_file_sha256"] = hashlib.sha256(lock_path.read_bytes()).hexdigest()
+    if registry_path.is_file():
+        locks["registry_snapshot_sha256"] = hashlib.sha256(registry_path.read_bytes()).hexdigest()
+    proc = subprocess.run([str(venv_python), "-m", "pip", "freeze"], capture_output=True,
+                          text=True, timeout=PIP_FREEZE_TIMEOUT_SECONDS, shell=False)
+    if proc.returncode == 0:
+        lines = sorted(proc.stdout.splitlines())
+        locks.update({"python_version": platform_python_version(venv_python),
+                      "pip_freeze_sha256": hashlib.sha256("\n".join(lines).encode("utf-8")).hexdigest(),
+                      "pip_freeze_lines": len(lines)})
+    else:
+        locks.update({"note": "venv freeze 不可用诚实降级（ADR-005 ③ 口径）"})
+    return locks
+
+
+def platform_python_version(venv_python: pathlib.Path) -> str:
+    proc = subprocess.run([str(venv_python), "-c",
+                           "import sys; print('.'.join(map(str, sys.version_info[:3])))"],
+                          capture_output=True, text=True, timeout=60, shell=False)
+    return proc.stdout.strip() if proc.returncode == 0 else None
+
+
+# ── 主分派（run 子命令） ───────────────────────────────────────────────────────
+
+def cmd_run(args) -> int:
+    started = time.monotonic()
+    registry_path = pathlib.Path(args.engines)
+    engines = load_registry(registry_path)
+    entry = find_entry(engines, args.engine)
+    if entry.get("execution") != "path_b":
+        print(json.dumps({"error": "path_a_entry_refused（run.py 直跑路径专属，§8.1 V1 分派权威）"}))
+        return EXIT_DENIED
+    runtime = entry.get("runtime")
+    if runtime not in ("venv",):
+        # system 随 E03 落地；docker 一期无条目（D12 ③ 口径在册）——诚实拒绝，不静默
+        print(json.dumps({"error": f"runtime_unsupported:{runtime}（E01 范围：venv 全量；"
+                                   f"system=E03/docker=无条目不造数据）"}))
+        return EXIT_DENIED
+    request = load_request(pathlib.Path(args.request), args.engine)
+    exchange_dir = pathlib.Path(request["exchange_dir"])
+    events = []
+    result_extra = {}
+    if runtime == "venv":
+        venv_info = ensure_venv(entry, events)
+        result_extra["venv"] = venv_info
+        venv_python = pathlib.Path(venv_info["python"])
+    budget_seconds = min(int(request["budget"]["max_seconds"]), DEFAULT_MAX_SECONDS)
+    argv = expand_argv(entry, request, budget_seconds)
+    payload_path = request.get("payload_rendered_path")
+    if payload_path:
+        # §3.6：渲染结果作为末位 argv 元素整元素追加（与 run.py 路径 A 同口径）
+        argv.append(pathlib.Path(payload_path).read_bytes().decode("utf-8", errors="strict"))
+    events.append({"ts": _now_iso(), "event": "engine.started",
+                   "engine": entry.get("id"), "run_id": request["run_id"],
+                   "argv_elements": len(argv)})
+
+    status, returncode = "ok", 0
+    proc = None
+    raw = b""
+    stderr = b""
+    spawn_argv = [str(venv_python)] + argv
+    try:
+        proc = subprocess.run(args=spawn_argv, shell=False, capture_output=True,
+                              timeout=budget_seconds)
+        returncode = proc.returncode
+        raw = proc.stdout or b""
+        stderr = proc.stderr or b""
+        if returncode != 0:
+            status = "exit_nonzero"
+            events.append({"ts": _now_iso(), "event": "engine.exit_nonzero",
+                           "returncode": returncode})
+    except subprocess.TimeoutExpired as expired:
+        status = "timeout"
+        returncode = None
+        raw = expired.stdout or b""
+        stderr = expired.stderr or b""
+        events.append({"ts": _now_iso(), "event": "engine.timeout",
+                       "budget_seconds": budget_seconds})
+
+    original_size = len(raw)
+    kept = cap_output(raw)
+    truncated = len(kept) < original_size
+    if truncated:
+        events.append({"ts": _now_iso(), "event": "output.truncated",
+                       "original_bytes": original_size, "kept_bytes": len(kept)})
+    if status == "ok":
+        events.append({"ts": _now_iso(), "event": "engine.finished",
+                       "engine": entry.get("id")})
+
+    locks = collect_env_locks(entry, venv_python, registry_path)
+    duration_ms = int((time.monotonic() - started) * 1000)
+    engine_result = {"status": status, "returncode": returncode,
+                     "truncated": truncated, "original_bytes": original_size,
+                     "kept_bytes": len(kept), "duration_ms": duration_ms,
+                     "engine": entry.get("id"), "run_id": request["run_id"],
+                     "scenario": request["scenario"], "env_locks": locks,
+                     "argv_used": argv, **result_extra}
+    (exchange_dir / "engine_output.jsonl").write_bytes(kept)
+    (exchange_dir / "engine_stderr.txt").write_bytes(stderr)
+    (exchange_dir / "engine_result.json").write_text(
+        json.dumps(engine_result, ensure_ascii=False, indent=2), encoding="utf-8")
+    (exchange_dir / "engine_events.jsonl").write_text(
+        "\n".join(json.dumps(e, ensure_ascii=False) for e in events) + "\n",
+        encoding="utf-8")
+    if status == "ok":
+        return EXIT_OK
+    return EXIT_ENGINE_FAILED
+
+
+# ── venv 子命令 ────────────────────────────────────────────────────────────────
+
+def cmd_venv(args) -> int:
+    registry_path = pathlib.Path(args.engines)
+    engines = load_registry(registry_path)
+    entry = find_entry(engines, args.engine)
+    if entry.get("execution") != "path_b":
+        print(json.dumps({"error": "path_a_entry_refused（venv 生命周期仅辖路径 B 条目）"}))
+        return EXIT_DENIED
+    if args.action == "ensure":
+        events = []
+        info = ensure_venv(entry, events)
+        print(json.dumps({**info, "events": [e["event"] for e in events]}))
+        return EXIT_OK
+    if args.action == "destroy":
+        print(json.dumps(destroy_venv(entry)))
+        return EXIT_OK
+    raise EnginesError(f"venv_action_invalid:{args.action}")
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(prog="glue.engines",
+                                     description="路径 B 专用执行器（三合一，§3.3/E01）")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    p_run = sub.add_parser("run", help="执行一次路径 B 引擎（request 契约驱动）")
+    p_run.add_argument("--engines", default=str(REPO / "config" / "engines.yaml"))
+    p_run.add_argument("--engine", required=True)
+    p_run.add_argument("--request", required=True)
+    p_venv = sub.add_parser("venv", help="venv 生命周期（ensure/destroy，§4.5②）")
+    p_venv.add_argument("--action", required=True, choices=["ensure", "destroy"])
+    p_venv.add_argument("--engines", default=str(REPO / "config" / "engines.yaml"))
+    p_venv.add_argument("--engine", required=True)
+    args = parser.parse_args(argv)
+    try:
+        if args.cmd == "run":
+            return cmd_run(args)
+        if args.cmd == "venv":
+            return cmd_venv(args)
+    except EnginesError as exc:
+        print(json.dumps({"error": str(exc)}))
+        return EXIT_DENIED
+    parser.error(f"unknown subcommand: {args.cmd}")
+    return EXIT_DENIED
+
+
+if __name__ == "__main__":
+    sys.exit(main())
