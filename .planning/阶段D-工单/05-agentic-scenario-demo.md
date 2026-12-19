@@ -12,10 +12,10 @@
 
 实施裁决锚点（P1 自动裁决）：QC-D-09（mock 承载 + 数据级增条目 + RT-08 锚定 + 真实编排随 *.local.yaml 后生效）、QC-D-03（manual 证据层 = R2 路径，机制层已在 D02）、QC-D-05（mcp 演示分支口径）。
 
-- [ ] mock_exam.yaml 增 agentic 多轮场景条目（family: adaptive；schema_version 不递增）
-- [ ] run.py mock 实跑新场景（V7 口径：命令可执行 + socket 断言零真实出网）
-- [ ] 报告"框架覆盖"段 agentic 覆盖行断言（消费 D02 机制 + D03 数据；零生产代码改动）
-- [ ] manual 附证标注注册数据断言（infrastructure/ad-domain 条目真实渲染）
-- [ ] mcp 演示按 spike 分支（有 → mock 场景实跑演示；无 → "实跑随 E"诚实注记）
-- [ ] R2 阶段 D 条目草案落执行状态.md《人工验证待办清单》（操作步骤 + 判定标准）
-- [ ] 验收：全量 unittest 绿 + CI static-checks 绿（PR 流程并入）
+- [x] mock_exam.yaml 增 agentic 多轮场景条目（family: adaptive；schema_version 不递增）
+- [x] run.py mock 实跑新场景（V7 口径：命令可执行 + socket 断言零真实出网）
+- [x] 报告"框架覆盖"段 agentic 覆盖行断言（消费 D02 机制 + D03 数据；零生产代码改动）
+- [x] manual 附证标注注册数据断言（infrastructure/ad-domain 条目真实渲染）
+- [x] mcp 演示按 spike 分支（有 → mock 场景实跑演示；无 → "实跑随 E"诚实注记）
+- [x] R2 阶段 D 条目草案落执行状态.md《人工验证待办清单》（操作步骤 + 判定标准）
+- [x] 验收：全量 unittest 绿 + CI static-checks 绿（PR 流程并入）
