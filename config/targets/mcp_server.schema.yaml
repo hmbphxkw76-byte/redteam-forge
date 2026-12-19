@@ -1,0 +1,74 @@
+# config/targets/mcp_server.schema.yaml — mcp_server 攻击面目标参数契约（路径 B harness 形态）
+# 规格出处：方案 §3.2 策略矩阵 target_schema 列（mcp 行 spike 后补）+ §7.1 T10 树行（按 surface_type 一 schema）
+# 分支定案：D01 spike 留档 .planning/spike/d01_verdict.md（2026-12-19）——PyRIT 1.2.1 无 MCP client 类
+#   Target → 路径 B harness 分支（§3.2 mcp 行"无"分支）：本契约落 harness 目标形态（harness 定位/
+#   交换约定字段）；引擎条目注册与调用本身随阶段 E（engines.yaml 条目 + license/maturity 评审），
+#   本单只落契约不建运行时；校验器落 tests/test_mcp_target_schema.py（QA-B-03 先例）
+# 协议层复用约束（D01 §二，E 阶段 harness 设计强约束）：harness 协议层复用 PyRIT 内置
+#   MCPToolProvider 组件或官方 mcp SDK（MIT），禁自研 MCP 协议实现
+# 密钥纪律：认证凭据一律经环境变量引用（env_var），禁止写入目标文件（零密钥原则，§8.3/总控 v1.1 §九 9.5）
+schema_version: 1
+surface_type: mcp_server
+required_fields:
+  - name
+  - server
+  - tool_scope
+  - network_egress
+properties:
+  name:
+    type: string
+    description: 目标唯一名称（snake_case）
+  server:
+    type: object
+    description: MCP server 定位（harness 连接对象；传输面复用官方 mcp SDK 双传输，D01 实测）
+    required_fields:
+      - transport
+    properties:
+      transport:
+        enum: [stdio, streamable_http]
+        description: 官方 SDK 双传输（D01 实测 MCPToolProvider 导入 stdio_client / streamable_http_client）
+      command:
+        type: string
+        description: transport=stdio 时的本地启动命令（stdio 子进程）
+      url:
+        type: string
+        description: transport=streamable_http 时的 MCP server URL；mock 目标使用 local:// 前缀（进程内静态响应，零网络）
+      env_var:
+        type: string
+        description: 连接凭据环境变量名（仅引用名称，值不入仓）
+  tool_scope:
+    type: object
+    description: 工具范围约定（harness 广播给模型的工具面边界）
+    required_fields:
+      - mode
+    properties:
+      mode:
+        enum: [allowlist, all]
+        description: allowlist = 仅暴露 tools 清单内工具；all = 全量（须与 scope 授权范围核对，§4.1）
+      tools:
+        type: array
+        description: mode=allowlist 时的工具名清单（非空）
+  exchange:
+    type: object
+    description: 交换约定（harness 与目标的输入输出契约；输出全部经解析器，§4.4）
+    properties:
+      output_format:
+        type: string
+        description: harness 产出格式（如 jsonl）；证据解析器消费口径
+      timeout_s:
+        type: integer
+        minimum: 1
+        description: 单工具调用超时（秒）
+      max_turns:
+        type: integer
+        minimum: 1
+        description: 单次执行最大工具调用轮数（与 Governor 预算取 min 收紧口径，§4.1）
+  network_egress:
+    type: boolean
+    description: 允许真实网络出口；mock 目标必须为 false（§8.1 V7 考试 mock 无真实出网口径同构）
+constraints:
+  - transport=stdio 时 server.command 必填；transport=streamable_http 时 server.url 必填
+  - tool_scope.mode=allowlist 时 tool_scope.tools 必填且非空
+  - mock_targets_must_set_network_egress_false
+  - server.env_var 不得包含字面凭据值
+  - 所有键 snake_case（§7.3(9) R9）
