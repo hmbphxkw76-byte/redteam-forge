@@ -1,16 +1,18 @@
 ---
 name: dev-workflow
-description: redteam-forge 开发流程总入口——续跑、启动阶段、实施工单、阶段验收、偏差处理或终验时使用：按 方案→模板→总控→执行状态 的状态机与自动门推进，产出归档到 .planning 子目录约定位置。
+version: "1.3"
+description: redteam-forge 开发流程总入口——续跑（继续执行总控/继续开发）、启动阶段、领单实施、阶段验收、偏差处理或终验时使用：按 方案→模板→总控→执行状态 的状态机与自动门推进，产出归档到 .planning 子目录约定位置（含多需求 slug 归属）。
 ---
 
 # redteam-forge 开发流程技能（dev-workflow）
 
 > 定位：流程编排入口，不是事实源。规格只引用《最终定稿方案-唯一真实事实源.md》章节号；流程引用模板 P1–P5 与总控章节。冲突以方案为准（§0.2），发现方案问题走 P4，禁止就地私改。
 > 落点：`.planning/skills/dev-workflow/`（bookkeeping 层，入 git、不入分发面）；不得复制到 `.agents/skills/`（该目录固定 20 个攻击技能，受方案 §6.2 / V2 / G2 / G4 约束）。
+> 调用：经 `.planning/新会话启动提示词.md` 的"流程技能"指针进入，或显式输入"按 dev-workflow 执行" / "继续执行总控"。
 
 ## 一、何时用
 
-- 新会话续跑（输入"继续执行总控"或"继续开发"）
+- 新会话续跑（"继续执行总控" / "继续开发"）
 - 启动新阶段（P1）、实施工单（P2）、阶段验收（P3）、方案偏差处理（P4）、全覆盖终验（P5）
 - 任何 redteam-forge 开发任务：先按本技能定位阶段与产出落点，再动手
 
@@ -26,7 +28,7 @@ description: redteam-forge 开发流程总入口——续跑、启动阶段、�
 
 ## 三、核心执行调度模块
 
-> 参数唯一出处：`.planning/skills/dev-workflow/execution_policy.yaml`（schema_version 1）。配置缺失或非法 → 回退串行单 Agent 并保留全部门与人工确认点（fail-closed），原有流程照常运行。
+> 参数唯一出处：`execution_policy.yaml`（schema_version 以文件头为准；键语义见 `references/policy-schema.md`）。日志字段/事件以该文件 `defaults.log_fields` 与各规则 `logging.events` 为准（见 `references/execution-log-schema.md`）。配置缺失或非法 → 按 `defaults.fail_closed_fallback` 回退串行单 Agent 并保留全部门与人工确认点（fail-closed），原有流程照常运行。
 
 ### 3.1 执行循环（每步带完成判据）
 
@@ -38,31 +40,33 @@ description: redteam-forge 开发流程总入口——续跑、启动阶段、�
 6. **交付**：工单粒度 commit（信息含方案章节号）→ push → PR → CI 全绿 auto-merge（总控 §九 9.3）；推送轮询 `ssh→gh→git`（总控 §七）。完成判据：PR 已并入 main 且执行状态.md 已回写。
 7. **收尾**：按模板 P2-5 调 handoff，摘要写回执行状态.md。完成判据：handoff 摘要落盘。
 
-> 调度挂钩：步骤 2–5 的每个决策点按 3.2 R-01 自动择优；步骤 3–4 存在 ≥2 个可并行工单时按 3.3 R-02 动态分配并发 Agent。原 7 步逻辑与全部门判据不变。
+> 调度挂钩：步骤 2–5 的每个决策点按 3.2 R-01 自动择优；步骤 3–4 存在可并行工单时按 3.3 R-02 动态分配并发 Agent。原 7 步逻辑与全部门判据不变。
 
 ### 3.2 R-01 自主决策闭环（参数：`rule_r01_autonomous_decision`）
 
 - **原则**：对齐行业通用最佳实践（规格驱动、fail-closed、最小工件、可观测性），执行环节由系统按总控 §三 顺序自行择优，不因实施细节停下等人工确认。
-- **生效范围**：阶段 A–F 与 P5 的 P1/P2/P3/P5 执行环节；决策类型 = 实施细节、工具/路径选择、工单排序、测试策略、产物落点、失败恢复。P4 仅记录偏差点并起草升版草案，方案级改判不自动拍板。
-- **触发条件**（任一满足）：方案未显式规定且存在歧义；存在多条等价路径；门未过需选修复路径；参数缺失需按默认/类比补齐。
-- **自动放行判据**（全部满足）：能引用方案章节号或类比条款；可回退；产物可落方案 §7.1 目录树；不构成方案 §0.4 语义变更。否则按总控 §三.6 入《待拍板队列》，不阻塞其余工单。
-- **人工豁免（不自动）**：总控 §四 R1/R2/R3、停机点、P5 终验宣布、共享文件冲突（§九 9.4.4）；其余一律自动决策。
-- **护栏**：单工单自动决策超 `max_auto_decisions_per_ticket` 转《待拍板队列》；决策追加执行状态.md 决策日志并写执行日志。
+- **生效范围**：`scope.phases` / `scope.stages` 覆盖的执行环节；决策类型 = `scope.decision_types`。P4 仅记录偏差点并起草升版草案，方案级改判不自动拍板。
+- **触发条件**（任一满足）：`trigger` 中任一项为 true（方案未显式规定且存在歧义；多条等价路径；门未过需选修复路径；参数缺失需补齐）。
+- **自动放行判据**（全部满足）：`auto_pass_conditions` 四项全真（能引用方案章节号或类比条款；可回退；产物可落方案 §7.1 目录树；不构成方案 §0.4 语义变更）。否则按总控 §三 第 6 条入《待拍板队列》，不阻塞其余工单。
+- **人工豁免（不自动）**：`escalation_exceptions`（总控 §四 R1/R2/R3、停机点、P5 终验宣布、共享文件冲突 §九 9.4.4）；其余一律自动决策。
+- **护栏**：单工单自动决策超 `max_auto_decisions_per_ticket` 按 `on_limit_reached` 转《待拍板队列》；决策追加执行状态.md 决策日志并写执行日志。
+- **完成判据**：每个决策点产出 1 条 `auto_decision` 日志（`basis` 非空）；触发豁免项时产出 1 条 `escalation` 日志并写入对应清单（待拍板队列 / R1–R3）。
 
 ### 3.3 R-02 多 Agent 动态并发（参数：`rule_r02_parallel_agents`）
 
-- **生效范围**：仅 P2 阶段内工单；并行单位 = 工单（总控 §九 9.4）。阶段序列 `A→B→C→D→E→F→P5` 保持串行（方案 §9）；共享文件锁工单不并行；各实例独立分支 + 独立 git worktree。
-- **触发条件**（全部满足）：可领工单 ≥ `min_ready_tickets`（默认 2）；阻塞边已满足；无共享文件重叠；worktree 可用。
-- **并发阈值与动态定容**：`min_agents=1`、`default_agents=2`、`max_agents=3`（对齐总控 §九 9.2 单会话工单上限 ≤3）；按复杂度取 `max_agents_by_complexity`（low=3 / medium=2 / high=1），按 `sizing_formula` 计算实际并发；派发前采样资源负载，CPU > 80% 或可用内存 < 2048MB 时剩余工单排队（FIFO）；负载不可测时取 `default_agents`。
-- **质量保障**：每个并发实例独立过门-T；阶段门-P3 不变；代码冲突不自动裁决 → 冻结该工单入《待拍板队列》并升级（总控 §九 9.4.4）；合并仍走总控 §九 9.3。
-- **回退**：配置非法、worktree 创建失败或冲突 → 剩余工单转串行，已并行结果不回滚。
+- **生效范围**：`scope.phases`（仅 P2）内工单，并行单位 = `scope.unit`；阶段序列保持串行（方案 §9）；共享文件锁工单不并行；各实例独立分支 + 独立 git worktree。
+- **触发条件**（全部满足）：`trigger` 各项满足（可领工单 ≥ `min_ready_tickets`；阻塞边已满足；无共享文件重叠；worktree 可用）。
+- **并发阈值与动态定容**：上下限与默认值 = `concurrency.min_agents` / `default_agents` / `max_agents`（上限对齐总控 §九 9.2 单会话工单上限）；复杂度上限 = `concurrency.max_agents_by_complexity`（判据见 `complexity_criteria`）；按 `concurrency.sizing_formula` 计算实际并发；派发前按 `load_guard` 采样资源负载，超限工单按 `queue_policy` 排队（`on_load_exceeded`），负载不可测按 `on_unmeasurable`。
+- **质量保障**：每个并发实例独立过门-T；阶段门-P3 不变；代码冲突按 `quality_gates.conflict_policy` 冻结该工单入《待拍板队列》并升级（总控 §九 9.4.4）；合并仍走总控 §九 9.3。
+- **回退**：`fallback` 各项（配置非法 / worktree 创建失败 / 冲突）→ 剩余工单转串行，已并行结果不回滚。
+- **完成判据**：每次调度产出 `trigger_check` + `concurrency_planned` 日志；每个实例产出 `agent_started`/`agent_finished` 且独立过门-T；回退/冲突产出对应事件。
 
 ### 3.4 执行日志（监控与调优）
 
-- **落点**：`.planning/02-状态/执行日志/execution_log.jsonl`（追加式 JSONL，参数 `defaults.log_path`）。
-- **写者**：调度会话单写者（总控 §九 9.4.3）；子 Agent 返回结构化结果，由调度会话统一落日志。
-- **必填字段**：`ts`（UTC ISO8601）｜`rule_id`（R-01/R-02）｜`phase`｜`stage`｜`ticket`｜`event`（`auto_decision` / `trigger_check` / `concurrency_planned` / `agent_started` / `agent_finished` / `fallback` / `conflict_escalated`）｜`trigger`｜`candidates`｜`chosen`｜`basis`（方案章节号或总控 §三条目）｜`agents_planned`｜`agents_actual`｜`complexity`｜`load`（cpu_percent/free_memory_mb）｜`outcome`｜`duration_ms`。
+- **落点/格式/写者**：`defaults.log_path`（`defaults.log_format` 追加式）、`defaults.single_writer` 单写者（总控 §九 9.4.3）；子 Agent 返回结构化结果，由调度会话统一落日志。
+- **字段与事件**：必填字段 = `defaults.log_fields`；事件 = R-01 `logging.events` + R-02 `logging.events`（定义见 `references/execution-log-schema.md`）。
 - **用途**：复核规则执行效果、调优触发条件与并发阈值（改参数只改 `execution_policy.yaml`，不改本文件流程）。
+- **完成判据**：每条规则事件均有日志行且 `log_fields` 全部非空（可空字段显式 null）；日志只追加不改写。
 
 ## 四、红线（违者即停）
 
@@ -79,18 +83,20 @@ description: redteam-forge 开发流程总入口——续跑、启动阶段、�
 
 | 产出 | 落点 | 说明 |
 |---|---|---|
-| 本技能 | `.planning/skills/dev-workflow/` | 流程技能本体；升版直接改本文件并在"记录"追加一行 |
-| 调度参数 | `.planning/skills/dev-workflow/execution_policy.yaml` | R-01/R-02 生效范围、触发条件、并发阈值唯一出处 |
+| 本技能与内部资产 | `.planning/skills/dev-workflow/` | 技能本体、`execution_policy.yaml`、`references/`、`scripts/validate_skill.py` |
 | 执行日志 | `.planning/02-状态/执行日志/execution_log.jsonl` | 追加式 JSONL；调度会话单写者，供监控与调优 |
-| 阶段条目清单与工单集 | `.planning/03-阶段/<阶段>-<名称>/条目清单与工单集.md` | 新阶段（F 起）用此结构；A–E 既有文件保持原位 |
-| 工单 | `.planning/03-阶段/<阶段>-<名称>/工单/<NN>-<slug>.md` | 三要素齐全：方案章节号｜生产组件｜完成态判据 |
+| 对齐交付物 | `.planning/04-专题/dev-workflow-对齐/` | 设计文档、实施记录、验证报告、闭环交付物 |
+| 阶段条目清单与工单集 / 工单 | `.planning/03-阶段/<阶段>-<名称>/` | `条目清单与工单集.md` + `工单/<NN>-<slug>.md`（三要素齐全：方案章节号｜生产组件｜完成态判据） |
 | 状态/进度 | `.planning/执行状态.md` | 唯一进度真源（现行根级路径不动）；仅总控流程维护，追加式 |
-| 专题规格/实测留档 | `.planning/04-专题/` | 新的字段映射规格、spike 结论、实测记录 |
-| 新增规格/编排文档 | `.planning/01-规格与编排/` | 预留；现行三件套暂留根级 |
-| 归档/废弃 | `.planning/99-归档/` | 只读留存，不维护 |
+| 专题规格/实测留档 | `.planning/04-专题/<需求 slug>/` | 新的字段映射规格、spike 结论、实测记录 |
+| 新增规格/编排文档 | `.planning/01-规格与编排/<需求 slug>/` | 预留；现行三件套暂留根级 |
+| 归档/废弃 | `.planning/99-归档/<需求 slug>/` | 只读留存，不维护 |
 
-- 不得在 `.planning/` 之外的方案外路径建文件；不得把流程类技能放入 `.agents/skills/`。
-- 共享文件（`AGENTS.md`、`config/engines.yaml`、`glue/intent_to_cli.yaml`、`rules/framework-mapping.yaml`、`config/constraints.txt`）改动前先登记占用（总控 §九 9.4）。
+- **多需求归属**：一仓库一套顶层目录（不为每个需求复制 01~04/99）；多个需求共用顶层，按类型落位并在类型目录下建 `<需求 slug>` 子目录（`01-规格与编排/`、`02-状态/`、`04-专题/`、`99-归档/`）；阶段类固定走 `03-阶段/<阶段>-<名称>/`，不按需求另建；顶层目录仅限 01~04/99 与 `skills/`（既有 A–E 遗留目录除外）。
+- **需求 slug 命名**：小写英文/数字/连字符（如 `dev-workflow`）或中文主题名（如 `dev-workflow-对齐`），禁空格与特殊字符，同需求全库唯一；中文标题写在文档内。
+- **归属与去重**：产物只落一处；跨需求共享的规格/专题放顶层公共目录并在文档头标注适用需求；归属无法判定时放顶层公共目录，不复制；完全独立的新项目各自仓库各自 `.planning/`。
+- **状态与日志**：`执行状态.md` 仍为根级全局进度真源；`execution_log.jsonl` 全需求共写同一追加文件，用 `stage`/`ticket`/`trigger` 字段过滤，不按需求拆分。
+- 不得在 `.planning/` 之外的方案外路径建文件；不得把流程类技能放入 `.agents/skills/`；共享文件（`AGENTS.md`、`config/engines.yaml`、`glue/intent_to_cli.yaml`、`rules/framework-mapping.yaml`、`config/constraints.txt`）改动前先登记占用（总控 §九 9.4）。
 
 ## 六、技能链（模板 §四，原文优先、一次一份）
 
@@ -101,7 +107,14 @@ description: redteam-forge 开发流程总入口——续跑、启动阶段、�
 - P5：codebase-design → retro
 - 实施故障按需：diagnosing-bugs
 
+## 七、参考与验证脚本
+
+- 参数参考：`references/policy-schema.md`；日志 schema：`references/execution-log-schema.md`（字段/事件/指标）
+- 自动验证：`.venvs/pyrit/Scripts/python.exe .planning/skills/dev-workflow/scripts/validate_skill.py`（退出码 0 为通过）
+
 ## 记录
 
 - 2026-12-19 v1.0 创建：技能落点 `.planning/skills/dev-workflow/`；建立 `.planning/` 新产出子目录骨架（01-规格与编排 / 02-状态 / 03-阶段 / 04-专题 / 99-归档），现行文件与 ci.yml/引用保持不动。
 - 2026-12-19 v1.1：核心执行调度模块新增 R-01 自主决策闭环 + R-02 多 Agent 动态并发；参数落 `execution_policy.yaml`，执行日志落 `.planning/02-状态/执行日志/execution_log.jsonl`；原有执行循环与门判据不变。
+- 2026-12-19 v1.2：最佳实践对齐（交付物见 `.planning/04-专题/dev-workflow-对齐/`）——参数/日志字段单一出处（YAML schema_version 2）、新增 references 与验证脚本、规则补完成判据、补调用方式与 version 元数据；原 7 步循环/门判据/红线/落点/技能链全部保留。
+- 2026-12-19 v1.3：§五 增补多需求子目录命名与归属规则（一仓库一套顶层、`<需求 slug>` 子目录、归属去重、状态/日志共写）；验证脚本增 S-09 断言。

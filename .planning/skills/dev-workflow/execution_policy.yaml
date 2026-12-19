@@ -1,11 +1,32 @@
 # execution_policy.yaml — dev-workflow 核心执行调度参数（规则 R-01 / R-02）
+# 参数唯一出处（方案 §0.2）：SKILL.md / references 只引用键名，不复写数值。
 # 参数缺失或解析失败时的行为 = 回退串行单 Agent + 保留全部门与人工确认点（fail-closed）
-# 键名 snake_case（方案 §7.3 规则 9）；结构变更递增 schema_version
+# 键名 snake_case（方案 §7.3 规则 9）；结构变更递增 schema_version（R9）
+# schema_version 2（2026-12-19）：v1→v2 仅新增 defaults.log_format / defaults.log_fields
+#   与 rule_r01_autonomous_decision.logging.events；既有键语义不变。
 
-schema_version: 1
+schema_version: 2
 
 defaults:
   log_path: .planning/02-状态/执行日志/execution_log.jsonl
+  log_format: jsonl
+  log_fields:
+    - ts
+    - rule_id
+    - phase
+    - stage
+    - ticket
+    - event
+    - trigger
+    - candidates
+    - chosen
+    - basis
+    - agents_planned
+    - agents_actual
+    - complexity
+    - load
+    - outcome
+    - duration_ms
   fail_closed_fallback: serial_single_agent
   single_writer: scheduler_session
 
@@ -44,7 +65,7 @@ rule_r01_autonomous_decision:
   on_limit_reached: enqueue_pending_decision
   logging:
     enabled: true
-    event: auto_decision
+    events: [auto_decision, escalation]
 
 # ── R-02 多 Agent 动态并发：可并行任务按复杂度与资源负载动态分配并发实例 ──────
 rule_r02_parallel_agents:
