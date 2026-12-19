@@ -406,21 +406,21 @@ class TestEnginesCli(PathBTestBase):
         self.assertIn("path_a_entry_refused", proc.stdout)
 
     def test_unsupported_runtimes_refused_fail_closed(self):
-        """E01 范围：system 分支随 E03、docker 无条目不造数据（D12 ③ 口径在册）——
-        两者在 engines.py 一律 fail-closed 拒绝（诚实口径，不静默）。"""
+        """runtime 边界诚实拒绝：docker 一期无条目不造数据（D12 ③ 口径在册，E01 R-01 ④）
+        ——fail-closed 拒绝不静默。system 分支已随 E03 落地（原"system 随 E03"诚实拒绝
+        断言按计划演进移除；正向载体 = tests/test_engines_system_runtime.py）。"""
         tmpdir = self.tmpdir()
-        for runtime in ("system", "docker"):
-            with self.subTest(runtime=runtime):
-                entry = self.make_mock_engine_entry(tmpdir)
-                entry["runtime"] = runtime
-                reg = self.write_registry(tmpdir, [entry])
-                run_id = run_mod.new_run_id()
-                exchange_dir = EXCHANGE_ROOT / run_id / "mock_engine"
-                req = self.write_request(exchange_dir, run_id=run_id)
-                proc = self.engines_cli("run", "--engines", str(reg), "--engine",
-                                        "mock_engine", "--request", str(req))
-                self.assertEqual(proc.returncode, 2)
-                self.assertIn(f"runtime_unsupported:{runtime}", proc.stdout)
+        with self.subTest(runtime="docker"):
+            entry = self.make_mock_engine_entry(tmpdir)
+            entry["runtime"] = "docker"
+            reg = self.write_registry(tmpdir, [entry])
+            run_id = run_mod.new_run_id()
+            exchange_dir = EXCHANGE_ROOT / run_id / "mock_engine"
+            req = self.write_request(exchange_dir, run_id=run_id)
+            proc = self.engines_cli("run", "--engines", str(reg), "--engine", "mock_engine",
+                                    "--request", str(req))
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("runtime_unsupported:docker", proc.stdout)
 
     def test_registry_schema_v2_enforced(self):
         """engines.py 输入注册表必须 schema v2（R9 迁移后唯一接受版本，fail-closed）。"""
