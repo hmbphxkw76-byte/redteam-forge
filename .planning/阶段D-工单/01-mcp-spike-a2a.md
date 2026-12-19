@@ -12,10 +12,10 @@
 
 实施裁决锚点（P1 自动裁决）：QC-D-04（判定物 = prompt_target 面 MCP client Target 内省 + A2A 评估；产物不含 mcp_server.schema.yaml——D04 承接）、QC-D-05（两分支不改 D 工单集形状）、QC-D-12（联网失败 → R3 挂起该项、本地内省继续）。
 
-- [ ] spike 内省：.venvs/pyrit 解释器检索 PyRIT 1.2.1 MCP client 类 Target（脚本 + 原始内省输出落 .planning/spike/；无 CLI 语法）
-- [ ] A2A Target 评估记录（§12.4 承接口径；agent_framework 面影响注记）
-- [ ] 定案记录落 .planning/spike/（二值结论 + 分支依据 + 日期）+ 决策日志登记
-- [ ] mcp-attack SKILL.md frontmatter `execution` 字段 + 定位段按定案更新（spike-pending 清零）
-- [ ] AGENTS.md 生成区回填（generate_index.py 重跑；V2 --check 绿；占用登记 + 解除记录）
-- [ ] 联网核实官方文档（失败 → R3 登记于执行状态.md 环境依赖清单，本地部分不挂起）
-- [ ] 验收：全量 unittest 绿（零回归）+ V14 口径不破（无引擎 CLI 语法出现）
+- [x] spike 内省：.venvs/pyrit 解释器检索 PyRIT 1.2.1 MCP client 类 Target（脚本 + 原始内省输出落 .planning/spike/；无 CLI 语法）
+- [x] A2A Target 评估记录（§12.4 承接口径；agent_framework 面影响注记）
+- [x] 定案记录落 .planning/spike/（二值结论 + 分支依据 + 日期）+ 决策日志登记
+- [x] mcp-attack SKILL.md frontmatter `execution` 字段 + 定位段按定案更新（spike-pending 清零）
+- [x] AGENTS.md 生成区回填（generate_index.py 重跑；V2 --check 绿；占用登记 + 解除记录）
+- [x] 联网核实官方文档（失败 → R3 登记于执行状态.md 环境依赖清单，本地部分不挂起）
+- [x] 验收：全量 unittest 绿（零回归）+ V14 口径不破（无引擎 CLI 语法出现）
