@@ -1,11 +1,11 @@
-# execution_policy.yaml — dev-workflow 核心执行调度参数（规则 R-01 / R-02）
+# execution_policy.yaml — dev-workflow 核心执行调度参数（规则 R-01 / R-02 / R-03）
 # 参数唯一出处（方案 §0.2）：SKILL.md / references 只引用键名，不复写数值。
 # 参数缺失或解析失败时的行为 = 回退串行单 Agent + 保留全部门与人工确认点（fail-closed）
 # 键名 snake_case（方案 §7.3 规则 9）；结构变更递增 schema_version（R9）
-# schema_version 2（2026-12-19）：v1→v2 仅新增 defaults.log_format / defaults.log_fields
-#   与 rule_r01_autonomous_decision.logging.events；既有键语义不变。
+# schema_version 3（2026-12-19）：v2→v3 仅新增 rule_r03_doc_linkage_gate（文档联动门，
+#   ARCH-SSOT-001 P3 落地，半自动——人工确认后方可写入）；既有键语义不变。
 
-schema_version: 2
+schema_version: 3
 
 defaults:
   log_path: .planning/02-状态/执行日志/execution_log.jsonl
@@ -115,3 +115,20 @@ rule_r02_parallel_agents:
   logging:
     enabled: true
     events: [trigger_check, concurrency_planned, agent_started, agent_finished, fallback, conflict_escalated]
+
+# ── R-03 文档联动门：架构 SSOT（docs/architecture）变更的半自动联动 ─────────
+# 禁全自动改写：技能只产出《联动更新清单》与草稿补丁，写入必须过人工确认门。
+rule_r03_doc_linkage_gate:
+  enabled: true
+  rule_id: R-03
+  watch_paths:                        # 检测范围：变更集（git diff）命中任一即触发门
+    - docs/architecture/INDEX.md
+    - docs/architecture/chapters/
+  linkage_map: .planning/skills/dev-workflow/references/linkage-map.md
+  produce: linkage_update_list        # 产物 = 《联动更新清单》（受影响章节 → 需更新条目 + 草稿补丁）
+  draft_scope: affected_entries_only  # 草稿仅限受影响条目，禁顺手改写
+  manual_confirm_required: true       # 人工门：用户「确认」后方可写入（半自动硬门）
+  post_write_checks:                  # 写入后校验（退出码 0 为通过）
+    - validate_skill
+    - lint_arch_refs
+  on_unconfirmed: hold_draft          # 未确认 = 草稿留档待拍板，不写入任何配套文档

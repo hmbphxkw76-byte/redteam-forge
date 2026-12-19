@@ -1,0 +1,54 @@
+# linkage-map.md — 架构章节 → 配套文档联动映射（R-03 文档联动门数据源）
+
+> 单一出处：章节号 = `docs/architecture/`（INDEX.md + chapters/ §0–§12 冻结）；本表登记「该章节语义变更时需联动核对的活文档条目」，供 SKILL.md §3.5 文档联动门产出《联动更新清单》。
+> 纪律：本表 **append-only**（新配套文档接入时登记一行；删除或改写既有行须走 P4 变更控制）；联动写入必须过人工门（禁全自动改写）；写入后跑 validate_skill.py + scripts/lint_arch_refs.py 双绿。
+
+## 一、章节 → 配套文档映射表
+
+| 架构章节（chapters/） | 主题 | 需联动核对的活文档 | 联动动作 |
+|---|---|---|---|
+| 00 §0.2 / §0.4 | 单一出处纪律 / 变更控制 | 需求级模板 P4 块；需求级总控 §四（R1）；p4-change SKILL；执行状态.md 决策日志与待拍板队列口径 | 变更控制流程表述、升版三处一致（INDEX/AGENTS/dist）引用核对 |
+| 00 §0.6 / §0.8 / §0.10（增补区） | 工程化原则 / 冲突裁决 / R-01–R-10 | 需求级总控 §二/§三（自动门与自主决策）；dev-workflow SKILL.md 3.2 | 自动门判据、择优顺序与 ASR 首要引用核对 |
+| 01 §1.1 | H0 硬边界 / ASR 优先目标函数 | 需求级模板红线总纲；需求级总控 §一红线行 | 红线表述引用核对 |
+| 02 §2 | ADR D1–D13 决策 | AGENTS.md 扩展规则（ADR 引用行）；需求级模板 P-4 行（redteam_forge 否决留档） | 决策引用与落位裁决核对 |
+| 03 §3.2 / §3.4 | 策略矩阵 / 引擎注册表 | asset-onboarding SKILL；gate-runner SKILL；config/engines.yaml 头注 | 扩展承诺（S-EX-3）与注册口径引用核对 |
+| 03 §3.3 | 模块图（glue 文件清单） | Python目录结构与模块拆分优化方案（需求级留档）；需求级总控 §一红线；dev-workflow SKILL.md §四红线 | glue 落位裁决（禁 redteam_forge）引用核对 |
+| 03 §3.6 | 载荷资产注册表 D13 | asset-onboarding SKILL；glue/payloads.py 模块注释 | D13 三件套与 V16 引用核对 |
+| 04 §4.1 / §4.4 | scope 契约 / 子进程安全 | 需求级模板 P2 块；state-keeper SKILL | 执行纪律与 argv 数组引用核对 |
+| 04 §4.3 | 唯一入口 run.py | AGENTS.md 核心规则；dev-workflow SKILL.md §四；需求级模板红线总纲 | 唯一入口表述（禁直连引擎）核对 |
+| 05 §5.1–§5.5 | 证据契约 / Wilson 四态 / 证据包 | evidence-audit SKILL；gate-runner SKILL | V3–V8/V12/V13 验收引用核对 |
+| 06 §6.2 / §6.3 | 内容层口径 / 框架映射机制 | asset-onboarding SKILL；framework-review SKILL；rules/framework-mapping.yaml 头注 | 口径与映射快照引用核对 |
+| 07 §7.1 | 完整目录树 | AGENTS.md（SSOT 指针 + 生成区）；scripts/generate_index.py 扫描根 | 索引生成与树结构联动核对 |
+| 07 §7.3 | 命名 10 硬规则 | AGENTS.md 扩展规则；asset-onboarding SKILL | 命名规则引用核对 |
+| 08 §8.1 / §8.2 | V1–V16 / G1–G8 | gate-runner SKILL；tests/（断言载体） | 验收项与测试载体联动核对 |
+| 08 §8.3 | CI 四类 job | .github/workflows/ci.yml 头注与 job 结构；gate-runner SKILL；需求级总控 9.5 | job 结构与版本一致步骤引用核对 |
+| 09 §9 | 实施顺序（阶段路线） | 需求级总控 §一状态机；需求级模板 §三矩阵阶段行；执行状态.md 阶段状态表 | 阶段序列与判据引用核对 |
+| 10 §10 | 风险登记簿 | 执行机环境预置清单（Kali/AD 运行器边界）；需求级总控 9.2 安全基线 | 运行器边界与授权环境引用核对 |
+| 11 §11.2 | 变更记录 | docs/architecture/INDEX.md 版本行；AGENTS.md 头部版本行 | 版本三处一致（CI arch job 承载） |
+| 12 §12 | 审计与实战对齐 | framework-review SKILL | 审计锚点引用核对 |
+
+## 二、配套文档归属速查（非章节维度）
+
+| 活文档 | 归属 / 版本 | 备注 |
+|---|---|---|
+| 需求级模板（实施对齐与验证提示词模板.md） | `.planning/01-规格与编排/llm-security-optimization/` v1.1 | P1–P5 块 + §三矩阵 191 行 |
+| 需求级总控（自动化执行总控.md） | 同上 v1.2 | §四/§五/§九 自包含（顶层总控 v1.1 已归档） |
+| 优化方案（最终LLM安全优化方案.md） | 同上 v0.10.0 | 保留降级：架构语义已吸收至 chapters/ 增补区 |
+| Python目录结构与模块拆分优化方案.md | 同上 v0.4.0 | 保留降级：裁决留档 + §0.0 软标准 |
+| 新会话启动提示词.md | `.planning/` 根级 v1.2 | 便利入口，非事实源 |
+| 执行机环境预置清单.md | `.planning/` 根级 | 双机协议以需求级总控 v1.2 §九 为准 |
+| 执行状态.md | `.planning/` 根级 | 唯一进度真源（追加式） |
+| dev-workflow 及六流程技能族 | `.planning/skills/` | asset-onboarding / evidence-audit / framework-review / gate-runner / p4-change / state-keeper |
+
+## 三、使用协议（R-03 文档联动门 · 半自动）
+
+1. **检测**：变更集（git diff）命中 `docs/architecture/INDEX.md` 或 `docs/architecture/chapters/` 任一文件。
+2. **比对**：按 §一 表逐行核对受影响章节（含增补区装饰标题对应的保留原文语义）。
+3. **产出**：《联动更新清单》——受影响章节 → 需更新条目 + 草稿补丁（仅清单与草稿，不落盘写入；草稿仅限受影响条目，禁顺手改写）。
+4. **人工门**：清单与草稿经用户「确认」后方可写入；未确认不得改任何配套文档。
+5. **写入后校验**：`validate_skill.py`（退出码 0）+ `scripts/lint_arch_refs.py`（退出码 0）双绿；涉 AGENTS.md 生成区改动须 `generate_index.py --write` 幂等回填。
+6. **登记**：本表新配套文档接入时追加一行（append-only）；归档处置走 P4。
+
+## 记录
+
+- 2026-12-19 v1.0 创建（ARCH-SSOT-001 P3）：初始映射按活文档引用面实测登记（六流程技能族 + 需求级三配套 + 根级三活文档）。

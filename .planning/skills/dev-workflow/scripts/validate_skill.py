@@ -5,10 +5,14 @@
   .venvs/pyrit/Scripts/python.exe .planning/skills/dev-workflow/scripts/validate_skill.py
 
 四维断言（与 .planning/04-专题/dev-workflow-对齐/ 验证用例编号一致）：
-  F-01..F-08 功能完整性
-  S-01..S-08 规范符合性
+  F-01..F-09 功能完整性
+  S-01..S-09 规范符合性
   C-01..C-10 场景适配性（确定性规则模拟）
 退出码：0 = 全部通过；1 = 存在失败；2 = 环境缺失（如 PyYAML 不可用）。
+
+ARCH-SSOT-001 P3（v1.4 随技能迁移）：权威路径 = 架构 SSOT docs/architecture/
+（INDEX.md + chapters/）+ 需求级模板/总控（01-规格与编排/llm-security-optimization/）；
+F-09 = 文档联动门（R-03 半自动）就位断言。
 """
 
 from __future__ import annotations
@@ -29,11 +33,17 @@ SCRIPT = Path(__file__).resolve()
 SKILL_DIR = SCRIPT.parents[1]
 REPO = SCRIPT.parents[4]
 PLANNING = REPO / ".planning"
+REQ_DIR = PLANNING / "01-规格与编排" / "llm-security-optimization"
 SKILL_MD = SKILL_DIR / "SKILL.md"
 POLICY = SKILL_DIR / "execution_policy.yaml"
 REFS = SKILL_DIR / "references"
 LOGS = PLANNING / "02-状态" / "执行日志"
 DELIVERY = PLANNING / "04-专题" / "dev-workflow-对齐"
+ARCH = REPO / "docs" / "architecture"
+INDEX_MD = ARCH / "INDEX.md"
+CH_DIR = ARCH / "chapters"
+REQ_TPL = REQ_DIR / "实施对齐与验证提示词模板.md"
+REQ_ZK = REQ_DIR / "自动化执行总控.md"
 
 RESULTS: list[tuple[str, bool, str]] = []
 
@@ -144,9 +154,10 @@ def main() -> int:
           f"缺={[k for k in need34 if k not in s34]} 字段文档覆盖={fields_doc_ok} ({len(fields)} 字段)")
 
     auth_paths = [
-        PLANNING / "最终定稿方案-唯一真实事实源.md",
-        PLANNING / "实施对齐与验证提示词模板.md",
-        PLANNING / "自动化执行总控.md",
+        INDEX_MD,
+        CH_DIR,
+        REQ_TPL,
+        REQ_ZK,
         PLANNING / "执行状态.md",
         REPO / "AGENTS.md",
     ]
@@ -158,8 +169,21 @@ def main() -> int:
     check("F-07", chain_ok, "技能链 P1–P5 + diagnosing-bugs 齐全")
 
     s_rec = section(skill_text, "## 记录")
-    check("F-08", all(v in s_rec for v in ["v1.0", "v1.1", "v1.2"]),
-          "记录含 v1.0 / v1.1 / v1.2")
+    check("F-08", all(v in s_rec for v in ["v1.0", "v1.1", "v1.2", "v1.4"]),
+          "记录含 v1.0 / v1.1 / v1.2 / v1.4")
+
+    s35 = section(skill_text, "### 3.5")
+    r03 = policy.get("rule_r03_doc_linkage_gate", {})
+    gate_ok = (
+        "文档联动门" in skill_text
+        and "linkage-map.md" in s35
+        and "人工门" in s35
+        and (REFS / "linkage-map.md").is_file()
+        and r03.get("enabled") is True
+        and r03.get("manual_confirm_required") is True
+        and "docs/architecture/INDEX.md" in str(r03.get("watch_paths", ""))
+    )
+    check("F-09", gate_ok, "R-03 文档联动门（linkage-map + 人工确认门 + watch_paths）就位")
 
     # ── S 规范符合性 ─────────────────────────────────────────────────────────
     banned = re.findall(r"80%|2048|max_agents\s*=\s*3|默认\s*[23]|≤\s*3", skill_text)
@@ -197,7 +221,7 @@ def main() -> int:
     c = r02.get("concurrency", {})
     fb = r02.get("fallback", {})
     yaml_ok = (
-        policy.get("schema_version") == 2
+        policy.get("schema_version") == 3
         and not bad_keys
         and int(c["min_agents"]) <= int(c["default_agents"]) <= int(c["max_agents"]) <= 3
         and all(int(v) <= int(c["max_agents"]) for v in c["max_agents_by_complexity"].values())
@@ -221,12 +245,18 @@ def main() -> int:
         f"红线条数={len(red_bullets)}；直连引擎命令命中={direct_cli}",
     )
 
-    plan_text = (PLANNING / "最终定稿方案-唯一真实事实源.md").read_text(encoding="utf-8")
-    zk_text = (PLANNING / "自动化执行总控.md").read_text(encoding="utf-8")
-    tpl_text = (PLANNING / "实施对齐与验证提示词模板.md").read_text(encoding="utf-8")
+    plan_text = "\n".join(
+        (CH_DIR / name).read_text(encoding="utf-8")
+        for name in ("00_charter_change_control.md", "04_runtime_governance.md",
+                     "07_directory_naming.md", "09_roadmap_implementation.md")
+    )
+    index_text = INDEX_MD.read_text(encoding="utf-8")
+    zk_text = REQ_ZK.read_text(encoding="utf-8")
+    tpl_text = REQ_TPL.read_text(encoding="utf-8")
     anchors = [
         (plan_text, ["### 0.2 单一出处纪律", "### 0.4 变更控制", "### 4.3 唯一入口纪律",
                      "### 7.1 完整目录树", "### 7.3 命名规范", "## 9. 实施顺序"]),
+        (index_text, ["plan: v7.0", "唯一真实事实源（SSOT）", "§ 号冻结"]),
         (zk_text, ["## 一、执行状态机", "## 二、自动化门", "## 三、自主决策原则",
                    "## 四、升级人工", "## 七、提交与推送", "### 9.2 ", "### 9.3 ", "### 9.4 "]),
         (tpl_text, ["## 三、《方案-实施覆盖矩阵》", "## 四、技能映射表", "5. 会话收尾"]),
@@ -281,9 +311,13 @@ def main() -> int:
                 p.name for p in base.iterdir()
                 if p.is_dir() and not p.name.startswith(".")
             ]
-    bad_slug = sorted(d for d in type_subdirs if not slug_re.match(d))
+    # 99-归档 内主方案阶段工单目录 = 历史遗留命名（a05d93a 归档保名，处置表「原样不动」），
+    # 豁免 slug 校验；新增需求归档目录仍须合规（§五 落点表 99-归档/<需求 slug>/）。
+    legacy_archived = re.compile(r"^阶段[A-Z]-工单$")
+    bad_slug = sorted(d for d in type_subdirs
+                      if not slug_re.match(d) and not legacy_archived.match(d))
     allowed_top = {
-        "skills", "spike",
+        "skills", "spike", "archive",
         "阶段A-工单", "阶段B-工单", "阶段C-工单", "阶段D-工单", "阶段E-工单",
         "01-规格与编排", "02-状态", "03-阶段", "04-专题", "99-归档",
     }

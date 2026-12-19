@@ -19,9 +19,9 @@ description: redteam-forge 证据包审计技能——证据包生成后验收�
 
 | 角色 | 路径 | 用途 |
 |---|---|---|
-| 方案 | `.planning/最终定稿方案-唯一真实事实源.md` | §5.1–§5.5 证据契约、§8.1 V3–V8/V12、§6.4 三场景 |
-| 模板 | `.planning/实施对齐与验证提示词模板.md` | P3/P5 验收分层、§三 矩阵对应条目 |
-| 总控 | `.planning/自动化执行总控.md` | §二 门-P3/P5、§九 9.6 证据层保障 |
+| 架构 SSOT | `docs/architecture/INDEX.md`（§ 号冻结，正文 = chapters/） | §5.1–§5.5 证据契约、§8.1 V3–V8/V12、§6.4 三场景 |
+| 模板（需求级） | `.planning/01-规格与编排/llm-security-optimization/实施对齐与验证提示词模板.md` | P3/P5 验收分层、§三 矩阵对应条目 |
+| 总控（需求级） | `.planning/01-规格与编排/llm-security-optimization/自动化执行总控.md` | §二 门-P3/P5、§九 9.6 证据层保障 |
 | 进度真源 | `.planning/执行状态.md` | 验收结论回写 |
 | 证据包 | `evidence/runs/<run_id>/` | 审计对象（只读，gitignored） |
 

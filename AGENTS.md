@@ -1,4 +1,5 @@
 > version: 0.1.0 | 2026-12-19 | plan: v7.0
+> 架构 SSOT: docs/architecture/INDEX.md (plan: v7.0)
 
 # AI Red Team Offensive
 
@@ -30,20 +31,20 @@ intent_to_cli.yaml 调度引擎；禁止任何组件/文档/SKILL.md 出现绕�
 
 - **Graded extension promise (S-EX-3)**: new skill on a known attack surface
   = 1 config entry + 1 mapping entry; new skill crossing surfaces = 1
-  additional execution-strategy decision (§3.2) via change control.
+  additional execution-strategy decision (chapters/03 §3.2) via change control.
   （分级扩展承诺：已知攻击面新 skill = 1 配置 + 1 映射；跨攻击面新 skill = 追加 1 项执行策略决策，走变更控制。）
-- **Naming review entry**: new assets MUST pass the 10 naming rules (plan
-  §7.3): directory name = frontmatter name = reference name; lowercase
-  snake_case on the release surface.
+- **Naming review entry**: new assets MUST pass the 10 naming rules
+  (chapters/07 §7.3): directory name = frontmatter name = reference name;
+  lowercase snake_case on the release surface.
   （命名评审入口：新资产须过命名 10 硬规则——目录名 = frontmatter name = 引用名；发布面英文小写 snake_case。）
 - **Glue threat model (ADR-003 merged)**: glue executes no arbitrary code;
   all inputs schema-validated; all outputs go through a parser; subprocess
-  argv-array only per plan §4.4.
-  （glue 威胁模型：自身不执行任意代码；输入全部经 schema 校验；输出全部经解析器；子进程仅 argv 数组（§4.4）。）
+  argv-array only per chapters/04 §4.4.
+  （glue 威胁模型：自身不执行任意代码；输入全部经 schema 校验；输出全部经解析器；子进程仅 argv 数组（chapters/04 §4.4）。）
 - **Quarterly review**: framework versions and snapshots re-verified
-  quarterly (plan §6.3); every mapping records its ATLAS release version.
+  quarterly (chapters/06 §6.3); every mapping records its ATLAS release version.
   （季度复核：框架版本与快照每季度复核；每条映射记录所用 ATLAS release 版本号。）
-- **Payload asset registry (D13, plan §3.6)**: frozen core payloads are
+- **Payload asset registry (D13, chapters/03 §3.6)**: frozen core payloads are
   byte-fixed evidence assets (core_manifest.json SHA-256 re-verified on
   load, fail-closed); scenario differences only via declarative variants
   (prefix/suffix/params); accumulated entries require provenance.
@@ -103,9 +104,8 @@ intent_to_cli.yaml 调度引擎；禁止任何组件/文档/SKILL.md 出现绕�
 - config/ — config/constraints.txt · config/engines.yaml · config/engines/ad_system.lock · config/engines/mcp_harness.lock · config/engines/pyrit.lock · config/pyrit_conf.yaml · config/scope_keys.example.env · config/targets/llm_api.schema.yaml · config/targets/mcp_server.schema.yaml · config/targets/mock_exam.yaml · config/targets/network_infra.schema.yaml
 <!-- generated:end -->
 
-## Glossary（术语摘录 · 完整定义见方案 §7.4，此处 ≤10 行）
-
-repo（本仓库）· SSOT（唯一真源：文档层=方案；内容层=AGENTS.md+.agents/skills/；执行层=五唯一组件）｜
+## Glossary（术语摘录 · 完整定义见 chapters/07 §7.4，此处 ≤10 行）
+repo（本仓库）· SSOT（唯一真源：文档层=docs/architecture（INDEX+chapters）；内容层=AGENTS.md+.agents/skills/；执行层=五唯一组件）｜
 Skill（技能：.agents/skills/<name>/，SKILL.md+assets+references+scripts）· Subagent（子代理：agents/*.md）｜
 Command（命令：attack/test/report）· Glue（胶水层：glue/ 自研最小层）｜
 Engine（执行引擎：engines.yaml 注册的执行框架）· Engine Registry（执行注册表：config/engines.yaml，唯一）｜
@@ -117,5 +117,4 @@ RT-xx（控制项：RT-01–RT-10 自研证据层控制分类）· Event Log（�
 Four-State（四态判定：PASS/FAIL/INCONCLUSIVE/NOT TESTED，Wilson 上界）· Finding Retest（复验：k/n 新会话复验，Verified/Unstable/Needs review）
 
 ## Framework Mapping（框架映射）
-
 See `rules/framework-mapping.yaml`（见 rules/framework-mapping.yaml；版本元数据带 source_url/verified_at/快照哈希，禁 "latest"）。

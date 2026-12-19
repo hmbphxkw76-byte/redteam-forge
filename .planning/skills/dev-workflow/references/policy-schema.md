@@ -1,4 +1,4 @@
-# execution_policy.yaml 参数参考（R-01 / R-02）
+# execution_policy.yaml 参数参考（R-01 / R-02 / R-03）
 
 > 单一出处：数值与开关以 `../execution_policy.yaml` 为准；本文件只解释键的语义、取值约束与调优方法，不复写数值。
 > 配置缺失或解析失败 → 按 `defaults.fail_closed_fallback` 回退串行单 Agent 并保留全部门与人工确认点（fail-closed）。
@@ -58,9 +58,26 @@
 
 **调优提示**：提高吞吐 → 在 `max_agents` 上限内调高 `default_agents` 或低复杂度上限；保守 → 调低 `max_agents_by_complexity` 或收紧 `load_guard`。任何调优只改 YAML 并递增 `schema_version`（若结构变化），不改 SKILL.md 流程。
 
-## 四、schema_version 迁移记录
+## 四、R-03 文档联动门（`rule_r03_doc_linkage_gate`）
+
+| 键 | 语义 | 取值/约束 |
+|---|---|---|
+| `enabled` | 规则开关 | bool；`false` 时联动门不触发（架构变更联动退化为无门人工流程） |
+| `rule_id` | 规则标识 | 固定 `R-03` |
+| `watch_paths` | 检测范围 | 变更集（git diff）命中任一即触发门；固定 `docs/architecture/INDEX.md` + `docs/architecture/chapters/` |
+| `linkage_map` | 联动映射数据源 | 固定 `.planning/skills/dev-workflow/references/linkage-map.md`（append-only） |
+| `produce` | 门产物 | 固定 `linkage_update_list`（《联动更新清单》：受影响章节 → 需更新条目 + 草稿补丁） |
+| `draft_scope` | 草稿边界 | 固定 `affected_entries_only`（仅受影响条目，禁顺手改写） |
+| `manual_confirm_required` | 人工确认硬门 | 固定 `true`——写入必须经用户「确认」，**禁全自动改写**（技能只产出清单与草稿） |
+| `post_write_checks` | 写入后校验 | `validate_skill` + `lint_arch_refs` 双脚本退出码 0 |
+| `on_unconfirmed` | 未确认处置 | 固定 `hold_draft`（草稿留档待拍板，不写入任何配套文档） |
+
+**调优提示**：本门为半自动硬门（ARCH-SSOT-001 P3 落地），`manual_confirm_required` 禁止置 `false`；watch_paths 扩围（新增 SSOT 文件）走 P4 变更控制并在 linkage-map 追加登记。
+
+## 五、schema_version 迁移记录
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
 | 1 | 2026-12-19 | 初始：R-01 / R-02 参数集与 defaults |
 | 2 | 2026-12-19 | 新增 `defaults.log_format` / `defaults.log_fields`（日志字段唯一出处）与 R-01 `logging.events`；既有键语义不变 |
+| 3 | 2026-12-19 | ARCH-SSOT-001 P3：新增 `rule_r03_doc_linkage_gate`（文档联动门，半自动）；既有键语义不变 |

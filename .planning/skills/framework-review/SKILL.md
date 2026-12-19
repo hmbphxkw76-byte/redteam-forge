@@ -19,9 +19,9 @@ description: redteam-forge 框架映射季度复核技能——季度复核、�
 
 | 角色 | 路径 | 用途 |
 |---|---|---|
-| 方案 | `.planning/最终定稿方案-唯一真实事实源.md` | §6.3 版本表与机制、§12.2 审计对齐、§5.2 RT-xx 对照、§8.1 V5 |
-| 模板 | `.planning/实施对齐与验证提示词模板.md` | §三 矩阵 M33 等对应条目 |
-| 总控 | `.planning/自动化执行总控.md` | §三 自主决策、§四 R1 升级人工 |
+| 架构 SSOT | `docs/architecture/INDEX.md`（§ 号冻结，正文 = chapters/） | §6.3 版本表与机制、§12.2 审计对齐、§5.2 RT-xx 对照、§8.1 V5 |
+| 模板（需求级） | `.planning/01-规格与编排/llm-security-optimization/实施对齐与验证提示词模板.md` | §三 矩阵 M33 等对应条目 |
+| 总控（需求级） | `.planning/01-规格与编排/llm-security-optimization/自动化执行总控.md` | §三 自主决策、§四 R1 升级人工 |
 | 映射文件 | `rules/framework-mapping.yaml` | 复核对象（元数据 + RT-xx 对照表） |
 
 ## 三、核心流程（每步带完成判据）

@@ -20,9 +20,9 @@ description: redteam-forge 状态维护与交接技能——会话续跑、领�
 
 | 角色 | 路径 | 用途 |
 |---|---|---|
-| 方案 | `.planning/最终定稿方案-唯一真实事实源.md` | 决策/验收/章节号唯一出处 |
-| 总控 | `.planning/自动化执行总控.md` | §五 续跑协议、§九 9.4 单写者/共享文件锁 |
-| 模板 | `.planning/实施对齐与验证提示词模板.md` | P2-5 handoff、§三 矩阵回写 |
+| 架构 SSOT | `docs/architecture/INDEX.md`（§ 号冻结，正文 = chapters/） | 决策/验收/章节号唯一出处 |
+| 总控（需求级） | `.planning/01-规格与编排/llm-security-optimization/自动化执行总控.md` | §五 续跑协议、§九 9.4 单写者/共享文件锁 |
+| 模板（需求级） | `.planning/01-规格与编排/llm-security-optimization/实施对齐与验证提示词模板.md` | P2-5 handoff、§三 矩阵回写 |
 | 进度真源 | `.planning/执行状态.md` | 唯一进度真源（仅本技能维护） |
 | 日志参数 | `.planning/skills/dev-workflow/execution_policy.yaml` | `defaults.log_fields`/`log_path`/`single_writer` |
 

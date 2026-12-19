@@ -1,34 +1,32 @@
 ---
 name: dev-workflow
-version: "1.3"
-description: redteam-forge 开发流程总入口——续跑（继续执行总控/继续开发）、启动阶段、领单实施、阶段验收、偏差处理或终验时使用：按 方案→模板→总控→执行状态 的状态机与自动门推进，产出归档到 .planning 子目录约定位置（含多需求 slug 归属）。
+version: "1.4"
+description: redteam-forge 开发流程总入口——续跑（继续执行 LLM 安全优化总控/继续开发）、启动阶段、领单实施、阶段验收、偏差处理或终验时使用：按 SSOT→模板→总控→执行状态 的状态机与自动门推进（含架构文档联动门），产出归档到 .planning 子目录约定位置（含多需求 slug 归属）。
 ---
 
 # redteam-forge 开发流程技能（dev-workflow）
 
-> 定位：流程编排入口，不是事实源。规格只引用《最终定稿方案-唯一真实事实源.md》章节号；流程引用模板 P1–P5 与总控章节。冲突以方案为准（§0.2），发现方案问题走 P4，禁止就地私改。
-> 落点：`.planning/skills/dev-workflow/`（bookkeeping 层，入 git、不入分发面）；不得复制到 `.agents/skills/`（该目录固定 20 个攻击技能，受方案 §6.2 / V2 / G2 / G4 约束）。
-> 调用：经 `.planning/新会话启动提示词.md` 的"流程技能"指针进入，或显式输入"按 dev-workflow 执行" / "继续执行总控"。
+> 定位：流程编排入口，不是事实源。规格只引用架构 SSOT（`docs/architecture/INDEX.md`，§ 号冻结于 chapters/）章节号；流程引用需求级模板 P1–P5 与需求级总控章节。冲突以 SSOT 为准（§0.2），发现方案问题走 P4，禁止就地私改。
+> 落点：`.planning/skills/dev-workflow/`（bookkeeping 层，入 git、不入分发面）；不得复制到 `.agents/skills/`（该目录固定 20 个攻击技能，受方案 §6.2 / V2 / G2 / G4 约束）。调用：经 `.planning/新会话启动提示词.md` 的"流程技能"指针进入，或显式输入"按 dev-workflow 执行" / "继续执行 LLM 安全优化总控"。
 
 ## 一、何时用
 
-- 新会话续跑（"继续执行总控" / "继续开发"）
-- 启动新阶段（P1）、实施工单（P2）、阶段验收（P3）、方案偏差处理（P4）、全覆盖终验（P5）
-- 任何 redteam-forge 开发任务：先按本技能定位阶段与产出落点，再动手
+- 新会话续跑（"继续执行 LLM 安全优化总控" / "继续开发"）
+- 启动新阶段（P1）、实施工单（P2）、阶段验收（P3）、方案偏差处理（P4）、全覆盖终验（P5）；任何 redteam-forge 开发任务先按本技能定位阶段与产出落点，再动手
 
 ## 二、权威输入（只引用，不复述规格）
 
 | 角色 | 路径 | 用途 |
 |---|---|---|
-| 方案（SSOT） | `.planning/最终定稿方案-唯一真实事实源.md` | 规格/决策/验收/目录命名的唯一出处；只引章节号 |
-| 模板 | `.planning/实施对齐与验证提示词模板.md` | P1–P5 提示词块 + §三《方案-实施覆盖矩阵》 |
-| 总控 | `.planning/自动化执行总控.md` | 状态机、自动门、自主决策、升级人工、续跑、双机/PR 协议 |
+| 架构 SSOT | `docs/architecture/INDEX.md`（§ 号冻结，正文 = chapters/） | 规格/决策/验收/目录命名的唯一出处；只引章节号 |
+| 模板（需求级） | `.planning/01-规格与编排/llm-security-optimization/实施对齐与验证提示词模板.md` | P1–P5 提示词块 + §三《方案-实施覆盖矩阵》 |
+| 总控（需求级） | `.planning/01-规格与编排/llm-security-optimization/自动化执行总控.md` | 状态机、自动门、自主决策、升级人工、续跑、双机/PR 协议（§九 自包含） |
 | 进度真源 | `.planning/执行状态.md` | 当前阶段/工单、决策日志、待拍板、人工验证、环境依赖、双机状态、handoff |
 | 上下文 | `AGENTS.md` | 核心规则/扩展规则/生成区资产索引（生成区禁手改） |
 
 ## 三、核心执行调度模块
 
-> 参数唯一出处：`execution_policy.yaml`（schema_version 以文件头为准；键语义见 `references/policy-schema.md`）。日志字段/事件以该文件 `defaults.log_fields` 与各规则 `logging.events` 为准（见 `references/execution-log-schema.md`）。配置缺失或非法 → 按 `defaults.fail_closed_fallback` 回退串行单 Agent 并保留全部门与人工确认点（fail-closed），原有流程照常运行。
+> 参数唯一出处：`execution_policy.yaml`（schema_version 以文件头为准；键语义见 `references/policy-schema.md`）。日志字段/事件以该文件 `defaults.log_fields` 与各规则 `logging.events` 为准（见 `references/execution-log-schema.md`）。配置缺失或非法 → 按 `defaults.fail_closed_fallback` 回退串行单 Agent 并保留全部门与人工确认点（fail-closed），原有流程照常运行。调度挂钩：步骤 2–5 的每个决策点按 3.2 R-01 自动择优；步骤 3–4 存在可并行工单时按 3.3 R-02 动态分配并发 Agent；原 7 步逻辑与全部门判据不变。
 
 ### 3.1 执行循环（每步带完成判据）
 
@@ -39,8 +37,6 @@ description: redteam-forge 开发流程总入口——续跑（继续执行总�
 5. **验收与回写**：P3 按模板执行双轴评审（Standards + Spec）与覆盖率核对；矩阵三列回写模板 §三；决策追加执行状态.md 决策日志。完成判据：门-P3 三项全过，或已按 P4 升级。
 6. **交付**：工单粒度 commit（信息含方案章节号）→ push → PR → CI 全绿 auto-merge（总控 §九 9.3）；推送轮询 `ssh→gh→git`（总控 §七）。完成判据：PR 已并入 main 且执行状态.md 已回写。
 7. **收尾**：按模板 P2-5 调 handoff，摘要写回执行状态.md。完成判据：handoff 摘要落盘。
-
-> 调度挂钩：步骤 2–5 的每个决策点按 3.2 R-01 自动择优；步骤 3–4 存在可并行工单时按 3.3 R-02 动态分配并发 Agent。原 7 步逻辑与全部门判据不变。
 
 ### 3.2 R-01 自主决策闭环（参数：`rule_r01_autonomous_decision`）
 
@@ -68,6 +64,11 @@ description: redteam-forge 开发流程总入口——续跑（继续执行总�
 - **用途**：复核规则执行效果、调优触发条件与并发阈值（改参数只改 `execution_policy.yaml`，不改本文件流程）。
 - **完成判据**：每条规则事件均有日志行且 `log_fields` 全部非空（可空字段显式 null）；日志只追加不改写。
 
+### 3.5 文档联动门（R-03 · 参数：`rule_r03_doc_linkage_gate`）
+
+- **触发与动作**：变更集（git diff）命中 `docs/architecture/INDEX.md` 或 `docs/architecture/chapters/` 任一文件 → 按 `references/linkage-map.md` 逐行比对 → 产出《联动更新清单》（受影响章节 → 需更新条目 + 草稿补丁）；技能只产出清单与草稿，不落盘写入。完成判据：清单覆盖 linkage-map 命中行且草稿仅限受影响条目。
+- **人工门与校验**：清单与草稿经用户「确认」后方可写入（未确认按 `on_unconfirmed` 留档待拍板，禁全自动改写）；写入后跑 `validate_skill.py` + `scripts/lint_arch_refs.py` 双绿。完成判据：双脚本退出码 0。
+
 ## 四、红线（违者即停）
 
 - 所有执行经 `glue/run.py`（方案 §4.3）；任何组件/文档不得出现绕过 run.py 直连引擎 CLI 的命令。
@@ -79,7 +80,7 @@ description: redteam-forge 开发流程总入口——续跑（继续执行总�
 
 ## 五、产出落点（`.planning/` 子目录约定）
 
-现行核心文件留在 `.planning/` 根级（`ci.yml` 硬编码路径与全库引用，禁止移动）：方案、模板、总控、新会话启动提示词、执行状态、执行机环境预置清单、PyRIT-RTxx字段映射规格、阶段A–E 条目清单与 `阶段X-工单/`。新增产出按下表归档：
+现行核心文件留在 `.planning/` 根级（`ci.yml` 硬编码路径与全库引用，禁止移动）：新会话启动提示词、执行状态、执行机环境预置清单、阶段A–E 条目清单与 `阶段X-工单/`；方案/模板/总控/PyRIT-RTxx规格 已归档或迁需求级（ARCH-SSOT-001 P1/P3：架构 SSOT = docs/architecture，模板/总控 = 01-规格与编排/llm-security-optimization/ 需求级，旧件带指针头入 archive/）。新增产出按下表归档：
 
 | 产出 | 落点 | 说明 |
 |---|---|---|
@@ -92,10 +93,8 @@ description: redteam-forge 开发流程总入口——续跑（继续执行总�
 | 新增规格/编排文档 | `.planning/01-规格与编排/<需求 slug>/` | 预留；现行三件套暂留根级 |
 | 归档/废弃 | `.planning/99-归档/<需求 slug>/` | 只读留存，不维护 |
 
-- **多需求归属**：一仓库一套顶层目录（不为每个需求复制 01~04/99）；多个需求共用顶层，按类型落位并在类型目录下建 `<需求 slug>` 子目录（`01-规格与编排/`、`02-状态/`、`04-专题/`、`99-归档/`）；阶段类固定走 `03-阶段/<阶段>-<名称>/`，不按需求另建；顶层目录仅限 01~04/99 与 `skills/`（既有 A–E 遗留目录除外）。
-- **需求 slug 命名**：小写英文/数字/连字符（如 `dev-workflow`）或中文主题名（如 `dev-workflow-对齐`），禁空格与特殊字符，同需求全库唯一；中文标题写在文档内。
-- **归属与去重**：产物只落一处；跨需求共享的规格/专题放顶层公共目录并在文档头标注适用需求；归属无法判定时放顶层公共目录，不复制；完全独立的新项目各自仓库各自 `.planning/`。
-- **状态与日志**：`执行状态.md` 仍为根级全局进度真源；`execution_log.jsonl` 全需求共写同一追加文件，用 `stage`/`ticket`/`trigger` 字段过滤，不按需求拆分。
+- **多需求归属**：一仓库一套顶层目录（不为每个需求复制 01~04/99）；多个需求共用顶层，按类型落位并在类型目录下建 `<需求 slug>` 子目录（`01-规格与编排/`、`02-状态/`、`04-专题/`、`99-归档/`）；阶段类固定走 `03-阶段/<阶段>-<名称>/`，不按需求另建；顶层目录仅限 01~04/99 与 `skills/`（既有 A–E 遗留目录除外）。**需求 slug 命名**：小写英文/数字/连字符（如 `dev-workflow`）或中文主题名（如 `dev-workflow-对齐`），禁空格与特殊字符，同需求全库唯一；中文标题写在文档内。
+- **归属与去重**：产物只落一处；跨需求共享的规格/专题放顶层公共目录并在文档头标注适用需求；归属无法判定时放顶层公共目录，不复制；完全独立的新项目各自仓库各自 `.planning/`。**状态与日志**：`执行状态.md` 仍为根级全局进度真源；`execution_log.jsonl` 全需求共写同一追加文件，用 `stage`/`ticket`/`trigger` 字段过滤，不按需求拆分。
 - 不得在 `.planning/` 之外的方案外路径建文件；不得把流程类技能放入 `.agents/skills/`；共享文件（`AGENTS.md`、`config/engines.yaml`、`glue/intent_to_cli.yaml`、`rules/framework-mapping.yaml`、`config/constraints.txt`）改动前先登记占用（总控 §九 9.4）。
 
 ## 六、技能链（模板 §四，原文优先、一次一份）
@@ -109,7 +108,7 @@ description: redteam-forge 开发流程总入口——续跑（继续执行总�
 
 ## 七、参考与验证脚本
 
-- 参数参考：`references/policy-schema.md`；日志 schema：`references/execution-log-schema.md`（字段/事件/指标）
+- 参数参考：`references/policy-schema.md`；日志 schema：`references/execution-log-schema.md`（字段/事件/指标）；联动映射：`references/linkage-map.md`（R-03 门数据源）
 - 自动验证：`.venvs/pyrit/Scripts/python.exe .planning/skills/dev-workflow/scripts/validate_skill.py`（退出码 0 为通过）
 
 ## 记录
@@ -118,3 +117,4 @@ description: redteam-forge 开发流程总入口——续跑（继续执行总�
 - 2026-12-19 v1.1：核心执行调度模块新增 R-01 自主决策闭环 + R-02 多 Agent 动态并发；参数落 `execution_policy.yaml`，执行日志落 `.planning/02-状态/执行日志/execution_log.jsonl`；原有执行循环与门判据不变。
 - 2026-12-19 v1.2：最佳实践对齐（交付物见 `.planning/04-专题/dev-workflow-对齐/`）——参数/日志字段单一出处（YAML schema_version 2）、新增 references 与验证脚本、规则补完成判据、补调用方式与 version 元数据；原 7 步循环/门判据/红线/落点/技能链全部保留。
 - 2026-12-19 v1.3：§五 增补多需求子目录命名与归属规则（一仓库一套顶层、`<需求 slug>` 子目录、归属去重、状态/日志共写）；验证脚本增 S-09 断言。
+- 2026-12-19 v1.4（ARCH-SSOT-001 P3）：权威输入迁移（方案 → `docs/architecture/INDEX.md` SSOT v7.0，§ 号冻结；模板/总控 → 需求级 v1.1/v1.2）；§三 增 3.5 文档联动门（R-03 半自动：`references/linkage-map.md` + `execution_policy.yaml` schema v3，人工确认后写入）；§五 根级清单同步归档事实；续跑指令改"继续执行 LLM 安全优化总控"。
