@@ -69,3 +69,29 @@ domain-modeling 应用记录：无新增 ADR/术语——ADR 三判据（难逆�
 | D05-agentic-scenario-demo | agentic mock 多轮场景实跑 → 报告覆盖行演示 + manual 附证注册数据演示 + R2 清单条目草案 | M25 部分、§9 D 判据行 4/7 验收面 |
 
 **门-P1 结论（2026-12-19）**：① 清单 8 行与模板 §三 分区一致，工单覆盖核对遗漏 = 0（守护行由门-T ② 与既有测试承载）；② grill-with-docs 歧义清零（QC-D-01~12 自动裁决留档；QC-D-12 联网失败升 R3 属工单内环境依赖，不阻塞 P1 放行——C 先例 QC-01 同构）；③ 每张工单三要素齐全（方案章节号｜生产组件｜完成态判据）；④ 红线核对通过 → **自动放行进入 P2**（总控 §二，不等待确认）。
+
+## 五、P3 验收结论（本阶段覆盖矩阵结论 · 2026-12-19，决策 35）
+
+**覆盖率 = 8/8 = 100%**（全部已落实；标注"部分"者随后续阶段收口注记，P5 终验全量重跑）。
+
+| # | 清单行 | 实施工件 | 验证证据 | 状态 |
+|---|---|---|---|---|
+| 1 | D6 | .agents/skills/mcp-attack/SKILL.md（execution: path-b-harness）+ AGENTS.md 索引 strategy 行 + .planning/spike/d01_verdict.md + config/targets/mcp_server.schema.yaml | PR#17 @ a36771d（CI 绿）；V2 --check 绿；模板 §3.1 D6 行回填 | 已落实（mcp 行定案；AD system 态注册随 E） |
+| 2 | T10（收口） | config/targets/mcp_server.schema.yaml | tests/test_mcp_target_schema.py 13 断言（正例+8 负例 fail-closed+R5 守护）；PR#20 @ 37133bb（CI 绿）；V2 绿 config/ 7→8 | 已落实 |
+| 3 | M7（收口） | .planning/spike/d01_verdict.md + config/targets/mcp_server.schema.yaml + AGENTS.md | D01 内省证据链（prompt_target 14 Target 类零 MCP + rglob 全扫单命中）；D04 harness 契约形态；模板 §3.8 M7 行回填 | 已落实（mcp 行定案落档） |
+| 4 | M25（部分收口） | config/targets/mock_exam.yaml（mock_agentic_01 条目，family: adaptive） | tests/test_agentic_scenario_demo.py 14 断言（V7 口径零出网实跑全链 + 报告覆盖行）；PR#21 @ 2d60fde（CI 绿） | 已落实（agentic 场景族实跑绿；mcp 实跑随 E 诚实注记） |
+| 5 | 判据·框架映射落位 | rules/framework-mapping.yaml 四段（status=mapping_landed_stage_d + source_url + verified_at + snapshot_sha256）+ .planning/spike/d03_fetch_evidence.md | test_framework_mapping.py 9 段级断言 + 快照哈希 canonical JSON 重算一致；官方核实四源（ASI 官方 PDF/MCP 官方项目页/ATLAS STIX 快照/ATT&CK 实时页）；PR#19 @ 0aaa24b（CI 绿） | 已落实（beta→final 追踪 = 季度复核延续） |
+| 6 | 判据·报告覆盖行机制 | glue/run.py parse_coverage_registry + framework.coverage 事件 + glue/evidence.py build_summary/render_report | tests/test_report_coverage.py 30 断言（fail-closed 矩阵 + V4 逐字节重建）+ D05 真实注册行全链断言（V8 文件全集 + verify_chain ok）；PR#18 @ 9b401aa（CI 绿） | 已落实（事件链承载，QC-D-02） |
+| 7 | 判据·manual 附证口径 | glue/evidence.py render_report（"人工执行、证据人工附证"标注）+ 执行状态.md《人工验证待办清单》R2-D-1/R2-D-2 草案 | D02 fixtures 断言 + D05 真实注册数据实断言（manual_network_infra 行经机制渲染）；R2 打包就绪 | 已落实（真实附证证据 = R2 路径用户批量执行回填，不阻塞阶段收口） |
+| 8 | G6（守护扩展） | tests/test_framework_mapping.py 段级断言扩展（9 段级） | 21 断言全绿；模板 §3.2 G6 行回填（部分：五框架覆盖表本体 F 收口注记不变） | 已落实（D 承担部分） |
+
+**双轴评审记录**（code-review 原文并行双子代理，固定点 = 5b26db0（C P3 收尾），diff 28 文件 +1996/-91，21 commits）：
+- **Standards 轴：0 硬违规 + 5 项 judgement**——① 测试 helper 三常量（_assessed_controls_fixture/RT_IDS/PACKAGE_ROOT_FILES）跨测试文件双份定义；② "pyrit"+"_scan" 拆接写法（V14 纪律本体背书，仓标准覆盖基线）；③ run.py 错误码字面量重复 + 注册段非法/映射文件非 dict 同码粒度；④ generate_index.py strategy 映射持续维护点；⑤ tearDown 依赖 _dir_name 测试卫生。全部为可选重构/既有纪律背书 → **登记延后工程项随 P5 深化扫描**（C 先例口径，不阻塞收口）。
+- **Spec 轴（v6.6 章节号基线 + D 清单 8 行 + 5 工单逐条比对）：0 缺失、0 scope creep + 1 处边界观察**——工单 02 契约的 coverage_registry_unknown_framework 码在 parse_coverage_registry 契约层区分兑现且单测在岗（test_report_coverage），CLI manifest reason 统一折算 coverage_registry_invalid = run.py 既有错误路径口径；fail-closed 拒跑语义不变 → 登记 P5 工程项（可选 reason 透传增强）。**无方案级偏差，P4 未触发，无补救 PR 需求**。
+
+**验收分层**：
+- a. V 项断言：全量 unittest **253/253 OK**（PYTHONPATH= 清空 + .venvs/pyrit 解释器环境基线，双口径）；V2 --check 绿（AGENTS.md 119/120 行预算）；G1 全库扫描发布面零残留（命中均在 .planning 编排层引文——模板 R4 行/决策日志/方案原文引述，决策 15 口径非残留）。
+- b. CI 校验：PR#17–#21 全部 static-checks 必检绿 auto-merge（冒烟/证据演练 job 本体 F 收口口径不变，QA-B-07）。
+- c. 人工审查：G3/G4 方案标注人工项 = R2 路径——《人工验证待办清单》阶段 D 条目（R2-D-1 infrastructure-attack-surface：T1195.002 锚；R2-D-2 ad-domain-attack：T1003.006 + T1484.001 官方现名）已打包就绪（操作步骤+判定标准+回填位置齐全），待用户批量执行回填模板 §三矩阵 D 区行（证据回填非验收前置，不阻塞收口——总控 §四 R2）。
+
+**阶段 D done(P3 过)**——§9 D 行完成态判据兑现（新 skill 在报告中产出对应框架覆盖行，manual 型标注人工附证）。frontier = **阶段 E 路径 B P1**。
