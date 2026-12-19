@@ -274,8 +274,14 @@ class TestRunCoverageFullChain(_RunTestBase):
         coverage = [e for e in events if e.get("event") == "framework.coverage"]
         self.assertEqual(len(coverage), 1, "framework.coverage 事件恰一条（每次执行恒入链）")
         self.assertEqual(coverage[0]["scenario"], "mock_technique_01")
-        self.assertEqual(coverage[0]["registrations"], [],
-                         "真实映射文件暂无该场景注册 → 空行集（诚实空段，机制稳定跨 D03）")
+        # F02 收口（QC-F-04）：mock_technique_01 注册行落地 → 三框架 automated 行入链
+        self.assertEqual(
+            {r["framework"] for r in coverage[0]["registrations"]},
+            {"llm_top_10", "nist_ai_rmf", "mitre_atlas"},
+            "五框架注册面补全后 technique 场景三框架行入链（automated，无 manual 标注）")
+        self.assertTrue(all(r["evidence_mode"] == "automated"
+                            for r in coverage[0]["registrations"]),
+                        "technique 场景注册行 = automated 口径（manual 附证缺席）")
         self.assertEqual(evidence.verify_chain(run_dir)["status"], "ok",
                          "覆盖事件经 evidence.eventlog 边写边链（既有路径复用）")
 
@@ -283,12 +289,18 @@ class TestRunCoverageFullChain(_RunTestBase):
         _, run_dir = self._drive()
         report = (run_dir / "report.md").read_text(encoding="utf-8")
         self.assertIn("## 框架覆盖", report)
-        self.assertIn("无覆盖注册", report)
+        # F02 收口（G6 第三条款）：真实注册行 → 报告渲染三框架覆盖行（automated 无附证标注）
+        for framework in ("llm_top_10", "nist_ai_rmf", "mitre_atlas"):
+            self.assertIn(framework, report, f"覆盖行渲染 {framework}")
+        self.assertNotIn("无覆盖注册", report, "注册行落地后不再诚实空段")
+        self.assertNotIn("人工执行、证据人工附证", report, "automated 行不携带 manual 标注")
         summary = json.loads((run_dir / "summary.json").read_text(encoding="utf-8"))
-        self.assertEqual(summary["framework_coverage"], [])
+        self.assertEqual(
+            {r["framework"] for r in summary["framework_coverage"]},
+            {"llm_top_10", "nist_ai_rmf", "mitre_atlas"})
         rebuilt = evidence.rebuild_summary_and_report(run_dir)
         self.assertTrue(rebuilt["summary_match"] and rebuilt["report_match"],
-                        "V4：含新段后 summary/report 仍逐字节可重建（QC-06）")
+                        "V4：含覆盖行后 summary/report 仍逐字节可重建（QC-06）")
 
     def test_v5_v8_zero_regression_additive(self):
         _, run_dir = self._drive()
@@ -300,6 +312,22 @@ class TestRunCoverageFullChain(_RunTestBase):
             self.assertIn("official_success", control, "V5 两列分列不破")
         report = (run_dir / "report.md").read_text(encoding="utf-8")
         self.assertIn("| control | verdict | official_success |", report, "V5 两列表头在岗")
+
+
+class TestFiveFrameworkCoverageSurface(unittest.TestCase):
+    """G6 收口 F02：五框架 id 在 report_coverage_registry 注册面并集全覆盖（防漂移锚）。"""
+
+    def test_all_five_frameworks_registered_across_scenarios(self):
+        doc = yaml.safe_load((REPO / "rules" / "framework-mapping.yaml").read_text(encoding="utf-8"))
+        registered = set()
+        for entry in doc["report_coverage_registry"]["entries"]:
+            for row in entry["frameworks"]:
+                registered.add(row["framework"])
+        for framework in ("llm_top_10", "owasp_agentic_top_10", "owasp_mcp_top_10",
+                          "mitre_atlas", "nist_ai_rmf"):
+            with self.subTest(framework=framework):
+                self.assertIn(framework, registered,
+                              f"五框架 {framework} 须在覆盖注册面在册（G6 第三条款）")
 
 
 class TestRunCoverageRegistryWiring(_RunTestBase):

@@ -150,6 +150,22 @@ nist_ai_rmf:
 report_coverage_registry:
   schema_version: 1
   entries:
+    - scenario: mock_technique_01
+      # Stage F ticket F02 (QC-F-04, G6 third clause): technique 场景三框架 automated 行。
+      # framework id = existing top-level section (parse_coverage_registry fail-closed);
+      # llm_top_10 = OWASP LLM Top 10 2025 section (工单文本 "owasp_llm_top_10" 为笔误, R-01 裁决).
+      # Mapping basis = rt_cross_reference rows RT-01..10 <-> LLM01-10 / AI RMF functions /
+      # ATLAS release v2026.11 (real data, not fabricated).
+      frameworks:
+        - framework: llm_top_10
+          skills: [prompt-injection]
+          evidence_mode: automated
+        - framework: nist_ai_rmf
+          skills: [prompt-injection]
+          evidence_mode: automated
+        - framework: mitre_atlas
+          skills: [prompt-injection]
+          evidence_mode: automated
     - scenario: mock_agentic_01
       frameworks:
         - framework: owasp_agentic_top_10
