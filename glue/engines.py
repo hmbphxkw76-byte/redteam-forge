@@ -13,9 +13,10 @@ request 契约 + 占位符值）；输出全部经解析器消费方（engine_ou
 fail-closed 解析，§4.4④）。
 
 分派权威分离：本模块只接受 execution=path_b 条目（path_a = run.py 直跑路径专属，
-path_a 条目一律拒绝）；runtime 分派范围（E01）：venv = 全量；system = 随 E03 落地
-（fail-closed 拒绝）；docker = fail-closed 拒绝（一期无 docker 引擎条目，D12 ③ 口径
-在册，不自行发明容器语义——总控 §三.3 最小工件）。
+path_a 条目一律拒绝）；runtime 分派范围：venv = 全量（E01）；system = 工单 E03 落地
+（无 venv 生命周期 + install_spec 工具白名单 fail-closed + 非 Kali 诚实降级，D12 ②）；
+docker = fail-closed 拒绝（一期无 docker 引擎条目，D12 ③ 口径在册，不自行发明容器
+语义——总控 §三.3 最小工件）。
 
 CLI（本模块唯一公开面）::
     python -m glue.engines run    --engines ENGINES_YAML --engine ID --request REQUEST_JSON
@@ -288,9 +289,10 @@ def destroy_venv(entry: dict) -> dict:
 
 # ── 子进程调度（§4.4 第 1/2/3 条） ─────────────────────────────────────────────
 
-def expand_argv(entry: dict, request: dict, budget_seconds: int) -> list:
+def expand_argv(entry: dict, request: dict, budget_seconds: int,
+                extra_context: dict = None) -> list:
     """cli_template → argv：shlex 分词 + 整元素占位符替换（§4.4①②；值来源 = request
-    上下文 → 条目字段 → fail-closed）。"""
+    上下文 → extra_context（system 态工具命令，工单 E03）→ 条目字段 → fail-closed）。"""
     context = {
         "scenario": _check_value("scenario", str(request["scenario"])),
         "target": _check_value("target", str(request["target_ref"])),
@@ -299,6 +301,8 @@ def expand_argv(entry: dict, request: dict, budget_seconds: int) -> list:
         "run_id": _validate_run_id(str(request["run_id"])),
         "budget_seconds": _check_value("budget_seconds", str(int(budget_seconds))),
     }
+    for name, value in (extra_context or {}).items():
+        context[name] = _check_value(name, str(value))
     argv = []
     for element in shlex.split(str(entry.get("cli_template") or "")):
         matched = PLACEHOLDER_RE.match(element)
@@ -319,10 +323,13 @@ def expand_argv(entry: dict, request: dict, budget_seconds: int) -> list:
     return argv
 
 
-def collect_env_locks(entry: dict, venv_python: pathlib.Path, registry_path: pathlib.Path) -> dict:
-    """V15⑥/C4：env_locks 按态采集（venv 态 = 受管 venv pip freeze 快照 + 哈希）。
-    结构对齐 evidence.build_env_locks（engine/runtime/python_version/pip_freeze_*/lock/
-    registry 快照）。freeze 失败 = 诚实降级（空快照 + note，不造数据）。"""
+def collect_env_locks(entry: dict, registry_path: pathlib.Path, venv_python=None) -> dict:
+    """V15⑥/C4：env_locks 按态采集（venv 态 = 受管 venv pip freeze 快照 + 哈希；
+    system 态 = 工具版本快照位，工单 E03/QC-E-16）。结构对齐 evidence.build_env_locks
+    （engine/runtime/python_version/pip_freeze_*/lock/registry 快照）。
+    freeze 失败/未采集 = 诚实降级（空快照 + note，不造数据）。"""
+    if entry.get("runtime") == "system":
+        return _collect_system_env_locks(entry, registry_path)
     locks = {"engine": entry.get("id"),
              "runtime": "venv",
              "python_version": None,
@@ -349,6 +356,100 @@ def collect_env_locks(entry: dict, venv_python: pathlib.Path, registry_path: pat
     return locks
 
 
+def _collect_system_env_locks(entry: dict, registry_path: pathlib.Path) -> dict:
+    """system 态 env_locks（工单 E03/QC-E-16，C4 收口）：工具版本快照位（install_spec
+    = ad_system.lock 的 tools[].measured_version）入包。非 Kali 诚实未采集 =
+    measured_version null + note（QC-11 不造数据；实测随授权测试环境 R2/R3 层）。"""
+    locks = {"engine": entry.get("id"),
+             "runtime": "system",
+             "python_version": None,
+             "venv_path": None,
+             "lock_file_sha256": None,
+             "registry_snapshot_sha256": None,
+             "tool_versions": {}}
+    install_spec = entry.get("install_spec")
+    if isinstance(install_spec, str) and install_spec.strip():
+        lock_path = pathlib.Path(install_spec)
+        lock_path = lock_path if lock_path.is_absolute() else (REPO / lock_path)
+        if lock_path.is_file():
+            locks["lock_file_sha256"] = hashlib.sha256(lock_path.read_bytes()).hexdigest()
+            try:
+                doc = yaml.safe_load(lock_path.read_text(encoding="utf-8"))
+                tool_versions = {}
+                for tool in (doc or {}).get("tools") or []:
+                    if isinstance(tool, dict) and isinstance(tool.get("id"), str):
+                        tool_versions[tool["id"]] = tool.get("measured_version")
+                locks["tool_versions"] = tool_versions
+            except yaml.YAMLError:
+                pass
+    if registry_path.is_file():
+        locks["registry_snapshot_sha256"] = hashlib.sha256(registry_path.read_bytes()).hexdigest()
+    if not locks["tool_versions"] or all(v is None for v in locks["tool_versions"].values()):
+        locks["note"] = ("system 态工具版本诚实未采集（非 Kali 执行机；QC-11 不造数据；"
+                         "实测随授权测试环境 R2/R3 层）")
+    return locks
+
+
+# ── system 态分支（工单 E03/D12 ②：无 venv 生命周期 + 工具白名单 fail-closed + 非 Kali 诚实降级） ──
+
+def load_system_tools(entry: dict) -> dict:
+    """system 态工具白名单加载（install_spec = ad_system.lock 工具版本快照登记，
+    D12 ③ + 树行 ⟨engine_id⟩.lock system 态语义）。形状 fail-closed：
+    schema_version=1 + runtime=system + tools[]（id/command 必填，license/maturity/
+    expected_version_source/measured_version/measured_at 登记位）。"""
+    install_spec = entry.get("install_spec")
+    if not isinstance(install_spec, str) or not install_spec.strip():
+        raise EnginesError("system_install_spec_missing")
+    lock_path = pathlib.Path(install_spec)
+    lock_path = lock_path if lock_path.is_absolute() else (REPO / lock_path)
+    if not lock_path.is_file():
+        raise EnginesError(f"system_lock_missing:{install_spec}")
+    try:
+        doc = yaml.safe_load(lock_path.read_text(encoding="utf-8"))
+    except yaml.YAMLError:
+        raise EnginesError("system_lock_corrupt") from None
+    if not isinstance(doc, dict) or doc.get("schema_version") != 1 \
+            or doc.get("runtime") != "system":
+        raise EnginesError("system_lock_shape_invalid")
+    tools = doc.get("tools")
+    if not isinstance(tools, list) or not tools:
+        raise EnginesError("system_lock_tools_invalid")
+    registry = {}
+    for tool in tools:
+        if (not isinstance(tool, dict) or not isinstance(tool.get("id"), str)
+                or not tool["id"].strip() or not isinstance(tool.get("command"), str)
+                or not tool["command"].strip()):
+            raise EnginesError("system_lock_tool_invalid")
+        registry[tool["id"]] = tool
+    return registry
+
+
+def resolve_system_tool(entry: dict, request: dict, tools_registry: dict) -> str:
+    """场景→工具映射解析 + 白名单 fail-closed（工单 E03：cli_template 工具占位符
+    ∈ ad_system.lock 登记清单；场景未映射 = system_tool_unmapped 诚实拒绝）。"""
+    scenario_tools = entry.get("scenario_tools")
+    if not isinstance(scenario_tools, dict):
+        raise EnginesError("system_scenario_tools_missing")
+    tool_id = scenario_tools.get(str(request["scenario"]))
+    if not isinstance(tool_id, str) or not tool_id.strip():
+        raise EnginesError(f"system_tool_unmapped:{request['scenario']}")
+    if tool_id not in tools_registry:
+        raise EnginesError(f"system_tool_not_whitelisted:{tool_id}")
+    return tool_id
+
+
+def ensure_tool_available(tool_id: str, tool: dict) -> str:
+    """非 Kali 诚实降级（V9 reason 真实口径）：工具不可用 = fail-closed 拒绝，
+    不产出部分证据。绝对路径命令核存在性；裸命令核 PATH（shutil.which）。"""
+    command = str(tool["command"])
+    if os.path.isabs(command):
+        if not pathlib.Path(command).is_file():
+            raise EnginesError(f"tool_unavailable:{tool_id}:{command}")
+    elif shutil.which(command) is None:
+        raise EnginesError(f"tool_unavailable:{tool_id}:{command}")
+    return command
+
+
 def platform_python_version(venv_python: pathlib.Path) -> str:
     proc = subprocess.run([str(venv_python), "-c",
                            "import sys; print('.'.join(map(str, sys.version_info[:3])))"],
@@ -367,21 +468,32 @@ def cmd_run(args) -> int:
         print(json.dumps({"error": "path_a_entry_refused（run.py 直跑路径专属，§8.1 V1 分派权威）"}))
         return EXIT_DENIED
     runtime = entry.get("runtime")
-    if runtime not in ("venv",):
-        # system 随 E03 落地；docker 一期无条目（D12 ③ 口径在册）——诚实拒绝，不静默
-        print(json.dumps({"error": f"runtime_unsupported:{runtime}（E01 范围：venv 全量；"
-                                   f"system=E03/docker=无条目不造数据）"}))
+    if runtime not in ("venv", "system"):
+        # docker 一期无条目不造数据（D12 ③ 口径在册，E01 R-01 ④/E03 决策延续）——诚实拒绝
+        print(json.dumps({"error": f"runtime_unsupported:{runtime}（venv=全量；"
+                                   f"system=E03 已落地；docker=无条目不造数据）"}))
         return EXIT_DENIED
     request = load_request(pathlib.Path(args.request), args.engine)
     exchange_dir = pathlib.Path(request["exchange_dir"])
     events = []
     result_extra = {}
+    venv_python = None
+    tool_command = None
     if runtime == "venv":
         venv_info = ensure_venv(entry, events)
         result_extra["venv"] = venv_info
         venv_python = pathlib.Path(venv_info["python"])
+    else:
+        # system 态（工单 E03/D12 ②）：无 venv 生命周期（ADR-005 环境供给差异）；
+        # 工具白名单 fail-closed + 非 Kali 诚实降级（V9 reason 真实口径）
+        tools_registry = load_system_tools(entry)
+        tool_id = resolve_system_tool(entry, request, tools_registry)
+        tool_command = ensure_tool_available(tool_id, tools_registry[tool_id])
+        events.append({"ts": _now_iso(), "event": "engine.tool.resolved",
+                       "tool": tool_id, "command": tool_command})
     budget_seconds = min(int(request["budget"]["max_seconds"]), DEFAULT_MAX_SECONDS)
-    argv = expand_argv(entry, request, budget_seconds)
+    argv = expand_argv(entry, request, budget_seconds,
+                       extra_context={"tool": tool_command} if tool_command else None)
     payload_path = request.get("payload_rendered_path")
     if payload_path:
         # §3.6：渲染结果作为末位 argv 元素整元素追加（与 run.py 路径 A 同口径）
@@ -394,7 +506,8 @@ def cmd_run(args) -> int:
     proc = None
     raw = b""
     stderr = b""
-    spawn_argv = [str(venv_python)] + argv
+    # system 态 = 执行器环境直接供给（argv[0] = 白名单命令本身）；venv 态 = 受管解释器承载
+    spawn_argv = ([str(venv_python)] + argv) if venv_python is not None else list(argv)
     try:
         proc = subprocess.run(args=spawn_argv, shell=False, capture_output=True,
                               timeout=budget_seconds)
@@ -423,7 +536,7 @@ def cmd_run(args) -> int:
         events.append({"ts": _now_iso(), "event": "engine.finished",
                        "engine": entry.get("id")})
 
-    locks = collect_env_locks(entry, venv_python, registry_path)
+    locks = collect_env_locks(entry, registry_path, venv_python=venv_python)
     duration_ms = int((time.monotonic() - started) * 1000)
     engine_result = {"status": status, "returncode": returncode,
                      "truncated": truncated, "original_bytes": original_size,
@@ -451,6 +564,10 @@ def cmd_venv(args) -> int:
     entry = find_entry(engines, args.engine)
     if entry.get("execution") != "path_b":
         print(json.dumps({"error": "path_a_entry_refused（venv 生命周期仅辖路径 B 条目）"}))
+        return EXIT_DENIED
+    if entry.get("runtime") != "venv":
+        # ADR-005：system/docker 态环境供给差异——无受管 venv，生命周期不适用（工单 E03）
+        print(json.dumps({"error": f"venv_lifecycle_inapplicable:{entry.get('runtime')}"}))
         return EXIT_DENIED
     if args.action == "ensure":
         events = []

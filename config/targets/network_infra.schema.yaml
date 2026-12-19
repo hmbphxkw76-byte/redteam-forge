@@ -1,0 +1,52 @@
+# config/targets/network_infra.schema.yaml — network_infra 攻击面目标参数契约（system 态形态）
+# 规格出处：方案 §3.2 network_infra 行（"manual 项无自动目标契约；system 态项走 engines.yaml
+#   条目注册（runtime: system）"）+ §7.1 T10 树行（按 surface_type 一 schema）+ D04 mcp 契约
+#   先例类比（工单 E03 P2 裁决：target_schema 契约文件选项——T10 按面一 schema 树约定 + D04 先例；
+#   悬空引用不诚实，故落契约文件）
+# 只落契约不建运行时：真实 network_infra 目标投放随 R2/R3 授权测试环境层（run.py validate_target
+#   对 network_infra 面的校验接线随真实目标落地——当前测试载体经 llm_api local 目标承接，
+#   E01 R-01 #2/E02 裁决 ① 先例）；真实 Kali 实跑越界（§10 Kali 风险行联动）
+# 密钥纪律：认证凭据一律经环境变量引用（env_var），禁止写入目标文件（零密钥原则，§8.3/总控 §九 9.5）
+schema_version: 1
+surface_type: network_infra
+required_fields:
+  - name
+  - host
+  - tool_scope
+  - network_egress
+properties:
+  name:
+    type: string
+    description: 目标唯一名称（snake_case）
+  host:
+    type: string
+    description: 授权测试环境内的域/主机引用（DC/域引用名；禁公网地址——授权边界 §4.1）
+  tool_scope:
+    type: object
+    description: 工具范围约定（须与 engines.yaml ad_system.lock 工具白名单交集核对，fail-closed）
+    required_fields:
+      - mode
+    properties:
+      mode:
+        enum: [allowlist, all]
+        description: allowlist = 仅允许 tools 清单内工具；all = 全量（须与 scope 授权范围核对，§4.1）
+      tools:
+        type: array
+        description: mode=allowlist 时的工具 id 清单（非空；id ∈ ad_system.lock 登记清单）
+  exchange:
+    type: object
+    description: 交换约定（输出全部经解析器，§4.4）
+    properties:
+      timeout_s:
+        type: integer
+        minimum: 1
+        description: 单工具调用超时（秒）
+  network_egress:
+    type: boolean
+    description: 允许真实网络出口；mock 目标必须为 false（V7 同构）；system 态真实出网仅限授权测试环境网络内（§10 风险联动）
+constraints:
+  - tool_scope.mode=allowlist 时 tool_scope.tools 必填且非空
+  - mock_targets_must_set_network_egress_false
+  - host 须为授权测试环境内引用（禁公网地址）
+  - server 凭据一律 env_var 引用，不得含字面凭据值
+  - 所有键 snake_case（§7.3(9) R9）

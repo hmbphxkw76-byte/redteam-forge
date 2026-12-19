@@ -46,3 +46,20 @@ engines:
     provenance:
       reviewed_at: 2026-12-19
       license_verified: true
+  - id: ad_system
+    surface_type: network_infra                # §3.2 network_infra 行（ad-domain-attack → 路径 B system 态引擎，ADR-005/D12）
+    runtime: system                            # D12 ②：system 态（Kali 工具链；执行机非 Kali 时 SKILL.md 降级 manual 流程引导，§3.2/§10）
+    execution: path_b                          # QC-E-07：engines.py 执行器分派（E03 system 分支：无 venv 生命周期 + 工具白名单 fail-closed）
+    scenarios: []                              # 无场景路由（manual_network_infra = D03 声明式预留条目非 run.py 场景；真实场景路由随 R2/R3 授权测试环境落地）
+    target_schema: config/targets/network_infra.schema.yaml   # system 态目标契约（D04 先例类比，E03 P2 裁决：契约文件选项——T10 按面一 schema）
+    install_spec: config/engines/ad_system.lock   # 工具版本快照登记（D12 ③；license 逐项官方核实 2026-12-19；非 Kali 诚实未采集）
+    cli_template: "{tool}"                     # 工具白名单路由骨架（{tool} ∈ ad_system.lock 白名单 fail-closed——§4.4 占位符 argv 数组形态；真实工具旗标随 R2/R3 授权环境实跑需求走变更控制）
+    scenario_tools: {}                         # 场景→工具映射（fail-closed：场景未映射 = system_tool_unmapped 拒绝；真实映射随授权环境落地）
+    output_format: jsonl
+    evidence_adapter: glue/evidence.py
+    license: "netexec: BSD-2-Clause | impacket: Apache Software License 修改版 | nmap: Nmap Public Source License ——逐项官方核实 2026-12-19（.planning/spike/e03_license_evidence.md）"
+    maturity: netexec/impacket 官方活跃 + nmap 官方长期维护（逐项见 ad_system.lock）
+    invocation: oneshot                        # oneshot | session；session 一期只占位不实现
+    provenance:
+      reviewed_at: 2026-12-19
+      license_verified: true
