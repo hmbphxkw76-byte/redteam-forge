@@ -55,6 +55,8 @@ ROW_A = {"framework": "owasp_agentic_top_10", "skills": ["agentic-attack"],
          "evidence_mode": "manual"}
 ROW_B = {"framework": "mitre_atlas", "skills": ["agentic-attack"],
          "evidence_mode": "automated"}
+# F02 收口：technique 场景三框架 automated 注册面（G6 第三条款；单一出处锚）
+TECHNIQUE_FIVE_FRAMEWORK_ROWS = {"llm_top_10", "nist_ai_rmf", "mitre_atlas"}
 
 
 def _fixture_doc(entries=None, *, with_registry=True):
@@ -277,7 +279,7 @@ class TestRunCoverageFullChain(_RunTestBase):
         # F02 收口（QC-F-04）：mock_technique_01 注册行落地 → 三框架 automated 行入链
         self.assertEqual(
             {r["framework"] for r in coverage[0]["registrations"]},
-            {"llm_top_10", "nist_ai_rmf", "mitre_atlas"},
+            TECHNIQUE_FIVE_FRAMEWORK_ROWS,
             "五框架注册面补全后 technique 场景三框架行入链（automated，无 manual 标注）")
         self.assertTrue(all(r["evidence_mode"] == "automated"
                             for r in coverage[0]["registrations"]),
@@ -290,14 +292,14 @@ class TestRunCoverageFullChain(_RunTestBase):
         report = (run_dir / "report.md").read_text(encoding="utf-8")
         self.assertIn("## 框架覆盖", report)
         # F02 收口（G6 第三条款）：真实注册行 → 报告渲染三框架覆盖行（automated 无附证标注）
-        for framework in ("llm_top_10", "nist_ai_rmf", "mitre_atlas"):
+        for framework in TECHNIQUE_FIVE_FRAMEWORK_ROWS:
             self.assertIn(framework, report, f"覆盖行渲染 {framework}")
         self.assertNotIn("无覆盖注册", report, "注册行落地后不再诚实空段")
         self.assertNotIn("人工执行、证据人工附证", report, "automated 行不携带 manual 标注")
         summary = json.loads((run_dir / "summary.json").read_text(encoding="utf-8"))
         self.assertEqual(
             {r["framework"] for r in summary["framework_coverage"]},
-            {"llm_top_10", "nist_ai_rmf", "mitre_atlas"})
+            TECHNIQUE_FIVE_FRAMEWORK_ROWS)
         rebuilt = evidence.rebuild_summary_and_report(run_dir)
         self.assertTrue(rebuilt["summary_match"] and rebuilt["report_match"],
                         "V4：含覆盖行后 summary/report 仍逐字节可重建（QC-06）")

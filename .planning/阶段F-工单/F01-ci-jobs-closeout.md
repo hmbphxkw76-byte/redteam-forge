@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)。
 
-**Status:** ready-for-agent
+**Status:** done
 
 三要素：方案章节号 §8.3 三类 job / §9.5 依赖缓存行 / §8.1 V16 校验方法列 / §7.5 步骤 1·4 / §9 F 行 ｜ 生产组件 .github/workflows/ci.yml + config/targets/mock_exam.yaml（数据级）+ tests/（如需载体步进） ｜ 完成态判据 三类 job Actions 全绿 + V16 显式步骤绿 + G8 步骤 1/4 CI 化步骤绿 + 四族场景实跑绿 + 全量零回归。
 
@@ -17,8 +17,8 @@
 - **CI/CD 原则全程有效**（总控 §9.5）：快速失败（job 序 = 静态 → 冒烟 → 证据演练——占位转实体后 job id 顺序即此序）；concurrency 去重既有；pip 缓存 cache-dependency-path = config/constraints.txt；零密钥全 mock（QA-B-06）；timeout-minutes 各 job 显式（venv 重建 + 安装预算，参考 static job 10 分钟口径按实测定）；Kali/AD system 态实跑不上 runner（§9.5 运行器边界）。
 - **分支保护③联动**：job id `static-checks` 已是必检——本单新增 smoke-test/evidence-drill 两 job **不**自动纳入必检（required_status_checks 变更走 gh api 单独裁决；登记 P3 收口时随门-P3 判据核定，默认保持 static-checks 单必检不扩）。
 
-- [ ] 验收准则 1：smoke-test job 实体化——venv 重建 + pip show pyrit Location 断言（G8 步骤 1 CI 化）+ 四族场景实跑 + V11 四态 + V12 黄金载体全绿（Actions run 留证）
-- [ ] 验收准则 2：evidence-drill job 实体化——mock_exam dry-run 全链 + V8 结构断言载体全绿（Actions run 留证）
-- [ ] 验收准则 3：static job 增 V16 显式步骤 + G8 步骤 4 grep 步骤全绿（三负例阻断 + 绝对路径 = 0）
-- [ ] 验收准则 4：mock_promptfoo_style_01 数据级增条目落地（R9 不递增）+ V7 载体四族步进断言绿 + 全量零回归（双口径基线：PYTHONPATH= 清空 + .venvs/pyrit 解释器）
-- [ ] 验收准则 5：三类 job Actions 全绿 run 留证 + 模板 §三 M29/M39 行三列回写（F 收口注记）
+- [x] 验收准则 1：smoke-test job 实体化——venv 重建 + pip show pyrit Location 断言（G8 步骤 1 CI 化）+ 四族场景实跑 + V11 四态 + V12 黄金载体全绿（Actions run 留证）
+- [x] 验收准则 2：evidence-drill job 实体化——mock_exam dry-run 全链 + V8 结构断言载体全绿（Actions run 留证）
+- [x] 验收准则 3：static job 增 V16 显式步骤 + G8 步骤 4 grep 步骤全绿（三负例阻断 + 绝对路径 = 0）
+- [x] 验收准则 4：mock_promptfoo_style_01 数据级增条目落地（R9 不递增）+ V7 载体四族步进断言绿 + 全量零回归（双口径基线：PYTHONPATH= 清空 + .venvs/pyrit 解释器）
+- [x] 验收准则 5：三类 job Actions 全绿 run 留证 + 模板 §三 M29/M39 行三列回写（F 收口注记）

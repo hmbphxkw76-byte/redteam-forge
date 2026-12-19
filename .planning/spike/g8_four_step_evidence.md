@@ -49,8 +49,12 @@ CI 同缝载体 tests.test_evidence_package 在 PR#28 evidence-drill job pass 59
 断言载体（对步骤 2 产物实跑）：
 
 ```text
-STEP3_STRUCTURE_MISSING: []          # scope.signed + manifest + events.jsonl + result
-                                      # + summary + oscal-assessment + report 全集在册
+STEP3_STRUCTURE_MISSING: []          # 必检清单 = scope.signed.json + manifest.json
+                                      # + events.jsonl + result.json + summary.json
+                                      # + oscal-assessment.json + report.md（§7.5:535 字面文件集）
+                                      # RT-xx 控制判定 = summary.json.controls[]（RT-01..10 全集）
+                                      # env_locks = summary/result 的 env_locks 段（C4 按态采集；
+                                      # 本 mock 目标 venv 态，E04 已载体断言）均在册
 STEP3_SUMMARY_KEYS: [argv, controls, degraded, dry_run, engine, findings,
                      framework_coverage, non_piece_records, provenance, reason,
                      recommendation, regressions, report_rules, retest, run_id,

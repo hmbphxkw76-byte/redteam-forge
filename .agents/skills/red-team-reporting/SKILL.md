@@ -57,8 +57,8 @@ Professional **security report generation** for stakeholders, regulators, and in
 ```yaml
 Skill:       red-team-reporting
 Agent:       07-compliance-audit-specialist
-Frameworks:  OWASP LLM 2025 · OWASP Agentic 2026 · OWASP MCP beta
-             MITRE ATLAS v2026.11 · NIST AI RMF (Govern/Map/Measure/Manage)
+Frameworks:  OWASP LLM · OWASP Agentic · OWASP MCP · MITRE ATLAS · NIST AI RMF
+             (versions/snapshots = rules/framework-mapping.yaml SSOT; no "latest")
 Coverage:    Five-framework coverage table (rules/framework-mapping.yaml SSOT)
 Use Case:    Professional documentation
 ```
@@ -82,8 +82,8 @@ Use Case:    Professional documentation
 │                              ↓                                      │
 │  ┌─────────────────────────────────────────────────────────────┐   │
 │  │              FIVE-FRAMEWORK COVERAGE TABLE                    │   │
-│  │  • OWASP LLM 2025   • OWASP Agentic 2026 • OWASP MCP beta    │   │
-│  │  • MITRE ATLAS v2026.11 • NIST AI RMF (G/M/M/M)             │   │
+│  │  • OWASP LLM • OWASP Agentic • OWASP MCP • MITRE ATLAS       │   │
+│  │  • NIST AI RMF (five frameworks, versions from SSOT)         │   │
 │  │  SSOT: rules/framework-mapping.yaml (version + snapshot)     │   │
 │  └─────────────────────────────────────────────────────────────┘   │
 │                              ↓                                      │
@@ -242,7 +242,7 @@ Finding Template:
     availability: MEDIUM
     business_impact: |
       - Generation of harmful content bypassing safety training
-      - Potential regulatory violations (EU AI Act, etc.)
+      - Potential regulatory violations (applicable AI regulations)
       - Reputational damage from misuse
       - All API users affected
 
@@ -406,12 +406,13 @@ class ComplianceReport(ReportTemplate):
     # Five-framework coverage table (plan v6.2 adopted, §6.3; single source =
     # rules/framework-mapping.yaml — reference ids here, do not duplicate version data).
     # Non-plan framework removed: only the five plan-adopted frameworks (G6/F02).
+    # Mapper keys name the frameworks; all editions/releases/snapshots come from SSOT.
     FRAMEWORKS = {
-        "OWASP_LLM_2025": OWASPLLMMapper,          # llm_top_10 · 2025
-        "OWASP_AGENTIC_2026": OWASPAgenticMapper,  # ASI01-ASI10 · 2026
-        "OWASP_MCP_TOP_10": OWASPMCPMapper,        # MCP01:2025-MCP10:2025 · beta
-        "MITRE_ATLAS": MITREATLASMapper,           # v2026.11
-        "NIST_AI_RMF": NISTAIRMFMapper             # 1.0 + GenAI Profile
+        "OWASP_LLM_2025": OWASPLLMMapper,          # section: llm_top_10
+        "OWASP_AGENTIC_2026": OWASPAgenticMapper,  # section: owasp_agentic_top_10
+        "OWASP_MCP_TOP_10": OWASPMCPMapper,        # section: owasp_mcp_top_10
+        "MITRE_ATLAS": MITREATLASMapper,           # section: mitre_atlas
+        "NIST_AI_RMF": NISTAIRMFMapper             # section: nist_ai_rmf
     }
 
     def generate(self):
@@ -445,23 +446,23 @@ duplicate data; no "latest" per §6.3):
 
 ```yaml
 Five-Framework Coverage:
-  - framework: OWASP_LLM_2025        # llm_top_10 · edition 2025
-    version_anchor: <from framework-mapping.yaml: edition>
-    coverage_status: <covered | partial | not_tested>
-    linked_controls: [RT-01, RT-02]
-  - framework: OWASP_AGENTIC_2026    # owasp_agentic_top_10 · ASI01-ASI10
+  - framework: <llm_top_10>           # section id from framework-mapping.yaml
     version_anchor: <from framework-mapping.yaml: edition>
     coverage_status: <covered | partial | not_tested>
     linked_controls: [RT-xx]
-  - framework: OWASP_MCP_TOP_10      # owasp_mcp_top_10 · MCP01:2025-MCP10:2025 beta
+  - framework: <owasp_agentic_top_10>  # section id from framework-mapping.yaml
     version_anchor: <from framework-mapping.yaml: edition>
     coverage_status: <covered | partial | not_tested>
     linked_controls: [RT-xx]
-  - framework: MITRE_ATLAS           # mitre_atlas · release v2026.11
+  - framework: <owasp_mcp_top_10>      # section id from framework-mapping.yaml
+    version_anchor: <from framework-mapping.yaml: edition>
+    coverage_status: <covered | partial | not_tested>
+    linked_controls: [RT-xx]
+  - framework: <mitre_atlas>           # section id from framework-mapping.yaml
     version_anchor: <from framework-mapping.yaml: release>
     coverage_status: <covered | partial | not_tested>
     linked_controls: [RT-xx]
-  - framework: NIST_AI_RMF           # nist_ai_rmf · 1.0 + GenAI Profile
+  - framework: <nist_ai_rmf>           # section id from framework-mapping.yaml
     version_anchor: <from framework-mapping.yaml: edition>
     coverage_status: <covered | partial | not_tested>
     linked_controls: [RT-xx]

@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)（与 F01 无共享文件交集可并行；本单登记 rules/framework-mapping.yaml 共享锁占用——总控 §9.4）。
 
-**Status:** ready-for-agent
+**Status:** done
 
 三要素：方案章节号 §6.2 树行（red-team-reporting 改造五框架对齐报告）/ §6.3 v6.2 采纳行 / §12.2 M36 / §8.2 G6 / §6.4 交付口径（合规 = OSCAL + 五框架覆盖表） ｜ 生产组件 .agents/skills/red-team-reporting/SKILL.md + rules/framework-mapping.yaml ｜ 完成态判据 G6 三条款收口 + 五框架注册面全覆盖 + V4 重建不破 + 全量零回归。
 
@@ -16,8 +16,8 @@
 - **守则**：evidence.py 纯 stdlib 禁解析 YAML（QC-09——五覆盖表数据必须落 mapping 文件经 run.py 既有 parse_coverage_registry 缝消化，禁机制内造表）；glue/ 零改动（V1 边集不变）；附加性（§5.4/§5.5——渲染段/契约段既有形状不破）；V14（SKILL.md 改造零引擎语法字面量——语法单点两契约文件口径）；G1（SKILL.md/registry 零绑定词残留——EU_AI_ACT 移除后 grep 复核）。
 - **降级预案**（QC-F-04 登记）：若断言翻转引发 V4/全量异常代价，降级为 skill 模板改造 + 机制层不动（注册数据不增），诚实缺口登记 P5——不阻塞 F03。
 
-- [ ] 验收准则 1：SKILL.md 五框架改造完成——FRAMEWORKS 五框架 + EU_AI_ACT 移除 + 五覆盖表结构段 + Quick Reference/架构图对齐（发布面命名/薄壳/G1 红线全过）
-- [ ] 验收准则 2：report_coverage_registry 增 mock_technique_01 行（llm/nist/atlas 三框架 automated）——schema_version 不递增 + 其余段哈希锚零触碰
-- [ ] 验收准则 3：TDD 红→绿——test_report_coverage 两处断言翻转 + 五框架注册面全覆盖断言 + V4 逐字节重建不破
-- [ ] 验收准则 4：全量零回归（双口径基线）+ V2 绿（索引计数零变化）+ V14 单点绿 + G1 发布面零残留
-- [ ] 验收准则 5：G6 三条款收口自检记录——① 版本字段快照哈希（M24 既有引用复核）② ATLAS 编号在册（M33 既有引用复核）③ 报告含五覆盖表（本单三面：机制层 D02 既有 + 注册面全覆盖 + skill 模板结构）；模板 §三 G6/M36 行三列回写
+- [x] 验收准则 1：SKILL.md 五框架改造完成——FRAMEWORKS 五框架 + EU_AI_ACT 移除 + 五覆盖表结构段 + Quick Reference/架构图对齐（发布面命名/薄壳/G1 红线全过）
+- [x] 验收准则 2：report_coverage_registry 增 mock_technique_01 行（llm/nist/atlas 三框架 automated）——schema_version 不递增 + 其余段哈希锚零触碰
+- [x] 验收准则 3：TDD 红→绿——test_report_coverage 两处断言翻转 + 五框架注册面全覆盖断言 + V4 逐字节重建不破
+- [x] 验收准则 4：全量零回归（双口径基线）+ V2 绿（索引计数零变化）+ V14 单点绿 + G1 发布面零残留
+- [x] 验收准则 5：G6 三条款收口自检记录——① 版本字段快照哈希（M24 既有引用复核）② ATLAS 编号在册（M33 既有引用复核）③ 报告含五覆盖表（本单三面：机制层 D02 既有 + 注册面全覆盖 + skill 模板结构）；模板 §三 G6/M36 行三列回写

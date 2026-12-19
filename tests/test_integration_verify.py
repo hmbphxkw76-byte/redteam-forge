@@ -205,7 +205,7 @@ class TestScenarioFamilyCoverage(unittest.TestCase):
 class TestV7ScenarioCommands(_IntegrationBase):
     """V7 + V9：四族场景命令经 run.py 实跑成功（mock_exam/测试密钥 scope）+ 零真实出网 + 诚实降级字段。"""
 
-    def test_three_scenarios_green_with_zero_egress(self):
+    def test_all_smoke_families_green_with_zero_egress(self):
         scope_path = self.tmpdir() / "exam_scope.json"
         self.write_scope(scope_path, targets=["mock_exam"])
         attempts = []
