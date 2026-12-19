@@ -1,4 +1,4 @@
-> version: 0.1.0 | 2026-12-19 | plan: v6.6
+> version: 0.1.0 | 2026-12-19 | plan: v6.7
 
 # AI Red Team Offensive
 

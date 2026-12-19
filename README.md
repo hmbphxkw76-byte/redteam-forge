@@ -11,8 +11,7 @@ NIST AI RMF. Pure offensive focus: zero defensive assets.
 ## Loading (any agent)
 
 - Most agents read `AGENTS.md` natively (Cursor / Codex / Copilot / Claude Code).
-- Gemini CLI: configure `context.fileName: AGENTS.md` in user-side settings
-  (no vendor shim files exist in this repo by design).
+- No vendor shim files exist in this repo by design (AGENTS.md is the single source of context).
 - Assets: `agents/` (7 subagents) · `commands/` (attack / test / report)
   · `.agents/skills/` (20 skills) · `rules/` · `glue/` · `config/`.
 
