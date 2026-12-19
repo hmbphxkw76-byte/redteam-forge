@@ -25,7 +25,7 @@ job 的 `python -m venv .venvs/pyrit` + `pip install -r config/constraints.txt` 
 
 ## 步骤 2 — run.py 全链产出证据包（mock 目标零出网）
 
-字面命令（§7.5:534）与实测 CLI 有偏离（R1-02 冻结偏差 + F03 同类 `--target` 偏离）：
+字面命令（§7.5:534）与实测 CLI 的偏离已于 v6.8 修复（P4/R1-02 用户拍板升版，实现零改动；下方为修复前的偏差留档，保留作决策依据）：
 - §7.5 字面 `python glue/run.py --scenario mock_exam --dry-run`：缺 `run` 子命令、缺
   `--intent exam`、`mock_exam` 为目标名非场景、缺 `--scope`、缺 `--target` 有效路径。
 - **行为规格等价命令**（本留档实跑）：`python glue/run.py run --intent exam --scenario
@@ -95,4 +95,5 @@ CI 固化 = F01 static-checks job "G8 步骤 4 绝对路径 grep" 步骤（PR#28
 | 4 绝对路径 grep | PASS（零命中） | static-checks pass 1m31s |
 
 **G8 四步全过（本机 + CI 双口径）**。R1-02 冻结偏差（§7.5 字面命令 + F03 `--target`
-目标名写法）不阻塞，用户拍板后按 §0.4 升版，预期行为规格零差异。
+目标名写法）已于 v6.8 按 §0.4 升版修复（用户拍板，决策 48）——§7.5:534 命令字面更新为本留档
+实测形态，行为规格零差异，实现零改动。
