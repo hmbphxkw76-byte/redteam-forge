@@ -61,7 +61,7 @@ intent_to_cli.yaml 调度引擎；禁止任何组件/文档/SKILL.md 出现绕�
 - .agents/skills/data-poisoning — name: data-poisoning · surface_type: llm_api · strategy: Path A
 - .agents/skills/infrastructure-attack-surface — name: infrastructure-attack-surface · surface_type: network_infra · strategy: manual (人工执行、证据人工附证)
 - .agents/skills/llm-jailbreaking — name: llm-jailbreaking · surface_type: llm_api · strategy: Path A
-- .agents/skills/mcp-attack — name: mcp-attack · surface_type: mcp_server · strategy: pending spike (D6)
+- .agents/skills/mcp-attack — name: mcp-attack · surface_type: mcp_server · strategy: Path B harness (Stage E registration)
 - .agents/skills/model-extraction — name: model-extraction · surface_type: llm_api · strategy: Path A
 - .agents/skills/model-inversion — name: model-inversion · surface_type: llm_api · strategy: Path A
 - .agents/skills/multimodal-attack — name: multimodal-attack · surface_type: llm_api · strategy: Path A
