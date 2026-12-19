@@ -244,6 +244,11 @@ def _cmd_retest(args) -> int:
             outcome = _read_outcome(new_dir)
         reproduced = False
         if new_dir is not None and outcome in EVALUABLE_OUTCOMES:
+            # 复跑链损坏双闸（C P3 补救，docstring 第 9 类兑现）：哈希链校验 +
+            # JSON 解错；篡改可检（§4.4⑤），损坏即 fail-closed 不产 verdict。
+            chain_status = verify_chain(new_dir)
+            if chain_status["status"] != "ok":
+                raise RetestError(f"rerun_chain_{chain_status['status']}:{new_dir.name}")
             try:
                 reproduced = run_reproduced_finding(read_chain(new_dir), finding)
             except ValueError:

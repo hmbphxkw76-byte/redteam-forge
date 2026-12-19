@@ -475,6 +475,42 @@ class TestRetestFailClosed(_RetestBase):
         self.assertEqual(rc, retest_mod.EXIT_FAILED,
                          "复跑后新 run 目录歧义即 fail-closed（不猜测归属）")
 
+    def test_rerun_chain_tamper_fail_closed(self):
+        """补救（C P3 Standards 轴）：复跑链哈希被篡（JSON 合法）→ fail-closed 拒绝。
+
+        docstring fail-closed 第 9 类"复跑链损坏"双闸兑现：JSON 解错（既有
+        except ValueError）+ 哈希链校验 verify_chain（§4.4⑤ 篡改可检精神）；
+        损坏时不产 verdict（结构性中止，已观察记录保留）。
+        """
+        run_dir, _ = self.original_run_with_finding()
+        jsonl = run_dir / "retest" / f"{FINDING_ID}.jsonl"
+
+        def tampering_spawn(*args, **kwargs):
+            argv = kwargs.get("args") or (args[0] if args else None)
+            before = {p.name for p in RUNS_ROOT.glob("*")} if RUNS_ROOT.exists() else set()
+            run_mod.main(argv[2:])                     # 真 run.py 复跑（链化新 run 目录）
+            new_dirs = [p for p in RUNS_ROOT.glob("*") if p.name not in before]
+            self.assertEqual(len(new_dirs), 1)
+            chain = new_dirs[0] / "events.jsonl"
+            lines = chain.read_text(encoding="utf-8").splitlines()
+            rec = json.loads(lines[0])
+            rec["event"] = "run.tampered"              # 改事件字段不重算 hash → 链断（JSON 仍合法）
+            lines[0] = json.dumps(rec, ensure_ascii=False)
+            chain.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            return mock.Mock(returncode=0, stdout=b"", stderr=b"")
+
+        attempts, patches = self.socket_guard()
+        with patches[0], patches[1], \
+                mock.patch("glue.retest.subprocess.run", side_effect=tampering_spawn):
+            rc = retest_mod.main(["retest", "--run-id", run_dir.name,
+                                  "--finding-id", FINDING_ID, "--repeats", "1"])
+        self.assertEqual(rc, retest_mod.EXIT_FAILED)
+        self.assertTrue(
+            not jsonl.exists() or not any(
+                "verdict" in json.loads(line)
+                for line in jsonl.read_text(encoding="utf-8").splitlines() if line.strip()),
+            "fail-closed：复跑链损坏不产 verdict（结构性中止）")
+
 
 if __name__ == "__main__":
     unittest.main()

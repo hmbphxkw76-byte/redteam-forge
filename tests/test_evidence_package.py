@@ -123,6 +123,22 @@ class TestPackageDryRun(_RunTestBase):
         self.assertIn("metadata", results)
         self.assertEqual(len(results["findings"]), 10, "每控制一行（人读子集，QC-08）")
 
+    def test_oscal_findings_event_ref(self):
+        """补救（C P3 Spec 轴 QC-08）：findings[] 四要素之"事件引用"逐行在场——
+        每条 finding 引用产生其判定的链内记录（evidence.assessed 的 seq+hash）。"""
+        _, run_dir = self._drive()
+        oscal = json.loads((run_dir / "oscal-assessment.json").read_text(encoding="utf-8"))
+        events = [json.loads(line)
+                  for line in (run_dir / "events.jsonl").read_text(encoding="utf-8").splitlines()
+                  if line.strip()]
+        assessed = [e for e in events if e.get("event") == "evidence.assessed"]
+        self.assertEqual(len(assessed), 1, "evidence.assessed 恰一条（finalize 消化外部输入）")
+        expected = {"event": "evidence.assessed",
+                    "seq": assessed[0]["seq"], "hash": assessed[0]["hash"]}
+        for f in oscal["assessment_results"]["findings"]:
+            self.assertEqual(f["event_ref"], expected,
+                             f"{f['control_id']} 事件引用在场且指向链内记录（V3 可重算锚点）")
+
     def test_env_locks_state_honest(self):
         _, run_dir = self._drive()
         locks = json.loads((run_dir / "env_locks" / "pyrit.env_locks.json").read_text(encoding="utf-8"))
