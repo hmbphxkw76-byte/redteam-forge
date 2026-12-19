@@ -1,0 +1,37 @@
+# config/engines/ad_system.lock — ad_system 引擎工具版本快照登记（方案 §7.1 T9 树行
+# ⟨engine_id⟩.lock 对 system 态语义 = D12 ③ 工具版本快照；engines.yaml install_spec 指向本文件）
+# 登记口径: tools[] = 工具清单 + command（白名单命令）+ license/maturity（官方核实
+#   2026-12-19，见 .planning/spike/e03_license_evidence.md——WebFetch 官方页面/仓库 +
+#   GitHub license 检测 API 交叉，禁凭记忆先例）+ expected_version_source（版本采集命令
+#   口径，非攻击调用语法）+ measured_version/measured_at（实测位）
+# 非 Kali 执行机 = 诚实未采集（measured_version: null；QC-11 不造数据精神；实测随授权
+#   测试环境 R2/R3 层——§10 Kali 风险行联动；env_locks system 态诚实降级 C03 口径延续）
+# 真实实跑越界: 本单只落白名单路由骨架（真实工具旗标随 R2/R3 授权环境实跑需求走变更控制）
+schema_version: 1
+runtime: system
+engine_id: ad_system
+tools:
+  - id: netexec
+    command: netexec
+    license: BSD-2-Clause
+    maturity: Pennyw0rth/NetExec（官方活跃——社区共治，pushed 2026-12-18）
+    expected_version_source: netexec --version
+    measured_version: null
+    measured_at: null
+  - id: impacket-secretsdump
+    command: secretsdump.py
+    license: Apache Software License 修改版
+    maturity: fortra/impacket（官方活跃，v0.13.1）
+    expected_version_source: secretsdump.py --help（impacket 包版本经 pip show impacket 采集）
+    measured_version: null
+    measured_at: null
+  - id: nmap
+    command: nmap
+    license: Nmap Public Source License（NPSL）
+    maturity: nmap.org（官方长期维护）
+    expected_version_source: nmap --version
+    measured_version: null
+    measured_at: null
+collection_notes: >-
+  非 Kali 执行机诚实未采集（QC-11 不造数据）；实测随授权测试环境 R2/R3 层
+  （§10 Kali 风险行联动；非 Kali 时 SKILL.md 降级 manual 流程引导口径不变）。
