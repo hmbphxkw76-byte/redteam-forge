@@ -25,6 +25,7 @@ V14 纪律：本文件不得含引擎 CLI 字面量（动态构造，B05/B06 先
 import hashlib
 import json
 import pathlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -41,6 +42,36 @@ from test_engines_path_b import PathBTestBase  # noqa: E402  (同目录 discover
 
 # V14 纪律：本文件不得含引擎 CLI 字面量（动态构造，B05/B06 先例）
 PYRIT_CLI = "pyrit" + "_scan"
+
+_RERUN_TIMEOUT_SECONDS = 1800   # 载体含 venv 生命周期/动态 venv 创建，宽限上界
+
+
+def _rerun_carrier(module_name: str):
+    """独立解释器子进程聚合复跑单载体模块（P3 前置发现补救，决策 42）。
+
+    根因画像：E04 载体进程内 TestLoader 复跑 = 同进程三重执行（模块首跑 +
+    全量 discover + 复跑），进程级状态（_ENV_LOCKS_CACHE / 模块级单例 /
+    Windows 句柄时序）致 1F/1E 非确定失败——仅复跑语境出现，常规口径
+    （三载体独立跑 + 全量 discover + CI）从未失败。PR#15"进程级缓存掩盖
+    全量结果"教训同构 → 复跑改独立解释器子进程 discover（与 CI 同口径）。
+
+    fail-loud：detail 恒非空（E04 _NullStream 吞失败详情致根因不可定位的
+    教训），失败时回传子进程输出末段。
+
+    返回 (ok, detail, tests_run)——tests_run 解析自 unittest "Ran N tests"。
+    """
+    proc = subprocess.run(
+        [sys.executable, "-m", "unittest", "discover", "-s", str(REPO / "tests"),
+         "-p", f"{module_name}.py", "-v"],
+        capture_output=True, text=True, timeout=_RERUN_TIMEOUT_SECONDS,
+        shell=False)
+    combined = ((proc.stderr or "") + "\n" + (proc.stdout or "")).strip()
+    tail = "\n".join(combined.splitlines()[-40:]) if combined else "(子进程无输出)"
+    m = re.search(r"^Ran (\d+) tests?", combined, re.MULTILINE)
+    tests_run = int(m.group(1)) if m else 0
+    if proc.returncode == 0:
+        return True, f"exit=0 Ran={tests_run}", tests_run
+    return False, f"exit={proc.returncode} 末段输出：\n{tail}", tests_run
 
 
 def _venv_python(venv_path: pathlib.Path):

@@ -54,9 +54,13 @@ DEFAULT_TTL_DAYS = 14                      # §4.5 第 4 条
 OUTPUT_LIMIT_BYTES = 50 * 1024 * 1024      # §4.4 第 3 条（内存上限一期只做输出上限并注明）
 GOVERNOR_DEFAULTS = {"max_requests": 1, "max_seconds": 600, "budget_units": 1}
 INTENTS = ("exam", "ctf", "compliance")
-ENGINES_DISPATCH_GRACE_SECONDS = 30        # 路径 B 分派层宽容（QC-E-06）：真实预算闸在
-                                           # engines.py 内按 request.budget 执行（fail-closed）；
-                                           # 本值仅覆盖 venv ensure/env_locks 采集等编排开销
+ENGINES_DISPATCH_GRACE_SECONDS = 30        # 路径 B 分派层宽容（QC-E-06）：engines.py 内
+                                           # budget_seconds 为引擎执行权威闸（fail-closed）；
+                                           # 本值 = run.py 外层失控保护余量，覆盖子进程编排
+                                           # 开销（venv ensure ≤300s / freeze ≤120s / 锁等待）
+                                           # + 引擎执行超出预算部分。首次 venv create 长于
+                                           # "预算+本值"时 dispatch_timeout 诚实失败（无部分
+                                           # 证据；截断边界登记 P5 深化扫描，决策 42）
 
 EXIT_OK = 0
 EXIT_DENIED = 2
