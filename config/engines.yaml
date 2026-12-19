@@ -28,3 +28,21 @@ engines:
     provenance:
       reviewed_at: 2026-12-18
       license_verified: true
+  - id: mcp_harness
+    surface_type: mcp_server                    # §3.2 mcp 行（D01"无"分支定案：路径 B harness）
+    runtime: venv                               # QC-E-01：独立 venv .venvs/mcp_harness（V15① 三 venv 之一）
+    execution: path_b                           # QC-E-07：engines.py 执行器分派（E01 分派缝）
+    scenarios: [mock_mcp_01]                    # 场景路由（mock_mcp_01 = D03 覆盖注册协调 id，QC-E-13 实跑随 E 兑现）
+    target_schema: config/targets/mcp_server.schema.yaml   # D04 契约接线（目标契约形态）
+    venv_path: .venvs/mcp_harness               # 独立 venv（pyrit 隔离，QC-E-01）
+    install_spec: config/engines/mcp_harness.lock   # mcp==2.3.0 精确锁（pyrit 1.2.1 基础依赖实测锚定，D01）
+    cli_template: "{harness_script} --scenario {scenario} --target-ref {target} --target-path {target_path} --exchange {exchange_dir} --budget-seconds {budget_seconds}"   # harness 执行器（V14 合法第二单点；协议层复用官方 mcp SDK，禁自研协议实现——D01 §二）
+    harness_script: .agents/skills/mcp-attack/scripts/mcp_harness_runner.py   # QC-E-05：harness 执行器落 mcp-attack/scripts/（skill 子树不触索引）
+    output_format: jsonl
+    evidence_adapter: glue/evidence.py          # QC-E-08：路径 B 输出适配（按引擎分派）
+    license: MIT                                # 官方 mcp SDK（D01 核实留档 d01_verdict.md §二）
+    maturity: modelcontextprotocol/python-sdk（官方活跃）
+    invocation: oneshot                          # oneshot | session；session 一期只占位不实现
+    provenance:
+      reviewed_at: 2026-12-19
+      license_verified: true

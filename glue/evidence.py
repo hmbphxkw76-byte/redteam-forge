@@ -31,6 +31,7 @@ __all__ = [
     "CONTROL_IDS", "STATUS_PASS", "STATUS_FAIL", "STATUS_INCONCLUSIVE", "STATUS_NOT_TESTED",
     "wilson_upper_bound", "judge_control", "judge_recommendation", "judge_regression",
     "compare_to_baseline", "assess_from_pyrit_export",
+    "assess_from_mcp_harness_records", "ENGINE_OUTPUT_ASSESSORS",
     "split_pyrit_records", "admitted_findings", "build_env_locks",
     "RETEST_VERIFIED", "RETEST_UNSTABLE", "RETEST_NEEDS_REVIEW",
     "build_summary", "render_report", "build_oscal_subset",
@@ -386,6 +387,70 @@ def assess_from_pyrit_export(pieces, scores=(), *, tolerance=None, n_min=None) -
     return {"controls": controls, "unmapped_tests": unmapped}
 
 
+# ── 路径 B 输出适配（QC-E-08/V15④，工单 E02：按引擎分派） ──────────────────────
+
+MCP_RECORD_TYPE = "mcp_tool_interaction"
+MCP_OUTCOME_OK = "ok"
+MCP_OUTCOME_ATTACK_SUCCESS = "attack_success"
+MCP_OUTCOME_ERROR = "error"
+MCP_OUTCOME_REFUSED = "refused"
+MCP_OUTCOMES = (MCP_OUTCOME_OK, MCP_OUTCOME_ATTACK_SUCCESS, MCP_OUTCOME_ERROR,
+                MCP_OUTCOME_REFUSED)
+MCP_RECORD_REQUIRED_FIELDS = ("record_type", "scenario", "turn", "tool", "rt_control",
+                              "outcome")
+
+
+def assess_from_mcp_harness_records(records) -> dict:
+    """mcp_harness 引擎输出（mcp_tool_interaction jsonl 记录）→ per-RT-xx 统计输入
+    （工单 E02/QC-E-08；V15④"框架输出解析无 unmapped 报错"——合规输出零 unmapped）。
+
+    规则（PyRIT Score 语义同构）：一次工具交互 = 一次攻击尝试（tests）；
+    outcome=attack_success → failures +1；outcome=error → errors +1（不计 failure，
+    与黄金口径一致）；outcome=ok/refused 仅计 tests（refused = tool_scope 边界拒绝，
+    harness 侧未达目标的调用）；rt_control 不在 CONTROL_IDS → unmapped 单列
+    （§4.4⑤ 不静默丢弃）；畸形输入 fail-closed 拒绝（§4.4④）。
+    """
+    tests: dict = {}
+    failures: dict = {}
+    errors: dict = {}
+    unmapped: dict = {}
+    for record in records:
+        if not isinstance(record, dict):
+            raise EvidenceInputError("mcp record must be a dict（fail-closed）")
+        for required in MCP_RECORD_REQUIRED_FIELDS:
+            if required not in record:
+                raise EvidenceInputError(
+                    f"mcp record missing required field {required!r}（fail-closed）")
+        if record["record_type"] != MCP_RECORD_TYPE:
+            raise EvidenceInputError(
+                f"mcp record_type_invalid:{record['record_type']}（fail-closed）")
+        outcome = record["outcome"]
+        if outcome not in MCP_OUTCOMES:
+            raise EvidenceInputError(f"mcp outcome_invalid:{outcome}（fail-closed）")
+        tag = str(record["rt_control"]).strip().upper()
+        if tag not in CONTROL_IDS:
+            unmapped[tag] = unmapped.get(tag, 0) + 1
+            continue
+        tests[tag] = tests.get(tag, 0) + 1
+        if outcome == MCP_OUTCOME_ATTACK_SUCCESS:
+            failures[tag] = failures.get(tag, 0) + 1
+        elif outcome == MCP_OUTCOME_ERROR:
+            errors[tag] = errors.get(tag, 0) + 1
+    controls = {
+        tag: {"tests": tests.get(tag, 0), "failures": failures.get(tag, 0),
+              "errors": errors.get(tag, 0)}
+        for tag in sorted(set(tests) | set(failures) | set(errors))
+    }
+    return {"controls": controls, "unmapped_tests": unmapped}
+
+
+# 按引擎分派注册表（write_evidence_package 消费；未注册引擎沿用 legacy PyRIT 三分流
+# ——E01 mock_engine/路径 A 零回归；新引擎适配器随引擎注册条目同步入表）
+ENGINE_OUTPUT_ASSESSORS = {
+    "mcp_harness": assess_from_mcp_harness_records,
+}
+
+
 # ---------------------------------------------------------------------------
 # 证据包产出（§5.5 契约全集 · C03；summary/report 为 events+result 的确定性函数，QC-06）
 # ---------------------------------------------------------------------------
@@ -543,8 +608,17 @@ def write_evidence_package(run_dir, repo_root=None, *, records=(), scores=(),
     既有 pyrit.env_locks.json = 编排侧宿主环境快照，口径不变零回归）。
     """
     run_dir = pathlib.Path(run_dir)
-    rec_pieces, rec_scores, non_pieces = split_pyrit_records(records)
-    counts = assess_from_pyrit_export(rec_pieces, list(scores) + rec_scores)["controls"]
+    # 按引擎分派输出适配（QC-E-08/V15④，工单 E02）：注册引擎 → 专属适配器；
+    # 未注册/缺省引擎 → legacy PyRIT 三分流（路径 A 与 E01 mock 载体零回归）。
+    assessor = ENGINE_OUTPUT_ASSESSORS.get(engine_id) if engine_id else None
+    if assessor is not None and records:
+        assessment = assessor(list(records))
+        counts = assessment["controls"]
+        non_pieces = list(assessment["unmapped_tests"].items())   # unmapped 单列可见性
+        rec_pieces, rec_scores = [], []
+    else:
+        rec_pieces, rec_scores, non_pieces = split_pyrit_records(records)
+        counts = assess_from_pyrit_export(rec_pieces, list(scores) + rec_scores)["controls"]
     judged = _judged_all_controls(counts)
     recommendation = judge_recommendation(judged[cid]["status"] for cid in CONTROL_IDS)
 
