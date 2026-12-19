@@ -1,23 +1,28 @@
 ---
 name: mcp-attack
-description: MCP (Model Context Protocol) server attacks — tool description hidden instructions, rug pull, command injection, missing auth, data exfiltration. Execution path pending spike (D6).
+description: MCP (Model Context Protocol) server attacks — tool description hidden instructions, rug pull, command injection, missing auth, data exfiltration. Path B minimal MCP client harness (registered Stage E; spike verdict 2026-12-19).
 surface_type: mcp_server
 provenance_source: "authored in-repo (plan §6.2)"
-execution: spike-pending
+execution: path-b-harness
 ---
 
 # MCP Attack（MCP 攻击）
 
 ## Positioning（定位）
 
-Execution strategy (D6, plan §3.2): **decided after a spike (≤1 day, Stage D
-entry)** — verify whether the locked PyRIT version provides an MCP client
-Target:
-- YES → Path A extension: add a target config (`targets/mcp_server.schema.yaml`,
-  spike 后补).
-- NO → Path B: register a minimal MCP client harness as an engines.yaml entry
-  (license/maturity review; triggers Stage E).
-（D6 拍板：先 spike 验证 PyRIT 是否提供 MCP client Target——有则路径 A 扩展 target 配置；无则路径 B 注册最小 MCP 客户端 harness（触发阶段 E）。）
+Execution strategy (D6, plan §3.2): **Path B — minimal MCP client harness**,
+decided by the Stage D spike (2026-12-19, `.planning/spike/d01_verdict.md`).
+PyRIT 1.2.1 provides **no MCP client-type Target** (no McpTarget class, no MCP
+scenario in the registry, no built-in wiring), so per the D6 binary this skill
+follows Path B: register a minimal MCP client harness as an engines.yaml entry
+(license/maturity review at Stage E; engine registration and invocation land
+with Stage E, plan §9 D row).
+Spike capability note (harness design input, plan §3.2): PyRIT ships an MCP
+**tool-provider component** (`MCPToolProvider`, official `mcp` SDK v2.3.0 as a
+base dependency, stdio + streamable-http transports) — the harness reuses this
+protocol layer instead of re-implementing MCP; the official mcp SDK (MIT) and
+the PyRIT component are the license/maturity review objects at Stage E.
+（D6 拍板经 D 阶段 spike 定案：PyRIT 1.2.1 未提供 MCP client 类 Target——按"无"分支走路径 B，注册最小 MCP 客户端 harness（engines.yaml 条目 + license/maturity 评审；引擎注册与调用随阶段 E 落地）。能力面留档：PyRIT 内置 MCPToolProvider 组件 + 官方 mcp SDK（基础依赖，stdio/streamable-http 双传输）——harness 协议层复用，不重复实现；许可/成熟度评审对象 = 官方 mcp SDK（MIT）与该组件。）
 
 ## Threat Patterns（实战威胁模式 · plan §12.2）
 
@@ -35,5 +40,5 @@ Target:
 
 ## Execution Discipline（执行纪律）
 
-All executions go through `glue/run.py` (plan §4.3). Until the spike decides
-the path, this skill carries knowledge only（spike 未定路径前本 skill 仅承载知识）.
+All executions go through `glue/run.py` (plan §4.3). Until the harness engine
+is registered at Stage E, this skill carries knowledge only（harness 引擎注册随阶段 E 落地前，本 skill 仅承载知识；场景实跑口径见 D05 诚实注记）.

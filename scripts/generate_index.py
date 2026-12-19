@@ -54,6 +54,7 @@ def skill_strategy(fm: dict) -> str:
         return {
             "manual": "manual (人工执行、证据人工附证)",
             "path-b-system": "Path B system engine (Stage E wiring)",
+            "path-b-harness": "Path B harness (Stage E registration)",
             "spike-pending": "pending spike (D6)",
             "path-a": "Path A",
         }.get(exec_field, exec_field)

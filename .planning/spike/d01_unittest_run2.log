@@ -1,0 +1,25 @@
+......................................................................................................................retest.py fail-closed: new_run_dirs_ambiguous
+.retest.py fail-closed: finding_id_invalid:../evil
+retest.py fail-closed: finding_id_invalid:a/b
+retest.py fail-closed: finding_id_invalid:
+retest.py fail-closed: finding_id_invalid:.hidden
+.retest.py fail-closed: finding_not_found:f-missing
+.retest.py fail-closed: repeats_invalid:0
+.retest.py fail-closed: run_id_invalid:bad-id
+.retest.py fail-closed: rerun_chain_corrupt:20261219T020903Z-86er8l
+.retest.py fail-closed: run_not_found:20261218T000000Z-abc123
+.retest.py fail-closed: finding_control_unknown:RT-99
+..............................run.py fail-closed: run_id_invalid:a/../b
+...run.py fail-closed: run_id_invalid:../../evil
+.............................
+----------------------------------------------------------------------
+Ran 187 tests in 61.550s
+
+OK
+{"retest": {"finding_id": "f-101", "verdict": "Verified", "reproduced": 2, "repeats": 2, "evaluable": 2, "reason": "retest_k_of_k", "retest_records": "retest/f-101.jsonl"}}
+{"retest": {"finding_id": "f-101", "verdict": "Needs review", "reproduced": 0, "repeats": 2, "evaluable": 2, "reason": "retest_no_reproduction", "retest_records": "retest/f-101.jsonl"}}
+{"retest": {"finding_id": "f-101", "verdict": "Needs review", "reproduced": 0, "repeats": 2, "evaluable": 0, "reason": "retest_incomplete", "retest_records": "retest/f-101.jsonl"}}
+{"retest": {"finding_id": "f-101", "verdict": "Needs review", "reproduced": 0, "repeats": 3, "evaluable": 3, "reason": "retest_no_reproduction", "retest_records": "retest/f-101.jsonl"}}
+{"retest": {"finding_id": "f-101", "verdict": "Unstable", "reproduced": 2, "repeats": 3, "evaluable": 3, "reason": "retest_partial", "retest_records": "retest/f-101.jsonl"}}
+{"retest": {"finding_id": "f-101", "verdict": "Verified", "reproduced": 3, "repeats": 3, "evaluable": 3, "reason": "retest_k_of_k", "retest_records": "retest/f-101.jsonl"}}
+{"gc": {"exchange": 1, "orphan_runs": 1}, "ttl_days": 14}

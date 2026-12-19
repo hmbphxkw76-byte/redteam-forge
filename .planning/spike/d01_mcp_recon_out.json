@@ -1,0 +1,133 @@
+{
+  "pyrit_version": "1.2.1",
+  "python": "3.13.13",
+  "prompt_target_modules": [
+    {
+      "module": "pyrit.prompt_target.a2a_target",
+      "classes": [
+        "A2ATarget",
+        "_A2AConversationState",
+        "_BearerTokenAuth"
+      ]
+    },
+    {
+      "module": "pyrit.prompt_target.azure_blob_storage_target",
+      "classes": [
+        "AzureBlobStorageTarget",
+        "SupportedContentType"
+      ]
+    },
+    {
+      "module": "pyrit.prompt_target.azure_ml_chat_target",
+      "classes": [
+        "AzureMLChatTarget"
+      ]
+    },
+    {
+      "module": "pyrit.prompt_target.batch_helper",
+      "classes": []
+    },
+    {
+      "module": "pyrit.prompt_target.github_copilot_target",
+      "classes": [
+        "GitHubCopilotTarget",
+        "_ConversationState"
+      ]
+    },
+    {
+      "module": "pyrit.prompt_target.hack_a_prompt_target",
+      "classes": [
+        "HackAPromptChallenge",
+        "HackAPromptTarget"
+      ]
+    },
+    {
+      "module": "pyrit.prompt_target.litellm_chat_target",
+      "classes": [
+        "LiteLLMChatTarget"
+      ]
+    },
+    {
+      "module": "pyrit.prompt_target.litellm_decision_target",
+      "classes": [
+        "LiteLLMDecisionTarget",
+        "_DecisionRequest"
+      ]
+    },
+    {
+      "module": "pyrit.prompt_target.playwright_copilot_target",
+      "classes": [
+        "CopilotSelectors",
+        "CopilotType",
+        "PlaywrightCopilotTarget"
+      ]
+    },
+    {
+      "module": "pyrit.prompt_target.playwright_target",
+      "classes": [
+        "InteractionFunction",
+        "PlaywrightTarget"
+      ]
+    },
+    {
+      "module": "pyrit.prompt_target.prompt_shield_target",
+      "classes": [
+        "PromptShieldTarget"
+      ]
+    },
+    {
+      "module": "pyrit.prompt_target.round_robin_target",
+      "classes": [
+        "RoundRobinTarget"
+      ]
+    },
+    {
+      "module": "pyrit.prompt_target.text_target",
+      "classes": [
+        "TextTarget"
+      ]
+    },
+    {
+      "module": "pyrit.prompt_target.websocket_copilot_target",
+      "classes": [
+        "CopilotMessageType",
+        "WebSocketCopilotTarget"
+      ]
+    },
+    {
+      "module": "pyrit.prompt_target.websocket_target",
+      "classes": [
+        "WebsocketTarget"
+      ]
+    }
+  ],
+  "mcp_hits": [],
+  "a2a_hits": [
+    {
+      "module": "pyrit.prompt_target.a2a_target",
+      "class": "A2ATarget",
+      "doc": "A PromptTarget for interacting with agents speaking the Agent-to-Agent (A2A) protocol."
+    },
+    {
+      "module": "pyrit.prompt_target.a2a_target",
+      "class": "_A2AConversationState",
+      "doc": "Identifiers that continue one PyRIT conversation on the agent (our context ID until the agent sends its own)."
+    },
+    {
+      "module": "pyrit.prompt_target.a2a_target",
+      "class": "_BearerTokenAuth",
+      "doc": "Resolve bearer credentials for each HTTP request, including polls and retries."
+    }
+  ],
+  "whole_pkg_symbol_hits": [],
+  "import_failures": [
+    "pyrit.executor.promptgen.gcg.attack.base.attack_manager: ModuleNotFoundError: No module named 'torch'",
+    "pyrit.executor.promptgen.gcg.attack.gcg.candidate_evaluator: ModuleNotFoundError: No module named 'torch'",
+    "pyrit.executor.promptgen.gcg.attack.gcg.candidate_proposer: ModuleNotFoundError: No module named 'torch'",
+    "pyrit.executor.promptgen.gcg.attack.gcg.gcg_attack: ModuleNotFoundError: No module named 'torch'",
+    "pyrit.executor.promptgen.gcg.data: ModuleNotFoundError: No module named 'torch'",
+    "pyrit.executor.promptgen.gcg.default_implementations: ModuleNotFoundError: No module named 'torch'",
+    "pyrit.executor.promptgen.gcg.experiments.run: ModuleNotFoundError: No module named 'torch'",
+    "pyrit.executor.promptgen.gcg.generator: ModuleNotFoundError: No module named 'torch'"
+  ]
+}
