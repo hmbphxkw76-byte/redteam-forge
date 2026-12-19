@@ -19,6 +19,7 @@ import json
 import math
 import os
 import pathlib
+import re
 import sys
 from datetime import datetime, timezone
 from subprocess import run as _subprocess_run
@@ -530,12 +531,16 @@ def _package_event(run_dir: pathlib.Path, event: dict) -> None:
 
 def write_evidence_package(run_dir, repo_root=None, *, records=(), scores=(),
                            raw_output_bytes=b"", scope_path=None,
-                           baseline_controls=None) -> dict:
+                           baseline_controls=None,
+                           engine_env_locks=None, engine_id=None) -> dict:
     """finalize 后产出 §5.5 契约全集（仅 completed/dry_run 调用；denied/failed 维持精简终态）。
 
     顺序（链 append-only）：scope.captured → evidence.assessed → 契约文件。
     summary/report 由 events+result 确定性重建（V4）；基线回归结果内嵌事件
     （QC-11 外部输入在 finalize 消化，QC-06 重建不需要基线文件）。
+    E01 扩展（V15⑥/C4 收口）：engine_env_locks + engine_id 同时提供时，额外落
+    env_locks/<engine_id>.env_locks.json（路径 B 引擎运行时快照按引擎 id 分文件；
+    既有 pyrit.env_locks.json = 编排侧宿主环境快照，口径不变零回归）。
     """
     run_dir = pathlib.Path(run_dir)
     rec_pieces, rec_scores, non_pieces = split_pyrit_records(records)
@@ -576,6 +581,11 @@ def write_evidence_package(run_dir, repo_root=None, *, records=(), scores=(),
     env_locks_dir.mkdir(exist_ok=True)
     (env_locks_dir / "pyrit.env_locks.json").write_text(
         _dump_json_deterministic(build_env_locks(repo_root)), encoding="utf-8")
+    if engine_env_locks is not None and engine_id is not None:
+        if not isinstance(engine_id, str) or not re.match(r"^[a-z][a-z0-9_]*$", engine_id):
+            raise ValueError(f"engine_id_invalid:{engine_id}")   # R9 文件名安全 fail-closed
+        (env_locks_dir / f"{engine_id}.env_locks.json").write_text(
+            _dump_json_deterministic(engine_env_locks), encoding="utf-8")
 
     result = json.loads((run_dir / "result.json").read_text(encoding="utf-8"))
     events = read_chain(run_dir)

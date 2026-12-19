@@ -196,9 +196,16 @@ class PathBTestBase(unittest.TestCase):
                       target_path=None, max_seconds=60, budget=None,
                       payload_rendered_path=None, engine_field=None) -> pathlib.Path:
         exchange_dir.mkdir(parents=True, exist_ok=True)
+        if target_path is None:
+            # 缺省目标 = 合法 llm_api 文档（engines.py request 契约要求 target 文件存在）
+            target_path = exchange_dir / "target.yaml"
+            target_path.write_text(json.dumps(
+                {"schema_version": 1, "surface_type": "llm_api", "name": target_ref,
+                 "endpoint": "https://req-stub.example.invalid", "auth": {"type": "none"},
+                 "model": "stub-model", "network_egress": True}), encoding="utf-8")
         request = {"run_id": run_id, "engine_id": engine_field or engine_id,
                    "intent": "ctf", "scenario": scenario, "target_ref": target_ref,
-                   "target_path": str(target_path or exchange_dir / "target.yaml"),
+                   "target_path": str(target_path),
                    "exchange_dir": str(exchange_dir),
                    "budget": budget or {"max_seconds": max_seconds},
                    "payload_rendered_path": payload_rendered_path}
@@ -249,11 +256,14 @@ class TestEnginesCli(PathBTestBase):
         self.assertFalse(pathlib.Path(out["venv_path"]).exists())
 
     def test_venv_destroy_refuses_pyrit_install_position(self):
-        """ADR-004：.venvs/pyrit = PyRIT 唯一安装位（只读共享），destroy 拒绝。"""
+        """ADR-004：.venvs/pyrit = PyRIT 唯一安装位（只读共享），destroy 拒绝——
+        守卫对象 = 解析后的 venv_path（路径 B 条目误指安装位亦被拦截）。"""
         tmpdir = self.tmpdir()
-        reg = self.write_registry(tmpdir, [self.make_pyrit_entry()])
+        entry = self.make_mock_engine_entry(tmpdir)
+        entry["venv_path"] = ".venvs/pyrit"      # 误指 PyRIT 安装位（相对路径 → REPO 解析）
+        reg = self.write_registry(tmpdir, [entry])
         proc = self.engines_cli("venv", "--action", "destroy", "--engines", str(reg),
-                                "--engine", "pyrit")
+                                "--engine", "mock_engine")
         self.assertEqual(proc.returncode, 2)
         self.assertIn("destroy_refused", proc.stdout)
 
@@ -370,10 +380,10 @@ class TestEnginesCli(PathBTestBase):
         cases.append(("exchange_dir_contract", self.write_request(
             stray, run_id=run_id), "mock_engine"))
         # request.engine_id 与 --engine 不一致
-        mismatch = EXCHANGE_ROOT / run_mod.new_run_id() / "mock_engine"
+        mismatch_run = run_mod.new_run_id()
+        mismatch = EXCHANGE_ROOT / mismatch_run / "mock_engine"
         cases.append(("engine_mismatch", self.write_request(
-            mismatch, run_id=json.loads((mismatch / "request.json").read_text(
-                encoding="utf-8"))["run_id"], engine_field="other_engine"), "mock_engine"))
+            mismatch, run_id=mismatch_run, engine_field="other_engine"), "mock_engine"))
         for name, req_path, engine in cases:
             with self.subTest(case=name):
                 proc = self.engines_cli("run", "--engines", str(reg), "--engine", engine,

@@ -94,8 +94,8 @@ intent_to_cli.yaml 调度引擎；禁止任何组件/文档/SKILL.md 出现绕�
 ### scripts/ (1)
 - scripts/generate_index.py
 
-### glue/ (6)
-- glue/ — glue/evidence.py · glue/intent_to_cli.yaml · glue/payloads.py · glue/retest.py · glue/run.py · glue/scope.py
+### glue/ (7)
+- glue/ — glue/engines.py · glue/evidence.py · glue/intent_to_cli.yaml · glue/payloads.py · glue/retest.py · glue/run.py · glue/scope.py
 
 ### config/ (8)
 - config/ — config/constraints.txt · config/engines.yaml · config/engines/pyrit.lock · config/pyrit_conf.yaml · config/scope_keys.example.env · config/targets/llm_api.schema.yaml · config/targets/mcp_server.schema.yaml · config/targets/mock_exam.yaml
