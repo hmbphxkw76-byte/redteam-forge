@@ -1,5 +1,7 @@
 # PyRIT→RT-xx 字段映射规格（Stage C spike 产出 · ticket C01 · D8/M17）
 
+> 已归档（2026-12-19 · ARCH-SSOT-001 P1）：权威去向 = `tests/fixtures/golden_samples/`（黄金样例）+ `glue/evidence.py` 代码常量（规格事实由二者承载，单一出处纪律；下游 C02/C03 已消费、V12 全绿）。本文件为 spike 工作产物追溯留档，非权威、不再维护，禁止被活文档引用为事实源。
+
 > 地位：工作产物（.planning/，T13，不入分发面）。本规格 = glue/evidence.py 适配部分的**验收输入**（方案 §2.2 D8、§5.1、§5.2）；一切规格以方案章节号为准，本文件只承载 spike 实测结果与 clean-room 行为规格快照。
 > 规格来源：① PyRIT 1.2.1 实测（`.venvs/pyrit`，离线，spike 脚本见同目录）；② llm-redteam-evidence 行为规格 + sample-output/ 黄金样例（MIT，clean-room 零代码复制，§2.1 D4/§5.6）。
 > 实测日期：2026-12-18（规划机）。
