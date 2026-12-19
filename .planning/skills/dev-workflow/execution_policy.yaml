@@ -1,0 +1,96 @@
+# execution_policy.yaml — dev-workflow 核心执行调度参数（规则 R-01 / R-02）
+# 参数缺失或解析失败时的行为 = 回退串行单 Agent + 保留全部门与人工确认点（fail-closed）
+# 键名 snake_case（方案 §7.3 规则 9）；结构变更递增 schema_version
+
+schema_version: 1
+
+defaults:
+  log_path: .planning/02-状态/执行日志/execution_log.jsonl
+  fail_closed_fallback: serial_single_agent
+  single_writer: scheduler_session
+
+# ── R-01 自主决策闭环：执行环节由系统择优选择路径，减少不必要人工交互 ──────────
+rule_r01_autonomous_decision:
+  enabled: true
+  rule_id: R-01
+  scope:
+    phases: [P1, P2, P3, P5]            # P4 只记录偏差点与升版草案，不自行拍板方案改判
+    stages: [A, B, C, D, E, F, P5]
+    decision_types:
+      - implementation_detail
+      - tool_or_path_choice
+      - ticket_ordering
+      - test_strategy
+      - artifact_placement
+      - failure_recovery
+  trigger:
+    on_ambiguity: true                  # 存在歧义且方案未显式规定
+    on_multiple_candidates: true        # 多条等价实现路径
+    on_gate_failure_fix: true           # 门未过需自动选修复路径
+    on_missing_parameter: true          # 参数缺失需按默认/类比补齐
+  selection_order_ref: 总控 §三           # 1 方案原文 → 2 类比 → 3 最小工件 → 4 fail-closed → 5 可测性 → 6 待拍板队列
+  auto_pass_conditions:                 # 全部满足才自动执行
+    plan_reference_exists: true         # 能引用方案章节号或类比条款
+    reversible: true                    # 可回退（未触方案级语义/schema/验收项）
+    within_plan_tree: true              # 产物能落方案 §7.1 目录树
+    no_plan_semantic_change: true       # 不构成方案 §0.4 语义变更
+  escalation_exceptions:                # 仅以下情况转人工/队列，其余工单继续（总控 §四）
+    - R1_plan_level_change
+    - R2_manual_verification
+    - R3_environment_dependency
+    - P5_final_announcement
+    - shared_file_conflict
+  max_auto_decisions_per_ticket: 20     # 超限转《待拍板队列》，防失控
+  on_limit_reached: enqueue_pending_decision
+  logging:
+    enabled: true
+    event: auto_decision
+
+# ── R-02 多 Agent 动态并发：可并行任务按复杂度与资源负载动态分配并发实例 ──────
+rule_r02_parallel_agents:
+  enabled: true
+  rule_id: R-02
+  scope:
+    phases: [P2]
+    unit: ticket                        # 并行单位 = 阶段内工单（总控 §九 9.4）
+    stage_sequence_parallel: false      # 阶段序列 A→B→C→D→E→F→P5 串行不变（方案 §9）
+    exclude_when_shared_file_locked: true
+    require_disjoint_branches: true
+    require_disjoint_worktrees: true
+  trigger:
+    min_ready_tickets: 2                # 可领工单数 ≥ 2 才触发
+    require_dependencies_met: true      # 工单阻塞边已满足
+    require_no_shared_file_overlap: true
+    require_worktree_available: true
+  concurrency:
+    min_agents: 1
+    default_agents: 2
+    max_agents: 3                       # 对齐总控 §九 9.2 单会话工单上限 ≤3
+    max_agents_by_complexity:
+      low: 3
+      medium: 2
+      high: 1
+    complexity_criteria:
+      low: 单组件 + 无 schema 变更 + 不触共享文件
+      medium: 2 组件 或 含测试扩展/接口新增
+      high: "≥3 组件 或 schema 迁移 或 跨模块接口变更"
+    load_guard:
+      max_cpu_percent: 80
+      min_free_memory_mb: 2048
+      sample_before_dispatch: true
+      on_unmeasurable: use_default_agents
+    sizing_formula: "agents = clamp(min(ready_tickets, max_agents, max_agents_by_complexity[highest_complexity]), min_agents, max_agents)"
+    queue_policy: fifo
+    on_load_exceeded: queue_remaining
+  quality_gates:
+    per_ticket_gate_t_required: true    # 每个并发实例独立过门-T
+    stage_gate_p3_required: true        # 阶段门-P3 不变
+    conflict_policy: freeze_ticket_and_escalate
+    merge_policy_ref: 总控 §九 9.3
+  fallback:
+    on_config_invalid: serial
+    on_worktree_failure: serial
+    on_conflict: serial_remaining
+  logging:
+    enabled: true
+    events: [trigger_check, concurrency_planned, agent_started, agent_finished, fallback, conflict_escalated]
