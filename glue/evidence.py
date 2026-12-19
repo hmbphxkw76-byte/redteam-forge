@@ -19,9 +19,9 @@ import json
 import math
 import os
 import pathlib
-import subprocess
 import sys
 from datetime import datetime, timezone
+from subprocess import run as _subprocess_run
 
 __all__ = [
     "GENESIS_HASH", "RESERVED_EVENT_KEYS", "EventLogError", "EvidenceInputError",
@@ -500,8 +500,11 @@ def build_env_locks(repo_root=None) -> dict:
     }
     in_venv = sys.prefix != getattr(sys, "base_prefix", sys.prefix) or bool(os.environ.get("VIRTUAL_ENV"))
     if in_venv:
-        proc = subprocess.run([sys.executable, "-m", "pip", "freeze"], capture_output=True,
-                              text=True, timeout=120, shell=False)
+        # 缝解耦（C P3 补救）：env_locks freeze 用导入期绑定的 _subprocess_run，
+        # 不经模块属性查找——与 glue.run 的引擎 spawn 缝（tests 打桩
+        # glue.run.subprocess.run）互不劫持；两条 subprocess 缝语义分离。
+        proc = _subprocess_run([sys.executable, "-m", "pip", "freeze"], capture_output=True,
+                               text=True, timeout=120, shell=False)
         lines = sorted(proc.stdout.splitlines()) if proc.returncode == 0 else []
         locks.update({"runtime": "venv", "pip_freeze_sha256": content_hash(lines),
                       "pip_freeze_lines": len(lines)})
