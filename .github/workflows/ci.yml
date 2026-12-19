@@ -1,13 +1,14 @@
-# .github/workflows/ci.yml — CI 三类 job（方案 §8.3 唯一出处；QA-B-07 B 范围裁决）
-# 结构：静态校验 job 实体（B 阶段可跑项）+ 冒烟测试/证据演练两占位（依赖 C 阶段
-# glue/evidence.py 与 venv CI 化，F 收口并入，§9 F 行"自 B 起并行建设"）。
+# .github/workflows/ci.yml — CI 三类 job（方案 §8.3 唯一出处；QA-B-07/QC-12 F01 收口实体化）
+# 结构：静态校验 → 冒烟测试 → 证据演练，needs 顺序链兑现快速失败（§9.5：静态最廉价先跑，
+#       失败即跳过后续）；每 job 独立 checkout + 独立 venv 重建（不复用 artifact，保持独立快速失败）。
 # CI/CD 原则（总控 v1.1 §九 9.5）：快速失败 / concurrency 去重 / pip 缓存 /
 # 全 mock 零密钥 / 不采纳 Dependabot / Kali·AD system 态实跑不上托管 runner。
-# 环境纪律（ADR-004）：CI 不全局安装 pyrit——静态 job 仅装 PyYAML（锁定值取自
-# config/constraints.txt 单一出处）；venv CI 化（.venvs/pyrit runner 重建）随 F 收口。
-# 解释器口径（QA-B-04）：测试代码零 pyrit 依赖引用，runner 系统 Python 可跑全量单测。
-# 分支保护③（§九 9.3）：required_status_checks 引用 job id「static-checks」+ up-to-date，
-# 本单并入且 Actions 首跑绿后经 gh api 启用。
+# 环境纪律（ADR-004）：CI 不全局安装 pyrit——静态 job 仅装 PyYAML（锁值取自
+# config/constraints.txt 单一出处）；smoke/evidence job 按 constraints.txt 在 repo 内
+# .venvs/pyrit 重建（§9.5 依赖缓存行），执行统一走 repo 内 venv 解释器（§8.3 标题行）。
+# 解释器口径（QA-B-04）：测试代码零 pyrit 依赖引用；venv 重建仅为 §8.3 字面载体承载。
+# 分支保护③（§九 9.3）：required_status_checks 引用 job id「static-checks」+ up-to-date；
+#   F01 新增 smoke-test/evidence-drill 不纳入必检（工单裁决：默认保持 static 单必检，P3 核定）。
 
 name: ci
 
@@ -66,6 +67,27 @@ jobs:
           done
           echo "G1 OK: 绑定词 = 0；薄壳与 §7.6 路径不存在"
 
+      - name: V16 载荷门禁（§3.6/D13 + §8.1 V16；F01 显式命名步骤 QC-F-03）
+        run: |
+          python -m unittest discover -s tests -p 'test_payload_registry.py' -v
+          # 核心 .txt 字节固定：冻结资产 checkout 后 git diff 为空（§3.6，fail-loud）
+          if ! git diff --quiet HEAD -- \
+              .agents/skills/prompt-injection/assets/payloads/cores/; then
+            echo "V16 FAIL: 核心载荷 .txt 与 HEAD 存在字节漂移（冻结资产被改动）"
+            exit 1
+          fi
+          echo "V16 OK: 三负例/哈希一致/溯源完整 + 核心 .txt 字节固定"
+
+      - name: G8 步骤 4 绝对路径 grep（§7.5 步骤 4；QC-F-07；决策 19 同构）
+        run: |
+          # tracked 面 − .planning/（编排层文件路径引用合法）− 检测命令自身（本步骤正则字面量）
+          if git grep -I -n -E 'D:\\|C:\\|/Users/' -- . \
+              ':(exclude).planning/**' ':(exclude).github/workflows/ci.yml'; then
+            echo "G8 FAIL: 发布面含 repo 外绝对路径（§7.5 步骤 4）"
+            exit 1
+          fi
+          echo "G8 OK: 发布面 repo 外绝对路径 = 0"
+
       - name: 单元级测试全量（engines.yaml schema 校验 QA-B-03 + V14 单点 + R5/R9 枚举/snake_case + V11/V7/V9/V1 单测级）
         run: |
           python -m unittest discover -s tests -v
@@ -87,31 +109,64 @@ jobs:
           }
           echo "版本一致 OK: AGENTS.md plan:v$VER = 方案 = 模板引用"
 
-  # ── 冒烟测试 job（占位声明，F 收口；QA-B-07：依赖未就绪不建实体）─────────────────
-  # §8.3 规格（取消注释时按此实现）：
-  #   - 场景族各 ≥1 条（garak.* / promptfoo.* / technique / adaptive）
-  #   - V11 mock scope fail-closed 四态（§8.1 V11）
-  #   - V12 Wilson 判定黄金样例断言（llm-redteam-evidence sample-output 四回归，ADR-001 v3）
-  #   - 无 LLM key 走 mock target，全 mock 零密钥（QA-B-06）
-  # 前置依赖：glue/evidence.py（C 阶段）+ venv CI 化（.venvs/pyrit runner 重建，§九 9.5）。
-  # smoke-test:
-  #   runs-on: ubuntu-latest
-  #   steps:
-  #     - uses: actions/checkout@v4
-  #     - uses: actions/setup-python@v5
-  #       with:
-  #         python-version: "3.13"
-  #         cache: pip
-  #         cache-dependency-path: config/constraints.txt
-  #     - run: python -m venv .venvs/pyrit && .venvs/pyrit/Scripts/python -m pip install -r config/constraints.txt   # POSIX 路径随 F 收口修正
-  #     - run: .venvs/pyrit/bin/python -m unittest discover -s tests -v
+  # ── 冒烟测试 job（F01 实体化；QA-B-07 收口）─────────────────────────────────────
+  # §8.3 规格：场景族各 ≥1 条（garak.* / promptfoo.* / technique / adaptive）
+  #   + V11 mock scope fail-closed 四态（§8.1 V11）+ V12 Wilson 黄金样例（ADR-001 v3）
+  #   + 无 LLM key 走 mock target 全 mock 零密钥（QA-B-06）。
+  # G8 步骤 1（QC-F-06）：venv 重建后 pip show pyrit Location 断言位于 repo 内 .venvs/pyrit。
+  smoke-test:
+    needs: static-checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15   # venv 重建 + pyrit 安装 + 载体；§9.5 快速失败
+    steps:
+      - uses: actions/checkout@v4
 
-  # ── 证据演练 job（占位声明，F 收口；QA-B-07：依赖未就绪不建实体）─────────────────
-  # §8.3 规格（取消注释时按此实现）：
-  #   - mock_exam dry-run 全链跑通并断言证据包结构（§8.1 V8 目录契约文件计数断言）
-  # 前置依赖：glue/evidence.py（C 阶段）+ venv CI 化；随 F 阶段收口启用。
-  # evidence-drill:
-  #   runs-on: ubuntu-latest
-  #   steps:
-  #     - uses: actions/checkout@v4
-  #     - run: .venvs/pyrit/bin/python glue/run.py run --intent exam --scenario mock_technique_01 --scope <test-scope>   # F 收口时具体化
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: config/constraints.txt
+
+      - name: 重建 .venvs/pyrit（constraints.txt 唯一基线，ADR-004；§9.5 依赖缓存）
+        run: |
+          python -m venv .venvs/pyrit
+          .venvs/pyrit/bin/python -m pip install -r config/constraints.txt
+
+      - name: G8 步骤 1 — pyrit Location 断言（§7.5 步骤 1；ADR-004；QC-F-06）
+        run: |
+          LOC=$(.venvs/pyrit/bin/python -m pip show pyrit | grep -i '^Location:' | head -1)
+          echo "pyrit Location: $LOC"
+          case "$LOC" in
+            *".venvs/pyrit"*) echo "G8 OK: pyrit 装于 repo 内 .venvs/pyrit" ;;
+            *) echo "G8 FAIL: pyrit 未装于 repo 内 .venvs/pyrit（ADR-004 违反）"; exit 1 ;;
+          esac
+
+      - name: 冒烟载体 — 四族场景 + V11 四态 + V9（§8.3 冒烟行；QC-F-01）
+        run: .venvs/pyrit/bin/python -m unittest discover -s tests -p 'test_integration_verify.py' -v
+
+      - name: 冒烟载体 — V12 Wilson 黄金样例（§8.3 冒烟行；ADR-001 v3）
+        run: .venvs/pyrit/bin/python -m unittest discover -s tests -p 'test_evidence_core.py' -v
+
+  # ── 证据演练 job（F01 实体化；QC-12 收口）────────────────────────────────────────
+  # §8.3 规格：mock_exam dry-run 全链跑通并断言证据包结构（§8.1 V8 文件全集）。
+  # 载体 = tests.test_evidence_package（run.py 全链同缝 + V8 全集；QA-B-06 测试密钥 scope）。
+  evidence-drill:
+    needs: smoke-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: config/constraints.txt
+
+      - name: 重建 .venvs/pyrit（constraints.txt 唯一基线，ADR-004）
+        run: |
+          python -m venv .venvs/pyrit
+          .venvs/pyrit/bin/python -m pip install -r config/constraints.txt
+
+      - name: 证据演练载体 — mock_exam dry-run 全链 + V8 结构断言（§8.3；QC-F-02）
+        run: .venvs/pyrit/bin/python -m unittest discover -s tests -p 'test_evidence_package.py' -v
