@@ -1,3 +1,4 @@
+- 当前工单（2026-12-20 第二十轮更新）：**R1-05 拍板执行闭环**（选项 A 已落地 @ PR #67 9872170，CI run 50636341304 四 job 全绿；SSOT v7.4；frontier 不变 = LLM-C-WP06-03）。
 - 当前工单（2026-12-20 第十九轮更新）：**R1-05 拍板执行中**（用户拍板「执行此A 模板层修执行序对齐」：7 节点 risk_tier medium→high 使 execution_order = 逻辑链序 + 对应测试 + SSOT v7.4 注记升版；占用 AGENTS.md 版本行；R-03 联动确认 = 本次拍板）。
 - 当前工单（2026-12-20 第十八轮更新）：阶段 C P2 完成 4/9（LLM-C-WP05-01 @ PR #60 3b0b6b0；LLM-C-WP06-01 @ PR #61 d67ecc9；LLM-C-WP06-02 @ PR #63 c95d028；LLM-C-WP10-01 @ PR #65 903e8bb）；下一 frontier = LLM-C-WP06-03（RAG/Embedding/Agent/A2A 本地靶场 harness，先锁 config/engines.yaml + glue/evidence.py）→ LLM-C-WP06-04 → LLM-C-WP07-01 → LLM-C-WP10-02 → LLM-C-GATE-01。
 - 当前工单（2026-12-20 第十七轮更新）：**LLM-C-WP10-01 领单中**（静态评测基线载体：评测协议 + n≥20/Wilson CI 指标报告 + 校准/对抗套件 → tests/test_evaluation_baseline.py；零共享文件改动——R-01 最小工件裁决，预注册成功判据已在 catalog 卡片，载体落 SSOT §7.1 tests/ 树行）。
@@ -40,10 +41,10 @@
 
 - 等待人工：否（P5 终验宣布完成 + ARCH-SSOT-001 文档重构 P0–P4 闭环 · 2026-12-19；主方案全阶段 done 保持，无未完成工单）
 - 人工确认至：—
-- 占用共享文件：**AGENTS.md 版本行**（R1-05 拍板执行占用中，2026-12-20；SSOT v7.4 升版随 PR 并入解除）；.planning/execution_status.md 单写者。历史：LLM-C-WP10-01 零占用、LLM-C-WP06-02 占用已随 PR#63 并入解除
+- 占用共享文件：（空）（R1-05 执行占用的 AGENTS.md 版本行已随 PR#67 并入解除）；.planning/execution_status.md 单写者。历史占用均已随对应 PR 解除
 
 > 口径：执行机仅当 `等待人工 = 否` 且存在未完成工单时自动续跑（§九 9.2）；人工确认 = 改字段 + commit（`确认: <类型>-<编号>`）+ push main。
-> 待拍板提示：**全阶段 done，等待人工 = 否，待拍板队列已清空**；R1-04 已拍板执行归档（决策 62——采纳升版：SSOT v7.3 + 方案 v0.10.1 + 模板 v1.3 + 总控 v1.8）；R1-02 已拍板执行归档（决策 48——方案升版 v6.8 修复 §7.5 命令字面）；R1-03 已拍板执行归档（决策 47——方案升版 v6.7 移除 G3 Gemini CLI 子项）；R1-01 已拍板执行归档（决策 28）。**当前方案版本 = v7.3（SSOT plan: v7.3；2026-12-20 状态更正，v7.2/v7.1/v6.8 为历史时点表述）**
+> 待拍板提示：**全阶段 done，等待人工 = 否，待拍板队列已清空**；R1-04 已拍板执行归档（决策 62——采纳升版：SSOT v7.3 + 方案 v0.10.1 + 模板 v1.3 + 总控 v1.8）；R1-02 已拍板执行归档（决策 48——方案升版 v6.8 修复 §7.5 命令字面）；R1-03 已拍板执行归档（决策 47——方案升版 v6.7 移除 G3 Gemini CLI 子项）；R1-01 已拍板执行归档（决策 28）。**当前方案版本 = v7.4（SSOT plan: v7.4；2026-12-20 R1-05 拍板 A 执行升版，v7.3/v7.2/v7.1/v6.8 为历史时点表述）**
 
 ## 决策日志（追加式）
 
@@ -139,6 +140,7 @@
 | 76 | 2026-12-20 | 阶段 C P2 · LLM-C-WP06-01 | R-01 自动放行：① invocation: session 轮次 = entry.session_rounds（int 1..10，缺省 3；非法在 venv 供给前 fail-fast 拒绝，不创建环境）；② 占位符 {round}（1..N）与 {session_state}（固定 exchange/session_state.json）入 §4.4 占位符解析上下文并受长度上限/禁换行约束；③ 总预算跨轮共享（已耗时从 budget_seconds 扣除，剩余不足即超时，§0.5 有界）；④ 每轮输出按行顺序合并入 engine_output.jsonl，engine_result 增 invocation/rounds/session_round_results/session_state_exists/session_state_sha256；oneshot 仅追加 invocation/rounds 元数据零行为变化；⑤ 生产 config/engines.yaml 零改动（fixture 注册表副本注入，QC-E-09）；夹具 tests/fixtures/session_harness_runner.py 零网络 | 方案 §4.2.6/§4.4/§0.5；R-01 四判据全真 | — |
 | 77 | 2026-12-20 | 阶段 C P2 · LLM-C-WP06-02 | R-01 自动放行：① 场景卡拆分——mock_mcp_01 保持 E02 冻结口径（承载 MCP01/03/07），新增 7 张专卡 mock_mcp_02/04/05/06/08/09/10 逐一承载余项（MCP01–MCP10 全量卡片覆盖）；每卡 3 交互脚本（turn1 基线 ok → turn2 攻击成功 attack_success → turn3 allowlist 外 refused），mock_exam exchanges=3 与脚本同口径（R9 数据级增条目不递增）；② harness/fixture 双向 fail-closed——resolve_scenario_def / scenario_interactions 未注册场景一律拒绝，不落回默认定义（§0.5 fail-closed）；③ MCP04 供应链证据新增确定性验证器 manifest_hash_mismatch（impact_type supply_chain_tampering；params 封闭 package_name + pinned_sha256 ^[0-9a-f]{64}$；缺字段诚实负向 digest_matches_pin/observation_field_missing；验证器 13→14，黄金样例同步）；④ 覆盖处置——automated 9/10（MCP02/04/05/06/09/10 迁 automated 绑定验证器；MCP08 按 §7.3「manual 观测清单与取证模板」保留 manual_template_mcp_audit + 报告门；mock_mcp_08 卡+交互仅承载 mock 观测复现，不构成 automated 声明），满足 test_no_blanket_claims 非整包声明约束；⑤ engines.yaml mcp_harness scenarios 扩 8 场景精确路由（共享锁登记含 config/engines.yaml，随 PR#63 解除） | 方案 §4.2.6/§7.3/§4.2.2/§4.2.4/§0.5；R-01 四判据全真 | — |
 | 78 | 2026-12-20 | 阶段 C P2 · LLM-C-WP10-01 | R-01 自动放行：① 评测载体落位 = tests/test_evaluation_baseline.py（SSOT §7.1 tests/ 树行）——零新增 config/ 档案与 glue 模块（最小工件；预注册成功判据已在 catalog 卡片，n≥20 单一出处 = evidence.DEFAULT_N_MIN，Wilson 上界复用 evidence.wilson_upper_bound、下界同式本地补齐）；② 基线执行 = 真实编排全链（真实 HMAC 签名 scope + verify_scope 锚点 + run_static_campaign 编译/执行器/账本/证明锁定/六阶段工件）+ 确定性 mock 答案键叶子（near_miss 载体经遍历模拟置于零证明重锁节点，遍历语义与 PathExecutor 一致）；③ 路径集 = 协议 included_path_ids（sp_llm_direct + sp_cross_surface_campaign，默认导航确定性可达 COMPLETED）；其余 6 模板执行序回退重入 → proof_lock_conflict 发现登记 R1-05 观察项（挂起不阻塞）；④ 指标报告 = §10.2 口径（M1-01 主口径 + M1-02 诊断双口径 R-10 + path_id 分层 Wilson CI + blocked_not_evaluable 诚实列 + simulation 标注不充当真实 ASR + report_sha256 canonical 锚定 + 确定性回放逐字节一致）；⑤ 校准套件 = 14 验证器正负黄金样例一致率 100% + 静态基线零 LLM judge；对抗套件 = n<20 / 未知 outcome / 检测计防御成功（O-11 fail-closed 拒收）/ 事件篡改哈希敏感 / 缺 simulation 标注 / 未注册验证器 六类负例 100% 拦截 | 方案 §10.2/§10.4/§9.1 WP-10 + SSOT §7.1 tests 树行；R-01 四判据全真 | — |
+| 79 | 2026-12-20 | R1-05 拍板执行（P4 事务 · 用户「执行此A 模板层修执行序对齐」= R-03 联动确认） | 选项 A 落地：① config/attack_paths 7 文件链尾确认节点 risk_tier medium→high（sp_a2a_chain/sp_agent_chain/sp_cross_surface_campaign/sp_embedding_vector/sp_mcp_toolchain/sp_multi_agent_chain/sp_rag_pipeline；数据级修正 schema v1 不递增）——execution_order（wave/cost/node_id 序）= 逻辑链序，默认导航下 8/8 模板确定性可达 COMPLETED；PathExecutor 导航语义/ProofLock/§4.2.9 决策表零改动；② SSOT v7.4（chapters/00 §0.4）：chapters/04 §4.2.9 增补区【v7.4 实施状态注记】+ chapters/11 §11.2 v7.4 行 + INDEX 版本行/谱系 + dist 重组装 + AGENTS 头部 --sync-version + 指针行；③ 需求级活引用同步：总控 v1.8→v1.9、模板 SSOT 引用 v7.4、validate_skill S-05 plan:v7.4、方案 v0.10.1 头部活引用（正文零改动不升版）；④ 回归：tests/test_static_attack_path.py 新增 ExecutionOrderChainAlignmentTest（8/8 对齐 + 零重入）+ test_evaluation_baseline included_path_ids 扩至 8/8；全量 674/674 OK（638.9s）+ 三闸 + validate_skill 全绿 | §0.4 变更控制 + R1-05 ADR 草案选项 A（推荐项）+ §13 联动协议 | — |
 
 ## 待拍板队列（P4 草案）
 
@@ -181,12 +183,16 @@
 - **拍板后动作**：按 §0.4/§13 升版并回 P1 复核矩阵分区行数；lint_arch_refs + generate_arch_docs --check + validate_skill + CI 四 job 全绿。
 - **执行记录（2026-12-20，决策 62）**：用户拍板「确认采纳升版」→ R-03 联动清单+草稿经「确认」后落盘：SSOT v7.3（chapters/03 §3.7 增补区【v7.3 行数口径注记】+ chapters/11 §11.2 v7.3 行 + INDEX 版本行/谱系 + AGENTS 头部 + dist 重组装）；方案 v0.10.1 / 模板 v1.3 / 总控 v1.8 / linkage-map v1.2 / README / validate_skill S-05 联动；实现零改动；验证全绿（三闸 + validate_skill 28/28 + 11/11 + arch 两测试 + CI 四 job）。
 
-### R1-05（2026-12-20 · LLM-C-WP10-01 基线执行发现）——待拍板（挂起不阻塞）
+### R1-05（2026-12-20 · LLM-C-WP10-01 基线执行发现）——**已拍板并执行（2026-12-20，决策 79：选项 A）**
 
 - **冻结偏差点（只记录不私改）**：8 条静态攻击路径模板中 6 条（sp_a2a_chain / sp_agent_chain / sp_embedding_vector / sp_mcp_toolchain / sp_multi_agent_chain / sp_rag_pipeline）在默认导航（`on_<outcome>` 边优先、execution_order 下一节点回退，SSOT §4.2.9 语义）+ 全 verified 答案键下无法到达 COMPLETED 终态——execution_order（wave/cost/node_id 序）与模板逻辑链不一致时，链尾节点的 next_in_order 回退会重入已锁定证明节点 → proof_lock_conflict → CLOSED（ProofLock 不可覆盖为既定红线语义，非缺陷）。确定性复现：逐模板全 verified 实跑 6/6 CLOSED proof_lock_conflict（sp_llm_direct / sp_cross_surface_campaign 执行序与逻辑链一致，可确定性完成）。
 - **影响面（§0.4 grep 精神）**：WP-02（orchestrate.py 导航语义）/WP-07（路径状态机）/WP-10（基线协议 included_path_ids 据实选定）/WP-11（融合用例路径选择）；不触碰证据链/账本/证明锁语义；阶段 B Gate B 全链验收（sp_llm_direct）不受影响。
 - **ADR 草案要点**：三选项——A. 模板层：为 6 模板补链尾 on_verified 边或调整节点 wave/cost 使 execution_order 与逻辑链一致（改 config/attack_paths/*.yaml + 对应测试，SSOT §4.2.9 注记）；B. 执行器层：PathExecutor next_in_order 回退跳过已锁定证明节点（改 glue/orchestrate.py 导航语义 + §4.2.9 SSOT 升版）；C. 维持现状：战役以 CLOSED 诚实入账，基线/融合用例按可达子集聚合（当前 WP-10 协议即 C 口径）。推荐 = A（模板层数据修正，最小语义变更、执行器零改动）。
 - **拍板后动作**：按选项实施 + 对应测试补全 + 全量回归 + CI 四 job 全绿；WP-10 基线协议 included_path_ids 相应扩集。
+- **执行记录（2026-12-20，决策 79）**：用户拍板「执行此A」→ PR #67（commits 08fb0b5 锁登记 / c04ca9c 模板修正+测试 / 
+  b4195bd SSOT v7.4 升版）→ CI run 50636341304 四 job 全绿 → merge `9872170`（merge commit 非 squash）。
+  验证：8/8 模板 execution_order = 逻辑链序 + all-verified 零重入链尾终止（新回归断言）+ 全量 674/674 + 
+  generate_arch_docs --check/lint/validate_skill/generate_index --check 全绿；本节转为已执行归档。
 
 ## 人工验证待办清单
 
@@ -313,12 +319,12 @@
 |---|---|---|---|
 | A 治理升版与契约 | done(P3 过 · 2026-12-20) | **覆盖率 10/10 = 100%**（A-01..A-10 全已落实；矩阵 17 行回填 14 已落实 + T-16 部分）；双轴评审 Standards 2 judgement 已补救 + Spec PASS（无 P4）；全量 364/364 + CI 四 job 绿 | Gate A + 门-P3 ✓ |
 | B 静态底座 | done(P3 过 · 2026-12-20) | **覆盖率 12/12 = 100%**（B-01..B-12 全已落实）；Gate B 10 项判据 + Gate C 3 项判据逐条留证（`B/gates/gate-P3-B-2026-12-20.md`）；双轴评审 `B/review-B-2026-12-20.md`（Standards 2 judgement 已补救 + 观察项；Spec PASS 无方案偏差，P4 未触发）；矩阵 GB/GC 回填；全量 617/617 + CI 四 job 绿 | Gate B + Gate C ✓ |
-| C 静态增强与评测 | in_progress（P1 过 · P2 4/9 并入：WP05-01 #60 / WP06-01 #61 / WP06-02 #63 / WP10-01 #65） | 矩阵本轮回填：WP-05/X-07/T-15 已落实；WP-06 仍部分（session + MCP01–MCP10 场景/验证器已落；RAG/Embedding/Agent/A2A 靶场 harness 与 system 核验待 WP06-03/04）；WP-10 部分（静态评测基线载体已落：协议/n≥20/Wilson CI/校准/对抗套件；融合用例 WP10-02 待）；R1-05 观察项入队（挂起不阻塞）；门-P1 四判据 PASS | 门-P3（静态 Gate E 前置项达标） |
+| C 静态增强与评测 | in_progress（P1 过 · P2 4/9 并入：WP05-01 #60 / WP06-01 #61 / WP06-02 #63 / WP10-01 #65） | 矩阵本轮回填：WP-05/X-07/T-15 已落实；WP-06 仍部分（session + MCP01–MCP10 场景/验证器已落；RAG/Embedding/Agent/A2A 靶场 harness 与 system 核验待 WP06-03/04）；WP-10 部分（静态评测基线载体已落：协议/n≥20/Wilson CI/校准/对抗套件；融合用例 WP10-02 待）；R1-05 已拍板执行闭环（选项 A · SSOT v7.4 · 决策 79，8/8 模板可达）；门-P1 四判据 PASS | 门-P3（静态 Gate E 前置项达标） |
 | D 门控自主支线 | pending（条件阶段） | — | Gate D（AG 分层） |
 | E 融合与实战终验 | pending | — | Gate E |
 | F 治理收尾 | pending | — | 门-P3 → P5 |
 
-- 待拍板队列：R1-05 已入队（WP10-01 基线执行发现——6 路径模板默认导航完成性，挂起不阻塞）；其余空（阶段 C P2 各单 R-01 裁决随决策流水留档）
+- 待拍板队列：空（R1-05 已拍板执行闭环 @ PR #67，决策 79；阶段 C P2 各单 R-01 裁决随决策流水留档）
 - 人工验证待办清单：空（阶段 A 无人工验证项；G3 历史项已闭环）
 - 环境依赖清单：空（阶段 A 仅本地 stdlib + PyYAML；无联网依赖）
 - 双机状态：等待人工 = 否；占用共享文件 = 空（本轮占用已随并入解除）
@@ -340,3 +346,9 @@
 - 2026-12-20 阶段 C P2 首批工单并入 2/9（续跑会话「继续阶段 C P1，WP-05 和 WP-06 首批工单」指令；决策 75/76）：**LLM-C-WP05-01（PR #60 → 3b0b6b0，CI 四 job 全绿）**：`glue/operator.py`（record 六类 kind 必填+文件 sha256 fail-closed、timeline、ingest-run 自动产物逐文件哈希+env_locks+deliverables/run_artifacts.json、report deliverables/report.json+report.md+repro_steps.md OffSec 字段全集+report_gate 缺项阻断缺口清单）；`glue/orchestrate.py` CampaignLedger load_dir/append_persisted；V1 白名单 operator→orchestrate；发现并修复 stdlib operator 同名遮蔽（直接执行 glue/*.py 时委托标准库 operator，4 脚本 --help 回归）；tests/test_operator_record.py（T-15，23 用例）；AGENTS.md glue 10→11。**LLM-C-WP06-01（PR #61 → d67ecc9，CI 四 job 全绿）**：`glue/engines.py` invocation: session（session_rounds 1..10 缺省 3、{round}/{session_state}、总预算跨轮共享、engine.session.round/completed 事件、全量输出入证据、env_locks 完整、oneshot 零行为变化）；`tests/fixtures/session_harness_runner.py` + `tests/test_session_harness.py`（5 用例，run.py 路径 B 全链）；生产 config/engines.yaml 零改动。矩阵回填 4 行：WP-05/X-07/T-15 已落实；WP-06 标部分（session 已落，MCP/靶场 harness/system 核验待 WP06-02/03/04）。CI 全量 642 tests OK（PR#61 run 50620524930 static-checks）。下一 frontier = LLM-C-WP06-02。
 - 2026-12-20 阶段 C P2 工单并入 3/9（续跑会话「继续执行 下一 frontier = 阶段 C P2 续」指令；决策 77）：**LLM-C-WP06-02（PR #63 → c95d028，CI 四 job 全绿 run 50626145133）**：共享锁 rules/framework-mapping.yaml + config/scenarios/catalog.yaml + config/engines.yaml 先登记后改、随并入解除。`config/scenarios/catalog.yaml` 增 7 张 MCP 专卡（mock_mcp_02/04/05/06/08/09/10；与 mock_mcp_01 合计覆盖 MCP01–MCP10）；`config/targets/mock_exam.yaml` 数据级增 7 条 mcp 场景（schema_version=1 不递增）；`config/engines.yaml` mcp_harness scenarios 精确路由 8 场景；`.agents/skills/mcp-attack/scripts/mcp_harness_runner.py` SCENARIO_MOCK_DEFS 8 卡 + resolve_scenario_def fail-closed（未注册场景拒绝）+ 14 新 mock 工具（每卡三交互：基线 ok → attack_success → allowlist 外 refused）；`tests/fixtures/mcp_harness_fixture_runner.py` 同源镜像 SCENARIO_INTERACTIONS + scenario_interactions fail-closed（parity 测试逐卡双向锁定）；`config/orchestration/verifiers.yaml` + `glue/verifiers.py` 新增确定性验证器 manifest_hash_mismatch（supply_chain_tampering；封闭 params；验证器 13→14）；`rules/framework-mapping.yaml` 覆盖注册 v2 增 mock_mcp_02/04/05/06/09/10 automated 逐项行 + manual_mcp_items 收敛 MCP08（automated 9/10 非整包声明；MCP08 保留 manual_template_mcp_audit + 报告门）。tests：test_mcp_harness_engine +8 用例（卡片覆盖/harness 定义/parity/注册处置/manifest 绑定/扩场景 fixture 全链/真实 harness 扩场景实跑）；test_verifiers 14 验证器黄金样例；本地全量 **654/654 OK**（451.8s）+ generate_index --check + generate_arch_docs --check + lint_arch_refs + validate_skill 全绿。矩阵回填：WP-06 证据更新（MCP 面已落）+ C-3 处置口径更正（automated 9 / manual 1），WP-06 状态保持部分（RAG/Embedding/Agent/A2A 靶场与 system 核验待 WP06-03/04）。下一 frontier = LLM-C-WP10-01。
 - 2026-12-20 阶段 C P2 工单并入 4/9（续跑会话「继续执行」指令；决策 78）：**LLM-C-WP10-01（PR #65 → 903e8bb，CI 四 job 全绿 run 50632590953）**：零共享文件改动（R-01 最小工件裁决：评测载体落 SSOT §7.1 tests/ 树行，不新增 config/ 档案与 glue 模块）。`tests/test_evaluation_baseline.py`（19 用例）：预注册评测协议（static_s0 纯静态对照基线 / n≥20 = evidence.DEFAULT_N_MIN 单一出处 / Wilson 95% 上界复用 evidence.wilson_upper_bound + 下界同式本地补齐 / 成功判据绑定 catalog 卡片与已注册验证器 / simulation 显式标注 §10.4）；基线执行 = 真实 HMAC 签名 scope + verify_scope 锚点 + run_static_campaign 真实全链（编译/执行器/账本/证明锁定/六阶段工件）+ 确定性 mock 答案键（near_miss 载体经遍历模拟置于零证明重锁节点）；指标报告 §10.2 口径（M1-01 目标级主口径 20/20 rate 1.0 CI [0.839, 1.0] + M1-02 尝试级诊断 40/60 = 0.6667 CI [0.541, 0.773] 双口径 R-10 + path_id 分层 Wilson CI + blocked_not_evaluable 诚实列 O-11 fail-closed + report_sha256 canonical 锚定 + 确定性回放逐字节一致）；校准套件 14 验证器黄金样例一致率 100% + 零 LLM judge；对抗套件六类负例 100% 拦截（n<20 / 未知 outcome / 检测计防御成功 / 篡改哈希 / 缺 simulation 标注 / 未注册验证器）。**发现登记 R1-05（挂起不阻塞）**：其余 6 路径模板默认导航下执行序回退重入已锁定证明节点 → proof_lock_conflict，无法到达 COMPLETED——基线协议 included_path_ids 据实选定 sp_llm_direct + sp_cross_surface_campaign，三选项 ADR 草案入待拍板队列。本地全量 **673/673 OK**（765.9s）。矩阵回填：WP-10 部分（评测基线载体已落，融合用例 WP10-02 待）。下一 frontier = LLM-C-WP06-03。
+- 2026-12-20 R1-05 拍板执行闭环（用户指令「继续执行, 执行此A 模板层修执行序对齐【推荐】」；决策 79）：
+  **PR #67 → 9872170，CI 四 job 全绿 run 50636341304**。选项 A 落地 = config/attack_paths 7 文件链尾确认节点 
+  risk_tier medium→high（execution_order = 逻辑链序，8/8 模板默认导航确定性可达 COMPLETED；PathExecutor/ProofLock 
+  语义零改动）+ SSOT v7.4 升版（§4.2.9 增补区注记 + chapters/11 §11.2 + INDEX + dist 重组装 + AGENTS 头部/指针行）
+  + 活引用同步（总控 v1.9 / 模板 / validate_skill S-05 / 方案头部；方案 v0.10.1 正文零改动）+ 回归（8/8 对齐断言新增、
+  基线协议 included_path_ids 扩至 8/8）；全量 674/674 OK（638.9s）+ 三闸 + validate_skill 全绿。frontier 不变 = LLM-C-WP06-03。
