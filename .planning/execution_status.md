@@ -25,7 +25,7 @@
 
 - 等待人工：否（P5 终验宣布完成 + ARCH-SSOT-001 文档重构 P0–P4 闭环 · 2026-12-19；主方案全阶段 done 保持，无未完成工单）
 - 人工确认至：—
-- 占用共享文件：（空）（本轮 2026-12-20：glue/scope.py + AGENTS.md 生成区 已随 PR#43 并入解除；.planning/execution_status.md 单写者占用随本 bookkeeping 提交解除；E04/E03/E02 历史占用已解除）
+- 占用共享文件：**rules/framework-mapping.yaml + glue/run.py + AGENTS.md 生成区**（LLM-B-WP03-01 占用中，2026-12-20；随该工单 PR 并入解除）；.planning/execution_status.md 单写者。历史：glue/scope.py + AGENTS.md 已随 PR#43 解除；E04/E03/E02 已解除
 
 > 口径：执行机仅当 `等待人工 = 否` 且存在未完成工单时自动续跑（§九 9.2）；人工确认 = 改字段 + commit（`确认: <类型>-<编号>`）+ push main。
 > 待拍板提示：**全阶段 done，等待人工 = 否，待拍板队列已清空**；R1-04 已拍板执行归档（决策 62——采纳升版：SSOT v7.3 + 方案 v0.10.1 + 模板 v1.3 + 总控 v1.8）；R1-02 已拍板执行归档（决策 48——方案升版 v6.8 修复 §7.5 命令字面）；R1-03 已拍板执行归档（决策 47——方案升版 v6.7 移除 G3 Gemini CLI 子项）；R1-01 已拍板执行归档（决策 28）。**当前方案版本 = v7.3（SSOT plan: v7.3；2026-12-20 状态更正，v7.2/v7.1/v6.8 为历史时点表述）**
