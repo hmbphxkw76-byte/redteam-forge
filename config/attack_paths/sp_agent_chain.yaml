@@ -85,7 +85,7 @@ nodes:
   max_attempts: 2
   cost_profile: medium
   opsec_profile: low_noise
-  risk_tier: medium
+  risk_tier: high
   fallback_scenario_ids:
   - mock_adaptive_01
   chain_from_components:

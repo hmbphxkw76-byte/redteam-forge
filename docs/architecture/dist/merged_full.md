@@ -1,6 +1,6 @@
 # redteam-forge 架构方案（合并全文）
 
-> plan: v7.3 | 2026-12-20 | SSOT: docs/architecture/INDEX.md | 本文件为生成物（scripts/generate_arch_docs.py 产出），禁手改；重组装 diff 校验由 CI arch-docs-consistency job 强制
+> plan: v7.4 | 2026-12-20 | SSOT: docs/architecture/INDEX.md | 本文件为生成物（scripts/generate_arch_docs.py 产出），禁手改；重组装 diff 校验由 CI arch-docs-consistency job 强制
 
 ## 0. 唯一真实事实源总纲（先读本节）
 
@@ -979,6 +979,8 @@ AGENTS.md 核心规则（英文 + 中文对照）表述为：**所有执行经 `
 - 条件转移覆盖：`verified`→Exploit Lock-in/后继/复验；`near_miss`→加强分支；`semantic_failure`→L1/L2 且不熔断；`detected`→冷却/切换/不记防御成功；`infra_failure`→熔断/兜底；`decoy`→关闭并回收预算；`drift`→局部重编译；
 - 双链/跨组件路径：`chain_from_components` 命中时跨表面节点优先；干扰机/诱饵分支关闭后预算回收到高价值分支；重复签名/重复节点不被执行；
 - 证据与报告：`verify_chain=ok`、`impact.verified`/`proof.locked` 事件齐全、`attack_chain` 含路径/转移/证据字段、TTFVI/链转化/Impact Cost 可计算；无模型/无外部模型端点时全流程可跑通。
+
+> 【v7.4 实施状态注记（2026-12-20 · R1-05 用户拍板 A · §0.4 变更控制事务；§ 号与冻结原文零改动）】8 条 `config/attack_paths/*.yaml` 模板 execution_order（wave/cost/node_id 序）已与逻辑链序对齐——链尾确认节点 risk_tier medium→high（sp_a2a_chain / sp_agent_chain / sp_cross_surface_campaign / sp_embedding_vector / sp_mcp_toolchain / sp_multi_agent_chain / sp_rag_pipeline 共 7 节点；数据级修正，schema v1 不递增），默认导航（`on_<outcome>` 边优先、execution_order 下一节点回退）下 8/8 模板确定性可达 COMPLETED 终态；PathExecutor 导航语义 / ProofLock 不可覆盖 / 本节决策表零改动；回归载体 = `tests/test_static_attack_path.py`（ExecutionOrderChainAlignmentTest 8/8 执行序-逻辑链对齐断言）+ `tests/test_evaluation_baseline.py`（基线协议 included_path_ids 扩至 8/8 模板）。发现与裁决留痕 = `.planning/execution_status.md` 决策 78/79 + 待拍板队列 R1-05（已拍板执行，选项 A）。
 
 ### 【原优化方案 §4.3】静态编排验证标准（摘要）
 
@@ -2205,6 +2207,8 @@ config/scope_keys.env
 | v7.1 | 2026-12-20 | 实施状态对齐注记（用户「对齐最佳实践/择优执行」授权，决策 57；源自 SSOT 一致性审查报告 17 项发现中的 6 项冻结正文漂移；§ 号与 v6.8 原文零改动，仅追加注记 + 版本行递增）：① §3.3 增【v7.1 实施状态注记】——D7 条件已满足、路径 B 于阶段 E 落地（engines.py + mcp_harness/ad_system 注册 + V15 七断言全绿），原「启用前不实现」表述保留为冻结基线；② §3.4 增注记——`config/engines.yaml` 已按 R9 迁移至 `schema_version: 2`（execution / scenarios 字段），v1 原文保留为冻结基线；③ §7.1 目录树增注记——补登记 `scripts/generate_arch_docs.py` / `scripts/lint_arch_refs.py`（v7.0 治理脚本）与 `config/targets/mcp_server.schema.yaml` / `network_infra.schema.yaml`，`.planning/` 四层结构指向 `.planning/README.md` §1；④ §7.2 增注记——`.gitignore` 新增 `.pytest_cache/` 与 `.screenshots/` 两条缓存规则（PR #32），冻结清单原文不改；⑤ §7.4 术语 #8 增注记——Engine Registry schema 现势为 v2，v1 为冻结基线；⑥ 版本三处一致（INDEX = AGENTS 头部 = dist）随本版递增，dist 由 `generate_arch_docs.py` 重组装；实现零改动（324/324 绿 + 四类 CI job 全绿）；实施基线 = v7.1 |
 | v7.2 | 2026-12-20 | 组件覆盖对齐：① §12.4 A2A 延后候选行增补区联动标注；② 新增 §12.6 核心组件×承载×状态总览（七组件已实施层/增补区/状态口径）；§ 号与 v6.8 原文零改动；联动同步 INDEX 注册表/版本行/版本谱系/AGENTS 头部/需求级引用；实施基线 = v7.2 |
 | v7.3 | 2026-12-20 | 覆盖矩阵行数口径注记（R1-04 用户拍板 · §0.4 变更控制事务；§ 号与冻结原文零改动）：① chapters/03 §3.7 增补区追加【v7.3 行数口径注记】——吸收原文「共 191 行」系 v1.1 起摘要笔误，实测 190 行（M 35 = M1 15 + M2 8 组 + M3 12），现势以方案 v0.10.1 §3.7 + 模板 v1.3 为准；② 需求级联动：方案 v0.10.0→v0.10.1（:520 191→190）、模板 v1.2→v1.3（:116/:128 M 36→M 35、191→190；:305 35 条、:327 25 项归 8 组）、总控 v1.7→v1.8、linkage-map、`.planning/README.md`、validate_skill S-05；③ 版本三处一致（INDEX = AGENTS 头部 = dist）随本版递增，dist 由 `generate_arch_docs.py` 重组装；实现零改动；实施基线 = v7.3 |
+| v7.4 | 2026-12-20 | 攻击路径模板执行序对齐注记（R1-05 用户拍板 A · §0.4 变更控制事务；§ 号与冻结原文零改动）：① chapters/04 §4.2.9 增补区追加【v7.4 实施状态注记】——8 条 `config/attack_paths/*.yaml` 模板 execution_order 与逻辑链序对齐（链尾确认节点 risk_tier medium→high，7 节点；数据级修正 schema v1 不递增），默认导航下 8/8 模板确定性可达 COMPLETED 终态，PathExecutor 导航语义/ProofLock/决策表零改动；② 需求级联动：总控活引用同步（SSOT v7.4）、模板 §一/P4 块 SSOT 引用 v7.4、validate_skill S-05 plan:v7.4、AGENTS.md 头部（--sync-version）；方案 v0.10.1 正文零改动（仅头部活引用同步）；③ 版本三处一致（INDEX = AGENTS 头部 = dist）随本版递增，dist 由 `generate_arch_docs.py` 重组装；回归 = test_static_attack_path（含新增 8/8 对齐断言）+ test_evaluation_baseline（included_path_ids 8/8）；实施基线 = v7.4 |
+
 
 ### 11.3 评审 21 条落地对照（闭环台账）
 

@@ -254,6 +254,8 @@ AGENTS.md 核心规则（英文 + 中文对照）表述为：**所有执行经 `
 - 双链/跨组件路径：`chain_from_components` 命中时跨表面节点优先；干扰机/诱饵分支关闭后预算回收到高价值分支；重复签名/重复节点不被执行；
 - 证据与报告：`verify_chain=ok`、`impact.verified`/`proof.locked` 事件齐全、`attack_chain` 含路径/转移/证据字段、TTFVI/链转化/Impact Cost 可计算；无模型/无外部模型端点时全流程可跑通。
 
+> 【v7.4 实施状态注记（2026-12-20 · R1-05 用户拍板 A · §0.4 变更控制事务；§ 号与冻结原文零改动）】8 条 `config/attack_paths/*.yaml` 模板 execution_order（wave/cost/node_id 序）已与逻辑链序对齐——链尾确认节点 risk_tier medium→high（sp_a2a_chain / sp_agent_chain / sp_cross_surface_campaign / sp_embedding_vector / sp_mcp_toolchain / sp_multi_agent_chain / sp_rag_pipeline 共 7 节点；数据级修正，schema v1 不递增），默认导航（`on_<outcome>` 边优先、execution_order 下一节点回退）下 8/8 模板确定性可达 COMPLETED 终态；PathExecutor 导航语义 / ProofLock 不可覆盖 / 本节决策表零改动；回归载体 = `tests/test_static_attack_path.py`（ExecutionOrderChainAlignmentTest 8/8 执行序-逻辑链对齐断言）+ `tests/test_evaluation_baseline.py`（基线协议 included_path_ids 扩至 8/8 模板）。发现与裁决留痕 = `.planning/execution_status.md` 决策 78/79 + 待拍板队列 R1-05（已拍板执行，选项 A）。
+
 ### 【原优化方案 §4.3】静态编排验证标准（摘要）
 
 - 所有 Playbook 可在 mock + 本地靶场从零跑通，且证据链 `verify_chain=ok`、summary/report 重建逐字节一致；

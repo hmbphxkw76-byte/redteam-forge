@@ -1,3 +1,4 @@
+- 当前工单（2026-12-20 第十九轮更新）：**R1-05 拍板执行中**（用户拍板「执行此A 模板层修执行序对齐」：7 节点 risk_tier medium→high 使 execution_order = 逻辑链序 + 对应测试 + SSOT v7.4 注记升版；占用 AGENTS.md 版本行；R-03 联动确认 = 本次拍板）。
 - 当前工单（2026-12-20 第十八轮更新）：阶段 C P2 完成 4/9（LLM-C-WP05-01 @ PR #60 3b0b6b0；LLM-C-WP06-01 @ PR #61 d67ecc9；LLM-C-WP06-02 @ PR #63 c95d028；LLM-C-WP10-01 @ PR #65 903e8bb）；下一 frontier = LLM-C-WP06-03（RAG/Embedding/Agent/A2A 本地靶场 harness，先锁 config/engines.yaml + glue/evidence.py）→ LLM-C-WP06-04 → LLM-C-WP07-01 → LLM-C-WP10-02 → LLM-C-GATE-01。
 - 当前工单（2026-12-20 第十七轮更新）：**LLM-C-WP10-01 领单中**（静态评测基线载体：评测协议 + n≥20/Wilson CI 指标报告 + 校准/对抗套件 → tests/test_evaluation_baseline.py；零共享文件改动——R-01 最小工件裁决，预注册成功判据已在 catalog 卡片，载体落 SSOT §7.1 tests/ 树行）。
 - 当前工单（2026-12-20 第十六轮更新）：阶段 C P2 完成 3/9（LLM-C-WP05-01 @ PR #60 3b0b6b0；LLM-C-WP06-01 @ PR #61 d67ecc9；LLM-C-WP06-02 @ PR #63 c95d028）；下一 frontier = LLM-C-WP10-01（静态评测基线，先锁 config/ 评测档案）→ LLM-C-WP06-03（RAG/Embedding/Agent/A2A 靶场 harness，先锁 config/engines.yaml + glue/evidence.py）→ LLM-C-WP06-04 → ...
@@ -39,7 +40,7 @@
 
 - 等待人工：否（P5 终验宣布完成 + ARCH-SSOT-001 文档重构 P0–P4 闭环 · 2026-12-19；主方案全阶段 done 保持，无未完成工单）
 - 人工确认至：—
-- 占用共享文件：（空）（LLM-C-WP10-01 零共享文件占用，随 PR#65 并入自然解除；LLM-C-WP06-02 占用已随 PR#63 并入解除）；.planning/execution_status.md 单写者。历史占用均已随对应 PR 解除
+- 占用共享文件：**AGENTS.md 版本行**（R1-05 拍板执行占用中，2026-12-20；SSOT v7.4 升版随 PR 并入解除）；.planning/execution_status.md 单写者。历史：LLM-C-WP10-01 零占用、LLM-C-WP06-02 占用已随 PR#63 并入解除
 
 > 口径：执行机仅当 `等待人工 = 否` 且存在未完成工单时自动续跑（§九 9.2）；人工确认 = 改字段 + commit（`确认: <类型>-<编号>`）+ push main。
 > 待拍板提示：**全阶段 done，等待人工 = 否，待拍板队列已清空**；R1-04 已拍板执行归档（决策 62——采纳升版：SSOT v7.3 + 方案 v0.10.1 + 模板 v1.3 + 总控 v1.8）；R1-02 已拍板执行归档（决策 48——方案升版 v6.8 修复 §7.5 命令字面）；R1-03 已拍板执行归档（决策 47——方案升版 v6.7 移除 G3 Gemini CLI 子项）；R1-01 已拍板执行归档（决策 28）。**当前方案版本 = v7.3（SSOT plan: v7.3；2026-12-20 状态更正，v7.2/v7.1/v6.8 为历史时点表述）**
