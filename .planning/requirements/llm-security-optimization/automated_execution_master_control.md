@@ -1,5 +1,6 @@
 # 自动化执行总控（llm-security-optimization · 配套优化方案 v0.10.1 + 模板 v1.3）
 
+> 版本：v1.9｜日期：2026-12-20｜v1.9 增补（SSOT 升版 v7.4 引用同步 · R1-05 拍板执行 · 决策 79）：SSOT 活引用同步 v7.4（头部/§〇/地位声明；AGENTS plan:v7.4——§4.2.9 增补区执行序对齐注记）；状态机结构、门判据、红线零改动；v1.8 及此前记录保留。
 > 版本：v1.8｜日期：2026-12-20｜v1.8 增补（SSOT 升版 v7.3 + R1-04 矩阵行数口径联动 · 决策 62）：SSOT 活引用同步 v7.3；模板引用 v1.2→v1.3、优化方案 v0.10.0→v0.10.1；覆盖矩阵行数口径 191→190（M 36→M 35，§〇/门-P5/§八 联动）；状态机结构、门判据、红线零改动；v1.7 及此前记录保留。
 > v1.7 增补（治理技能去重与接线 · 决策 60）：治理技能删 5 留 2（dev-workflow 唯一编排入口 + framework-review 维护期）；§二 新增门禁记录模板 + 可机械化项由 CI 四 job 承载说明；§四/§五/§六 接线 R1 走模板 P4、R2/R3 清单回写、状态/日志单写者、治理技能口径；模板引用 v1.1→v1.2；SSOT v7.2 引用保留不变；状态机结构、门判据、红线零改动；v1.6 及此前记录保留。
 > v1.6 增补（SSOT 升版 v7.2 引用同步）：头部/§〇/§一 的 SSOT 引用同步 v7.2（CI 版本一致步骤依赖）；状态机结构、门判据、红线零改动；v1.5 及此前记录保留。
@@ -7,7 +8,7 @@
 > v1.4 增补（SSOT v7.1 实施状态对齐）：阶段 A 前置基线由 v6.7→v6.8 升版更正为 v7.0 已闭环 + v7.1 注记基线；头部 SSOT 引用随 SSOT 升版同步至 v7.1（CI 版本一致步骤依赖）；frontier 快照（历史）曾指向 llm-security-optimization 阶段 A P1。
 > v1.3 增补（.planning 四层结构收编）：原独立入口《new_session_startup_prompt.md》提示词正文全文并入本文 §〇（续跑入口），原《executor_environment_setup_checklist.md》全文并入本文 §九 9.7 附录。
 > 历史：v1.2（ARCH-SSOT-001 · P3）：自包含化——顶层《automated_execution_master_control.md》v1.1 归档，其 §四/§五 通用协议已由本文需求适配版承载、§九 双机与 CI/CD 协议全文并入本文 §九；头部修正（模板引用 v1.0→v1.1 漂移；SSOT 引用迁移 docs/architecture/INDEX.md v7.0）
-> **地位声明**：本文件是执行编排工具，不是事实源。规格只引用《llm_security_optimization_plan.md》v0.10.1（下称"优化方案"，路径 `.planning/requirements/llm-security-optimization/llm_security_optimization_plan.md`）；执行层架构与治理以 `docs/architecture/INDEX.md`（v7.3，下称"SSOT"——INDEX.md + chapters/ 为架构唯一事实源，§ 号与 v6.8 一致冻结）为准；流程只引用本需求《implementation_alignment_prompt_template.md》v1.3 的 P1–P5 块（下称"模板"）。冲突以优化方案/SSOT 原文为准，发现方案问题一律走 P4，禁止就地私改。
+> **地位声明**：本文件是执行编排工具，不是事实源。规格只引用《llm_security_optimization_plan.md》v0.10.1（下称"优化方案"，路径 `.planning/requirements/llm-security-optimization/llm_security_optimization_plan.md`）；执行层架构与治理以 `docs/architecture/INDEX.md`（v7.4，下称"SSOT"——INDEX.md + chapters/ 为架构唯一事实源，§ 号与 v6.8 一致冻结）为准；流程只引用本需求《implementation_alignment_prompt_template.md》v1.3 的 P1–P5 块（下称"模板"）。冲突以优化方案/SSOT 原文为准，发现方案问题一律走 P4，禁止就地私改。
 > **续跑方式**：任意新会话输入"继续执行 LLM 安全优化总控"（或引用本文件）→ 读 `.planning/execution_status.md` 的 llm-security-optimization 段 → 按本文状态机定位当前工单续行；无该段则按 §五 初始化。
 
 ## 〇、续跑入口（新会话提示词正文 · 原独立入口全文并入 · v1.3）
@@ -20,7 +21,7 @@
 工作目录：D:\文档\GitHub\redteam-forge
 
 一、唯一权威（只引用路径与章节号，禁止凭记忆复述规格）
-- 架构 SSOT：docs/architecture/INDEX.md（v7.3；chapters 00–12 为架构唯一事实源，§ 号与 v6.8 冻结一致；
+- 架构 SSOT：docs/architecture/INDEX.md（v7.4；chapters 00–12 为架构唯一事实源，§ 号与 v6.8 冻结一致；
   变更控制 = chapters/00 §0.4；文档治理 = chapters/11）
 - 优化方案：.planning/requirements/llm-security-optimization/llm_security_optimization_plan.md（v0.10.1，架构语义
   已吸收至 docs/architecture 增补区标"待实施"，本文为需求级留档与工单细节出处）
@@ -29,7 +30,7 @@
 - 进度真源：.planning/execution_status.md（双机状态 / 决策日志 / 待拍板队列 / handoff）
 - 编排：.planning/requirements/llm-security-optimization/automated_execution_master_control.md（v1.8；状态机 + 自动门
   + §九 双机/CI-CD 协议自包含）
-- 上下文：AGENTS.md（核心规则/扩展规则/资产索引；plan:v7.3；含"架构 SSOT: docs/architecture/INDEX.md"
+- 上下文：AGENTS.md（核心规则/扩展规则/资产索引；plan:v7.4；含"架构 SSOT: docs/architecture/INDEX.md"
   指针行）
 - 流程技能：.planning/skills/dev-workflow/SKILL.md（唯一流程编排入口；含文档联动门，规格仍以 SSOT 为准）+ .planning/skills/framework-review/SKILL.md（维护期/季度复核）
 
@@ -282,3 +283,4 @@ A 治理升版与契约 → B 静态底座 → C 静态增强与评测 → D 门
 - 2026-12-20 v1.6 追加：SSOT 升版 v7.2（§12.4 A2A 联动标注 + §12.6 组件总览），需求级引用同步（头部/§〇/§一 的 v7.1 活引用 → v7.2）；需求方案版本与状态机结构、门判据、红线零改动。
 - 2026-12-20 v1.7 追加（治理技能去重与接线 · 决策 60）：删 5 留 2（5 个重复薄壳技能删除，dev-workflow + framework-review 保留）；§二 新增门禁记录模板 + CI 四 job 分工说明；§四/§五/§六 接线 R1/R2/R3、单写者与治理技能口径；模板引用 v1.1→v1.2；SSOT v7.2 引用保留。
 - 2026-12-20 v1.8 追加（SSOT 升版 v7.3 + R1-04 矩阵行数口径 · 决策 62）：用户拍板「采纳升版」——方案 v0.10.0→v0.10.1、模板 v1.2→v1.3、总控 v1.7→v1.8、linkage-map + SSOT v7.3 行数口径注记；活引用同步（v7.3 / v0.10.1 / v1.3）；覆盖矩阵 191→190 行（M 36→M 35）；结构/门判据/红线零改动。
+- 2026-12-20 v1.9 追加（SSOT 升版 v7.4 引用同步 · R1-05 拍板执行 · 决策 79）：用户拍板「执行此A 模板层修执行序对齐」——SSOT v7.4（chapters/04 §4.2.9 增补区【v7.4 实施状态注记】：8 条 attack_paths 模板 execution_order = 逻辑链序，链尾确认节点 risk_tier medium→high 7 节点，8/8 默认导航确定性可达 COMPLETED）；本文活引用同步 v7.4；状态机结构、门判据、红线零改动。
