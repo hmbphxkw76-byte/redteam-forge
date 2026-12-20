@@ -1,6 +1,6 @@
 # SSOT 一致性全面审查对比报告
 
-> version: 1.2 | 2026-12-20 | 基准：`docs/architecture/INDEX.md`（plan: v7.1，含本次实施状态对齐注记）+ `chapters/00–12` | 性质：编排层 bookkeeping，非架构事实源
+> version: 1.3 | 2026-12-20 | 基准：`docs/architecture/INDEX.md`（plan: v7.1，含实施状态对齐注记）+ `chapters/00–12` | 性质：编排层 bookkeeping，非架构事实源
 > 审查范围：实现 / 执行方案 / 验证流程 / 文档陈旧残留 / 目录组织与命名
 > 结论：**架构实现面整体合规（324/324 单测绿、四类 CI job 齐备、治理脚本全绿）。共 17 项发现已全部处置：5 项活文档修正（PR #34 / commit `cd1e0ae`）+ 9 项待决项按用户「对齐最佳实践/择优执行」授权经 §0.4 升版 v7.0→v7.1 与单写者回写完成（决策 57）+ 1 项留痕 + 1 项并发会话已解决 + 1 项可选不执行。当前无待拍板项。**
 
@@ -106,8 +106,8 @@
 
 ## 7. 处置闭环与下一步（v1.2 更新）
 
-1. **F-01～F-03 已执行**：`execution_status.md` 的「当前工单 / 当前方案版本 / 双机状态字段」已单写者追加式更正；需求总控 v1.3→v1.4 修正阶段 A 前置基线，frontier 不变（llm-security-optimization 阶段 A P1）。
+1. **F-01～F-03 已执行**：`execution_status.md` 的「当前工单 / 当前方案版本 / 双机状态字段」已单写者追加式更正；需求总控 v1.3→v1.4 修正阶段 A 前置基线（随后 v1.5 按用户指令清理阶段 A P1 需求段，见决策 58）。
 2. **F-09～F-13、F-17 已执行**：按 chapters/00 §0.4 升版 v7.0→v7.1——INDEX 版本行 + chapters/11 §11.2 变更行 + AGENTS 头部 + dist 重组装 + 六处【v7.1 实施状态注记】（冻结原文与 § 号零改动）；需求模板/方案/`.planning/README.md`/`validate_skill.py` 的 SSOT 引用同步 v7.1；实现零改动。
 3. **F-14 留痕不改、F-15 已由 PR #32 解决、F-16 可选不执行**（不影响合规判定）。
 4. **提交链**：`chore/ssot-compliance-audit` @ `4c07ecb` → PR #34 → merge commit `cd1e0ae`；v7.1 注记批次走 `chore/ssot-v7.1-status-alignment`，待 CI 四 job 全绿后 merge commit 并入 main。全程无 force push、无 `--no-verify`。
-5. **下一 frontier 不变**：llm-security-optimization 阶段 A P1（按需求总控 v1.4 §五 初始化需求段）。
+5. **下一 frontier**：无（用户 2026-12-20 指令清理阶段 A P1 .planning 需求段，见决策 58；需要时再按总控 §五 初始化）。
