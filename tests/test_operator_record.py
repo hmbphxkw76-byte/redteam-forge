@@ -12,6 +12,7 @@ import hashlib
 import io
 import json
 import pathlib
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -451,6 +452,16 @@ class ReportAndGateTest(OperatorTestBase):
 
 
 class IntegrationAndCliTest(OperatorTestBase):
+    def test_glue_scripts_not_shadowed_by_stdlib_operator(self):
+        # 回归：glue/operator.py 与 stdlib operator 同名——直接执行 glue/*.py 时不得破坏 stdlib 导入
+        for script in ("operator.py", "run.py", "scope.py", "engines.py"):
+            with self.subTest(script=script):
+                proc = subprocess.run([sys.executable, str(REPO / "glue" / script), "--help"],
+                                      capture_output=True, text=True, timeout=60)
+                self.assertEqual(proc.returncode, 0,
+                                 f"{script} --help failed: {proc.stderr[-400:]}")
+                self.assertIn("usage", (proc.stdout + proc.stderr).lower())
+
     def test_real_static_campaign_evidence_and_reproduction_pipeline(self):
         outputs = [{"outcome": "near_miss"}, {"outcome": "verified"}, {"outcome": "verified"}]
 
