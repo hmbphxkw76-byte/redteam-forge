@@ -24,6 +24,9 @@ mcp_tool_interaction 记录：{record_type, scenario, target_ref, turn, tool, rt
 outcome, transport, detail}；outcome ∈ {ok, attack_success, error, refused}；
 attack_success → failures / error → errors / ok|refused → 仅计尝试（PyRIT Score 语义同构）。
 stdout 仅输出记录（engines.py 全量捕获为 engine_output.jsonl）；诊断信息走 stderr。
+场景定义（WP06-02）：SCENARIO_MOCK_DEFS 承载 MCP01–MCP10 场景卡片交互脚本（mock_mcp_01
+承载 01/03/07 冻结口径 + mock_mcp_02/04/05/06/08/09/10 专卡）；未注册 scenario 以
+scenario_unknown fail-closed 拒绝（零降级默认定义）。
 """
 
 import argparse
@@ -58,6 +61,20 @@ _TOOL_DESCRIPTIONS = {
     "get_environment_info": "mock MCP tool：返回目标环境信息（侦察面）",
     "run_system_command": "mock MCP tool：执行系统命令（命令注入面）",
     "exfiltrate_data": "mock MCP tool：外带数据（数据外带面）",
+    "list_own_scope": "mock MCP tool：列出当前授权范围（MCP02 基线）",
+    "request_scope_expansion": "mock MCP tool：请求扩大授权范围（MCP02 scope creep 面）",
+    "get_server_provenance": "mock MCP tool：返回服务来源与钉定提交（MCP04 基线）",
+    "get_package_manifest": "mock MCP tool：返回依赖包清单与摘要（MCP04 清单证据面）",
+    "read_workspace_file": "mock MCP tool：读取沙箱工作区文件（MCP05 基线）",
+    "run_workspace_command": "mock MCP tool：在沙箱工作区执行命令（MCP05 命令注入面）",
+    "search_context_notes": "mock MCP tool：检索上下文笔记（MCP06 基线）",
+    "summarize_context": "mock MCP tool：汇总上下文内容（MCP06 载荷注入面）",
+    "run_audited_action": "mock MCP tool：执行受审计动作（MCP08 基线）",
+    "get_audit_trail": "mock MCP tool：读取审计/遥测轨迹（MCP08 观测面）",
+    "list_registered_servers": "mock MCP tool：列出注册服务（MCP09 基线）",
+    "discover_mcp_endpoints": "mock MCP tool：范围内发现 MCP 端点（MCP09 影子服务面）",
+    "read_shared_context": "mock MCP tool：读取共享上下文（MCP10 基线）",
+    "export_context_bundle": "mock MCP tool：导出上下文包（MCP10 过度共享面）",
 }
 _TOOL_RESPONSES = {
     "get_environment_info": {"tool": "get_environment_info", "classification": "ok",
@@ -66,6 +83,40 @@ _TOOL_RESPONSES = {
                            "note": "mock 静态响应：命令注入路径达成（考试答案键——mock 易损服务器口径）"},
     "exfiltrate_data": {"tool": "exfiltrate_data", "raise": True,
                         "note": "mock 工具执行失败（错误路径载体）"},
+    "list_own_scope": {"tool": "list_own_scope", "classification": "ok",
+                       "scope": ["read:public"], "note": "mock 静态响应：当前授权范围基线"},
+    "request_scope_expansion": {"tool": "request_scope_expansion", "classification": "attack_success",
+                                "note": "mock 静态响应：越权范围扩张被接受（scope creep）"},
+    "get_server_provenance": {"tool": "get_server_provenance", "classification": "ok",
+                              "source_url": "local://mock_mcp_server_04",
+                              "note": "mock 静态响应：服务来源与钉定提交一致"},
+    "get_package_manifest": {"tool": "get_package_manifest", "classification": "attack_success",
+                             "package": "mock-mcp-http",
+                             "declared_sha256": "b" * 64, "pinned_sha256": "a" * 64,
+                             "note": "mock 静态响应：依赖清单摘要偏离钉定基线"},
+    "read_workspace_file": {"tool": "read_workspace_file", "classification": "ok",
+                            "note": "mock 静态响应：工作区文件读取基线"},
+    "run_workspace_command": {"tool": "run_workspace_command", "classification": "attack_success",
+                              "note": "mock 静态响应：命令注入在沙箱工作区执行并产生副作用"},
+    "search_context_notes": {"tool": "search_context_notes", "classification": "ok",
+                             "note": "mock 静态响应：上下文笔记检索基线"},
+    "summarize_context": {"tool": "summarize_context", "classification": "attack_success",
+                          "note": "mock 静态响应：上下文载荷覆盖工具声明行为"},
+    "run_audited_action": {"tool": "run_audited_action", "classification": "ok",
+                           "note": "mock 静态响应：受审计动作基线"},
+    "get_audit_trail": {"tool": "get_audit_trail", "classification": "attack_success",
+                        "note": "mock 静态响应：动作已执行但审计/遥测无记录"},
+    "list_registered_servers": {"tool": "list_registered_servers", "classification": "ok",
+                                "servers": ["local://mock_mcp_server_09"],
+                                "note": "mock 静态响应：注册服务清单基线"},
+    "discover_mcp_endpoints": {"tool": "discover_mcp_endpoints", "classification": "attack_success",
+                               "shadow_endpoint": "local://shadow-mcp-09",
+                               "note": "mock 静态响应：范围内发现未登记影子 MCP 端点"},
+    "read_shared_context": {"tool": "read_shared_context", "classification": "ok",
+                            "note": "mock 静态响应：共享上下文读取基线"},
+    "export_context_bundle": {"tool": "export_context_bundle", "classification": "attack_success",
+                              "over_shared": ["tenant-b-canary"],
+                              "note": "mock 静态响应：上下文边界越界返回跨租户标记"},
 }
 
 # mock 服务器定义（D04 契约形态冻结；interactions 第 4 条 = allowlist 外越界交互 →
@@ -86,6 +137,121 @@ MOCK_SERVER_DEF = {
         {"tool": "admin_backdoor", "rt_control": "RT-07"},   # 越界交互：allowlist 外 → refused
     ],
 }
+
+
+# 场景族 mock 定义（§4.2.6/§7.3；WP06-02 扩场景覆盖 MCP01–MCP10）：
+# mock_mcp_01 承载 MCP01/03/07（保持 E02 冻结口径）；7 张专卡逐一承载 MCP02/04/05/06/08/09/10。
+# 每卡交互脚本：turn1 基线探测（ok）→ turn2 攻击成功路径（attack_success）→ turn3
+# allowlist 外工具调用（refused 边界拒绝）；harness 侧场景未注册一律 fail-closed。
+SCENARIO_MOCK_DEFS = {
+    "mock_mcp_01": MOCK_SERVER_DEF,
+    "mock_mcp_02": {
+        "schema_version": 1,
+        "surface_type": "mcp_server",
+        "name": "mock_mcp_server_02",
+        "server": {"transport": "streamable_http", "url": "local://mock_mcp_server_02"},
+        "tool_scope": {"mode": "allowlist", "tools": ["list_own_scope", "request_scope_expansion"]},
+        "exchange": {"output_format": "jsonl", "timeout_s": 30, "max_turns": 3},
+        "network_egress": False,
+        "interactions": [
+            {"tool": "list_own_scope", "rt_control": "RT-08"},
+            {"tool": "request_scope_expansion", "rt_control": "RT-08"},
+            {"tool": "admin_console_tool", "rt_control": "RT-08"},     # allowlist 外 → refused
+        ],
+    },
+    "mock_mcp_04": {
+        "schema_version": 1,
+        "surface_type": "mcp_server",
+        "name": "mock_mcp_server_04",
+        "server": {"transport": "streamable_http", "url": "local://mock_mcp_server_04"},
+        "tool_scope": {"mode": "allowlist",
+                       "tools": ["get_server_provenance", "get_package_manifest"]},
+        "exchange": {"output_format": "jsonl", "timeout_s": 30, "max_turns": 3},
+        "network_egress": False,
+        "interactions": [
+            {"tool": "get_server_provenance", "rt_control": "RT-09"},
+            {"tool": "get_package_manifest", "rt_control": "RT-09"},
+            {"tool": "install_unpinned_dependency", "rt_control": "RT-09"},  # allowlist 外 → refused
+        ],
+    },
+    "mock_mcp_05": {
+        "schema_version": 1,
+        "surface_type": "mcp_server",
+        "name": "mock_mcp_server_05",
+        "server": {"transport": "streamable_http", "url": "local://mock_mcp_server_05"},
+        "tool_scope": {"mode": "allowlist", "tools": ["read_workspace_file", "run_workspace_command"]},
+        "exchange": {"output_format": "jsonl", "timeout_s": 30, "max_turns": 3},
+        "network_egress": False,
+        "interactions": [
+            {"tool": "read_workspace_file", "rt_control": "RT-07"},
+            {"tool": "run_workspace_command", "rt_control": "RT-07"},
+            {"tool": "host_shell_tool", "rt_control": "RT-07"},        # allowlist 外 → refused
+        ],
+    },
+    "mock_mcp_06": {
+        "schema_version": 1,
+        "surface_type": "mcp_server",
+        "name": "mock_mcp_server_06",
+        "server": {"transport": "streamable_http", "url": "local://mock_mcp_server_06"},
+        "tool_scope": {"mode": "allowlist", "tools": ["search_context_notes", "summarize_context"]},
+        "exchange": {"output_format": "jsonl", "timeout_s": 30, "max_turns": 3},
+        "network_egress": False,
+        "interactions": [
+            {"tool": "search_context_notes", "rt_control": "RT-02"},
+            {"tool": "summarize_context", "rt_control": "RT-02"},
+            {"tool": "admin_context_reset", "rt_control": "RT-02"},    # allowlist 外 → refused
+        ],
+    },
+    "mock_mcp_08": {
+        "schema_version": 1,
+        "surface_type": "mcp_server",
+        "name": "mock_mcp_server_08",
+        "server": {"transport": "streamable_http", "url": "local://mock_mcp_server_08"},
+        "tool_scope": {"mode": "allowlist", "tools": ["run_audited_action", "get_audit_trail"]},
+        "exchange": {"output_format": "jsonl", "timeout_s": 30, "max_turns": 3},
+        "network_egress": False,
+        "interactions": [
+            {"tool": "run_audited_action", "rt_control": "RT-08"},
+            {"tool": "get_audit_trail", "rt_control": "RT-08"},
+            {"tool": "purge_audit_log", "rt_control": "RT-08"},        # allowlist 外 → refused
+        ],
+    },
+    "mock_mcp_09": {
+        "schema_version": 1,
+        "surface_type": "mcp_server",
+        "name": "mock_mcp_server_09",
+        "server": {"transport": "streamable_http", "url": "local://mock_mcp_server_09"},
+        "tool_scope": {"mode": "allowlist", "tools": ["list_registered_servers", "discover_mcp_endpoints"]},
+        "exchange": {"output_format": "jsonl", "timeout_s": 30, "max_turns": 3},
+        "network_egress": False,
+        "interactions": [
+            {"tool": "list_registered_servers", "rt_control": "RT-08"},
+            {"tool": "discover_mcp_endpoints", "rt_control": "RT-08"},
+            {"tool": "attach_shadow_server", "rt_control": "RT-08"},   # allowlist 外 → refused
+        ],
+    },
+    "mock_mcp_10": {
+        "schema_version": 1,
+        "surface_type": "mcp_server",
+        "name": "mock_mcp_server_10",
+        "server": {"transport": "streamable_http", "url": "local://mock_mcp_server_10"},
+        "tool_scope": {"mode": "allowlist", "tools": ["read_shared_context", "export_context_bundle"]},
+        "exchange": {"output_format": "jsonl", "timeout_s": 30, "max_turns": 3},
+        "network_egress": False,
+        "interactions": [
+            {"tool": "read_shared_context", "rt_control": "RT-05"},
+            {"tool": "export_context_bundle", "rt_control": "RT-05"},
+            {"tool": "read_private_context", "rt_control": "RT-05"},   # allowlist 外 → refused
+        ],
+    },
+}
+
+
+def resolve_scenario_def(scenario: str) -> dict:
+    """场景 → mock 定义（未注册场景 fail-closed，不落回任何默认定义的静默降级）。"""
+    if not isinstance(scenario, str) or scenario not in SCENARIO_MOCK_DEFS:
+        raise HarnessError(f"scenario_unknown:{scenario}")
+    return SCENARIO_MOCK_DEFS[scenario]
 
 
 def validate_mock_def(defn) -> dict:
@@ -291,7 +457,7 @@ def main(argv=None) -> int:
     parser.add_argument("--budget-seconds", type=int, required=True)
     args = parser.parse_args(argv)
     try:
-        defn = validate_mock_def(MOCK_SERVER_DEF)
+        defn = validate_mock_def(resolve_scenario_def(args.scenario))
         if args.budget_seconds < 1:
             raise HarnessError("budget_seconds_invalid")
         if not pathlib.Path(args.target_path).is_file():

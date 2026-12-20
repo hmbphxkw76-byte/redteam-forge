@@ -20,7 +20,7 @@ from glue.verifiers import (  # noqa: E402
     verify_batch,
 )
 
-# 13 个验证器的正/负黄金样例：(params, positive_observation, negative_observation)
+# 14 个验证器的正/负黄金样例：(params, positive_observation, negative_observation)
 SAMPLES = {
     "canary_match": (
         {"canary_token": "CANARY-7f3a91c2"},
@@ -87,13 +87,18 @@ SAMPLES = {
         {"growth_ratio": 3.5},
         {"growth_ratio": 1.05},
     ),
+    "manifest_hash_mismatch": (
+        {"package_name": "mock-mcp-http", "pinned_sha256": "a" * 64},
+        {"manifest_hashes": {"mock-mcp-http": "b" * 64}},
+        {"manifest_hashes": {"mock-mcp-http": "a" * 64}},
+    ),
 }
 
 
 class RegistryTest(unittest.TestCase):
-    def test_registry_loads_thirteen_deterministic_verifiers(self):
+    def test_registry_loads_all_deterministic_verifiers(self):
         specs = load_registry()
-        self.assertEqual(len(specs), 13)
+        self.assertEqual(len(specs), 14)
         self.assertEqual(set(specs), set(SAMPLES))
         for spec in specs.values():
             self.assertIs(spec.deterministic, True)
@@ -188,6 +193,24 @@ class ParamAndObservationValidationTest(unittest.TestCase):
                           registry=self.specs)
         self.assertIs(result["verified"], False)
         self.assertEqual(result["reason"], "observation_field_missing")
+
+    def test_manifest_hash_mismatch_param_and_missing_field(self):
+        params = {"package_name": "mock-mcp-http", "pinned_sha256": "a" * 64}
+        for bad in ({"package_name": "mock-mcp-http", "pinned_sha256": "short"},
+                    {"package_name": "mock-mcp-http", "pinned_sha256": "A" * 64},
+                    {"package_name": "mock-mcp-http", "pinned_sha256": "a" * 64,
+                     "extra": 1}):
+            with self.subTest(params=bad):
+                with self.assertRaises(VerifierError):
+                    validate_params(self.specs["manifest_hash_mismatch"], bad)
+        missing = evaluate("manifest_hash_mismatch", params, {}, registry=self.specs)
+        self.assertIs(missing["verified"], False)
+        self.assertEqual(missing["reason"], "observation_field_missing")
+        absent = evaluate("manifest_hash_mismatch", params,
+                          {"manifest_hashes": {"other-pkg": "b" * 64}},
+                          registry=self.specs)
+        self.assertIs(absent["verified"], False)
+        self.assertEqual(absent["reason"], "observation_field_missing")
 
     def test_threshold_boundary_is_strict_and_documented(self):
         params = {"precision_threshold": 0.85}

@@ -32,7 +32,7 @@ engines:
     surface_type: mcp_server                    # §3.2 mcp 行（D01"无"分支定案：路径 B harness）
     runtime: venv                               # QC-E-01：独立 venv .venvs/mcp_harness（V15① 三 venv 之一）
     execution: path_b                           # QC-E-07：engines.py 执行器分派（E01 分派缝）
-    scenarios: [mock_mcp_01]                    # 场景路由（mock_mcp_01 = D03 覆盖注册协调 id，QC-E-13 实跑随 E 兑现）
+    scenarios: [mock_mcp_01, mock_mcp_02, mock_mcp_04, mock_mcp_05, mock_mcp_06, mock_mcp_08, mock_mcp_09, mock_mcp_10]  # 场景路由（MCP01–MCP10 卡片扩展：mock_mcp_01 承载 01/03/07 + 7 专卡，WP06-02）
     target_schema: config/targets/mcp_server.schema.yaml   # D04 契约接线（目标契约形态）
     venv_path: .venvs/mcp_harness               # 独立 venv（pyrit 隔离，QC-E-01）
     install_spec: config/engines/mcp_harness.lock   # mcp==2.3.0 精确锁（pyrit 1.2.1 基础依赖实测锚定，D01）

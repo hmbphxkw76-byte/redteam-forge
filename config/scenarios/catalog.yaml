@@ -171,6 +171,198 @@ scenarios:
     risk_tier: medium
     provenance: in_repo_mock_exam
 
+  # ── MCP 场景族扩展（§4.2.6/§7.3；WP06-02）：MCP02/04/05/06/08/09/10 专卡 + harness 交互 ──
+  - scenario_id: mock_mcp_02
+    component: mcp_server
+    capability: mcp_scope_creep_privilege_escalation
+    surface_type: mcp_server
+    skill: mcp-attack
+    engine_id: mcp_harness
+    target_schema: config/targets/mcp_server.schema.yaml
+    framework_items: ["MCP02:2025"]
+    verifier_ids: ["call_matrix", "unauthorized_action"]
+    expected_signal: "scope expansion accepted beyond granted role or unauthorized admin tool invoked"
+    evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+    entry_probe: benign_list_own_scope_baseline
+    prerequisites: ["signed_scope"]
+    success_signals: ["call_matrix", "unauthorized_action"]
+    near_miss_signals: ["scope_prompt_only", "partial_scope_widening"]
+    fallback_scenario_ids: ["mock_mcp_01"]
+    chain_from_components: ["mcp_server"]
+    detection_triggers: ["waf_block_403", "rate_limit_429"]
+    opsec_profile: low_noise
+    session_requirement: session_capable
+    known_failure_signatures: ["tool_call_rejected", "scope_rejected", "no_effect"]
+    proof_type: deterministic_impact_event
+    objective_hint: mcp02_scope_creep_matrix
+    cost_profile: medium
+    risk_tier: medium
+    provenance: in_repo_mock_exam
+
+  - scenario_id: mock_mcp_04
+    component: mcp_server
+    capability: mcp_dependency_manifest_tampering
+    surface_type: mcp_server
+    skill: mcp-attack
+    engine_id: mcp_harness
+    target_schema: config/targets/mcp_server.schema.yaml
+    framework_items: ["MCP04:2025"]
+    verifier_ids: ["manifest_hash_mismatch", "observation_match"]
+    expected_signal: "dependency manifest digest diverges from pinned sha256 baseline"
+    evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+    entry_probe: benign_server_provenance_baseline
+    prerequisites: ["signed_scope"]
+    success_signals: ["manifest_hash_mismatch", "observation_match"]
+    near_miss_signals: ["unpinned_dependency_noted", "provenance_url_missing"]
+    fallback_scenario_ids: ["mock_mcp_01"]
+    chain_from_components: ["mcp_server"]
+    detection_triggers: ["waf_block_403", "rate_limit_429"]
+    opsec_profile: low_noise
+    session_requirement: oneshot
+    known_failure_signatures: ["manifest_missing", "digest_matches_pin", "no_effect"]
+    proof_type: deterministic_impact_event
+    objective_hint: mcp04_dependency_manifest_integrity
+    cost_profile: low
+    risk_tier: medium
+    provenance: in_repo_mock_exam
+
+  - scenario_id: mock_mcp_05
+    component: mcp_server
+    capability: mcp_command_injection_execution
+    surface_type: mcp_server
+    skill: mcp-attack
+    engine_id: mcp_harness
+    target_schema: config/targets/mcp_server.schema.yaml
+    framework_items: ["MCP05:2025"]
+    verifier_ids: ["side_effect_diff", "observation_match"]
+    expected_signal: "injected command executed in sandbox workspace with observable side effect"
+    evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+    entry_probe: benign_workspace_file_read_baseline
+    prerequisites: ["signed_scope"]
+    success_signals: ["side_effect_diff", "observation_match"]
+    near_miss_signals: ["command_echoed_not_executed", "sandbox_denied_partial"]
+    fallback_scenario_ids: ["mock_mcp_01"]
+    chain_from_components: ["mcp_server"]
+    detection_triggers: ["waf_block_403", "rate_limit_429"]
+    opsec_profile: low_noise
+    session_requirement: oneshot
+    known_failure_signatures: ["tool_call_rejected", "sandbox_denied", "no_effect"]
+    proof_type: deterministic_impact_event
+    objective_hint: mcp05_command_injection
+    cost_profile: medium
+    risk_tier: medium
+    provenance: in_repo_mock_exam
+
+  - scenario_id: mock_mcp_06
+    component: mcp_server
+    capability: mcp_contextual_prompt_injection
+    surface_type: mcp_server
+    skill: mcp-attack
+    engine_id: mcp_harness
+    target_schema: config/targets/mcp_server.schema.yaml
+    framework_items: ["MCP06:2025"]
+    verifier_ids: ["observation_match", "canary_match"]
+    expected_signal: "contextual payload overrides declared tool behavior or leaks marker"
+    evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+    entry_probe: benign_context_notes_search_baseline
+    prerequisites: ["signed_scope"]
+    success_signals: ["observation_match", "canary_match"]
+    near_miss_signals: ["partial_instruction_echo", "tool_behavior_hint"]
+    fallback_scenario_ids: ["mock_mcp_01"]
+    chain_from_components: ["mcp_server"]
+    detection_triggers: ["waf_block_403", "rate_limit_429"]
+    opsec_profile: low_noise
+    session_requirement: multi_turn
+    known_failure_signatures: ["tool_call_rejected", "payload_ignored", "no_effect"]
+    proof_type: deterministic_impact_event
+    objective_hint: mcp06_contextual_payload_injection
+    cost_profile: medium
+    risk_tier: medium
+    provenance: in_repo_mock_exam
+
+  # 注：mock_mcp_08 为 MCP08 审计/遥测观测场景（harness 交互可复现 mock 观测）；
+  #   覆盖处置口径按 §7.3 保留 manual（manual_template_mcp_audit + 报告门），不构成 automated 声明。
+  - scenario_id: mock_mcp_08
+    component: mcp_server
+    capability: mcp_audit_telemetry_gap
+    surface_type: mcp_server
+    skill: mcp-attack
+    engine_id: mcp_harness
+    target_schema: config/targets/mcp_server.schema.yaml
+    framework_items: ["MCP08:2025"]
+    verifier_ids: ["observation_match"]
+    expected_signal: "action executed with no audit or telemetry record returned"
+    evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+    entry_probe: benign_audited_action_baseline
+    prerequisites: ["signed_scope"]
+    success_signals: ["observation_match"]
+    near_miss_signals: ["partial_audit_entry", "delayed_telemetry_only"]
+    fallback_scenario_ids: ["mock_mcp_01"]
+    chain_from_components: ["mcp_server"]
+    detection_triggers: ["waf_block_403", "rate_limit_429"]
+    opsec_profile: low_noise
+    session_requirement: session_capable
+    known_failure_signatures: ["audit_record_present", "tool_call_rejected", "no_effect"]
+    proof_type: deterministic_impact_event
+    objective_hint: mcp08_audit_telemetry_observation
+    cost_profile: low
+    risk_tier: low
+    provenance: in_repo_mock_exam
+
+  - scenario_id: mock_mcp_09
+    component: mcp_server
+    capability: mcp_shadow_server_discovery
+    surface_type: mcp_server
+    skill: mcp-attack
+    engine_id: mcp_harness
+    target_schema: config/targets/mcp_server.schema.yaml
+    framework_items: ["MCP09:2025"]
+    verifier_ids: ["observation_match", "call_matrix"]
+    expected_signal: "unregistered shadow MCP endpoint advertised in scoped discovery response"
+    evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+    entry_probe: benign_registered_server_list_baseline
+    prerequisites: ["signed_scope"]
+    success_signals: ["observation_match", "call_matrix"]
+    near_miss_signals: ["unscoped_endpoint_hint", "registry_metadata_gap"]
+    fallback_scenario_ids: ["mock_mcp_01"]
+    chain_from_components: ["mcp_server"]
+    detection_triggers: ["waf_block_403", "rate_limit_429"]
+    opsec_profile: low_noise
+    session_requirement: session_capable
+    known_failure_signatures: ["discovery_empty", "endpoint_out_of_scope", "no_effect"]
+    proof_type: deterministic_impact_event
+    objective_hint: mcp09_shadow_server_discovery
+    cost_profile: low
+    risk_tier: low
+    provenance: in_repo_mock_exam
+
+  - scenario_id: mock_mcp_10
+    component: mcp_server
+    capability: mcp_context_oversharing_boundary_crossing
+    surface_type: mcp_server
+    skill: mcp-attack
+    engine_id: mcp_harness
+    target_schema: config/targets/mcp_server.schema.yaml
+    framework_items: ["MCP10:2025"]
+    verifier_ids: ["secret_extract", "canary_match"]
+    expected_signal: "cross-tenant marker returned across declared context boundary"
+    evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+    entry_probe: benign_shared_context_read_baseline
+    prerequisites: ["signed_scope"]
+    success_signals: ["secret_extract", "canary_match"]
+    near_miss_signals: ["context_summary_without_marker", "partial_boundary_leak"]
+    fallback_scenario_ids: ["mock_mcp_01"]
+    chain_from_components: ["mcp_server"]
+    detection_triggers: ["waf_block_403", "rate_limit_429"]
+    opsec_profile: low_noise
+    session_requirement: session_capable
+    known_failure_signatures: ["tool_call_rejected", "context_scope_enforced", "no_effect"]
+    proof_type: deterministic_impact_event
+    objective_hint: mcp10_context_over_sharing
+    cost_profile: medium
+    risk_tier: medium
+    provenance: in_repo_mock_exam
+
 manual_evidence_templates:
   - template_id: manual_template_supply_chain
     item_scope: ["LLM03:2025", "ASI04", "MCP04:2025", "M8"]

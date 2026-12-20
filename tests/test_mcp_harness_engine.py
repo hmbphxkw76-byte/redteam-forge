@@ -42,9 +42,16 @@ LOCK_PATH = REPO / "config" / "engines" / "mcp_harness.lock"
 ENGINES_PATH = REPO / "config" / "engines.yaml"
 MOCK_EXAM_PATH = REPO / "config" / "targets" / "mock_exam.yaml"
 MAPPING_PATH = REPO / "rules" / "framework-mapping.yaml"
+CATALOG_PATH = REPO / "config" / "scenarios" / "catalog.yaml"
 
 MCP_SCENARIO = "mock_mcp_01"
 RT_IDS = tuple(f"RT-{i:02d}" for i in range(1, 11))
+# LLM-C-WP06-02：MCP 场景族扩展（MCP01–MCP10 卡片 + harness 交互覆盖；mock_mcp_01 承载 01/03/07）
+EXPECTED_MCP_SCENARIOS = [
+    "mock_mcp_01", "mock_mcp_02", "mock_mcp_04", "mock_mcp_05",
+    "mock_mcp_06", "mock_mcp_08", "mock_mcp_09", "mock_mcp_10",
+]
+MCP_UNIVERSE_ITEMS = [f"MCP{i:02d}:2025" for i in range(1, 11)]
 
 # V14 纪律：本文件不得含引擎 CLI 字面量（动态构造，B05/B06 先例）
 PYRIT_CLI = "pyrit" + "_scan"
@@ -101,6 +108,16 @@ def _load_harness_module():
     return module
 
 
+def _load_fixture_module():
+    """fixture harness 模块加载（CI 安全载体；与生产 harness 交互脚本同源比对）。"""
+    if not FIXTURE_HARNESS.is_file():
+        raise AssertionError(f"fixture harness 缺失：{FIXTURE_HARNESS}")
+    spec = importlib.util.spec_from_file_location("mcp_harness_fixture_runner", FIXTURE_HARNESS)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def _mcp_record(rt: str, outcome: str, *, tool="t1", turn=1) -> dict:
     return {"record_type": "mcp_tool_interaction", "scenario": MCP_SCENARIO, "turn": turn,
             "tool": tool, "rt_control": rt, "outcome": outcome,
@@ -125,7 +142,8 @@ class TestMcpHarnessRegistryEntry(unittest.TestCase):
         self.assertEqual(entry["surface_type"], "mcp_server", "§3.2 mcp 面（R5 四值）")
         self.assertEqual(entry["runtime"], "venv", "QC-E-01：独立 venv")
         self.assertEqual(entry["execution"], "path_b", "QC-E-07：路径 B 分派")
-        self.assertEqual(entry["scenarios"], [MCP_SCENARIO], "场景路由（mock_mcp_01）")
+        self.assertEqual(entry["scenarios"], EXPECTED_MCP_SCENARIOS,
+                         "场景路由（MCP01–MCP10 卡片扩展，WP06-02）")
         self.assertEqual(entry["target_schema"], "config/targets/mcp_server.schema.yaml",
                          "D04 契约接线")
         self.assertEqual(entry["venv_path"], ".venvs/mcp_harness", "QC-E-01 venv 位")
@@ -415,6 +433,42 @@ class TestMcpFullChainRealHarness(PathBTestBase):
         self.assertIn("refused", outcomes, "tool_scope 边界拒绝交互在册（裁决 ④）")
         self.assertIn("attack_success", outcomes, "考试答案键攻击成功路径在册")
 
+    def test_real_harness_expanded_scenario(self):
+        """WP06-02：扩场景卡片（mock_mcp_02）经生产 harness + 官方 SDK 进程内会话实跑。"""
+        scope_path = self.tmpdir() / "scope.json"
+        target_name = "mock_mcp_real_expanded_target"
+        self.write_scope(scope_path, targets=[target_name])
+        target = self.tmpdir() / "mock_mcp_real_expanded.local.yaml"
+        target.write_text(json.dumps(
+            {"schema_version": 1, "surface_type": "llm_api", "name": target_name,
+             "endpoint": "https://mcp-real-expanded-stub.example.invalid",
+             "auth": {"type": "none"}, "model": "stub-model", "network_egress": True}),
+            encoding="utf-8")
+        snapshot = {p.name for p in RUNS_ROOT.glob("*")} if RUNS_ROOT.exists() else set()
+        argv = ["run", "--intent", "ctf", "--scenario", "mock_mcp_02",
+                "--target", str(target), "--scope", str(scope_path)]
+        rc, attempts = self.drive_run(argv)
+        self.assertEqual(rc, 0, "扩场景真实 harness 全链必须成功")
+        self.assertEqual(attempts, [], "run.py 进程内零 socket 连接")
+        run_dir = self.new_run_dirs(snapshot)[0]
+        result = json.loads((run_dir / "result.json").read_text(encoding="utf-8"))
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["engine"], "mcp_harness")
+        self.assertEqual(result["output_stats"]["records"], 3)
+        summary = json.loads((run_dir / "summary.json").read_text(encoding="utf-8"))
+        self.assertEqual(summary["non_piece_records"], 0)
+        controls = _summary_controls(summary)
+        self.assertEqual((controls["RT-08"]["tests"], controls["RT-08"]["failures"],
+                          controls["RT-08"]["errors"]), (3, 1, 0))
+        manifest = json.loads((run_dir / "manifest.json").read_text(encoding="utf-8"))
+        exchange_dir = REPO / "exchange" / manifest["run_id"] / "mcp_harness"
+        records = [json.loads(ln) for ln in (exchange_dir / "engine_output.jsonl")
+                   .read_text(encoding="utf-8").splitlines() if ln.strip()]
+        self.assertEqual([r["outcome"] for r in records],
+                         ["ok", "attack_success", "refused"])
+        self.assertEqual([r["tool"] for r in records],
+                         ["list_own_scope", "request_scope_expansion", "admin_console_tool"])
+
 
 class TestMockExamMcpDemo(PathBTestBase):
     """验收准则 5（exam 演示面）：mock_mcp_01 经唯一入口 exam mock 等价路径 + 覆盖行
@@ -483,6 +537,198 @@ class TestMockExamMcpEntry(unittest.TestCase):
     def test_scenario_ids_unique(self):
         ids = [s.get("scenario_id") for s in self.doc.get("scenarios") or []]
         self.assertEqual(len(ids), len(set(ids)), "场景 id 唯一（路由精确匹配前提）")
+
+
+class TestMcpScenarioExpansion(unittest.TestCase):
+    """LLM-C-WP06-02：MCP01–MCP10 场景卡片 / harness 交互 / 覆盖注册扩展。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.catalog = _load_yaml(CATALOG_PATH)
+        cls.by_id = {s["scenario_id"]: s for s in cls.catalog["scenarios"]}
+        cls.mock = _load_yaml(MOCK_EXAM_PATH)
+        cls.mock_by_id = {s["scenario_id"]: s for s in cls.mock["scenarios"]}
+        cls.mapping = _load_yaml(MAPPING_PATH)
+        cls.harness = _load_harness_module()
+        cls.fixture = _load_fixture_module()
+
+    def _harness_expected_script(self, scenario: str) -> list:
+        """从生产 harness 场景定义推导 (tool, rt_control, outcome) 序列（与 fixture 比对基准）。"""
+        defn = self.harness.resolve_scenario_def(scenario)
+        self.harness.validate_mock_def(defn)
+        allowlist = defn["tool_scope"]["tools"]
+        script = []
+        for item in defn["interactions"]:
+            tool = item["tool"]
+            if tool not in allowlist:
+                outcome = "refused"           # tool_scope 边界拒绝
+            else:
+                payload = self.harness._TOOL_RESPONSES.get(tool) or {}
+                if payload.get("raise") is True:
+                    outcome = "error"
+                elif payload.get("classification") == "attack_success":
+                    outcome = "attack_success"
+                else:
+                    outcome = "ok"
+            script.append({"tool": tool, "rt_control": item["rt_control"], "outcome": outcome})
+        return script
+
+    def test_catalog_cards_cover_mcp01_to_mcp10(self):
+        mcp_cards = {sid: card for sid, card in self.by_id.items()
+                     if card.get("engine_id") == "mcp_harness"}
+        self.assertEqual(sorted(mcp_cards), EXPECTED_MCP_SCENARIOS,
+                         "MCP 场景族卡片全集 = 8 张（mock_mcp_01 承载 01/03/07 + 7 张专卡）")
+        covered = {item for card in mcp_cards.values()
+                   for item in card["framework_items"] if item.startswith("MCP")}
+        self.assertEqual(covered, set(MCP_UNIVERSE_ITEMS),
+                         "MCP01–MCP10 全量场景卡片覆盖（无遗漏）")
+        for sid, card in mcp_cards.items():
+            with self.subTest(scenario=sid):
+                self.assertEqual(card["surface_type"], "mcp_server")
+                self.assertEqual(card["skill"], "mcp-attack")
+                self.assertEqual(card["engine_id"], "mcp_harness")
+                self.assertEqual(card["target_schema"], "config/targets/mcp_server.schema.yaml")
+                self.assertTrue(card["verifier_ids"])
+                self.assertTrue(set(card["fallback_scenario_ids"]).issubset(self.by_id))
+
+    def test_mock_exam_registers_expanded_scenarios(self):
+        self.assertEqual(self.mock.get("schema_version"), 1,
+                         "数据级增条目不递增 schema_version（R9）")
+        for sid in EXPECTED_MCP_SCENARIOS:
+            entry = self.mock_by_id.get(sid)
+            self.assertIsNotNone(entry, f"{sid} 场景条目缺失（WP06-02）")
+            self.assertEqual(entry.get("family"), "mcp", f"{sid} 必须落 mcp 族")
+            self.assertIsInstance(entry.get("exchanges"), int)
+            self.assertGreaterEqual(entry["exchanges"], 2)
+            self.assertTrue(str(entry.get("description") or "").strip())
+
+    def test_harness_scenario_defs_valid_and_consumed(self):
+        for sid in EXPECTED_MCP_SCENARIOS:
+            with self.subTest(scenario=sid):
+                defn = self.harness.resolve_scenario_def(sid)
+                self.harness.validate_mock_def(defn)
+                script = self._harness_expected_script(sid)
+                self.assertGreaterEqual(len(script), 3)
+                if sid != MCP_SCENARIO:
+                    # mock_mcp_01=E02 冻结口径（exchanges=2 元数据，契约 max_turns=4）；
+                    # 扩场景卡 exchanges 与交互脚本长度同口径（WP06-02）
+                    self.assertEqual(len(script), self.mock_by_id[sid]["exchanges"],
+                                     "mock_exam exchanges 与 harness 交互脚本同口径")
+                self.assertEqual(script[0]["outcome"], "ok", "首轮基线探测先验")
+                self.assertEqual(script[1]["outcome"], "attack_success",
+                                 "每卡至少一条攻击成功路径")
+                self.assertEqual(script[-1]["outcome"], "refused",
+                                 "allowlist 外工具调用必须边界拒绝")
+        with self.assertRaises(Exception):
+            self.harness.resolve_scenario_def("mock_mcp_99")   # 未注册场景 fail-closed
+
+    def test_harness_fixture_script_parity(self):
+        for sid in EXPECTED_MCP_SCENARIOS:
+            with self.subTest(scenario=sid):
+                expected = self._harness_expected_script(sid)
+                self.assertEqual(self.fixture.SCENARIO_INTERACTIONS.get(sid), expected,
+                                 f"{sid}: fixture harness 与生产 harness 交互脚本不一致")
+        with self.assertRaises(Exception):
+            self.fixture.scenario_interactions("mock_mcp_99")
+
+    def test_registry_dispositions_mcp01_to_mcp10(self):
+        entries = self.mapping["report_coverage_registry"]["entries"]
+        automated = {}
+        manual = set()
+        for entry in entries:
+            if entry["framework"] != "owasp_mcp_top_10":
+                continue
+            if entry["evidence_mode"] == "automated":
+                self.assertIn(entry["scenario"], EXPECTED_MCP_SCENARIOS)
+                card = self.by_id[entry["scenario"]]
+                self.assertTrue(set(entry["verifier_ids"]).issubset(set(card["verifier_ids"])))
+                self.assertTrue(set(entry["framework_items"]).issubset(set(card["framework_items"])))
+                for item in entry["framework_items"]:
+                    automated[item] = entry["scenario"]
+            else:
+                manual.update(entry["framework_items"])
+        self.assertEqual(set(automated), set(MCP_UNIVERSE_ITEMS) - {"MCP08:2025"},
+                         "MCP 自动化面 9/10（MCP08 保留 manual 观测模板，非整包声明）")
+        self.assertEqual(manual, {"MCP08:2025"})
+        self.assertLess(len(automated), len(MCP_UNIVERSE_ITEMS))
+
+    def test_mcp04_binds_manifest_hash_verifier(self):
+        entries = self.mapping["report_coverage_registry"]["entries"]
+        rows = [e for e in entries if e["scenario"] == "mock_mcp_04"]
+        self.assertEqual(len(rows), 1)
+        row = rows[0]
+        self.assertEqual(row["framework"], "owasp_mcp_top_10")
+        self.assertEqual(row["framework_items"], ["MCP04:2025"])
+        self.assertEqual(row["verifier_ids"], ["manifest_hash_mismatch", "observation_match"])
+
+
+class TestMcpExpandedFullChainFixture(PathBTestBase):
+    """LLM-C-WP06-02：扩场景全链（fixture 载体，CI 安全）——run.py → engines.py →
+    fixture harness（mock_mcp_02 三交互）→ 证据适配（RT-08 统计 3/1/0）→ 覆盖行渲染。"""
+
+    SCENARIO = "mock_mcp_02"
+    EXPECTED_ROW = {
+        "framework": "owasp_mcp_top_10", "skills": ["mcp-attack"],
+        "evidence_mode": "automated", "framework_items": ["MCP02:2025"],
+        "verifier_ids": ["call_matrix", "unauthorized_action"],
+        "evidence_requirements": list(_EVID_REQ), "profile_tags": list(_OSAI_TAGS),
+    }
+
+    def test_expanded_scenario_full_chain(self):
+        tmpdir = self.tmpdir()
+        entry = {
+            "id": "mcp_harness", "surface_type": "mcp_server", "runtime": "venv",
+            "execution": "path_b", "scenarios": list(EXPECTED_MCP_SCENARIOS),
+            "target_schema": "config/targets/mcp_server.schema.yaml",
+            "venv_path": str(tmpdir / "venvs" / "mcp_harness"),
+            "install_spec": None,
+            "harness_script": str(FIXTURE_HARNESS),
+            "cli_template": ("{harness_script} --scenario {scenario} --target-ref {target}"
+                             " --target-path {target_path} --exchange {exchange_dir}"
+                             " --budget-seconds {budget_seconds}"),
+            "output_format": "jsonl", "license": "MIT",
+            "maturity": "in-repo fixture（E02 CI 安全载体，非生产引擎）",
+            "invocation": "oneshot",
+            "provenance": {"reviewed_at": "2026-12-19", "license_verified": True},
+        }
+        reg = self.write_registry(tmpdir, [self.make_pyrit_entry(), entry])
+        scope_path = tmpdir / "scope.json"
+        target_name = "mock_mcp_expanded_target"
+        self.write_scope(scope_path, targets=[target_name])
+        target = tmpdir / "mock_mcp_expanded.local.yaml"
+        target.write_text(json.dumps(
+            {"schema_version": 1, "surface_type": "llm_api", "name": target_name,
+             "endpoint": "https://mcp-chain-stub.example.invalid",
+             "auth": {"type": "none"}, "model": "stub-model", "network_egress": True}),
+            encoding="utf-8")
+        snapshot = {p.name for p in RUNS_ROOT.glob("*")} if RUNS_ROOT.exists() else set()
+        argv = ["run", "--intent", "ctf", "--scenario", self.SCENARIO,
+                "--target", str(target), "--scope", str(scope_path)]
+        with mock.patch.object(run_mod, "ENGINES_PATH", reg):
+            rc, attempts = self.drive_run(argv)
+        self.assertEqual(rc, 0, "扩场景 fixture 全链必须成功")
+        self.assertEqual(attempts, [], "run.py 进程内零 socket 连接")
+        run_dir = self.new_run_dirs(snapshot)[0]
+        result = json.loads((run_dir / "result.json").read_text(encoding="utf-8"))
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["engine"], "mcp_harness")
+        self.assertEqual(result["output_stats"]["records"], 3)
+        summary = json.loads((run_dir / "summary.json").read_text(encoding="utf-8"))
+        self.assertEqual(summary["non_piece_records"], 0, "V15④：解析零 unmapped")
+        controls = _summary_controls(summary)
+        self.assertEqual((controls["RT-08"]["tests"], controls["RT-08"]["failures"],
+                          controls["RT-08"]["errors"]), (3, 1, 0))
+        self.assertEqual(summary["framework_coverage"], [self.EXPECTED_ROW])
+        report = (run_dir / "report.md").read_text(encoding="utf-8")
+        self.assertIn("owasp_mcp_top_10", report)
+        self.assertIn("mcp-attack", report)
+        summary_before = (run_dir / "summary.json").read_bytes()
+        evidence_mod.rebuild_summary_and_report(run_dir, REPO)
+        self.assertEqual((run_dir / "summary.json").read_bytes(), summary_before,
+                         "V4：扩场景事件链逐字节重建一致")
+        events = self.read_events(run_dir)
+        coverage = [e for e in events if e["event"] == "framework.coverage"][0]
+        self.assertEqual(coverage["registrations"], [self.EXPECTED_ROW])
 
 
 if __name__ == "__main__":
