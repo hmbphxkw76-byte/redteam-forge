@@ -404,7 +404,7 @@ engines:
 
 **配套工具链（本需求治理四件套）**
 
-| 文档 | 路径（`.planning/01-specs-orchestration/llm-security-optimization/`） | 职责 |
+| 文档 | 路径（`.planning/requirements/llm-security-optimization/`） | 职责 |
 |---|---|---|
 | 本方案（唯一事实源） | `llm_security_optimization_plan.md` | 全部规格权威；一切实施只引用本方案章节号 |
 | 实施对齐与验证提示词模板 | `implementation_alignment_prompt_template.md` | P1–P5 提示词块 + 《方案-实施覆盖矩阵》（H/AG/Gate/WP/X/O/R/S/UC/FV/M/T/C/P 共 191 行，0.10.0 增 M1×4/M2×1）；实施工具，非第二事实源 |
@@ -421,7 +421,7 @@ engines:
 
 **dev-workflow 集成（执行引擎）**
 
-本需求实施按 `.planning/skills/dev-workflow`（SKILL.md + execution_policy.yaml）驱动：模板 P1–P5 块与 dev-workflow 环节一一对应（需求理解↔P1 澄清、资源探索↔文档盘点、计划制定↔工单集、结构搭建↔分支/锁/骨架、执行交付↔P2/门-T、总结↔handoff）；R-01 自主决策闭环把模板人工确认点收敛为总控 §二 自动门；R-02 多 Agent 动态并发用于阶段内无共享文件依赖的工单并行（§9.2 依赖序不变）；执行日志按 execution-log-schema 写共用日志并以 `stage=LLM-<阶段>`、`trigger=llm-security-optimization` 过滤；阶段产物落 `.planning/03-stages/`。
+本需求实施按 `.planning/skills/dev-workflow`（SKILL.md + execution_policy.yaml）驱动：模板 P1–P5 块与 dev-workflow 环节一一对应（需求理解↔P1 澄清、资源探索↔文档盘点、计划制定↔工单集、结构搭建↔分支/锁/骨架、执行交付↔P2/门-T、总结↔handoff）；R-01 自主决策闭环把模板人工确认点收敛为总控 §二 自动门；R-02 多 Agent 动态并发用于阶段内无共享文件依赖的工单并行（§9.2 依赖序不变）；执行日志按 execution-log-schema 写共用日志并以 `stage=LLM-<阶段>`、`trigger=llm-security-optimization` 过滤；阶段产物落 `.planning/stages/`。
 
 ---
 

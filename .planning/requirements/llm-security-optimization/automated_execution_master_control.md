@@ -1,8 +1,62 @@
 # 自动化执行总控（llm-security-optimization · 配套优化方案 v0.10.0 + 模板 v1.1）
 
-> 版本：v1.2｜日期：2026-12-19｜v1.2 增补（ARCH-SSOT-001 · P3）：自包含化——顶层《automated_execution_master_control.md》v1.1 归档，其 §四/§五 通用协议已由本文需求适配版承载、§九 双机与 CI/CD 协议全文并入本文 §九；头部修正（模板引用 v1.0→v1.1 漂移；SSOT 引用迁移 docs/architecture/INDEX.md v7.0）
-> **地位声明**：本文件是执行编排工具，不是事实源。规格只引用《llm_security_optimization_plan.md》v0.10.0（下称"优化方案"，路径 `.planning/01-specs-orchestration/llm-security-optimization/llm_security_optimization_plan.md`）；执行层架构与治理以 `docs/architecture/INDEX.md`（v7.0，下称"SSOT"——INDEX.md + chapters/ 为架构唯一事实源，§ 号与 v6.8 一致冻结）为准；流程只引用本需求《implementation_alignment_prompt_template.md》v1.1 的 P1–P5 块（下称"模板"）。冲突以优化方案/SSOT 原文为准，发现方案问题一律走 P4，禁止就地私改。
+> 版本：v1.3｜日期：2026-12-20｜v1.3 增补（.planning 四层结构收编）：原独立入口《new_session_startup_prompt.md》提示词正文全文并入本文 §〇（续跑入口），原《executor_environment_setup_checklist.md》全文并入本文 §九 9.7 附录；头部 SSOT v7.0 引用保持不变（CI 版本一致步骤依赖）。
+> 历史：v1.2（ARCH-SSOT-001 · P3）：自包含化——顶层《automated_execution_master_control.md》v1.1 归档，其 §四/§五 通用协议已由本文需求适配版承载、§九 双机与 CI/CD 协议全文并入本文 §九；头部修正（模板引用 v1.0→v1.1 漂移；SSOT 引用迁移 docs/architecture/INDEX.md v7.0）
+> **地位声明**：本文件是执行编排工具，不是事实源。规格只引用《llm_security_optimization_plan.md》v0.10.0（下称"优化方案"，路径 `.planning/requirements/llm-security-optimization/llm_security_optimization_plan.md`）；执行层架构与治理以 `docs/architecture/INDEX.md`（v7.0，下称"SSOT"——INDEX.md + chapters/ 为架构唯一事实源，§ 号与 v6.8 一致冻结）为准；流程只引用本需求《implementation_alignment_prompt_template.md》v1.1 的 P1–P5 块（下称"模板"）。冲突以优化方案/SSOT 原文为准，发现方案问题一律走 P4，禁止就地私改。
 > **续跑方式**：任意新会话输入"继续执行 LLM 安全优化总控"（或引用本文件）→ 读 `.planning/execution_status.md` 的 llm-security-optimization 段 → 按本文状态机定位当前工单续行；无该段则按 §五 初始化。
+
+## 〇、续跑入口（新会话提示词正文 · 原独立入口全文并入 · v1.3）
+
+> 定位：原 `.planning/new_session_startup_prompt.md`（v1.2）提示词正文整块并入本文，原文件已删除；以下代码块即新会话首条消息可整块拷贝的权威入口。本节为便利入口，不承载规格；规格仍只引用 SSOT/优化方案章节号（§0.2）。
+
+```text
+【redteam-forge · 新会话续跑总控】
+角色：redteam-forge 项目执行会话（规划机/执行机皆可，按 .planning/execution_status.md 双机状态字段落位）。
+工作目录：D:\文档\GitHub\redteam-forge
+
+一、唯一权威（只引用路径与章节号，禁止凭记忆复述规格）
+- 架构 SSOT：docs/architecture/INDEX.md（v7.0；chapters 00–12 为架构唯一事实源，§ 号与 v6.8 冻结一致；
+  变更控制 = chapters/00 §0.4；文档治理 = chapters/11）
+- 优化方案：.planning/requirements/llm-security-optimization/llm_security_optimization_plan.md（v0.10.0，架构语义
+  已吸收至 docs/architecture 增补区标"待实施"，本文为需求级留档与工单细节出处）
+- 模板：.planning/requirements/llm-security-optimization/implementation_alignment_prompt_template.md（v1.1；P1–P5 块
+  + 覆盖矩阵 191 行）
+- 进度真源：.planning/execution_status.md（双机状态 / 决策日志 / 待拍板队列 / handoff）
+- 编排：.planning/requirements/llm-security-optimization/automated_execution_master_control.md（v1.3；状态机 + 自动门
+  + §九 双机/CI-CD 协议自包含）
+- 上下文：AGENTS.md（核心规则/扩展规则/资产索引；plan:v7.0；含"架构 SSOT: docs/architecture/INDEX.md"
+  指针行）
+- 流程技能：.planning/skills/dev-workflow/SKILL.md（后续开发流程总入口；含文档联动门，规格仍以 SSOT 为准）
+
+二、环境（已就绪，禁止重复安装）
+- repo 内 .venvs/pyrit = CPython 3.13.13 + pyrit==1.2.1（ADR-004 唯一安装位，禁系统安装）
+- gh 账号 hmbphxkw76-byte（classic token，keyring）；allow_auto_merge 已开启；分支保护①②③已启用
+
+三、执行协议
+1. 先读 .planning/execution_status.md 全文 → 按需求总控状态机定位当前阶段与 frontier → 直接续行。
+2. 领单前先 git pull --rebase 并核对execution_status.md"当前工单"字段——同一工单同一时刻仅一个会话持有。
+3. 工单实施走总控 §九 9.3：分支 auto/LLM-<阶段>-<NN> 自最新 main 拉出 → 工单粒度 commit → PR → CI/门
+   → merge commit 并入（非 squash）。
+4. 编排层 .planning bookkeeping 走 main 直推 + 单写者协议（pull --rebase → 改 → push，冲突重试 ≤2，
+   冲突即停升级）。
+5. 推送三方式轮询（ssh→gh→git，每方式至多一次；全败登记原因，留 GitHub Desktop 人工兜底）。
+
+四、主线与锚点
+- 当前工单：ARCH-SSOT-001 已闭环（P0–P4 done，CI run 50509520869 四 job 全绿）；下一需求主线 = llm-security-optimization 阶段 A P1。
+- 下一需求主线：llm-security-optimization 阶段 A（P1 启动）——execution_status.md 无该需求段时按需求总控 §五
+  初始化（追加式，不改写主方案历史记录）；阶段序列 A→F 见优化方案 §9 / 需求总控 §一。
+- 本节 frontier 为创建时点快照，以 .planning/execution_status.md 为唯一进度真源。
+
+五、红线（违者即停）
+- 所有执行经 glue/run.py，禁直连引擎 CLI（chapters/04 §4.3）；命名 10 硬规则（chapters/07 §7.3）；
+  单一出处纪律（chapters/00 §0.2）。
+- 一律不准落 redteam_forge/，新增编排模块全部落 glue/（0.9.0 用户拍板）；ASR（攻击成功率）为首要择优原则。
+- 架构语义变更走 chapters/00 §0.4 变更控制（版本递增 + INDEX.md 版本行 + AGENTS.md 头部同步 +
+  dist 重组装）；禁止就地私改。
+- 共享文件（AGENTS.md / engines.yaml / intent_to_cli.yaml / framework-mapping.yaml / constraints.txt）
+  改动先在execution_status.md 登记占用。
+- 交互协议：指令型输入先出优化提示词、经"确认"后执行；疑问句直接执行。
+```
 
 ## 一、执行状态机（总序）
 
@@ -61,8 +115,8 @@ A 治理升版与契约 → B 静态底座 → C 静态增强与评测 → D 门
 - 状态文件：`.planning/execution_status.md`——全需求共用（主方案 A–F+P5 段落之上**追加式**续写，不改写主方案历史记录），本需求维护独立段落 `## 需求：llm-security-optimization（方案 v0.10.x）`；单写者协议：谁持有工单谁写，`pull --rebase → 改 → push`，冲突重试 ≤2，冲突即停升级（绝不自动裁剪他人记录，fail-closed）。
 - 字段：当前阶段｜当前工单｜阶段状态表（A–F 行：状态/P3 结论/证据）｜决策日志｜待拍板队列（P4 草案）｜人工验证待办清单｜环境依赖清单｜双机状态（等待人工｜人工确认至｜占用共享文件，§九）｜会话交接（handoff 摘要）。
 - 执行日志：按 dev-workflow `execution_policy.yaml` 写共用执行日志（append-only jsonl），以 `stage=LLM-<A..F>`、`trigger=llm-security-optimization` 过滤；R-01 自主决策与 R-02 并发事件必记。
-- 阶段产物：`.planning/03-stages/LLM-<阶段>-<名称>/`（条目清单、工单集、P3 结论、双轴评审记录、Gate 留档）。
-- 续跑指令（新会话任一句）：`继续执行 LLM 安全优化总控` 或 `@.planning/01-specs-orchestration/llm-security-optimization/automated_execution_master_control.md 继续`。
+- 阶段产物：`.planning/stages/LLM-<阶段>-<名称>/`（条目清单、工单集、P3 结论、双轴评审记录、Gate 留档）。
+- 续跑指令（新会话任一句）：`继续执行 LLM 安全优化总控` 或 `@.planning/requirements/llm-security-optimization/automated_execution_master_control.md 继续`。
 - 续跑动作：读状态文件本需求段 → 校验上次门的完成状态 → 定位当前阶段/工单 → 按本文继续；禁止跳过门。
 - 每次会话收尾按模板 P2 第 5 步调用 handoff，摘要写回状态文件。
 
@@ -99,7 +153,7 @@ A 治理升版与契约 → B 静态底座 → C 静态增强与评测 → D 门
 - 停机点 = 三类升级人工（R1/R2/R3，§四）+ P5 终验宣布：到达即把待办打包写入《execution_status.md》并 push，对应工单/阶段挂起，其余继续。
 - 确认通道（人在任意设备可经 GitHub 网页/App 完成）：① 《execution_status.md》`等待人工` 置否、`人工确认至` 填阶段/工单号；② commit 信息 `确认: <类型>-<编号>`；③ push main。
 - 执行机触发：定时任务（Windows 任务计划程序或 WorkBuddy 定时自动化，建议 30–60 分钟）→ `git pull` → 仅当 `等待人工 = 否` 且存在未完成工单时启动新会话执行"继续执行 LLM 安全优化总控"，否则退出不动作。
-- 执行机安全基线：最小权限凭据（单 repo push PAT，见《executor_environment_setup_checklist.md》）；单会话工单数上限（建议 ≤3）；关闭自动睡眠；Kali/AD 工具链要求执行机位于授权测试环境网络内（R3 环境承接）。
+- 执行机安全基线：最小权限凭据（单 repo push PAT，见本文 §九 9.7 附录）；单会话工单数上限（建议 ≤3）；关闭自动睡眠；Kali/AD 工具链要求执行机位于授权测试环境网络内（R3 环境承接）。
 
 ### 9.3 分支与合并策略
 
@@ -138,6 +192,72 @@ A 治理升版与契约 → B 静态底座 → C 静态增强与评测 → D 门
 | 4 阶段门层 | 门-P3 覆盖率 100% + 双轴评审，不达标不推进 | §二 |
 | 5 终验兜底层 | P5：矩阵遗漏=0 且 Gate 全绿才宣布完成 | §八 |
 
+
+### 9.7 附录「执行机环境预置清单」（原独立配套全文并入 · v1.3）
+
+> 定位：原 `.planning/executor_environment_setup_checklist.md` 全文并入本文，原文件已删除；适用机型 = 授权测试网络内的执行机，规划机（本机）无需执行。双机协议以本文 §九 为准。
+
+> 定位：编排层配套文档，不属方案事实源（§0.2）。适用机型 = 授权测试网络内的第二台电脑（执行机）；规划机（本机）无需执行本清单。双机协议内容以需求级总控 v1.3 §九（`.planning/requirements/llm-security-optimization/automated_execution_master_control.md`，ARCH-SSOT-001 P3 起顶层总控已归档）为准。
+> **前置确认（§九 9.2 安全基线）**：执行机必须位于**授权测试环境网络内**。阶段 B 的 mock 场景无真实攻击流量，但阶段 D/E 的 Kali/AD system 态实跑受物理边界约束（方案 §10 风险登记簿）。
+
+#### 一、系统基线
+
+1. Windows 10/11 或 Linux；**关闭自动睡眠/休眠**（电源设置：接通电源时永不睡眠）；磁盘余量 ≥10 GB。
+2. Python 3.11+（阶段 B 建仓内 `.venvs/pyrit` 所需，ADR-004）。
+3. Git ≥2.40；时钟自动同步开启（commit 与证据链时间戳一致性）。
+
+#### 二、仓库与凭据
+
+1. `git clone https://github.com/hmbphxkw76-byte/redteam-forge.git`（跟踪 main）。
+2. git 身份配置为执行机专用（如 `forge-executor@<机器名>`），双机提交轨迹在历史中可区分。
+3. **最小权限 PAT**（GitHub → Settings → Developer settings → Fine-grained tokens）：
+   - Repository access：仅 `redteam-forge`；
+   - Permissions：Contents = Read and write（push/PR 最小集）+ Metadata = Read（默认强制）；不勾选 Administration/Workflows 等其余权限；
+   - 有效期 ≤90 天，到期前规划机提醒轮换；
+   - 存入系统凭据管理器（`git config credential.helper manager`），禁止明文落盘。
+
+#### 三、执行器载体（二选一）
+
+- 选项 A（推荐）：安装 WorkBuddy 并登录，以**定时自动化**触发续跑会话（见四）。
+- 选项 B：任意可无人值守运行的 agent CLI，需能读取 `.planning/requirements/llm-security-optimization/automated_execution_master_control.md`（需求级总控 v1.3，§九 已自包含）协议并按提示词续跑。
+
+#### 四、自动触发（§九 9.2）
+
+1. 轮询逻辑（建议每 30–60 分钟）：
+   - `git pull --ff-only origin main`（冲突即退出留痕，不自动 rebase——冲突属 9.4 升级情形）；
+   - 读 `.planning/execution_status.md`：仅当 `等待人工 = 否` 且存在未完成工单时，启动新会话执行提示词 **"继续执行 LLM 安全优化总控"**；否则退出不动作。
+2. Windows 任务计划程序示例配置（WorkBuddy 自动化等价）：
+   - 触发器：每 30 分钟；条件：仅接通电源时运行，"唤醒计算机运行此任务"= 关；
+   - 操作：启动执行器会话，工作目录 = repo 根。
+3. 单会话约束：工单数上限 ≤3；会话收尾按总控 §五写回 handoff。
+
+#### 五、R3 环境依赖（到达对应阶段时一次性提供）
+
+| 阶段 | 依赖 | 动作 |
+|---|---|---|
+| B | 联网 pip（`pyrit==1.2.1` 仅装仓内 `.venvs/pyrit`） | 首次续跑会话自动执行；失败按 R3 挂起登记 |
+| B/F | GitHub Actions 可用（ci.yml） | 公共仓库默认可用；私有仓库确认 Actions 已开启 |
+| D/E | Kali 工具链（netexec/impacket/nmap，system 态） | 执行机须在授权测试网络内；工具版本快照进 env_locks（§5.5） |
+| 全程 | 推送凭据 | 见二-3（最小权限 PAT） |
+
+#### 六、预置成功验证
+
+1. 手动触发一次轮询：状态文件 `等待人工 = 否`、阶段 B pending → 会话应启动并读取总控/状态文件；
+2. `git log --oneline -3` 确认拉取正常；执行机首笔 commit 使用专用身份；
+3. 规划机侧在 GitHub 网页确认分支保护仍生效（Settings → Branches：禁 force-push/禁删除）。
+
+#### 七、边界与禁区
+
+- 执行机不做：方案级改判（R1 → 待拍板队列）、人工验证清单执行（R2 → 规划机）、凭据共享给第三方工具。
+- 分支保护 ③（CI 必检 + up-to-date）为既有配置不变（主方案期已启用，需求总控 9.3 口径；规划机经 gh api 维护）。
+- 工件流程：ticket10 起新工单走 `auto/<阶段>-<工单号>` 分支 + PR + CI 必检自动合并（9.3）；编排层 `.planning/` bookkeeping 走 main 直推 + 9.4 单写者协议（pull --rebase → 改 → push）。
+- 推送三方式轮询（ssh/gh/git，每种至多一次）照用户级硬约定执行；全败登记转 GitHub Desktop 人工兜底。
+
 ## 十、联动更新协议（优化方案 §3.7 摘引 · 本文件义务）
 
 优化方案按 §13 升版（0.10.x）时，同一 P4 事务内：① 本模板矩阵/头部引用同步；② 本文状态机阶段工单映射、门判据、红线表同步；③ Python 目录方案裁决口径同步；④ 涉执行层架构先升 SSOT（§0.4）+ AGENTS.md 版本行 + 主模板引用 + CI 版本一致检查。版本引用三处一致：优化方案头部版本 ↔ 模板/总控头部"配套方案"引用 ↔ 执行状态本需求段头部声明。
+
+## 记录
+
+- 2026-12-19 v1.2（ARCH-SSOT-001 P3）：自包含化——顶层总控 v1.1 §四/§五/§九 并入本文，模板引用 v1.0→v1.1，SSOT 引用迁 docs/architecture/INDEX.md v7.0。
+- 2026-12-20 v1.3（.planning 四层结构收编）：结构收编配套升版（无架构语义变更、不升 SSOT plan）；§〇 吸收新会话启动提示词 v1.2 提示词正文（frontier 快照更新至 ARCH-SSOT-001 闭环 → llm-security-optimization 阶段 A P1）；§九 9.7 吸收执行机环境预置清单全文；全部路径机械迁移 `01-specs-orchestration`→`requirements`、`03-stages`→`stages`、执行日志→根级 `execution_log.jsonl`；头部 SSOT v7.0 引用保留。

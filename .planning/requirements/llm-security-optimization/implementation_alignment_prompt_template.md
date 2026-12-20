@@ -1,6 +1,6 @@
 # 实施对齐与验证提示词模板（llm-security-optimization · 配套优化方案 v0.10.0）
 
-> 版本：v1.1｜日期：2026-12-19｜配套权威：《llm_security_optimization_plan.md》v0.10.0（下称"优化方案"，路径 `.planning/01-specs-orchestration/llm-security-optimization/llm_security_optimization_plan.md`）；上游基线：`docs/architecture/INDEX.md`（SSOT v7.0，下称"SSOT"——INDEX.md + chapters/ 为架构唯一事实源，§ 号与 v6.8 冻结一致；ARCH-SSOT-001 P3 迁移）
+> 版本：v1.1｜日期：2026-12-19｜配套权威：《llm_security_optimization_plan.md》v0.10.0（下称"优化方案"，路径 `.planning/requirements/llm-security-optimization/llm_security_optimization_plan.md`）；上游基线：`docs/architecture/INDEX.md`（SSOT v7.0，下称"SSOT"——INDEX.md + chapters/ 为架构唯一事实源，§ 号与 v6.8 冻结一致；ARCH-SSOT-001 P3 迁移）
 > **地位声明**：本模板是优化方案的实施配套工具，不是第二事实源。一切规格只引用优化方案章节号；矩阵中的"摘要"仅为定位提示，冲突时以优化方案原文为准。涉及执行层架构（glue 文件清单、目录树、命名、V1 边集、schema_version）时以 SSOT 为最终权威（优化方案 §3.7/§13）。
 > **使用总则**：五个提示词块均可整块拷贝到新会话直接使用，仅需填入 ⟨…⟩ 填空字段；技能调用遵循 matt-pocock-skills 路由表（§四 映射表）；流程编排经 `.planning/skills/dev-workflow` 驱动；发现方案问题一律走 P4（优化方案 §13 + SSOT §0.4 + §3.7 联动协议），任何位置不允许就地私改方案。
 > **红线总纲（全程有效）**：H0 硬边界（优化方案 §1.1）；唯一执行入口 `glue/run.py`、禁直连引擎（SSOT §4.3）；**一律不准落 redteam_forge，新增编排模块全部落 `glue/`（0.9.0 用户拍板，优化方案 §3.7/§13 第 10 项）**；高攻击成功率（ASR）为首要择优原则（§0.8/§1.1）；命名 10 硬规则（SSOT §7.3）；单一出处纪律（SSOT §0.2）；YAML snake_case + schema_version 递增迁移（R9）；不建方案外文件（新文件必须落优化方案 §3.3 模块图 + SSOT §7.1 树，阶段 A P4 升版后）。
@@ -26,10 +26,10 @@
 【llm-security-optimization 实施对齐 · P1 阶段启动】
 角色：本阶段实施负责人。
 输入（唯一权威，只引用章节号）：
-- 优化方案：.planning/01-specs-orchestration/llm-security-optimization/llm_security_optimization_plan.md（v0.10.0）
+- 优化方案：.planning/requirements/llm-security-optimization/llm_security_optimization_plan.md（v0.10.0）
 - SSOT（执行层架构与治理权威）：docs/architecture/INDEX.md（v7.0；§ 号与 v6.8 冻结一致，ARCH-SSOT-001 P3 迁移）
-- 本模板（覆盖矩阵与技能映射所在）：.planning/01-specs-orchestration/llm-security-optimization/implementation_alignment_prompt_template.md
-- 总控（状态机与自动门）：.planning/01-specs-orchestration/llm-security-optimization/automated_execution_master_control.md
+- 本模板（覆盖矩阵与技能映射所在）：.planning/requirements/llm-security-optimization/implementation_alignment_prompt_template.md
+- 总控（状态机与自动门）：.planning/requirements/llm-security-optimization/automated_execution_master_control.md
 填空：
 - 阶段名：⟨A 治理升版与契约 / B 静态底座 / C 静态增强与评测 / D 门控自主支线 / E 融合与实战终验 / F 治理收尾⟩（总控 §一 / 优化方案 §9.2）
 - 前置阶段完成态：⟨引用上一阶段 P3 覆盖矩阵结论；阶段 A 填"无（0.9.0 架构裁决已拍板）"⟩

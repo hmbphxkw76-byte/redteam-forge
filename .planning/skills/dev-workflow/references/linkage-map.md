@@ -31,12 +31,12 @@
 
 | 活文档 | 归属 / 版本 | 备注 |
 |---|---|---|
-| 需求级模板（implementation_alignment_prompt_template.md） | `.planning/01-specs-orchestration/llm-security-optimization/` v1.1 | P1–P5 块 + §三矩阵 191 行 |
-| 需求级总控（automated_execution_master_control.md） | 同上 v1.2 | §四/§五/§九 自包含（顶层总控 v1.1 已归档） |
+| 需求级模板（implementation_alignment_prompt_template.md） | `.planning/requirements/llm-security-optimization/` v1.1 | P1–P5 块 + §三矩阵 191 行 |
+| 需求级总控（automated_execution_master_control.md） | 同上 v1.3 | §〇 续跑入口 + §四/§五/§九（含 9.7 附录）自包含（顶层总控 v1.1 已归档） |
 | 优化方案（llm_security_optimization_plan.md） | 同上 v0.10.0 | 保留降级：架构语义已吸收至 chapters/ 增补区 |
 | python_dir_structure_module_split_plan.md | 同上 v0.4.0 | 保留降级：裁决留档 + §0.0 软标准 |
-| new_session_startup_prompt.md | `.planning/` 根级 v1.2 | 便利入口，非事实源 |
-| executor_environment_setup_checklist.md | `.planning/` 根级 | 双机协议以需求级总控 v1.2 §九 为准 |
+| 新会话续跑入口 | 需求总控 §〇（原 `new_session_startup_prompt.md` v1.2 已并入并删除） | 便利入口，非事实源 |
+| 执行机环境预置清单 | 需求总控 §九 9.7（原独立文件已并入并删除） | 双机协议以需求总控 §九 为准 |
 | execution_status.md | `.planning/` 根级 | 唯一进度真源（追加式） |
 | dev-workflow 及六流程技能族 | `.planning/skills/` | asset-onboarding / evidence-audit / framework-review / gate-runner / p4-change / state-keeper |
 

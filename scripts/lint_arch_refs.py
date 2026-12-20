@@ -17,8 +17,8 @@
      execution_status.md 决策日志与architecture_doc_rebuild_execution_prompt.md 任务规格的处置行提及除外。
 
 活文档范围 = AGENTS.md、docs/（不含 dist/）、scripts/、config/、tests/、rules/、
-.agents/、.github/、.planning/ 活文档（显式排除 archive/（含 archive/stages/）、spike/、
-04-topics/ 历史留档——归档留历史原貌，不参与校验也不被校验）。仅 stdlib。
+.agents/、.github/、.planning/ 活文档（显式排除 archive/（含 archive/stages/ 与 archive/topics/）、
+spike/——归档留历史原貌，不参与校验也不被校验）。仅 stdlib。
 """
 from __future__ import annotations
 
@@ -39,14 +39,14 @@ DIST_PATH = gen.DIST_PATH
 AGENTS_PATH = gen.AGENTS_PATH
 PLANNING = os.path.join(REPO, ".planning")
 ARCHIVE_DIR = os.path.join(PLANNING, "archive")
-REQ_DIR = os.path.join(PLANNING, "01-specs-orchestration", "llm-security-optimization")
+REQ_DIR = os.path.join(PLANNING, "requirements", "llm-security-optimization")
 OPT010 = os.path.join(REQ_DIR, "llm_security_optimization_plan.md")
 PYOPT = os.path.join(REQ_DIR, "python_dir_structure_module_split_plan.md")
 SNAPSHOT68 = os.path.join(ARCHIVE_DIR, "final_plan_ssot_snapshot.md")
 TASK_SPEC = os.path.join(REQ_DIR, "architecture_doc_rebuild_execution_prompt.md")
 
 TEXT_EXTS = {".md", ".py", ".yaml", ".yml", ".txt"}
-PLANNING_EXCLUDE_DIRS = {"archive", "spike", "04-topics"}
+PLANNING_EXCLUDE_DIRS = {"archive", "spike"}
 HEAD_RE = re.compile(r"^(#{2,6})\s+(\d+(?:\.\d+)*)[\.\s]")
 REF_RE = re.compile(r"§\s*(\d+(?:\.\d+)*)")
 REGISTRY_RE = re.compile(r"^\|\s*§(\d+)\s*\|\s*(chapters/\S+?)\s*\|\s*([^|]+?)\s*\|")

@@ -8,7 +8,7 @@
 schema_version: 3
 
 defaults:
-  log_path: .planning/02-state/execution-log/execution_log.jsonl
+  log_path: .planning/execution_log.jsonl
   log_format: jsonl
   log_fields:
     - ts
