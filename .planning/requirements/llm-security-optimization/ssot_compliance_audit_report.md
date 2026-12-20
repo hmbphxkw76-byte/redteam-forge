@@ -171,7 +171,7 @@
 | 全量单测 | `PYTHONPATH= .venvs/pyrit/Scripts/python.exe -m unittest discover -s tests` | Ran 324 tests in 337.758s → OK（零回归） |
 | 旧路径残留 | 活文档 token 扫描（排除 archive/spike/execution_log/dist） | 85 命中，§5 补录后清单外 0 |
 | tracked 非 ASCII 路径 | git ls-files + Python 字符检查 | 0 |
-| 本事务 PR CI | PR_CI_PLACEHOLDER | PR_CI_RESULT_PLACEHOLDER |
+| 本事务 PR CI | PR #39（run 50585394670）| 四 job 全绿：static-checks 1m26s / arch-docs-consistency 7s / smoke-test 47s / evidence-drill 1m4s；merge commit `151e8c6`（2026-12-20）|
 | 工作树 | git status；main = origin/main | 收口时干净（merge commit 并入后同步） |
 
 **会话可安全关闭：是**（G-01 待拍板项已入 R1-04 留档、不阻塞；无未完成工单/无占用共享文件）
