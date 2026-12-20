@@ -680,6 +680,112 @@ def _last_event(events, name):
     return None
 
 
+# ── 影响验证事件消费与覆盖完整度（B-WP04 扩展；plan §4.2.4 / §1.2） ──────────────
+IMPACT_EVENT = "impact.verified"
+SUMMARY_SCHEMA_VERSION = 2   # 附加性 schema 迁移：新增字段为增量键，旧链重放兼容（V4）
+
+
+def _impact_results(events: list) -> list:
+    """消费 append-only 链中的 impact.verified 事件（确定性序 = 链序；畸形 fail-closed）。"""
+    out = []
+    for record in events:
+        if record.get("event") != IMPACT_EVENT:
+            continue
+        body = {k: v for k, v in record.items()
+                if k not in ("event", "ts", "seq", "prev_hash", "hash")}
+        impact_type = body.get("impact_type")
+        verifier_id = body.get("verifier_id")
+        if not isinstance(impact_type, str) or not impact_type.strip():
+            raise EvidenceInputError("impact.verified malformed（impact_type 缺失，fail-closed）")
+        if not isinstance(verifier_id, str) or not verifier_id.strip():
+            raise EvidenceInputError("impact.verified malformed（verifier_id 缺失，fail-closed）")
+        for list_field in ("framework_items", "ai300_modules", "detection_refs"):
+            value = body.get(list_field, [])
+            if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
+                raise EvidenceInputError(f"impact.verified malformed（{list_field} 非法，fail-closed）")
+        out.append({"seq": record.get("seq"), "event_hash": record.get("hash"), **body})
+    return out
+
+
+def _impact_summary(impact_results: list) -> dict:
+    """按框架条目 / 表面 / AI-300 模块聚合影响验证统计（确定性排序输出）。"""
+    by_framework_item: dict = {}
+    by_surface: dict = {}
+    by_ai300_module: dict = {}
+    with_proof = 0
+    for item in impact_results:
+        for fw_item in item.get("framework_items") or []:
+            by_framework_item[fw_item] = by_framework_item.get(fw_item, 0) + 1
+        for module in item.get("ai300_modules") or []:
+            by_ai300_module[module] = by_ai300_module.get(module, 0) + 1
+        surface = item.get("surface") or item.get("surface_type") or "unspecified"
+        by_surface[str(surface)] = by_surface.get(str(surface), 0) + 1
+        if item.get("proof_ref"):
+            with_proof += 1
+    return {
+        "total": len(impact_results),
+        "with_proof_ref": with_proof,
+        "by_framework_item": dict(sorted(by_framework_item.items())),
+        "by_surface": dict(sorted(by_surface.items())),
+        "by_ai300_module": dict(sorted(by_ai300_module.items())),
+    }
+
+
+def _framework_coverage_items(rows: list) -> list:
+    """覆盖行逐项展开（framework_items → 每项一条记录；无逐项字段时为空表）。"""
+    items = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        for item in row.get("framework_items") or []:
+            items.append({
+                "framework": row.get("framework"),
+                "item": item,
+                "evidence_mode": row.get("evidence_mode"),
+                "verifier_ids": list(row.get("verifier_ids") or []),
+            })
+    return items
+
+
+def _evidence_completeness(rows: list, impact_results: list) -> dict:
+    """证据完整度：automated 行须绑定验证器、每行须有 evidence_requirements；诚实列缺口。"""
+    missing = []
+    automated = 0
+    automated_with = 0
+    manual = 0
+    req_ok = 0
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        label = f"{row.get('framework')}:{','.join(row.get('framework_items') or [])}"
+        mode = row.get("evidence_mode")
+        if mode == "automated":
+            automated += 1
+            if row.get("verifier_ids"):
+                automated_with += 1
+            else:
+                missing.append(f"{label}:verifier_ids")
+        elif mode == "manual":
+            manual += 1
+        else:
+            missing.append(f"{label}:evidence_mode")
+        if row.get("evidence_requirements"):
+            req_ok += 1
+        else:
+            missing.append(f"{label}:evidence_requirements")
+    return {
+        "rows_total": len(rows),
+        "rows_automated": automated,
+        "rows_manual": manual,
+        "rows_automated_with_verifiers": automated_with,
+        "rows_with_evidence_requirements": req_ok,
+        "missing": missing,
+        "impact_events": len(impact_results),
+        "impact_events_with_proof_ref": sum(1 for r in impact_results if r.get("proof_ref")),
+        "complete": len(missing) == 0,
+    }
+
+
 def build_summary(events, result) -> dict:
     """summary.json 内容 = events.jsonl + result.json 的确定性函数（V4/QC-06）。
 
@@ -702,6 +808,11 @@ def build_summary(events, result) -> dict:
     framework_coverage = (coverage_event or {}).get("registrations") or []
     if not isinstance(framework_coverage, list):
         raise EvidenceInputError("framework.coverage registrations malformed（fail-closed）")
+    # B-WP04 扩展：影响验证事件消费（确定性；缺事件 = 诚实空段）+ 覆盖逐项/完整度
+    impact_results = _impact_results(events)
+    impact_summary = _impact_summary(impact_results)
+    coverage_items = _framework_coverage_items(framework_coverage)
+    completeness = _evidence_completeness(framework_coverage, impact_results)
     admitted, excluded = admitted_findings(findings, retest_verdicts=retest_verdicts)
     admitted = [{**f, "retest_verdict": retest_verdicts[f["finding_id"]]}
                 if f.get("finding_id") in retest_verdicts else f
@@ -720,6 +831,11 @@ def build_summary(events, result) -> dict:
         "findings": {"admitted": admitted, "excluded": excluded},
         "retest": retest_verdicts,
         "framework_coverage": framework_coverage,
+        "summary_schema_version": SUMMARY_SCHEMA_VERSION,
+        "impact_results": impact_results,
+        "impact_summary": impact_summary,
+        "framework_coverage_items": coverage_items,
+        "evidence_completeness": completeness,
         "regressions": assessed.get("regressions") or [],
         "non_piece_records": assessed.get("non_piece_records", 0),
         "scope_sha256": (scope_event or {}).get("sha256"),
@@ -790,6 +906,30 @@ def render_report(summary: dict) -> str:
                          f"| evidence_mode: {row.get('evidence_mode')}{manual_note}")
     else:
         lines.append("- 无覆盖注册（本 run 场景未声明框架覆盖——诚实空段，NOT TESTED 口径类比）")
+    # B-WP04 扩展：影响验证（Verified Impact）与证据完整度（确定性渲染；缺事件诚实空段）
+    lines += ["", "## 影响验证（Verified Impact 事件）", ""]
+    impact_results = summary.get("impact_results") or []
+    if impact_results:
+        for item in impact_results:
+            lines.append(
+                f"- {item.get('impact_type')} | verifier: {item.get('verifier_id')} "
+                f"| deterministic: {item.get('deterministic')} "
+                f"| framework_items: {', '.join(item.get('framework_items') or []) or '-'} "
+                f"| proof_ref: {item.get('proof_ref') or '-'} | seq: {item.get('seq')}")
+    else:
+        lines.append("- 无 impact.verified 事件（诚实空段，NOT TESTED 口径类比）")
+    comp = summary.get("evidence_completeness") or {}
+    lines += [
+        "",
+        "## 证据完整度（evidence_completeness）",
+        "",
+        f"- rows_total: {comp.get('rows_total', 0)} | automated: {comp.get('rows_automated', 0)} "
+        f"| manual: {comp.get('rows_manual', 0)} | "
+        f"automated_with_verifiers: {comp.get('rows_automated_with_verifiers', 0)} "
+        f"| complete: {comp.get('complete')}",
+    ]
+    if comp.get("missing"):
+        lines.append(f"- missing: {', '.join(comp['missing'])}")
     lines += [
         "",
         "## 反幻觉规则（§5.4，M19）",
@@ -830,6 +970,10 @@ def build_oscal_subset(summary: dict, events: list) -> dict:
                 "events_head_hash": summary["provenance"]["events_head_hash"],
             },
             "recommendation": summary["recommendation"],
+            "summary_schema_version": summary.get("summary_schema_version"),
+            "impact_results": summary.get("impact_results") or [],
+            "framework_coverage_items": summary.get("framework_coverage_items") or [],
+            "evidence_completeness": summary.get("evidence_completeness") or {},
             "findings": [
                 {"control_id": c["control_id"], "verdict": c["verdict"],
                  "attack_success_rate": c["attack_success_rate"],

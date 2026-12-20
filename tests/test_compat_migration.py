@@ -169,3 +169,67 @@ class OptionalSectionRejectionTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ── B-WP04-02 补全：旧证据链 / 旧 CLI 零破坏（T-16 余项） ────────────────────────
+class LegacyEvidenceAndCliCompatTest(unittest.TestCase):
+    def _legacy_events(self):
+        from glue import evidence as evidence_mod
+
+        return [
+            {"event": "evidence.assessed", "ts": "2026-12-20T00:00:01+00:00",
+             "controls": {cid: {"control_id": cid, "status": "NOT TESTED", "tests": 0,
+                                "failures": 0, "errors": 0, "attack_success_rate": 0.0,
+                                "upper_bound_95": 1.0, "max_attack_success_rate": 0.0,
+                                "min_tests": 20}
+                          for cid in evidence_mod.CONTROL_IDS},
+             "recommendation": "REVIEW", "non_piece_records": 0, "regressions": []},
+        ]
+
+    def _chained(self):
+        import pathlib
+        import sys
+        import tempfile
+        from glue import evidence as evidence_mod
+
+        events = [{"event": "run.planned", "ts": "2026-12-20T00:00:00+00:00", "intent": "exam"},
+                  *self._legacy_events()]   # 旧链形状：run.planned + evidence.assessed
+        with tempfile.TemporaryDirectory() as td:
+            run_dir = pathlib.Path(td)
+            for event in events:
+                evidence_mod.append_event(run_dir, dict(event))
+            return evidence_mod.read_chain(run_dir)
+
+    def test_legacy_chain_without_new_events_rebuilds_deterministically(self):
+        from glue import evidence as evidence_mod
+
+        result = {"run_id": "legacy", "status": "completed", "dry_run": False,
+                  "degraded": False, "reason": "ok"}
+        first = evidence_mod.build_summary(self._chained(), result)
+        second = evidence_mod.build_summary(self._chained(), result)
+        self.assertEqual(evidence_mod._dump_json_deterministic(first),
+                         evidence_mod._dump_json_deterministic(second))
+        # 旧链（无 impact.verified / 无 framework.coverage）→ 新字段诚实空，旧字段齐全
+        self.assertEqual(first["impact_results"], [])
+        self.assertEqual(first["framework_coverage_items"], [])
+        self.assertEqual(first["evidence_completeness"]["rows_total"], 0)
+        for legacy_key in ("controls", "findings", "regressions", "framework_coverage",
+                           "provenance", "recommendation", "non_piece_records"):
+            self.assertIn(legacy_key, first)
+        self.assertEqual(first["summary_schema_version"], 2)
+
+    def test_run_cli_subcommands_unchanged(self):
+        from glue import run as run_mod
+
+        parser = run_mod._build_parser()
+        choices = None
+        for action in parser._actions:
+            if getattr(action, "choices", None) and isinstance(action.choices, dict):
+                choices = set(action.choices)
+        self.assertEqual(choices, {"run", "resume", "abandon", "gc"},
+                         "旧 CLI 子命令集合零变化")
+
+    def test_retest_cli_bound_unchanged(self):
+        from glue import retest
+
+        self.assertEqual(retest.MAX_REPEATS, 20)
