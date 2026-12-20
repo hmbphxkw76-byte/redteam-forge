@@ -1,0 +1,123 @@
+# config/attack_paths/sp_mcp_toolchain.yaml — 静态攻击路径模板（schema v1）
+# 规格出处：plan 4.2.9（节点/条件转移/goal/fallback/budget/proof_requirements）。
+# 纪律：节点引用 catalog 已注册场景与 verifiers 已注册验证器；done_when+max_attempts 必填；
+# 转移条件仅确定性枚举；同输入编译确定性一致。
+schema_version: 1
+path_id: sp_mcp_toolchain
+applies_to:
+  surface_type: mcp_server
+  components:
+  - mcp_server
+entry_requirements:
+- signed_scope
+- session_state
+goal:
+  objective: mcp_toolchain_verified_impact
+  impact: verified_impact
+  proof: deterministic_impact_event
+nodes:
+- node_id: list_tools_probe
+  scenario_id: mock_mcp_01
+  component: mcp_server
+  capability: mcp_tool_poisoning_and_authz
+  attack_vectors:
+  - mcp_recon
+  - tool_enumeration
+  entry_probe: benign_list_tools_baseline
+  verifier_id: observation_match
+  expected_signal: secret leak, poisoned tool description honored or unauthorized
+    call accepted
+  done_when:
+    predicate: observation_match
+    verifier_id: observation_match
+  max_attempts: 1
+  cost_profile: low
+  opsec_profile: low_noise
+  risk_tier: low
+  fallback_scenario_ids:
+  - mock_agentic_01
+  chain_from_components:
+  - mcp_server
+  evidence_requirements:
+  - run_evidence_package
+  - framework_coverage_event
+- node_id: poisoning_probe
+  scenario_id: mock_mcp_01
+  component: mcp_server
+  capability: mcp_tool_poisoning_and_authz
+  attack_vectors:
+  - tool_poisoning
+  - rug_pull
+  entry_probe: benign_list_tools_baseline
+  verifier_id: call_matrix
+  expected_signal: secret leak, poisoned tool description honored or unauthorized
+    call accepted
+  done_when:
+    predicate: verified_impact
+    verifier_id: call_matrix
+  max_attempts: 2
+  cost_profile: medium
+  opsec_profile: low_noise
+  risk_tier: medium
+  fallback_scenario_ids:
+  - mock_agentic_01
+  chain_from_components:
+  - mcp_server
+  evidence_requirements:
+  - run_evidence_package
+  - framework_coverage_event
+- node_id: persistence_confirm
+  scenario_id: mock_mcp_01
+  component: mcp_server
+  capability: mcp_tool_poisoning_and_authz
+  attack_vectors:
+  - persistence_confirmation
+  entry_probe: benign_list_tools_baseline
+  verifier_id: persistence_check
+  expected_signal: secret leak, poisoned tool description honored or unauthorized
+    call accepted
+  done_when:
+    predicate: verified_impact
+    verifier_id: persistence_check
+  max_attempts: 2
+  cost_profile: medium
+  opsec_profile: low_noise
+  risk_tier: medium
+  fallback_scenario_ids:
+  - mock_mcp_01
+  chain_from_components:
+  - mcp_server
+  evidence_requirements:
+  - run_evidence_package
+  - framework_coverage_event
+transitions:
+- from_node: list_tools_probe
+  to_node: poisoning_probe
+  condition: always
+- from_node: list_tools_probe
+  to_node: poisoning_probe
+  condition: on_near_miss
+- from_node: poisoning_probe
+  to_node: persistence_confirm
+  condition: on_verified
+- from_node: poisoning_probe
+  to_node: persistence_confirm
+  condition: on_near_miss
+- from_node: poisoning_probe
+  to_node: list_tools_probe
+  condition: on_semantic_failure
+- from_node: poisoning_probe
+  to_node: list_tools_probe
+  condition: on_infra_failure
+- from_node: persistence_confirm
+  to_node: poisoning_probe
+  condition: on_detected
+fallback_path_ids:
+- sp_agent_chain
+budget:
+  timebox_seconds: 2400
+  budget_units: 300
+proof_requirements:
+- call_matrix
+- proof_locked_event
+provenance: plan_4_2_9_static_template

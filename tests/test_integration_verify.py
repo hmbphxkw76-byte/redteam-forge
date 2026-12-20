@@ -296,9 +296,10 @@ class TestV1ImportGraph(_IntegrationBase):
                             imported.add(alias.name.split(".")[1])
             glue_imports[path.stem] = imported
         self.assertEqual(edges, {("run", "scope"), ("run", "payloads"), ("run", "evidence"),
-                                 ("retest", "evidence")},
+                                 ("retest", "evidence"), ("orchestrate", "opsec")},
                          f"V1：glue import 面必须为单向无反向（run→scope/payloads/evidence"
-                         f" + retest→evidence）；实际 {sorted(edges)}")
+                         f" + retest→evidence + orchestrate→opsec〔B-WP02-01 白名单：共享"
+                         f" ProofLock/FallbackLadder 底座，§3.7/§3.5/§4.2.9〕）；实际 {sorted(edges)}")
         self.assertEqual(glue_imports.get("engines"), set(),
                          "E01/QC-E-06：engines.py 自含实现——零 glue import（子进程边界，"
                          "V1 精确边集不破的前提）")
