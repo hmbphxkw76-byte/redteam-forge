@@ -172,31 +172,9 @@ def resolve_run_engine(contracts: dict, scenario: str) -> dict:
 
 # ── 场景→框架覆盖注册解析（D02 契约 · §9 D 行判据机制地基，QC-D-02/10） ────────
 
-def parse_coverage_registry(mapping_doc: dict, scenario: str) -> list:
-    """framework-mapping.yaml 覆盖注册段 → 指定场景的框架覆盖行列表。
-
-    契约（D02 工单留档，D03 按契约落数据；键名 R9 snake_case，条目字段 =
-    框架 id + skill 归属 + evidence_mode）::
-
-        report_coverage_registry:
-          schema_version: 1
-          entries:
-            - scenario: <run.py --scenario 精确匹配>
-              frameworks:
-                - framework: <本文件既有顶层段 id>
-                  skills: [skill 归属（发布面 snake_case）]
-                  evidence_mode: automated | manual
-
-    fail-closed（§4.4⑤）：段存在但结构非法/框架 id 不在本文件一律 RunError 拒跑；
-    段缺失 = 无注册 → 空列表（诚实空段，不造数据——NOT TESTED 口径类比）。
-    返回行为拷贝（不别名共享输入 doc），顺序 = 注册文件顺序（确定性，V4 前提）。
-    """
-    registry = (mapping_doc or {}).get(COVERAGE_REGISTRY_SECTION)
-    if registry is None:
-        return []
-    if not isinstance(registry, dict) or set(registry) != {"schema_version", "entries"}:
-        raise RunError("coverage_registry_invalid")
-    if registry.get("schema_version") != 1:
+def _parse_coverage_registry_v1(mapping_doc: dict, scenario: str, registry: dict) -> list:
+    """v1 只读兼容路径（D02 契约，旧证据/旧测试零破坏；新战役走 v2 逐项注册）。"""
+    if set(registry) != {"schema_version", "entries"}:
         raise RunError("coverage_registry_invalid")
     entries = registry.get("entries")
     if not isinstance(entries, list) or not entries:
@@ -231,6 +209,110 @@ def parse_coverage_registry(mapping_doc: dict, scenario: str) -> list:
         if entry["scenario"] == scenario:
             matched.extend(rows)
     return matched
+
+
+# v2 逐项化字段（plan §4.2.2）：条目须给精确 framework_items[]，禁止整包声明。
+V2_ENTRY_KEYS = frozenset({
+    "scenario", "framework", "framework_items", "skills", "evidence_mode",
+    "verifier_ids", "evidence_requirements", "profile_tags",
+})
+V2_ITEM_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,48}$")
+V2_BLANKET_TOKENS = frozenset({"*", "all", "any", "everything", "package", "full"})
+V2_TAG_RE = re.compile(r"^[a-z][a-z0-9_]*$")
+
+
+def _require_str_list(value, *, non_empty: bool, pattern=None) -> list:
+    if not isinstance(value, list) or (non_empty and not value):
+        raise RunError("coverage_registry_invalid")
+    for item in value:
+        if not isinstance(item, str) or not item.strip():
+            raise RunError("coverage_registry_invalid")
+        if pattern is not None and not pattern.match(item):
+            raise RunError("coverage_registry_invalid")
+    return list(value)
+
+
+def _parse_coverage_registry_v2(mapping_doc: dict, scenario: str, registry: dict) -> list:
+    """v2 逐项注册：每条 entry = scenario + framework + framework_items[] + evidence_mode
+    + verifier_ids[] + evidence_requirements[] + profile_tags[]（fail-closed 校验）。"""
+    if set(registry) != {"schema_version", "entries"}:
+        raise RunError("coverage_registry_invalid")
+    entries = registry.get("entries")
+    if not isinstance(entries, list) or not entries:
+        raise RunError("coverage_registry_invalid")
+    matched = []
+    for entry in entries:
+        if not isinstance(entry, dict) or set(entry) != V2_ENTRY_KEYS:
+            raise RunError("coverage_registry_invalid")
+        if not isinstance(entry["scenario"], str) or not entry["scenario"].strip():
+            raise RunError("coverage_registry_invalid")
+        framework = entry["framework"]
+        if not isinstance(framework, str) or not R9_KEY_RE.match(framework):
+            raise RunError("coverage_registry_invalid")
+        if framework not in mapping_doc:
+            raise RunError("coverage_registry_unknown_framework")
+        raw_items = entry["framework_items"]
+        if isinstance(raw_items, list):
+            for item in raw_items:
+                if isinstance(item, str) and item.strip().lower() in V2_BLANKET_TOKENS:
+                    raise RunError("coverage_registry_blanket_claim")
+        items = _require_str_list(raw_items, non_empty=True, pattern=V2_ITEM_ID_RE)
+        skills = _require_str_list(entry["skills"], non_empty=True, pattern=SKILL_NAME_RE)
+        mode = entry["evidence_mode"]
+        if mode not in COVERAGE_EVIDENCE_MODES:
+            raise RunError("coverage_registry_invalid")
+        verifiers = _require_str_list(entry["verifier_ids"], non_empty=(mode == "automated"),
+                                      pattern=R9_KEY_RE)
+        requirements = _require_str_list(entry["evidence_requirements"], non_empty=True,
+                                         pattern=re.compile(r"^[a-z][a-z0-9_]*$"))
+        tags = _require_str_list(entry["profile_tags"], non_empty=True, pattern=V2_TAG_RE)
+        if entry["scenario"] == scenario:
+            matched.append({
+                "framework": framework,
+                "skills": skills,
+                "evidence_mode": mode,
+                "framework_items": items,
+                "verifier_ids": verifiers,
+                "evidence_requirements": requirements,
+                "profile_tags": tags,
+            })
+    return matched
+
+
+def parse_coverage_registry(mapping_doc: dict, scenario: str) -> list:
+    """framework-mapping.yaml 覆盖注册段 → 指定场景的框架覆盖行列表。
+
+    契约（R9 版本迁移，plan §4.2.2）::
+
+        report_coverage_registry:
+          schema_version: 2
+          entries:
+            - scenario: <run.py --scenario 精确匹配>
+              framework: <本文件既有顶层段 id>
+              framework_items: [精确条目 ID，禁整包声明]
+              skills: [skill 归属（发布面 snake_case）]
+              evidence_mode: automated | manual
+              verifier_ids: [已注册验证器 id；automated 必填非空]
+              evidence_requirements: [证据/人工取证模板 id]
+              profile_tags: [适用档案 tag]
+
+    - v1（旧格式 {scenario, frameworks:[{framework, skills, evidence_mode}]}）保持
+      只读兼容（旧证据链/旧测试零破坏）；v2 为逐项注册（新战役强制）。
+    - fail-closed（§4.4⑤）：段存在但结构非法/框架 id 不在本文件/整包声明/automated
+      缺验证器 → RunError 拒跑；段缺失 = 空列表（诚实空段）。
+    - 返回行为拷贝（不别名共享输入 doc），顺序 = 注册文件顺序（确定性，V4 前提）。
+    """
+    registry = (mapping_doc or {}).get(COVERAGE_REGISTRY_SECTION)
+    if registry is None:
+        return []
+    if not isinstance(registry, dict):
+        raise RunError("coverage_registry_invalid")
+    version = registry.get("schema_version")
+    if version == 1:
+        return _parse_coverage_registry_v1(mapping_doc, scenario, registry)
+    if version == 2:
+        return _parse_coverage_registry_v2(mapping_doc, scenario, registry)
+    raise RunError("coverage_registry_invalid")
 
 
 def _coverage_rows_for(scenario: str) -> list:

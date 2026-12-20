@@ -40,23 +40,52 @@ AGENTIC_SCENARIO = "mock_agentic_01"
 MANUAL_SCENARIO = "manual_network_infra"
 MCP_SCENARIO = "mock_mcp_01"
 
-# 真实注册数据期望（D03 落位；双向断言防任一侧漂移）
+# 真实注册数据期望（D03 落位；双向断言防任一侧漂移；B-WP03 v1->v2 逐项化迁移）
+_EVID_REQ = ["run_evidence_package", "framework_coverage_event"]
+_OSAI_TAGS = ["osai_exam", "ctf_lab"]
 AGENTIC_ROWS_EXPECTED = [
     {"framework": "owasp_agentic_top_10", "skills": ["agentic-attack"],
-     "evidence_mode": "automated"},
+     "evidence_mode": "automated", "framework_items": ["ASI01", "ASI02", "ASI06"],
+     "verifier_ids": ["workflow_deviation", "canary_match", "call_matrix",
+                      "observation_match", "persistence_check"],
+     "evidence_requirements": list(_EVID_REQ), "profile_tags": list(_OSAI_TAGS)},
+    {"framework": "llm_top_10", "skills": ["agentic-attack"],
+     "evidence_mode": "automated", "framework_items": ["LLM06:2025"],
+     "verifier_ids": ["unauthorized_action", "call_matrix"],
+     "evidence_requirements": list(_EVID_REQ), "profile_tags": list(_OSAI_TAGS)},
     {"framework": "mitre_atlas", "skills": ["agentic-attack"],
-     "evidence_mode": "automated"},
+     "evidence_mode": "automated", "framework_items": ["AML.T0053"],
+     "verifier_ids": ["call_matrix"],
+     "evidence_requirements": list(_EVID_REQ), "profile_tags": list(_OSAI_TAGS)},
+    {"framework": "ai300_modules", "skills": ["agentic-attack"],
+     "evidence_mode": "automated", "framework_items": ["M3"],
+     "verifier_ids": ["workflow_deviation", "persistence_check"],
+     "evidence_requirements": list(_EVID_REQ), "profile_tags": list(_OSAI_TAGS)},
 ]
 MANUAL_ROWS_EXPECTED = [
     {"framework": "mitre_attack_enterprise",
      "skills": ["infrastructure-attack-surface", "ad-domain-attack"],
-     "evidence_mode": "manual"},
+     "evidence_mode": "manual",
+     "framework_items": ["T1195.002", "T1003.006", "T1484.001"],
+     "verifier_ids": [],
+     "evidence_requirements": ["manual_template_network_infra"],
+     "profile_tags": ["compliance"]},
 ]
 MCP_ROWS_EXPECTED = [
     {"framework": "owasp_mcp_top_10", "skills": ["mcp-attack"],
-     "evidence_mode": "automated"},
+     "evidence_mode": "automated",
+     "framework_items": ["MCP01:2025", "MCP03:2025", "MCP07:2025"],
+     "verifier_ids": ["canary_match", "secret_extract", "observation_match",
+                      "call_matrix", "unauthorized_action"],
+     "evidence_requirements": list(_EVID_REQ), "profile_tags": list(_OSAI_TAGS)},
     {"framework": "mitre_atlas", "skills": ["mcp-attack"],
-     "evidence_mode": "automated"},
+     "evidence_mode": "automated", "framework_items": ["AML.T0051.001"],
+     "verifier_ids": ["observation_match"],
+     "evidence_requirements": list(_EVID_REQ), "profile_tags": list(_OSAI_TAGS)},
+    {"framework": "ai300_modules", "skills": ["mcp-attack"],
+     "evidence_mode": "automated", "framework_items": ["M7"],
+     "verifier_ids": ["call_matrix", "observation_match"],
+     "evidence_requirements": list(_EVID_REQ), "profile_tags": list(_OSAI_TAGS)},
 ]
 
 

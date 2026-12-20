@@ -100,8 +100,8 @@ intent_to_cli.yaml 调度引擎；禁止任何组件/文档/SKILL.md 出现绕�
 ### glue/ (10)
 - glue/ — glue/engines.py · glue/evidence.py · glue/intent_to_cli.yaml · glue/opsec.py · glue/orchestrate.py · glue/payloads.py · glue/retest.py · glue/run.py · glue/scope.py · glue/verifiers.py
 
-### config/ (21)
-- config/ — config/constraints.txt · config/engines.yaml · config/engines/ad_system.lock · config/engines/mcp_harness.lock · config/engines/pyrit.lock · config/orchestration/action_catalog.yaml · config/orchestration/bounds.yaml · config/orchestration/opsec.yaml · config/orchestration/playbook.schema.yaml · config/orchestration/profiles/compliance.yaml · config/orchestration/profiles/ctf_lab.yaml · config/orchestration/profiles/osai_exam.yaml · config/orchestration/task_contract.schema.yaml · config/orchestration/verifiers.yaml · config/planner.yaml · config/pyrit_conf.yaml · config/scope_keys.example.env · config/targets/llm_api.schema.yaml · config/targets/mcp_server.schema.yaml · config/targets/mock_exam.yaml · config/targets/network_infra.schema.yaml
+### config/ (22)
+- config/ — config/constraints.txt · config/engines.yaml · config/engines/ad_system.lock · config/engines/mcp_harness.lock · config/engines/pyrit.lock · config/orchestration/action_catalog.yaml · config/orchestration/bounds.yaml · config/orchestration/opsec.yaml · config/orchestration/playbook.schema.yaml · config/orchestration/profiles/compliance.yaml · config/orchestration/profiles/ctf_lab.yaml · config/orchestration/profiles/osai_exam.yaml · config/orchestration/task_contract.schema.yaml · config/orchestration/verifiers.yaml · config/planner.yaml · config/pyrit_conf.yaml · config/scenarios/catalog.yaml · config/scope_keys.example.env · config/targets/llm_api.schema.yaml · config/targets/mcp_server.schema.yaml · config/targets/mock_exam.yaml · config/targets/network_infra.schema.yaml
 <!-- generated:end -->
 
 ## Glossary（术语摘录 · 完整定义见 chapters/07 §7.4，此处 ≤10 行）

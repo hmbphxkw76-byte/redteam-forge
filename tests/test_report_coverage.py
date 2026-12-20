@@ -323,7 +323,10 @@ class TestFiveFrameworkCoverageSurface(unittest.TestCase):
         doc = yaml.safe_load((REPO / "rules" / "framework-mapping.yaml").read_text(encoding="utf-8"))
         registered = set()
         for entry in doc["report_coverage_registry"]["entries"]:
-            for row in entry["frameworks"]:
+            if "framework" in entry:          # v2 逐项注册 entry（R9 迁移后现行格式）
+                registered.add(entry["framework"])
+                continue
+            for row in entry.get("frameworks", []):   # v1 旧格式只读兼容
                 registered.add(row["framework"])
         for framework in ("llm_top_10", "owasp_agentic_top_10", "owasp_mcp_top_10",
                           "mitre_atlas", "nist_ai_rmf"):
