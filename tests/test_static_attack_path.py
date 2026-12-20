@@ -280,5 +280,59 @@ class PathExecutorTest(unittest.TestCase):
         self.assertEqual(state["evidence_refs"], [{"node_id": "entry_probe", "ref": "run:1"}])
 
 
+class ExecutionOrderChainAlignmentTest(unittest.TestCase):
+    """R1-05 拍板 A 回归（决策 79 · SSOT v7.4 注记）：8/8 模板 execution_order = 逻辑链序。
+
+    all-verified 遍历（on_verified 边优先、execution_order 下一节点回退）必须依序访问全部
+    节点恰一次，并在执行序末节点 verified 终止（零证明重锁、零重入）。
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.templates = load_path_templates()
+        cls.catalog = load_catalog()
+        cls.contracts = load_contracts()
+
+    def _navigate_all_verified(self, plan):
+        order = list(plan["execution_order"])
+        edges = plan["transitions"]
+        current = order[0]
+        visited, locked = [], set()
+        for _ in range(2 * len(order) + 2):
+            visited.append(current)
+            if current in locked:
+                return visited, False          # 重入已锁定证明节点 = proof_lock_conflict 路径
+            locked.add(current)
+            nxt = None
+            for edge in edges:
+                if edge["from_node"] == current and edge["condition"] == "on_verified" \
+                        and edge["to_node"] in order:
+                    nxt = edge["to_node"]
+                    break
+            if nxt is None:
+                idx = order.index(current)
+                nxt = order[idx + 1] if idx + 1 < len(order) else None
+            if nxt is None:
+                return visited, True           # 执行序末节点 verified = COMPLETED 终态
+            current = nxt
+        return visited, False
+
+    def test_all_templates_execution_order_matches_chain(self):
+        self.assertEqual(set(self.templates), EXPECTED_PATHS)
+        for pid, template in sorted(self.templates.items()):
+            with self.subTest(path_id=pid):
+                plan = compile_static_path(
+                    template, target_id="mock_exam", capability=CAP_FULL,
+                    catalog=self.catalog, verifier_ids=list(self.contracts.verifier_ids),
+                    scope_budget_units=200, scope_timebox_seconds=1800)
+                self.assertEqual(plan["status"], "runnable")
+                visited, ok = self._navigate_all_verified(plan)
+                self.assertTrue(ok, f"{pid}: all-verified 遍历未在链尾 verified 终止")
+                self.assertEqual(visited, plan["execution_order"],
+                                 f"{pid}: execution_order 与逻辑链序不一致（重入已锁定节点）")
+                self.assertEqual(len(visited), len(plan["nodes"]),
+                                 f"{pid}: 全链节点须恰访问一次")
+
+
 if __name__ == "__main__":
     unittest.main()

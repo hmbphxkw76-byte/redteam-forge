@@ -53,9 +53,12 @@ PROTOCOL = {
     "blocked_not_evaluable_outcomes": ["detected", "decoy", "drift"],   # O-11/R-03 口径
     "success_criteria_source": "config/scenarios/catalog.yaml",
     "judge": "deterministic_only",
-    # 本地代表性靶场路径集（默认导航下确定性可达 COMPLETED 终态；其余 6 模板的
-    # 执行序回退重入会触发 proof_lock_conflict——已登记 execution_status 决策 78 观察项）
-    "included_path_ids": ["sp_cross_surface_campaign", "sp_llm_direct"],
+    # 本地代表性靶场路径集 = 全部 8 条模板（R1-05 拍板 A 修正后 execution_order = 逻辑链序，
+    # 默认导航下 8/8 确定性可达 COMPLETED 终态；SSOT v7.4 注记，决策 79）
+    "included_path_ids": sorted([
+        "sp_llm_direct", "sp_mcp_toolchain", "sp_rag_pipeline", "sp_embedding_vector",
+        "sp_agent_chain", "sp_multi_agent_chain", "sp_a2a_chain", "sp_cross_surface_campaign",
+    ]),
     "path_selection_rule": "default_navigation_deterministic_completion",
 }
 
@@ -421,8 +424,8 @@ class ProtocolPreregistrationTest(EvaluationBaselineTestBase):
 
     def test_included_path_ids_exist_in_templates(self):
         templates = orchestrate.load_path_templates()
-        self.assertTrue(set(PROTOCOL["included_path_ids"]).issubset(set(templates)),
-                        "协议内含路径必须真实存在于 config/attack_paths/")
+        self.assertEqual(set(PROTOCOL["included_path_ids"]), set(templates),
+                         "基线路径集 = 全部 8 条模板（R1-05 拍板 A 修正后全量可达）")
         self.assertEqual(PROTOCOL["path_selection_rule"],
                          "default_navigation_deterministic_completion")
 
