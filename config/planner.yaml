@@ -36,12 +36,17 @@ async_call:
   token_budget_per_campaign: 120000
 
 path_ops:
+  # 封闭集合与 plan §5.2.14 path_op 表逐项对齐（WP-02-02；未知操作一律拒绝）
   allowed_ops:
     - select_next
     - apply_fallback
+    - expand_branch
     - promote_chain
+    - reprioritize
     - prune_branch
-    - reallocate_budget
+    - consolidate_proof
+    - request_human
+    - stop_branch
   max_steps_per_plan: 5
   require_policy_gate: true
   require_execution_token: true
