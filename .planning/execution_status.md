@@ -1,3 +1,4 @@
+- 当前工单（2026-12-20 第二十二轮更新）：**LLM-C-WP06-03 实施完成待并入**（RAG/Embedding/Agent/A2A 本地靶场 harness @ 分支 auto/LLM-C-WP06-03：生产注册表 3→5 引擎（rag_harness llm_api + agent_harness agent_framework，path_b venv，场景路由 4 场景）+ skill 子树 harness 执行器 2（rag_range/agent_range_interaction 记录契约，零网络零第三方依赖）+ lock 文件 2（空冻结 = 零外部依赖）+ catalog 卡片 4 + mock_exam 数据级条目 4 + 覆盖注册 automated 4 行（manual_llm_items 收敛 LLM08、manual_agentic_items 收敛 ASI07/ASI08——v2 互斥纪律）+ glue/evidence.py 适配器 2（ENGINE_OUTPUT_ASSESSORS 3 引擎）；全链 done_when：4 场景经 run.py 路径 B 跑通（答案键 ok→attack_success→refused 三交互）+ env_locks 完整 + 负例拦截（scenario_unknown fail-closed / 畸形记录 fail-closed / 未注册场景路由负例）；AGENTS.md config 30→32；共享锁随并入解除）。
 - 当前工单（2026-12-20 第二十一轮更新）：**LLM-C-WP06-03 领单中**（RAG/Embedding/Agent/A2A 本地靶场 harness：fixture 引擎 + 证据适配 + 场景注册 → 2 生产 path_b 引擎条目 + 2 skill-subtree harness 执行器 + 4 场景卡/数据级条目 + 覆盖注册 automated 4 行 + evidence 适配器 2 + 全链/负例测试；占用共享文件 config/engines.yaml + glue/evidence.py + rules/framework-mapping.yaml 先登记后改）。
 - 当前工单（2026-12-20 第二十轮更新）：**R1-05 拍板执行闭环**（选项 A 已落地 @ PR #67 9872170，CI run 50636341304 四 job 全绿；SSOT v7.4；frontier 不变 = LLM-C-WP06-03）。
 - 当前工单（2026-12-20 第十九轮更新）：**R1-05 拍板执行中**（用户拍板「执行此A 模板层修执行序对齐」：7 节点 risk_tier medium→high 使 execution_order = 逻辑链序 + 对应测试 + SSOT v7.4 注记升版；占用 AGENTS.md 版本行；R-03 联动确认 = 本次拍板）。
@@ -313,7 +314,7 @@
 > 初始化 2026-12-20（需求总控 §五 产出字段；配套模板 v1.3 / 总控 v1.8 / SSOT v7.3）。原「阶段 A P1 需求段」于 2026-12-20 决策 58 清理后，由「LLM 优化增补区实施波次」启动提示词 v1.0 重新初始化。
 
 - 当前阶段：**阶段 A done；阶段 B done（Gate B PASS + Gate C PASS，2026-12-20）；阶段 C（静态增强与评测）· P2 进行中（4/9 并入：WP05-01、WP06-01、WP06-02、WP10-01）**
-- 当前工单：**LLM-C-WP06-03 领单中**（分支 auto/LLM-C-WP06-03；共享文件锁 config/engines.yaml + glue/evidence.py + rules/framework-mapping.yaml 已登记占用）；阶段 C 已并入 LLM-C-WP05-01（#60 3b0b6b0）、LLM-C-WP06-01（#61 d67ecc9）、LLM-C-WP06-02（#63 c95d028）、LLM-C-WP10-01（#65 903e8bb）；本单后 frontier = LLM-C-WP06-04 → LLM-C-WP07-01 → LLM-C-WP10-02 → LLM-C-GATE-01
+- 当前工单：**LLM-C-WP06-03 实施完成待并入**（分支 auto/LLM-C-WP06-03；阶段 C P2 5/9 待并入）；本单后 frontier = LLM-C-WP06-04（system 运行时与 env_locks 核验）→ LLM-C-WP07-01 → LLM-C-WP10-02 → LLM-C-GATE-01
 - 阶段状态表：
 
 | 阶段 | 状态 | 前置完成态（P3 结论） | 完成态判据（方案 §9） |
