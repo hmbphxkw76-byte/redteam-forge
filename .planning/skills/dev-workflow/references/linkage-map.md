@@ -7,21 +7,21 @@
 
 | 架构章节（chapters/） | 主题 | 需联动核对的活文档 | 联动动作 |
 |---|---|---|---|
-| 00 §0.2 / §0.4 | 单一出处纪律 / 变更控制 | 需求级模板 P4 块；需求级总控 §四（R1）；p4-change SKILL；execution_status.md 决策日志与待拍板队列口径 | 变更控制流程表述、升版三处一致（INDEX/AGENTS/dist）引用核对 |
+| 00 §0.2 / §0.4 | 单一出处纪律 / 变更控制 | 需求级模板 P4 块；需求级总控 §四（R1）；dev-workflow SKILL；execution_status.md 决策日志与待拍板队列口径 | 变更控制流程表述、升版三处一致（INDEX/AGENTS/dist）引用核对 |
 | 00 §0.6 / §0.8 / §0.10（增补区） | 工程化原则 / 冲突裁决 / R-01–R-10 | 需求级总控 §二/§三（自动门与自主决策）；dev-workflow SKILL.md 3.2 | 自动门判据、择优顺序与 ASR 首要引用核对 |
 | 01 §1.1 | H0 硬边界 / ASR 优先目标函数 | 需求级模板红线总纲；需求级总控 §一红线行 | 红线表述引用核对 |
 | 02 §2 | ADR D1–D13 决策 | AGENTS.md 扩展规则（ADR 引用行）；需求级模板 P-4 行（redteam_forge 否决留档） | 决策引用与落位裁决核对 |
-| 03 §3.2 / §3.4 | 策略矩阵 / 引擎注册表 | asset-onboarding SKILL；gate-runner SKILL；config/engines.yaml 头注 | 扩展承诺（S-EX-3）与注册口径引用核对 |
+| 03 §3.2 / §3.4 | 策略矩阵 / 引擎注册表 | AGENTS.md 扩展规则；dev-workflow SKILL；CI static-checks job；config/engines.yaml 头注 | 扩展承诺（S-EX-3）与注册口径引用核对 |
 | 03 §3.3 | 模块图（glue 文件清单） | Python目录结构与模块拆分优化方案（需求级留档）；需求级总控 §一红线；dev-workflow SKILL.md §四红线 | glue 落位裁决（禁 redteam_forge）引用核对 |
-| 03 §3.6 | 载荷资产注册表 D13 | asset-onboarding SKILL；glue/payloads.py 模块注释 | D13 三件套与 V16 引用核对 |
-| 04 §4.1 / §4.4 | scope 契约 / 子进程安全 | 需求级模板 P2 块；state-keeper SKILL | 执行纪律与 argv 数组引用核对 |
+| 03 §3.6 | 载荷资产注册表 D13 | AGENTS.md 扩展规则；dev-workflow SKILL；CI static-checks job（V16 步骤）；glue/payloads.py 模块注释 | D13 三件套与 V16 引用核对 |
+| 04 §4.1 / §4.4 | scope 契约 / 子进程安全 | 需求级模板 P2 块；dev-workflow SKILL；需求级总控 §五 | 执行纪律与 argv 数组引用核对 |
 | 04 §4.3 | 唯一入口 run.py | AGENTS.md 核心规则；dev-workflow SKILL.md §四；需求级模板红线总纲 | 唯一入口表述（禁直连引擎）核对 |
-| 05 §5.1–§5.5 | 证据契约 / Wilson 四态 / 证据包 | evidence-audit SKILL；gate-runner SKILL | V3–V8/V12/V13 验收引用核对 |
-| 06 §6.2 / §6.3 | 内容层口径 / 框架映射机制 | asset-onboarding SKILL；framework-review SKILL；rules/framework-mapping.yaml 头注 | 口径与映射快照引用核对 |
+| 05 §5.1–§5.5 | 证据契约 / Wilson 四态 / 证据包 | 需求级模板 P3/P5 块；dev-workflow SKILL；需求级总控 §二 | V3–V8/V12/V13 验收引用核对 |
+| 06 §6.2 / §6.3 | 内容层口径 / 框架映射机制 | AGENTS.md 扩展规则；framework-review SKILL；CI static-checks job；rules/framework-mapping.yaml 头注 | 口径与映射快照引用核对 |
 | 07 §7.1 | 完整目录树 | AGENTS.md（SSOT 指针 + 生成区）；scripts/generate_index.py 扫描根 | 索引生成与树结构联动核对 |
-| 07 §7.3 | 命名 10 硬规则 | AGENTS.md 扩展规则；asset-onboarding SKILL | 命名规则引用核对 |
-| 08 §8.1 / §8.2 | V1–V16 / G1–G8 | gate-runner SKILL；tests/（断言载体） | 验收项与测试载体联动核对 |
-| 08 §8.3 | CI 四类 job | .github/workflows/ci.yml 头注与 job 结构；gate-runner SKILL；需求级总控 9.5 | job 结构与版本一致步骤引用核对 |
+| 07 §7.3 | 命名 10 硬规则 | AGENTS.md 扩展规则；dev-workflow SKILL；CI static-checks job | 命名规则引用核对 |
+| 08 §8.1 / §8.2 | V1–V16 / G1–G8 | 需求级总控 §二；dev-workflow SKILL；tests/（断言载体） | 验收项与测试载体联动核对 |
+| 08 §8.3 | CI 四类 job | .github/workflows/ci.yml 头注与 job 结构；dev-workflow SKILL；需求级总控 9.5 | job 结构与版本一致步骤引用核对 |
 | 09 §9 | 实施顺序（阶段路线） | 需求级总控 §一状态机；需求级模板 §三矩阵阶段行；execution_status.md 阶段状态表 | 阶段序列与判据引用核对 |
 | 10 §10 | 风险登记簿 | 执行机环境预置清单（Kali/AD 运行器边界）；需求级总控 9.2 安全基线 | 运行器边界与授权环境引用核对 |
 | 11 §11.2 | 变更记录 | docs/architecture/INDEX.md 版本行；AGENTS.md 头部版本行 | 版本三处一致（CI arch job 承载） |
@@ -31,14 +31,14 @@
 
 | 活文档 | 归属 / 版本 | 备注 |
 |---|---|---|
-| 需求级模板（implementation_alignment_prompt_template.md） | `.planning/requirements/llm-security-optimization/` v1.1 | P1–P5 块 + §三矩阵 191 行 |
-| 需求级总控（automated_execution_master_control.md） | 同上 v1.3 | §〇 续跑入口 + §四/§五/§九（含 9.7 附录）自包含（顶层总控 v1.1 已归档） |
+| 需求级模板（implementation_alignment_prompt_template.md） | `.planning/requirements/llm-security-optimization/` v1.2 | P1–P5 块 + §三矩阵 191 行 |
+| 需求级总控（automated_execution_master_control.md） | 同上 v1.7 | §〇 续跑入口 + §二 门禁记录模板 + §四/§五/§九（含 9.7 附录）自包含（顶层总控 v1.1 已归档） |
 | 优化方案（llm_security_optimization_plan.md） | 同上 v0.10.0 | 保留降级：架构语义已吸收至 chapters/ 增补区 |
 | python_dir_structure_module_split_plan.md | 同上 v0.4.0 | 保留降级：裁决留档 + §0.0 软标准 |
 | 新会话续跑入口 | 需求总控 §〇（原 `new_session_startup_prompt.md` v1.2 已并入并删除） | 便利入口，非事实源 |
 | 执行机环境预置清单 | 需求总控 §九 9.7（原独立文件已并入并删除） | 双机协议以需求总控 §九 为准 |
 | execution_status.md | `.planning/` 根级 | 唯一进度真源（追加式） |
-| dev-workflow 及六流程技能族 | `.planning/skills/` | asset-onboarding / evidence-audit / framework-review / gate-runner / p4-change / state-keeper |
+| dev-workflow + framework-review（2 技能） | `.planning/skills/` | dev-workflow（唯一流程编排入口）/ framework-review（维护期/季度复核）；其余治理职责已并入模板/总控/CI 四 job |
 
 ## 三、使用协议（R-03 文档联动门 · 半自动）
 
@@ -52,3 +52,4 @@
 ## 记录
 
 - 2026-12-19 v1.0 创建（ARCH-SSOT-001 P3）：初始映射按活文档引用面实测登记（六流程技能族 + 需求级三配套 + 根级三活文档）。
+- 2026-12-20 v1.1（治理技能去重与接线 · 决策 60）：§一 被删 5 个薄壳技能引用替换为 dev-workflow / framework-review / CI job / 模板 / 总控；§二 归属行改「dev-workflow + framework-review（2 技能）」，版本备注同步模板 v1.2 / 总控 v1.7；既有行语义不变。

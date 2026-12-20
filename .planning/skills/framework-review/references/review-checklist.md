@@ -23,12 +23,8 @@
 
 ## 三、校验与影响面
 
-```powershell
-# 映射 lint 与快照哈希（CI 静态 job 同口径；离线时标 stale）
-.venvs/pyrit/Scripts/python.exe -m unittest discover -s tests -v
-# 引用影响面
-git grep -n "LLM0\|AML\.T\|AI RMF" -- rules .planning
-```
+- 映射 lint 与快照哈希：载体 = `tests/test_framework_mapping.py`（随 CI static-checks job 承载，不在此复制命令字面；离线时标 stale）。
+- 引用影响面：只读 grep `LLM0` / `AML.T` / `AI RMF` 于 `rules/` 与 `.planning/`。
 
 校验格式：`LLM\d\d` / `AML.T\d+` / AI RMF 函数-子类别 / 必填字段齐全。
 
@@ -39,11 +35,11 @@ git grep -n "LLM0\|AML\.T\|AI RMF" -- rules .planning
 - 复核日期：<date>
 - 逐框架：版本 / 来源 / verified_at / 快照哈希 / 结论（无变化/已更新/待拍板）
 - 变更项：<文件/字段/原因>
-- 待拍板项：<入队列或 p4-change 编号>
+- 待拍板项：<入队列或 P4 偏差编号 p4-<编号>>
 - 下次复核：<date>
 ```
 
 ## 五、红线
 
 - 禁写 `latest`；不凭记忆或二手来源固化。
-- 方案级版本/口径改判先走 p4-change；不改其它技能与方案外文件。
+- 方案级版本/口径改判先走 P4（模板 P4 块 + 总控 §四 R1）；不改其它技能与方案外文件。

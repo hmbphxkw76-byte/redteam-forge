@@ -17,7 +17,7 @@
 │   ├── stages/                      #   A–F 工单与条目清单
 │   ├── topics/dev-workflow-alignment/  # 闭环专题四件套
 │   └── *.md                         #   4 个 legacy 快照（指针头留顶层）
-├── skills/                          # 工具层：dev-workflow + 六流程技能族（保留不删）
+├── skills/                          # 工具层：2 个治理技能（dev-workflow + framework-review）
 └── spike/                           # 冻结不动（硬引用见 §5）
 ```
 
@@ -30,7 +30,7 @@
 | 需求层 | `requirements/<需求 slug>/` | **自包含**：方案 + 模板 + 总控 + 降级留档同目录；新会话入口与执行机预置清单已并入总控 §〇 / §九 9.7 |
 | 产物层 | `stages/<需求 slug>/<stage>/` | **空是常态**；阶段 A 开跑后落条目清单/工单集/门禁记录，收口即迁 `archive/` |
 | 历史层 | `archive/`（含 `stages/`、`topics/`） | **只读**；顶层 4 快照必须带指针头（`已归档` + `权威去向`）；活文档禁引具体归档文件为权威来源 |
-| 工具层 | `skills/` | 7 个流程技能，权威输入表只引用 SSOT / 需求层路径 |
+| 工具层 | `skills/` | 2 个治理技能（dev-workflow + framework-review），权威输入表只引用 SSOT / 需求层路径 |
 | 冻结层 | `spike/` | 原地不动；`config/engines*.lock`、`config/targets/mcp_server.schema.yaml`、`tests/test_mcp_target_schema.py` 与冻结章 `ch08:41` / `ch11:28-29` 硬引用其路径 |
 
 ## 3. 第一轮映射（英文化重构 · 2026-12-20 · 7eb87a2 / f864821）

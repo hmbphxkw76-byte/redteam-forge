@@ -1,6 +1,6 @@
 ---
 name: dev-workflow
-version: "1.5"
+version: "1.6"
 description: redteam-forge 开发流程总入口——续跑（继续执行 LLM 安全优化总控/继续开发）、启动阶段、领单实施、阶段验收、偏差处理或终验时使用：按 SSOT→模板→总控→执行状态 的状态机与自动门推进（含架构文档联动门），产出归档到 .planning 子目录约定位置（含多需求 slug 归属）。
 ---
 
@@ -30,13 +30,13 @@ description: redteam-forge 开发流程总入口——续跑（继续执行 LLM 
 
 ### 3.1 执行循环（每步带完成判据）
 
-1. **定位**：读 `.planning/execution_status.md` 全文 → 校验上次门状态 → 定位当前阶段与 frontier 工单。完成判据：能报出当前阶段、当前工单（或空）、下一个可领工单。
+1. **定位**：读 `.planning/execution_status.md` 全文 → 校验上次门状态 → 读 `.planning/execution_log.jsonl` 末尾 → 定位当前阶段与 frontier 工单。完成判据：能报出当前阶段、当前工单（或空）、下一个可领工单。
 2. **选环节**：按总控 §一 状态机 `A→B→C→D→E→F→P5` 判断当前该跑 P1/P2/P3/P4/P5 哪一块，整块按模板对应块执行（引用模板原文，不凭记忆复述）。完成判据：只选定当前一个环节。
-3. **领单**（仅 P2）：`git pull --rebase` 核对"当前工单"字段未被占用 → 共享文件锁登记（总控 §九 9.4）→ 分支 `auto/<阶段>-<工单号>` 自最新 main 拉出。完成判据：分支已建、锁已登记。
-4. **实施**（P2）：按工单三要素实施 → 关联 V 项先写 `tests/` 载体（红→绿）→ 门-T 四项自检（总控 §二）。完成判据：门-T 四项全过。
-5. **验收与回写**：P3 按模板执行双轴评审（Standards + Spec）与覆盖率核对；矩阵三列回写模板 §三；决策追加execution_status.md 决策日志。完成判据：门-P3 三项全过，或已按 P4 升级。
-6. **交付**：工单粒度 commit（信息含方案章节号）→ push → PR → CI 全绿 auto-merge（总控 §九 9.3）；推送轮询 `ssh→gh→git`（总控 §七）。完成判据：PR 已并入 main 且execution_status.md 已回写。
-7. **收尾**：按模板 P2-5 调 handoff，摘要写回execution_status.md。完成判据：handoff 摘要落盘。
+3. **领单**（仅 P2）：`git pull --rebase` 核对"当前工单"字段未被占用 → 共享文件锁登记 → 分支 `auto/<阶段>-<工单号>` 自最新 main 拉出（总控 §九 9.4）。完成判据：分支已建、锁已登记。
+4. **实施**（P2）：按工单三要素实施 → 关联 V 项先写 `tests/` 载体（红→绿）→ 门-T 判据按总控 §二，机械面以 CI 四 job 为准（不逐工单本地重跑全量）；扩展类工单（新 skill/引擎/载荷/映射）按 AGENTS.md 扩展规则 + SSOT §3.2/§3.4/§3.6/§7.3，跨面走 P4。完成判据：门-T 全过（机械面 CI 四 job 绿）。
+5. **验收与回写**：P3 按模板执行双轴评审（Standards + Spec）与覆盖率核对；矩阵三列回写模板 §三；门-P3 判据按总控 §二 + 真实证据包审计（仅真实 run，CI 已覆盖 fixture 机制面）；决策追加execution_status.md 决策日志。完成判据：门-P3 全过（含真实证据包审计），或已按 P4 升级。
+6. **交付**：工单粒度 commit（信息含方案章节号）→ push → PR → CI 四 job 全绿 auto-merge（总控 §九 9.3）；推送轮询 `ssh→gh→git`（总控 §七）。完成判据：PR 已并入 main 且execution_status.md 已回写。
+7. **收尾**：按模板 P2-5 调 handoff → 摘要写回execution_status.md → 追加execution_log.jsonl（按 `execution_policy.yaml` 字段）。完成判据：handoff 摘要与日志行落盘。
 
 ### 3.2 R-01 自主决策闭环（参数：`rule_r01_autonomous_decision`）
 
@@ -90,7 +90,7 @@ description: redteam-forge 开发流程总入口——续跑（继续执行 LLM 
 | 阶段工单集 / 工单 | `.planning/stages/<需求 slug>/<stage>/` | 条目清单 + 工单集（三要素齐全：方案章节号｜生产组件｜完成态判据） |
 | 状态/进度 | `.planning/execution_status.md` | 唯一进度真源（现行根级路径不动）；仅总控流程维护，追加式 |
 | 活体专题/规格 | `.planning/requirements/<需求 slug>/` | 自包含；闭环后移 `archive/topics/<需求 slug>/` |
-| 门禁记录 | `.planning/stages/<需求 slug>/<stage>/` | gate-runner 逐判据结论 + 命令证据 |
+| 门禁记录 | `.planning/stages/<需求 slug>/<stage>/` | 门禁记录（总控 §二 模板）+ 命令证据 |
 | 归档/废弃 | `.planning/archive/topics/<需求 slug>/` | 只读留存，不维护 |
 
 - **多需求归属**：一仓库一套四层骨架（`requirements/`、`stages/`、`archive/` + 根级 `execution_status.md`/`execution_log.jsonl`，另 `skills/`、`spike/`），不为每个需求复制全套目录；规格与活体专题落 `requirements/<需求 slug>/`，阶段产物与门禁记录落 `stages/<需求 slug>/<stage>/`，闭环后移 `archive/topics/<需求 slug>/`；状态与日志根级共写，用 `stage`/`ticket`/`trigger` 过滤，不按需求拆分。顶层目录仅限 `requirements/`、`stages/`、`archive/`、`skills/`、`spike/`（既有遗留目录除外）。**需求 slug 命名**：小写英文/数字/连字符或中文主题名，禁空格与特殊字符，同需求全库唯一；中文标题写在文档内。
@@ -104,13 +104,12 @@ description: redteam-forge 开发流程总入口——续跑（继续执行 LLM 
 - P3：code-review（Standards + Spec 双轴）
 - P4：domain-modeling（含 ADR-FORMAT）
 - P5：codebase-design → retro
-- 实施故障按需：diagnosing-bugs
+- 实施故障按需：diagnosing-bugs；治理维护：framework-review（季度/映射变更）；本技能为唯一流程编排入口
 
 ## 七、参考与验证脚本
 
 - 参数参考：`references/policy-schema.md`；日志 schema：`references/execution-log-schema.md`（字段/事件/指标）；联动映射：`references/linkage-map.md`（R-03 门数据源）
 - 自动验证：`.venvs/pyrit/Scripts/python.exe .planning/skills/dev-workflow/scripts/validate_skill.py`（退出码 0 为通过）
-
 ## 记录
 - 2026-12-19 v1.0 创建：技能落点 `.planning/skills/dev-workflow/`；建立 `.planning/` 新产出子目录骨架（01-specs-orchestration / 02-state / 03-stages / 04-topics / 99-归档），现行文件与 ci.yml/引用保持不动。
 - 2026-12-19 v1.1：核心执行调度模块新增 R-01 自主决策闭环 + R-02 多 Agent 动态并发；参数落 `execution_policy.yaml`，执行日志落 `.planning/02-state/execution-log/execution_log.jsonl`；原有执行循环与门判据不变。
@@ -118,3 +117,4 @@ description: redteam-forge 开发流程总入口——续跑（继续执行 LLM 
 - 2026-12-19 v1.3：§五 增补多需求子目录命名与归属规则（一仓库一套顶层、`<需求 slug>` 子目录、归属去重、状态/日志共写）；验证脚本增 S-09 断言。
 - 2026-12-19 v1.4（ARCH-SSOT-001 P3）：权威输入迁移（方案 → `docs/architecture/INDEX.md` SSOT v7.0，§ 号冻结；模板/总控 → 需求级 v1.1/v1.2）；§三 增 3.5 文档联动门（R-03 半自动：`references/linkage-map.md` + `execution_policy.yaml` schema v3，人工确认后写入）；§五 根级清单同步归档事实；续跑指令改"继续执行 LLM 安全优化总控"。
 - 2026-12-20 v1.5（.planning 四层结构收编）：§五 落点表与多需求规则改四层骨架（requirements / stages / archive / 根级数据文件）；入口指针改指需求总控 §〇 与 §九 9.7（两独立文件已并入并删除）；权威输入路径迁 `requirements/llm-security-optimization/`；行数仍 ≤120。
+- 2026-12-20 v1.6（治理技能去重与接线 · 决策 60）：删除 5 个重复薄壳技能（门禁/资产接入/证据审计/P4 变更/状态维护薄壳）；§三.1 七步内联吸收被删职责（门-T 机械面 CI 四 job、扩展类工单按 AGENTS.md 扩展规则 + SSOT §3.2/§3.4/§3.6/§7.3、门-P3 含真实证据包审计）；§五 门禁记录改引总控 §二 模板；§六 补治理维护 framework-review + 唯一编排入口；治理技能仅剩 dev-workflow + framework-review；行数仍 ≤120。
