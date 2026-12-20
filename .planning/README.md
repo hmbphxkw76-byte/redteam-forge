@@ -62,7 +62,9 @@
 4. `execution_log.jsonl`（append-only，禁回写）；
 5. `execution_status.md` 与总控内历史决策记录段落中的旧路径提法（描述过去事实；本次变更只在新增行记录）；
 6. `00_directory_restructure_record.md`（第一轮历史记录，原貌保留）；
-7. `AGENTS.md` generated 区块（禁手改，用 `scripts/generate_index.py --write` 回填）。
+7. `AGENTS.md` generated 区块（禁手改，用 `scripts/generate_index.py --write` 回填）；
+8. `.planning/skills/dev-workflow/SKILL.md`「记录」段 v1.0–v1.2 旧路径（01-/02-/04-topics/99-归档 等，描述当时目录原貌；v1.5 已迁四层骨架，历史记录不改）；
+9. `architecture_doc_rebuild_execution_prompt.md` 历史决策/处置表段落与 `validate_skill.py` 已删除文件的存在性断言（负向断言，非活指针）。
 
 ## 6. 验证基线（本轮实测）
 
@@ -75,6 +77,6 @@
 | dist 重组装 | `.venvs/pyrit/Scripts/python.exe scripts/generate_arch_docs.py` | **OK**（plan: v7.0）；随后 lint 全过 |
 | generated 区块漂移 | `python scripts/generate_index.py --write` + `git status --porcelain AGENTS.md` | **无 diff** |
 | ASCII 文件名 | Python `os.walk` basename 检查 | **NON_ASCII_COUNT=0** |
-| 文件计数 | `find .planning -type f | wc -l` | **116**（与 §4 逐项账一致） |
-| 旧 token 残留 | 给定 token 集合活文档扫描 | **38 命中**：全部归入 §5 允许清单（历史决策/第一轮记录/本次变更记录/存在性断言），未分类 0 |
-| 分支 CI 与合并 | push → four jobs → PR → merge | **待用户确认后执行**（保护分支纪律） |
+| 文件计数 | `find .planning -type f | wc -l` | **117**（§4 基线 116 不变 + 本次审查报告 `ssot_compliance_audit_report.md` 1 份） |
+| 旧 token 残留 | 旧路径 token 集合活文档扫描（排除 archive/spike/append-only 日志/dist） | **56 命中**：全部归入 §5 九类允许清单（历史决策/两轮重构记录/历史变更记录/存在性断言），未分类 0 |
+| 分支 CI 与合并 | push → four jobs → PR → merge | **已执行**：PR #30 合并（merge commit `a7e411a`）；本表为基线实测记录，后续状态以远端 CI / git log 为准 |

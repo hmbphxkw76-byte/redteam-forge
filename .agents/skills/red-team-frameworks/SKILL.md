@@ -193,9 +193,10 @@ garak:
 # (scope verify fail-closed -> runtime budget -> dispatch via
 # glue/intent_to_cli.yaml). Direct engine CLI invocation (garak/pyrit_scan)
 # is FORBIDDEN in this repo (single-entry discipline, plan §4.3/V14).
-# garak is a Path B engine candidate: registered in config/engines.yaml
-# (runtime: venv, isolated venv, never co-installed with PyRIT, plan §3.5);
-# its CLI syntax lives ONLY in engines.yaml cli_template (V14 single point).
+# garak is a Path B engine candidate: NOT currently registered in
+# config/engines.yaml (current entries: pyrit / mcp_harness / ad_system);
+# registration would need the venv-isolated runtime (plan §3.5) plus the
+# V14 single-point cli_template in engines.yaml. Never co-install with PyRIT.
 ```
 
 ### Probe Categories
