@@ -167,7 +167,7 @@
 | WP-01 | §9.1 | P0 契约与变更控制升版：action_catalog/verifiers/task_contract/bounds/Playbook/Profile/Planner schema + scope.py autonomy 扩展 + tier 分层字段/controller_time 闸门/微信封类别清单（0.10.0） | config/orchestration/{bounds,playbook.schema,action_catalog,verifiers,opsec,task_contract.schema}.yaml；config/orchestration/profiles/{osai_exam,ctf_lab,compliance}.yaml；config/planner.yaml；glue/scope.py | tests/test_contract_schemas.py（23）/tests/test_compat_migration.py（17）；PR#43 fca6be4 CI 四 job 全绿；全量 364/364 OK | 已落实 |
 | WP-02 | §9.1 | P0 静态编排执行器：orchestrate.py --mode static（默认）+ 静态攻击路径编译器（§4.2.9）+ 融合控制器（§3.5）+ 计划级校验/执行令牌/低开销模式（0.10.0） | | | |
 | WP-03 | §9.1 | P0 覆盖矩阵与场景目录：catalog.yaml + 覆盖注册 v2 逐项 + ai300_modules 段 | config/scenarios/catalog.yaml（6 场景作战卡 + 18 人工取证模板）；rules/framework-mapping.yaml（report_coverage_registry schema_version 2 逐项 19 条 + ai300_modules M1–M11 + nist functions）；glue/run.py（v2 fail-closed 解析 + v1 只读兼容） | tests/test_framework_coverage_matrix.py（T-01，24 用例）+ test_framework_mapping（21）+ test_report_coverage（31）+ test_agentic_scenario_demo（14）+ test_mcp_harness_engine；PR#50 cb4dff5 CI 四 job 绿；全量 500/500 OK | 已落实 |
-| WP-04 | §9.1 | P0 影响验证器库与证据扩展：verifiers.py + impact.verified + evidence.py 消费/summary 扩展 + golden fixtures | glue/verifiers.py（registry 驱动 13 确定性验证器，参数严格 schema，O-01 逐字节保真）；config/orchestration/verifiers.yaml | tests/test_verifiers.py（20：13 verifier 正/负黄金样例 + 参数负例 + 聚合）；PR#47 85d2934 CI 四 job 绿 | 部分（verifiers.py 已落实；glue/evidence.py 消费与 X-20 待 LLM-B-WP04-02） |
+| WP-04 | §9.1 | P0 影响验证器库与证据扩展：verifiers.py + impact.verified + evidence.py 消费/summary 扩展 + golden fixtures | glue/verifiers.py（registry 驱动 13 确定性验证器）；glue/evidence.py（消费 impact.verified → impact_results/impact_summary/framework_coverage_items/evidence_completeness；summary_schema_version=2 附加式） | tests/test_verifiers.py（20）+ tests/test_evidence_impact_extension.py（12）+ test_evidence_package（17）/test_evidence_core（35）/test_compat_migration（20）；PR#47 85d2934 + PR#52 97dcf17 CI 四 job 绿；全量 515/515 OK | 已落实 |
 | WP-05 | §9.1 | P0 操作取证与报告组装：operator.py + 时间线 + OffSec 报告导出 + 完整度门 | | | |
 | WP-06 | §9.1 | P0→P1 执行面打通：MCP 场景扩展 + RAG/Embedding/Agent/A2A 靶场 harness；P1 system 运行时（E03）+ session 支持 | | | |
 | WP-07 | §9.1 | P1 侦察与攻击路径：recon.py 资产图/目标能力图/威胁模型草案/路径状态机/干扰分支管理 | | | |
@@ -205,7 +205,7 @@
 | X-17 | §3.3 | config/planner.yaml（模型/模板/超时/token/egress/水位/异步预算） | config/planner.yaml | test_contract_schemas（enabled=false 默认静态、egress local_only、跨会话记忆 forbidden、水位 ≤ bounds） | 已落实 |
 | X-18 | §3.3 | evidence/campaigns/<campaign_id>/（campaign.json/events.jsonl/stages/checkpoints/deliverables） | | | |
 | X-19 | §3.3 | rules/framework-mapping.yaml 改：覆盖注册 v1→v2 逐项 + ai300_modules（共享文件先锁） | rules/framework-mapping.yaml；glue/run.py（parse_coverage_registry v1/v2） | T-01（CoverageMatrixTest + CoverageRegistryCompatTest）；PR#50 | 已落实 |
-| X-20 | §3.3 | glue/evidence.py 改：消费 impact.verified/summary/report/OSCAL 扩展（V4 不破，schema 升版+golden 迁移） | | | |
+| X-20 | §3.3 | glue/evidence.py 改：消费 impact.verified/summary/report/OSCAL 扩展（V4 不破，schema 升版+golden 迁移） | glue/evidence.py（impact_results/impact_summary/framework_coverage_items/evidence_completeness；report 新增两段；OSCAL assessment_results 增量字段；summary_schema_version=2） | tests/test_evidence_impact_extension.py（12：V4 逐字节重建/畸形 fail-closed/旧链诚实空段）+ 既有 evidence/golden 测试零回归；PR#52 | 已落实 |
 | X-21 | §3.3 | glue/scope.py 改：autonomy/goal_contract/profile 可选段严格校验（旧 scope 零行为变化） | glue/scope.py | tests/test_compat_migration.py（17）+ tests/test_scope.py（16 零回归）；PR#43 | 已落实 |
 | X-22 | §3.3 | glue/engines.py + config/engines.yaml 改：system 运行时（E03）/会话态/env_locks 扩展（ADR-005 流程） | | | |
 
@@ -373,7 +373,7 @@
 | T-13 | §4.2.4 | tests/test_verifiers.py：验证器正负黄金样例 | tests/test_verifiers.py | 20 用例全绿（13 verifier 正/负 + 参数负例 + 逐字节保真 + 聚合 k/n）；PR#47 | 已落实 |
 | T-14 | §5.2.6 | tests/test_planner_contract.py：提案 schema/PolicyGate/回放 | | | |
 | T-15 | §4.2.5 | tests/test_operator_record.py：取证记录/时间线/报告门 | | | |
-| T-16 | §12 | tests/test_compat_migration.py：旧 scope/旧证据链/旧 CLI 零破坏 | tests/test_compat_migration.py；tests/test_framework_coverage_matrix.py（v1/v2 兼容段） | scope 面 17 用例 + 覆盖注册 v1/v2 读取边界 6 用例已落实；旧证据链/旧 CLI 断言待 WP-04-02 补全 | 部分（scope+覆盖注册边界已落实；旧证据链/旧 CLI 待 WP-04-02） |
+| T-16 | §12 | tests/test_compat_migration.py：旧 scope/旧证据链/旧 CLI 零破坏 | tests/test_compat_migration.py（20）+ tests/test_framework_coverage_matrix.py（v1/v2 兼容段 6） | scope 17 + 覆盖注册边界 6 + 旧证据链重建/run.py CLI 子命令不变/retest MAX_REPEATS=20（3）；PR#43/#52 绿 | 已落实 |
 
 ### 3.13 框架覆盖 C（§7/§4.2.2，6 条分组）
 
