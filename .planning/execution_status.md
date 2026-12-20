@@ -1,3 +1,4 @@
+- 当前工单（2026-12-20 第八轮更新）：**LLM-B-WP02-02 领单中**（融合控制器/执行令牌/低开销模式；占用 glue/orchestrate.py + config/planner.yaml + AGENTS.md 生成区）。
 - 当前工单（2026-12-20 第七轮更新）：阶段 B P2 完成 5/7（LLM-B-WP02-01 @ PR #54 72d144e 已并入）；下一 frontier = LLM-B-WP02-02（融合控制器 + 计划级校验/执行令牌/低开销模式 + T-08/test_hybrid_orchestration）→ LLM-B-GATE-01。
 - 当前工单（2026-12-20 第六轮更新）：阶段 B P2 完成 4/7（LLM-B-WP04-02 @ PR #52 97dcf17 已并入）；下一 frontier = LLM-B-WP02-01（静态编排执行器核心 + attack_paths 编译，依赖 WP-01/15/17/04 已闭环）→ WP02-02 → GATE-01。
 - 当前工单（2026-12-20 第五轮更新）：阶段 B P2 完成 3/7（LLM-B-WP03-01 @ PR #50 cb4dff5 已并入）；下一 frontier = LLM-B-WP04-02（glue/evidence.py 增量扩展，需先登记占用锁）→ WP02-01 → WP02-02 → GATE-01。
@@ -28,7 +29,7 @@
 
 - 等待人工：否（P5 终验宣布完成 + ARCH-SSOT-001 文档重构 P0–P4 闭环 · 2026-12-19；主方案全阶段 done 保持，无未完成工单）
 - 人工确认至：—
-- 占用共享文件：（空）（LLM-B-WP02-01 占用的 AGENTS.md 生成区 + glue/orchestrate.py 已随 PR#54 并入解除）；.planning/execution_status.md 单写者。历史占用均已随对应 PR 解除
+- 占用共享文件：**glue/orchestrate.py + config/planner.yaml + AGENTS.md 生成区**（LLM-B-WP02-02 占用中，2026-12-20；随该工单 PR 并入解除）；.planning/execution_status.md 单写者。历史：AGENTS.md + glue/orchestrate.py 已随 PR#54 解除
 
 > 口径：执行机仅当 `等待人工 = 否` 且存在未完成工单时自动续跑（§九 9.2）；人工确认 = 改字段 + commit（`确认: <类型>-<编号>`）+ push main。
 > 待拍板提示：**全阶段 done，等待人工 = 否，待拍板队列已清空**；R1-04 已拍板执行归档（决策 62——采纳升版：SSOT v7.3 + 方案 v0.10.1 + 模板 v1.3 + 总控 v1.8）；R1-02 已拍板执行归档（决策 48——方案升版 v6.8 修复 §7.5 命令字面）；R1-03 已拍板执行归档（决策 47——方案升版 v6.7 移除 G3 Gemini CLI 子项）；R1-01 已拍板执行归档（决策 28）。**当前方案版本 = v7.3（SSOT plan: v7.3；2026-12-20 状态更正，v7.2/v7.1/v6.8 为历史时点表述）**
