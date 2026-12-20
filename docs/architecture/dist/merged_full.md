@@ -1,6 +1,6 @@
 # redteam-forge 架构方案（合并全文）
 
-> plan: v7.0 | 2026-12-19 | SSOT: docs/architecture/INDEX.md | 本文件为生成物（scripts/generate_arch_docs.py 产出），禁手改；重组装 diff 校验由 CI arch-docs-consistency job 强制
+> plan: v7.1 | 2026-12-20 | SSOT: docs/architecture/INDEX.md | 本文件为生成物（scripts/generate_arch_docs.py 产出），禁手改；重组装 diff 校验由 CI arch-docs-consistency job 强制
 
 ## 0. 唯一真实事实源总纲（先读本节）
 
@@ -360,6 +360,8 @@ glue 层（最小自研，§3.3）：run.py 唯一入口（scope 校验→载荷
 | `glue/payloads.py`（D13，v6.5） | 载荷解析器（§3.6）：core_manifest 哈希/字节数复核 + 变体兼容判定 + 槽位渲染（StrictUndefined 语义，残留即拒）+ 六哈希溯源产出；纯函数、零网络、输入全 schema 校验 | PyRIT 载荷参数无冻结/溯源/变体能力；纯函数符合 glue 威胁模型（ADR-003）；独立模块使 run.py 保持调度单一职责；run.py 在 scope verify 通过后调用，解析失败 fail-closed 终止 |
 | `glue/engines.py`（路径 B 专用） | venv 生命周期 + 子进程调度 + 文件交换（三合一） | 无现成多框架隔离调度器（实测检索为空）；**启用路径 B 前不实现**（D7 条件验收），此时路径 A 为 6 文件（含 payloads.py，D13） |
 
+> 【v7.1 实施状态注记（2026-12-20 · 决策 57）】上表「启用路径 B 前不实现（D7 条件验收）」为 v6.8 冻结基线表述；**现势 = D7 条件已满足、路径 B 于阶段 E 落地**：`glue/engines.py` 已实现 venv 生命周期 + 子进程调度 + 文件交换，`config/engines.yaml` 已注册 `mcp_harness`（runtime: venv）与 `ad_system`（runtime: system），V15 七断言全绿（阶段 E done）。本注记仅登记实施状态，不改动冻结原文与 § 号。
+
 ### 3.4 engines.yaml schema v1（一期冻结；变更走 schema_version 递增）
 
 ```yaml
@@ -383,6 +385,8 @@ engines:
 ```
 
 配套：JSON Schema 校验文件（含 runtime 枚举校验）+ V15 扩展一条 schema 校验断言 + CI 静态校验 job 校验本文件。登记范围 = 全部执行引擎（pyrit 主条目 + 路径 B 扩展引擎，见 §7.4 术语 #8）。
+
+> 【v7.1 实施状态注记（2026-12-20 · 决策 57）】上方 schema v1 代码块为冻结基线；**现势 = `config/engines.yaml` 已按 R9 迁移至 `schema_version: 2`**（新增 `execution`（path_a|path_b 分派路由）与 `scenarios`（场景→引擎精确路由）字段，pyrit 主条目语义零变化）。该迁移发生在运行时建立时点（D7），属 §7.3 规则 9「结构变更递增 schema_version」的既有承诺兑现，非新决策；本注记不改动冻结原文。
 
 |  |  |  |
 | --- | --- | --- |
@@ -1785,6 +1789,8 @@ redteam-forge/                            # 完全自包含：运行期不读取
 └── .venvs/                               # repo 内引擎虚拟环境——PyRIT 唯一安装位置 .venvs/pyrit/（1.2.1 及后续升级版本均如此，禁止全局安装，ADR-004）；gitignore｜新建｜—｜ADR-004
 ```
 
+> 【v7.1 实施状态注记（2026-12-20 · 决策 57）】上方目录树为 v6.8 冻结基线，以下三处为现势补登记（不改冻结原文与 § 号）：① `scripts/` 现含 `generate_index.py` + `generate_arch_docs.py` + `lint_arch_refs.py`（后两者为 v7.0 治理脚本，CI `arch-docs-consistency` job 依赖）；② `config/targets/` 现含 `mcp_server.schema.yaml` 与 `network_infra.schema.yaml`（承接 §3.2 策略矩阵「按 surface_type 一 schema」与 §7.3 规则 5）；③ `.planning/` 已完成两轮结构收编，四层骨架（requirements / stages / archive / 根级数据文件）+ skills / spike 以 `.planning/README.md` §1 为唯一说明，本树注「中文文档允许」为 v6.8 历史口径（allow 非 require，不与英文 snake_case 现势冲突）。
+
 根级最终形态（ADR-003）：**AGENTS.md / README.md / LICENSE / .gitignore 四文件** + 目录；不设 CLAUDE.md / GEMINI.md / .github/copilot-instructions.md / CONTRIBUTING.md / CHANGELOG.md。
 
 > ⚠️ v5.1 差异（C0）：目录树以《目录结构与命名清单.md》§1.1 枚举明细为骨架重建——19 skills（15 存量 + 4 新增）、7 agents、3 commands 逐项列出，含处置/来源/`<SRC>` 标注与 S-xx 落点；同步吸收清单细节：§7.3 规则 3 不一致实例、§7.2 gitignore 注释、README/LICENSE 根级标注；根级文件排列顺序随清单（README/LICENSE/.gitignore 位于 .github 之后），语义不变。
@@ -1809,6 +1815,8 @@ config/scope_keys.env
 # 工具数据（WorkBuddy 工作区数据，不入库）
 .workbuddy/
 ```
+
+> 【v7.1 实施状态注记（2026-12-20 · 决策 57）】上方 gitignore 清单为 v6.8 冻结基线；现势 `.gitignore` 另含两条缓存规则：`.pytest_cache/`（运行产物节）与 `.screenshots/`（工具数据节，随 PR #32 合入）。两条仅为本地缓存忽略，不触发布面判据、不掩盖 `docs/architecture/dist/` 重组装漂移、不影响 `evidence/runs/` 证据资产与 `.planning/spike/` 跟踪留档；本注记不改动冻结原文。
 
 ### 7.3 命名规范（10 条硬规则）
 
@@ -1849,6 +1857,8 @@ config/scope_keys.env
 | 18 | 事件链 | Event Log | append-only `events.jsonl`（canonical SHA-256） |
 | 19 | 四态判定 | Four-State | PASS / FAIL / INCONCLUSIVE / NOT TESTED（Wilson 上界） |
 | 20 | 复验 | Finding Retest | k/n 新会话复验（Verified / Unstable / Needs review） |
+
+> 【v7.1 实施状态注记（2026-12-20 · 决策 57）】术语 #8 中「Engine Registry = `config/engines.yaml`（schema v1）」为 v6.8 冻结基线；现势 `schema_version: 2`（R9 迁移，见 §3.4 v7.1 注记）。v1 为冻结基线口径，v2 为运行期现势，二者不冲突。
 
 > ⚠️ v5.1 差异（C8）：术语 #2 保留本方案三层 SSOT 定义；清单原文（"AGENTS.md + .agents/skills/"）为内容层子集表述，且清单头部自证"以本方案为唯一权威（SSOT）"，不构成实质冲突，予以沿用并标注。
 
@@ -2190,6 +2200,7 @@ config/scope_keys.env
 | v6.7 | 2026-12-19 | §8.2 G3 判据移除 Gemini CLI 用户侧配置子项（P4/R1-03 用户拍板升版；P5 终验阶段用户确认"不需要 Gemini CLI"，决策 46 留档；四类 agent 原生读取已覆盖跨 agent 目标，等价验证 .planning/spike/g3_cross_agent_equivalent.md）：① §8.2 G3 行移除 Gemini CLI 子项；② §1(20) 一句话口径移除 Gemini CLI；③ §7.3(8) 不设厂商薄壳条款移除 Gemini CLI 配置示例；④ README "Loading (any agent)" 段移除 Gemini CLI 配置说明；⑤ 模板 G3 行/矩阵同步；实现零改动（等价验证已先行）；实施基线 = v6.7 |
 | v6.8 | 2026-12-19 | §7.5 步骤 2 命令字面对齐实测 CLI（P4/R1-02 用户拍板升版；阶段 F P1 QC-F-05 冻结偏差 + F03 P3 实跑新增第 5 点；行为规格 clean-room 先行——QC-02/R1-01/QC-F-05 先例，实现零改动）：① §7.5:534 字面 `python glue/run.py --scenario mock_exam --dry-run` 更新为实测形态 `python glue/run.py run --intent exam --scenario mock_technique_01 --target config/targets/mock_exam.yaml --scope <内置测试密钥签发 scope>` + dry-run 语义注记（mock 目标 network_egress=false 零出网、--dry-run 为显式不 spawn 旗标、--target 须有效路径非目标名、--scope 必填 fail-closed 不豁免 QA-B-06）；② 模板 M27 行摘要 + P5 步骤 3 引用同步；③ G8 留档与执行状态 R1-02 冻结注记更新为已修复；实现零改动（行为规格实跑已先行，F03 留档 .planning/spike/g8_four_step_evidence.md）；实施基线 = v6.8 |
 | v7.0 | 2026-12-19 | ARCH-SSOT-001（架构文档 SSOT 重构；用户拍板 R-A1 一章两源结构 + R-A2 ci carve-out + SSOT 目录边界，决策 49/50/51）：① 本文件 v6.8 全量吸收进 docs/architecture/chapters/（00–12 章，§ 号 100% 冻结，全库 plan § 引用零破坏）+ INDEX.md（元数据唯一真源：版本行/章节注册表/吸收映射表）+ dist/merged_full.md（生成物禁手改）；② 《最终LLM安全优化方案》v0.10.0 架构语义按顶级 § 归位进对应章「LLM 优化增补区」标待实施（§0/1/3/4/5/6/7/8/10/11/12 入章；§2/9/13 留需求级 .planning）；③ 版本号唯一出处迁移 INDEX.md（AGENTS.md 头部版本行为同步镜像，三处一致 CI 校验）；④ §7.1 树增 docs/architecture/；⑤ §8.3 增第 4 类 job（arch-docs-consistency）+ ci.yml 版本一致步骤 grep 目标机械迁移（R-A2）；⑥ 治理脚本 scripts/generate_arch_docs.py + scripts/lint_arch_refs.py（stdlib 零新依赖）+ tests/test_arch_docs.py + tests/test_arch_refs_lint.py；⑦ 顶层模板/总控归档（§四/§五/§九 通用协议并入需求总控）；⑧ 承接 v0.10.0 §13 第 1 项升版登记意图（其预期 v6.7→v6.8 登记位已被决策 48 占用，本次以 v6.8→v7.0 承接）；⑨ AGENTS.md 头部增 SSOT 导航指针；本文件全量吸收后删除（快照入 .planning/archive/）；实施基线 = v7.0 |
+| v7.1 | 2026-12-20 | 实施状态对齐注记（用户「对齐最佳实践/择优执行」授权，决策 57；源自 SSOT 一致性审查报告 17 项发现中的 6 项冻结正文漂移；§ 号与 v6.8 原文零改动，仅追加注记 + 版本行递增）：① §3.3 增【v7.1 实施状态注记】——D7 条件已满足、路径 B 于阶段 E 落地（engines.py + mcp_harness/ad_system 注册 + V15 七断言全绿），原「启用前不实现」表述保留为冻结基线；② §3.4 增注记——`config/engines.yaml` 已按 R9 迁移至 `schema_version: 2`（execution / scenarios 字段），v1 原文保留为冻结基线；③ §7.1 目录树增注记——补登记 `scripts/generate_arch_docs.py` / `scripts/lint_arch_refs.py`（v7.0 治理脚本）与 `config/targets/mcp_server.schema.yaml` / `network_infra.schema.yaml`，`.planning/` 四层结构指向 `.planning/README.md` §1；④ §7.2 增注记——`.gitignore` 新增 `.pytest_cache/` 与 `.screenshots/` 两条缓存规则（PR #32），冻结清单原文不改；⑤ §7.4 术语 #8 增注记——Engine Registry schema 现势为 v2，v1 为冻结基线；⑥ 版本三处一致（INDEX = AGENTS 头部 = dist）随本版递增，dist 由 `generate_arch_docs.py` 重组装；实现零改动（324/324 绿 + 四类 CI job 全绿）；实施基线 = v7.1 |
 
 ### 11.3 评审 21 条落地对照（闭环台账）
 

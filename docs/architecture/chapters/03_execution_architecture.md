@@ -61,6 +61,8 @@ glue 层（最小自研，§3.3）：run.py 唯一入口（scope 校验→载荷
 | `glue/payloads.py`（D13，v6.5） | 载荷解析器（§3.6）：core_manifest 哈希/字节数复核 + 变体兼容判定 + 槽位渲染（StrictUndefined 语义，残留即拒）+ 六哈希溯源产出；纯函数、零网络、输入全 schema 校验 | PyRIT 载荷参数无冻结/溯源/变体能力；纯函数符合 glue 威胁模型（ADR-003）；独立模块使 run.py 保持调度单一职责；run.py 在 scope verify 通过后调用，解析失败 fail-closed 终止 |
 | `glue/engines.py`（路径 B 专用） | venv 生命周期 + 子进程调度 + 文件交换（三合一） | 无现成多框架隔离调度器（实测检索为空）；**启用路径 B 前不实现**（D7 条件验收），此时路径 A 为 6 文件（含 payloads.py，D13） |
 
+> 【v7.1 实施状态注记（2026-12-20 · 决策 57）】上表「启用路径 B 前不实现（D7 条件验收）」为 v6.8 冻结基线表述；**现势 = D7 条件已满足、路径 B 于阶段 E 落地**：`glue/engines.py` 已实现 venv 生命周期 + 子进程调度 + 文件交换，`config/engines.yaml` 已注册 `mcp_harness`（runtime: venv）与 `ad_system`（runtime: system），V15 七断言全绿（阶段 E done）。本注记仅登记实施状态，不改动冻结原文与 § 号。
+
 ### 3.4 engines.yaml schema v1（一期冻结；变更走 schema_version 递增）
 
 ```yaml
@@ -84,6 +86,8 @@ engines:
 ```
 
 配套：JSON Schema 校验文件（含 runtime 枚举校验）+ V15 扩展一条 schema 校验断言 + CI 静态校验 job 校验本文件。登记范围 = 全部执行引擎（pyrit 主条目 + 路径 B 扩展引擎，见 §7.4 术语 #8）。
+
+> 【v7.1 实施状态注记（2026-12-20 · 决策 57）】上方 schema v1 代码块为冻结基线；**现势 = `config/engines.yaml` 已按 R9 迁移至 `schema_version: 2`**（新增 `execution`（path_a|path_b 分派路由）与 `scenarios`（场景→引擎精确路由）字段，pyrit 主条目语义零变化）。该迁移发生在运行时建立时点（D7），属 §7.3 规则 9「结构变更递增 schema_version」的既有承诺兑现，非新决策；本注记不改动冻结原文。
 
 |  |  |  |
 | --- | --- | --- |

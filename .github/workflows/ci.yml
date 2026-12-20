@@ -2,7 +2,7 @@
 # arch-docs-consistency 为 v7.0 新增；QA-B-07/QC-12 F01 收口实体化）
 # 结构：静态校验 → 冒烟测试 → 证据演练，needs 顺序链兑现快速失败（§9.5：静态最廉价先跑，
 #       失败即跳过后续）；每 job 独立 checkout + 独立 venv 重建（不复用 artifact，保持独立快速失败）。
-# CI/CD 原则（需求级总控 v1.3 §九 9.5）：快速失败 / concurrency 去重 / pip 缓存 /
+# CI/CD 原则（需求级总控 v1.4 §九 9.5）：快速失败 / concurrency 去重 / pip 缓存 /
 # 全 mock 零密钥 / 不采纳 Dependabot / Kali·AD system 态实跑不上托管 runner。
 # 环境纪律（ADR-004）：CI 不全局安装 pyrit——静态 job 仅装 PyYAML（锁值取自
 # config/constraints.txt 单一出处）；smoke/evidence job 按 constraints.txt 在 repo 内

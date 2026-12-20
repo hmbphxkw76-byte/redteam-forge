@@ -6,7 +6,7 @@
 #   本单只落契约不建运行时；校验器落 tests/test_mcp_target_schema.py（QA-B-03 先例）
 # 协议层复用约束（D01 §二，E 阶段 harness 设计强约束）：harness 协议层复用 PyRIT 内置
 #   MCPToolProvider 组件或官方 mcp SDK（MIT），禁自研 MCP 协议实现
-# 密钥纪律：认证凭据一律经环境变量引用（env_var），禁止写入目标文件（零密钥原则，§8.3/需求级总控 v1.3 §九 9.5）
+# 密钥纪律：认证凭据一律经环境变量引用（env_var），禁止写入目标文件（零密钥原则，§8.3/需求级总控 v1.4 §九 9.5）
 schema_version: 1
 surface_type: mcp_server
 required_fields:
