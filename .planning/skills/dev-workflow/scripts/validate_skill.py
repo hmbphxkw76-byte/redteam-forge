@@ -4,15 +4,15 @@
 运行（ADR-004 唯一环境，PyYAML 由 .venvs/pyrit 提供）：
   .venvs/pyrit/Scripts/python.exe .planning/skills/dev-workflow/scripts/validate_skill.py
 
-四维断言（与 .planning/04-topics/dev-workflow-alignment/ 验证用例编号一致）：
+四维断言（与 .planning/archive/topics/dev-workflow-alignment/ 验证用例编号一致）：
   F-01..F-09 功能完整性
   S-01..S-09 规范符合性
   C-01..C-10 场景适配性（确定性规则模拟）
 退出码：0 = 全部通过；1 = 存在失败；2 = 环境缺失（如 PyYAML 不可用）。
 
-ARCH-SSOT-001 P3（v1.4 随技能迁移）：权威路径 = 架构 SSOT docs/architecture/
-（INDEX.md + chapters/）+ 需求级模板/总控（01-specs-orchestration/llm-security-optimization/）；
-F-09 = 文档联动门（R-03 半自动）就位断言。
+ARCH-SSOT-001 P3 + 四层结构收编（v1.5 随技能迁移）：权威路径 = 架构 SSOT docs/architecture/
+（INDEX.md + chapters/）+ 需求级模板/总控（requirements/llm-security-optimization/）；
+根级数据文件 execution_status.md / execution_log.jsonl；F-09 = 文档联动门（R-03 半自动）就位断言。
 """
 
 from __future__ import annotations
@@ -33,12 +33,12 @@ SCRIPT = Path(__file__).resolve()
 SKILL_DIR = SCRIPT.parents[1]
 REPO = SCRIPT.parents[4]
 PLANNING = REPO / ".planning"
-REQ_DIR = PLANNING / "01-specs-orchestration" / "llm-security-optimization"
+REQ_DIR = PLANNING / "requirements" / "llm-security-optimization"
 SKILL_MD = SKILL_DIR / "SKILL.md"
 POLICY = SKILL_DIR / "execution_policy.yaml"
 REFS = SKILL_DIR / "references"
-LOGS = PLANNING / "02-state" / "execution-log"
-DELIVERY = PLANNING / "04-topics" / "dev-workflow-alignment"
+LOGS = PLANNING / "execution_log.jsonl"  # 拍平后为根级 append-only 文件
+DELIVERY = PLANNING / "archive" / "topics" / "dev-workflow-alignment"
 ARCH = REPO / "docs" / "architecture"
 INDEX_MD = ARCH / "INDEX.md"
 CH_DIR = ARCH / "chapters"
@@ -112,6 +112,7 @@ def main() -> int:
     r02 = policy.get("rule_r02_parallel_agents", {})
     defaults = policy.get("defaults", {})
     log_schema = (REFS / "execution-log-schema.md").read_text(encoding="utf-8")
+    zk_entry_text = REQ_ZK.read_text(encoding="utf-8")
     policy_ref = (REFS / "policy-schema.md").read_text(encoding="utf-8")
 
     # ── F 功能完整性 ─────────────────────────────────────────────────────────
@@ -161,16 +162,23 @@ def main() -> int:
         PLANNING / "execution_status.md",
         REPO / "AGENTS.md",
     ]
-    check("F-06", all(p.exists() for p in auth_paths) and "new_session_startup_prompt.md" in skill_text,
-          f"权威路径存在={all(p.exists() for p in auth_paths)} 入口指针={ 'new_session_startup_prompt.md' in skill_text }")
+    entry_ok = (
+        "§〇" in zk_entry_text
+        and "9.7 附录" in zk_entry_text
+        and "automated_execution_master_control.md" in skill_text
+        and not (PLANNING / "new_session_startup_prompt.md").exists()
+        and not (PLANNING / "executor_environment_setup_checklist.md").exists()
+    )
+    check("F-06", all(p.exists() for p in auth_paths) and entry_ok,
+          f"权威路径存在={all(p.exists() for p in auth_paths)} 总控§〇/§九9.7入口={entry_ok}")
 
     s6 = section(skill_text, "## 六、")
     chain_ok = all(k in s6 for k in ["P1：", "P2：", "P3：", "P4：", "P5：", "diagnosing-bugs"])
     check("F-07", chain_ok, "技能链 P1–P5 + diagnosing-bugs 齐全")
 
     s_rec = section(skill_text, "## 记录")
-    check("F-08", all(v in s_rec for v in ["v1.0", "v1.1", "v1.2", "v1.4"]),
-          "记录含 v1.0 / v1.1 / v1.2 / v1.4")
+    check("F-08", all(v in s_rec for v in ["v1.0", "v1.1", "v1.2", "v1.4", "v1.5"]),
+          "记录含 v1.0 / v1.1 / v1.2 / v1.4 / v1.5")
 
     s35 = section(skill_text, "### 3.5")
     r03 = policy.get("rule_r03_doc_linkage_gate", {})
@@ -264,15 +272,15 @@ def main() -> int:
     missing = [a for text, group in anchors for a in group if a not in text]
     check("S-05", not missing, f"缺失章节锚点={missing}")
 
-    entry = (PLANNING / "new_session_startup_prompt.md").read_text(encoding="utf-8")
+    entry = zk_entry_text  # 原独立入口已全文并入总控 §〇
     dirs_ok = all(p.exists() for p in [
         SKILL_DIR, REFS / "policy-schema.md", REFS / "execution-log-schema.md",
         SCRIPT, LOGS, DELIVERY,
     ])
     check(
         "S-06",
-        dirs_ok and "dev-workflow" in entry and "new_session_startup_prompt.md" in skill_text,
-        "references/scripts/日志目录/交付物目录齐全；入口指针一致",
+        dirs_ok and "dev-workflow" in entry and "automated_execution_master_control.md" in skill_text,
+        "references/scripts/根级日志/交付物目录齐全；总控 §〇 入口指针一致",
     )
 
     v2 = subprocess.run(
@@ -298,13 +306,14 @@ def main() -> int:
 
     s5 = section(skill_text, "## 五、")
     multi_need = [
-        "多需求归属", "一仓库一套顶层目录", "<需求 slug>",
-        "01-specs-orchestration/", "02-state/", "04-topics/", "archive/",
-        "需求 slug 命名", "独立的新项目", "不按需求",
+        "多需求归属", "顶层目录仅限", "<需求 slug>",
+        "requirements/", "stages/", "archive/",
+        "execution_status.md", "execution_log.jsonl",
+        "需求 slug 命名", "独立的新项目", "不按需求拆分",
     ]
     slug_re = re.compile(r"^[a-z0-9\u4e00-\u9fff][a-z0-9\u4e00-\u9fff-]*$")
     type_subdirs: list[str] = []
-    for td in ("01-specs-orchestration", "02-state", "04-topics", "archive"):
+    for td in ("requirements", "stages", "archive"):
         base = PLANNING / td
         if base.is_dir():
             type_subdirs += [
@@ -313,8 +322,7 @@ def main() -> int:
             ]
     bad_slug = sorted(d for d in type_subdirs if not slug_re.match(d))
     allowed_top = {
-        "skills", "spike", "archive",
-        "01-specs-orchestration", "02-state", "03-stages", "04-topics",
+        "requirements", "stages", "archive", "skills", "spike",
     }
     top_dirs = sorted(
         p.name for p in PLANNING.iterdir()

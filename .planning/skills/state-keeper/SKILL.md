@@ -21,8 +21,8 @@ description: redteam-forge 状态维护与交接技能——会话续跑、领�
 | 角色 | 路径 | 用途 |
 |---|---|---|
 | 架构 SSOT | `docs/architecture/INDEX.md`（§ 号冻结，正文 = chapters/） | 决策/验收/章节号唯一出处 |
-| 总控（需求级） | `.planning/01-specs-orchestration/llm-security-optimization/automated_execution_master_control.md` | §五 续跑协议、§九 9.4 单写者/共享文件锁 |
-| 模板（需求级） | `.planning/01-specs-orchestration/llm-security-optimization/implementation_alignment_prompt_template.md` | P2-5 handoff、§三 矩阵回写 |
+| 总控（需求级） | `.planning/requirements/llm-security-optimization/automated_execution_master_control.md` | §五 续跑协议、§九 9.4 单写者/共享文件锁 |
+| 模板（需求级） | `.planning/requirements/llm-security-optimization/implementation_alignment_prompt_template.md` | P2-5 handoff、§三 矩阵回写 |
 | 进度真源 | `.planning/execution_status.md` | 唯一进度真源（仅本技能维护） |
 | 日志参数 | `.planning/skills/dev-workflow/execution_policy.yaml` | `defaults.log_fields`/`log_path`/`single_writer` |
 
@@ -46,9 +46,9 @@ description: redteam-forge 状态维护与交接技能——会话续跑、领�
 | 产出 | 落点 | 说明 |
 |---|---|---|
 | 进度真源 | `.planning/execution_status.md` | 根级全局（ci.yml/引用保护，禁移动） |
-| 执行日志 | `.planning/02-state/execution-log/execution_log.jsonl` | 追加式 JSONL，全局共写 |
-| 需求级状态 | `.planning/02-state/<需求 slug>/` | 多需求子目录 |
-| 门禁记录 | `.planning/02-state/门禁记录/` | gate-runner 产出 |
+| 执行日志 | `.planning/execution_log.jsonl` | 追加式 JSONL，全局共写 |
+| 需求级状态 | `.planning/execution_status.md`（需求段） | 追加式，不按需求拆文件 |
+| 门禁记录 | `.planning/stages/<需求 slug>/<stage>/` | gate-runner 产出 |
 
 ## 六、参考与验证脚本
 

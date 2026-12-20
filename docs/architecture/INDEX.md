@@ -2,7 +2,7 @@
 
 > plan: v7.0 | 2026-12-19 | 变更记录：chapters/11_document_governance.md §11.2（v7.0 行，ARCH-SSOT-001）
 >
-> **地位声明**：本文件 + `chapters/` 为 redteam-forge 架构**唯一真实事实源（SSOT）**。此前权威文档《最终定稿方案-唯一真实事实源.md》（v6.8）已全量吸收并删除（追溯快照：`.planning/archive/`，非权威）；《最终LLM安全优化方案》（v0.10.0）的架构语义已吸收进各章「LLM 优化增补区」，其需求级内容（§2/§9/§13）与执行产物留 `.planning/01-specs-orchestration/llm-security-optimization/`。
+> **地位声明**：本文件 + `chapters/` 为 redteam-forge 架构**唯一真实事实源（SSOT）**。此前权威文档《最终定稿方案-唯一真实事实源.md》（v6.8）已全量吸收并删除（追溯快照：`.planning/archive/`，非权威）；《最终LLM安全优化方案》（v0.10.0）的架构语义已吸收进各章「LLM 优化增补区」，其需求级内容（§2/§9/§13）与执行产物留 `.planning/requirements/llm-security-optimization/`。
 > **单一编辑点纪律**：版本号唯一出处 = 本文件版本行；章节内容唯一编辑点 = `chapters/`；`dist/merged_full.md` 为生成物禁手改（`scripts/generate_arch_docs.py` 产出）。AGENTS.md 头部版本行为同步镜像，三处一致（INDEX.md = AGENTS.md 头部 = dist 头部）由 CI `arch-docs-consistency` job 校验。
 > **§ 号冻结**：§0–§12 编号 = v6.8 原文一一对应、永不重编；「LLM 优化增补区」原文 § 号以【原优化方案 §x.y】括注溯源、不作本 SSOT 锚点。
 
@@ -51,7 +51,7 @@
 | §12（对现有系统的兼容性影响） | 08 章增补区 | 待实施 |
 | §13（变更控制与实施启动清单） | 留 `.planning/`（实施启动流程；变更控制语义已由 00 章 §0.4 承接） | 需求级留档 |
 
-> 增补区待实施内容的 WP 区间归属见 `.planning/01-specs-orchestration/llm-security-optimization/implementation_alignment_prompt_template.md` §三矩阵；WP 执行细节、工单清单、验收话术一律留需求级，禁入 SSOT。保留原文（需求级留档）中的「优化方案 §x.y」引用仍指向该留档原文（未删除）。
+> 增补区待实施内容的 WP 区间归属见 `.planning/requirements/llm-security-optimization/implementation_alignment_prompt_template.md` §三矩阵；WP 执行细节、工单清单、验收话术一律留需求级，禁入 SSOT。保留原文（需求级留档）中的「优化方案 §x.y」引用仍指向该留档原文（未删除）。
 
 ## 三、状态汇总
 

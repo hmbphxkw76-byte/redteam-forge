@@ -20,13 +20,13 @@ description: redteam-forge 方案偏差变更控制技能——发现方案错�
 | 角色 | 路径 | 用途 |
 |---|---|---|
 | 架构 SSOT | `docs/architecture/INDEX.md`（§ 号冻结，正文 = chapters/） | §0.4 变更控制、§11.2 变更记录、§7.1 目录树 |
-| 模板（需求级） | `.planning/01-specs-orchestration/llm-security-optimization/implementation_alignment_prompt_template.md` | P4 提示词块（步骤与铁律） |
-| 总控（需求级） | `.planning/01-specs-orchestration/llm-security-optimization/automated_execution_master_control.md` | §三 自主决策、§四 R1 升级人工、§二 门-P3 |
+| 模板（需求级） | `.planning/requirements/llm-security-optimization/implementation_alignment_prompt_template.md` | P4 提示词块（步骤与铁律） |
+| 总控（需求级） | `.planning/requirements/llm-security-optimization/automated_execution_master_control.md` | §三 自主决策、§四 R1 升级人工、§二 门-P3 |
 | 进度真源 | `.planning/execution_status.md` | 决策日志、待拍板队列、用户否决记录 |
 
 ## 三、核心流程（每步带完成判据）
 
-1. **冻结偏差点**：记录方案章节号 + 现象 + 影响面（grep 全库引用该章节号）+ 修复建议；只记录不修码。完成判据：`.planning/01-specs-orchestration/p4-<偏差号>/偏差记录.md` 落盘。
+1. **冻结偏差点**：记录方案章节号 + 现象 + 影响面（grep 全库引用该章节号）+ 修复建议；只记录不修码。完成判据：`.planning/requirements/p4-<偏差号>/偏差记录.md` 落盘。
 2. **影响面扫描**：按 §0.4 对方案/模板/`AGENTS.md`/执行层组件/测试全库 grep 引用；列出受影响条目清单。完成判据：影响面清单逐条有文件与行号证据。
 3. **ADR 草案**：重大改判按 domain-modeling 的 ADR-FORMAT 起草；入《待拍板队列》（R1），不阻塞其余工单。完成判据：ADR 草案落盘且队列项已登记。
 4. **升版联动**：用户确认后执行 §0.4：方案版本递增 + §11.2 追加变更行 + `AGENTS.md` 版本头部行同步 + 模板受影响章节号更新 + engines.yaml schema_version 递增迁移（R9）+ 全库引用同步。完成判据：联动清单每项均有落点与状态。
@@ -43,7 +43,7 @@ description: redteam-forge 方案偏差变更控制技能——发现方案错�
 
 | 产出 | 落点 | 说明 |
 |---|---|---|
-| 偏差记录/ADR 草案/影响面清单 | `.planning/01-specs-orchestration/p4-<偏差号>/` | 多需求 slug 规则；只读归档随升版 |
+| 偏差记录/ADR 草案/影响面清单 | `.planning/requirements/p4-<偏差号>/` | 多需求 slug 规则；只读归档随升版 |
 | 队列与决策记录 | `.planning/execution_status.md` | 待拍板队列/决策日志追加 |
 | 升版后方案/模板/AGENTS.md | 根级与发布面既有路径 | 按 §0.4 联动，禁擅动路径 |
 

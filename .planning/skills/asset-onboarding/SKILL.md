@@ -21,8 +21,8 @@ description: redteam-forge 资产扩展接入技能——新增或变更攻击�
 | 角色 | 路径 | 用途 |
 |---|---|---|
 | 架构 SSOT | `docs/architecture/INDEX.md`（§ 号冻结，正文 = chapters/） | §3.2 策略矩阵、§3.4 注册表、§3.6 D13、§6.2 口径、§7.3 命名、§8.1 V2/V14/V16 |
-| 模板（需求级） | `.planning/01-specs-orchestration/llm-security-optimization/implementation_alignment_prompt_template.md` | §三 矩阵对应条目、P2 实施步骤 |
-| 总控（需求级） | `.planning/01-specs-orchestration/llm-security-optimization/automated_execution_master_control.md` | §一 红线、§九 9.4 共享文件锁、§九 9.5 依赖更新 |
+| 模板（需求级） | `.planning/requirements/llm-security-optimization/implementation_alignment_prompt_template.md` | §三 矩阵对应条目、P2 实施步骤 |
+| 总控（需求级） | `.planning/requirements/llm-security-optimization/automated_execution_master_control.md` | §一 红线、§九 9.4 共享文件锁、§九 9.5 依赖更新 |
 | 上下文 | `AGENTS.md` | 扩展规则、生成区资产索引（禁手改） |
 
 ## 三、核心流程（每步带完成判据）
@@ -44,9 +44,9 @@ description: redteam-forge 资产扩展接入技能——新增或变更攻击�
 
 | 产出 | 落点 | 说明 |
 |---|---|---|
-| 接入记录/校验证据 | `.planning/04-topics/asset-onboarding/<资产名>/` | 多需求 slug 规则 |
+| 接入记录/校验证据 | `.planning/requirements/asset-onboarding/<资产名>/` | 多需求 slug 规则 |
 | 新增技能/引擎/载荷 | `.agents/skills/<name>/`、`config/`、`glue/`、`rules/` | 方案 §7.1 树内发布面 |
-| 跨面决策 | `.planning/01-specs-orchestration/p4-<偏差号>/` | 转 p4-change |
+| 跨面决策 | `.planning/requirements/p4-<偏差号>/` | 转 p4-change |
 | 共享文件占用 | `.planning/execution_status.md` | 先登记后改 |
 
 ## 六、参考与验证脚本
