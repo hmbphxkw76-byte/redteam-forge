@@ -9,8 +9,9 @@
 ├── README.md                        # 元层：本说明 + 两轮重构映射账
 ├── execution_status.md              # 数据层：唯一进度真源（单写者 · 追加式）
 ├── execution_log.jsonl              # 数据层：append-only 事件链
+├── 00_directory_restructure_record.md  # 历史记录：第一轮英文化重构映射账（原貌保留，见 §3）
 ├── requirements/                    # 需求层：一需求一目录
-│   └── llm-security-optimization/   #   方案 / 模板 / 总控 v1.3 / 降级留档
+│   └── llm-security-optimization/   #   方案 / 模板 / 总控 v1.7 / 核验报告 / 降级留档
 ├── stages/                          # 产物层：阶段 A 开跑后落 stages/<slug>/<stage>/
 │   └── .gitkeep
 ├── archive/                         # 历史层：只读
@@ -52,7 +53,7 @@
 
 同步适配：`automated_execution_master_control.md` v1.2→v1.3；`dev-workflow` SKILL.md v1.4→v1.5；六流程技能族权威输入表；`validate_skill.py` S-06/F-06/S-09；`lint_arch_refs.py`（`REQ_DIR` / `PLANNING_EXCLUDE_DIRS`）；`execution_policy.yaml` 与 `execution-log-schema.md` 日志路径；`ci.yml` 版本一致步骤 grep 目标；`execution_status.md` 决策 56（追加式）。
 
-**文件计数账**：基线实测 122 → 删 5 个 `.gitkeep` = 117 → 删 2 个根文件 = 115 → 增 1 个 README = **116**。
+**文件计数账**：基线实测 122 → 删 5 个 `.gitkeep` = 117 → 删 2 个根文件 = 115 → 增 1 个 README = **116**（时点账；2026-12-20 决策 60 删 5 个薄壳技能 15 文件后现势 = 102）。
 
 ## 5. 特意保留不改（命中旧 token 时的允许清单）
 
@@ -60,11 +61,11 @@
 2. `docs/architecture/INDEX.md:5/70` 书名号《最终定稿方案-唯一真实事实源.md》历史称谓；
 3. `.planning/archive/**` 与 `.planning/spike/**` 正文（历史原貌）；唯一例外 = 顶层快照指针头的「权威去向」行随本次去向改名同步；
 4. `execution_log.jsonl`（append-only，禁回写）；
-5. `execution_status.md` 与总控内历史决策记录段落中的旧路径提法（描述过去事实；本次变更只在新增行记录）；
-6. `00_directory_restructure_record.md`（第一轮历史记录，原貌保留）；
+5. `execution_status.md`、需求总控与 `linkage-map.md` 等活文档中描述过去事实的旧路径提法（历史决策记录 / 「已并入并删除」说明；本次变更只在新增行记录）；
+6. `00_directory_restructure_record.md`（第一轮历史记录，原貌保留）与本 `README.md` §3/§4 映射账；
 7. `AGENTS.md` generated 区块（禁手改，用 `scripts/generate_index.py --write` 回填）；
 8. `.planning/skills/dev-workflow/SKILL.md`「记录」段 v1.0–v1.2 旧路径（01-/02-/04-topics/99-归档 等，描述当时目录原貌；v1.5 已迁四层骨架，历史记录不改）；
-9. `architecture_doc_rebuild_execution_prompt.md` 历史决策/处置表段落与 `validate_skill.py` 已删除文件的存在性断言（负向断言，非活指针）。
+9. `architecture_doc_rebuild_execution_prompt.md` 历史决策/处置表段落、模板 §四 已删除技能注记与 `validate_skill.py` 已删除文件的存在性断言（负向断言/注记，非活指针）。
 
 ## 6. 验证基线（本轮实测）
 
