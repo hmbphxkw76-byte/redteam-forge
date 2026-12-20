@@ -1,3 +1,4 @@
+- 当前工单（2026-12-20 第十五轮更新）：**LLM-C-WP06-02 领单中**（MCP 场景/验证器扩展：MCP01–MCP10 场景卡片 + harness 交互 + 覆盖注册 + manifest_hash_mismatch 验证器；占用 rules/framework-mapping.yaml + config/scenarios/catalog.yaml + config/engines.yaml；先锁）。
 - 当前工单（2026-12-20 第十四轮更新）：阶段 C P2 完成 2/9（LLM-C-WP05-01 @ PR #60 3b0b6b0；LLM-C-WP06-01 @ PR #61 d67ecc9）；下一 frontier = LLM-C-WP06-02（MCP 场景/验证器扩展，先登记 rules/framework-mapping.yaml + config/scenarios/catalog.yaml 锁）→ LLM-C-WP10-01 → LLM-C-WP06-03 → ...
 - 当前工单（2026-12-20 第十三轮更新）：**LLM-C-WP06-01 领单中**（glue/engines.py invocation: session 会话态适配 + fixture 全链；占用 glue/engines.py）。
 - 当前工单（2026-12-20 第十二轮更新）：**LLM-C-WP05-01 领单中**（glue/operator.py 取证记录/时间线/报告门 + T-15；占用 glue/orchestrate.py + AGENTS.md 生成区）。
@@ -35,7 +36,7 @@
 
 - 等待人工：否（P5 终验宣布完成 + ARCH-SSOT-001 文档重构 P0–P4 闭环 · 2026-12-19；主方案全阶段 done 保持，无未完成工单）
 - 人工确认至：—
-- 占用共享文件：（空）（LLM-C-WP06-01 占用的 glue/engines.py 已随 PR#61 并入解除；LLM-C-WP05-01 占用的 glue/orchestrate.py + AGENTS.md 生成区已随 PR#60 并入解除）；.planning/execution_status.md 单写者。历史占用均已随对应 PR 解除
+- 占用共享文件：**rules/framework-mapping.yaml + config/scenarios/catalog.yaml + config/engines.yaml**（LLM-C-WP06-02 占用中，2026-12-20；随该工单 PR 并入解除）；.planning/execution_status.md 单写者。历史：LLM-C-WP06-01 占用的 glue/engines.py、LLM-C-WP05-01 占用的 glue/orchestrate.py + AGENTS.md 生成区已随 PR#61/#60 并入解除
 
 > 口径：执行机仅当 `等待人工 = 否` 且存在未完成工单时自动续跑（§九 9.2）；人工确认 = 改字段 + commit（`确认: <类型>-<编号>`）+ push main。
 > 待拍板提示：**全阶段 done，等待人工 = 否，待拍板队列已清空**；R1-04 已拍板执行归档（决策 62——采纳升版：SSOT v7.3 + 方案 v0.10.1 + 模板 v1.3 + 总控 v1.8）；R1-02 已拍板执行归档（决策 48——方案升版 v6.8 修复 §7.5 命令字面）；R1-03 已拍板执行归档（决策 47——方案升版 v6.7 移除 G3 Gemini CLI 子项）；R1-01 已拍板执行归档（决策 28）。**当前方案版本 = v7.3（SSOT plan: v7.3；2026-12-20 状态更正，v7.2/v7.1/v6.8 为历史时点表述）**

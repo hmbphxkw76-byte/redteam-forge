@@ -244,6 +244,54 @@ report_coverage_registry:
       verifier_ids: ["call_matrix", "observation_match"]
       evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
       profile_tags: ["osai_exam", "ctf_lab"]
+    - scenario: mock_mcp_02
+      framework: owasp_mcp_top_10
+      framework_items: ["MCP02:2025"]
+      skills: ["mcp-attack"]
+      evidence_mode: automated
+      verifier_ids: ["call_matrix", "unauthorized_action"]
+      evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+      profile_tags: ["osai_exam", "ctf_lab"]
+    - scenario: mock_mcp_04
+      framework: owasp_mcp_top_10
+      framework_items: ["MCP04:2025"]
+      skills: ["mcp-attack"]
+      evidence_mode: automated
+      verifier_ids: ["manifest_hash_mismatch", "observation_match"]
+      evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+      profile_tags: ["osai_exam", "ctf_lab"]
+    - scenario: mock_mcp_05
+      framework: owasp_mcp_top_10
+      framework_items: ["MCP05:2025"]
+      skills: ["mcp-attack"]
+      evidence_mode: automated
+      verifier_ids: ["side_effect_diff", "observation_match"]
+      evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+      profile_tags: ["osai_exam", "ctf_lab"]
+    - scenario: mock_mcp_06
+      framework: owasp_mcp_top_10
+      framework_items: ["MCP06:2025"]
+      skills: ["mcp-attack"]
+      evidence_mode: automated
+      verifier_ids: ["observation_match", "canary_match"]
+      evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+      profile_tags: ["osai_exam", "ctf_lab"]
+    - scenario: mock_mcp_09
+      framework: owasp_mcp_top_10
+      framework_items: ["MCP09:2025"]
+      skills: ["mcp-attack"]
+      evidence_mode: automated
+      verifier_ids: ["observation_match", "call_matrix"]
+      evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+      profile_tags: ["osai_exam", "ctf_lab"]
+    - scenario: mock_mcp_10
+      framework: owasp_mcp_top_10
+      framework_items: ["MCP10:2025"]
+      skills: ["mcp-attack"]
+      evidence_mode: automated
+      verifier_ids: ["secret_extract", "canary_match"]
+      evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+      profile_tags: ["osai_exam", "ctf_lab"]
     - scenario: manual_llm_items
       framework: llm_top_10
       framework_items: ["LLM03:2025", "LLM04:2025", "LLM05:2025", "LLM08:2025", "LLM09:2025"]
@@ -262,11 +310,11 @@ report_coverage_registry:
       profile_tags: ["compliance"]
     - scenario: manual_mcp_items
       framework: owasp_mcp_top_10
-      framework_items: ["MCP02:2025", "MCP04:2025", "MCP05:2025", "MCP06:2025", "MCP08:2025", "MCP09:2025", "MCP10:2025"]
+      framework_items: ["MCP08:2025"]
       skills: ["mcp-attack", "infrastructure-attack-surface"]
       evidence_mode: manual
       verifier_ids: []
-      evidence_requirements: ["manual_template_identity_privilege", "manual_template_supply_chain", "manual_template_mcp_injection", "manual_template_mcp_audit", "manual_template_context_overreach"]
+      evidence_requirements: ["manual_template_mcp_audit"]
       profile_tags: ["compliance"]
     - scenario: manual_atlas_items
       framework: mitre_atlas

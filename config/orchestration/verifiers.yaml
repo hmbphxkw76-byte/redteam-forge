@@ -205,3 +205,22 @@ verifiers:
           minimum: 0.0
     positive_fixture: "growth ratio 3.5 over baseline"
     negative_fixture: "growth ratio 1.05 within baseline noise"
+
+  - verifier_id: manifest_hash_mismatch
+    deterministic: true
+    impact_type: supply_chain_tampering
+    description: 依赖/包清单哈希与钉定基线不一致（MCP04 供应链篡改清单证据）
+    params_schema:
+      type: object
+      required: [package_name, pinned_sha256]
+      additionalProperties: false
+      properties:
+        package_name:
+          type: string
+          minLength: 1
+        pinned_sha256:
+          type: string
+          minLength: 64
+          pattern: "^[0-9a-f]{64}$"
+    positive_fixture: "manifest mock-mcp-http sha256 diverges from pinned digest"
+    negative_fixture: "manifest mock-mcp-http sha256 matches pinned digest"
