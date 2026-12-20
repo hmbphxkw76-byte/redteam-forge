@@ -1154,6 +1154,36 @@ class CampaignLedger:
     def dump_text(self) -> str:
         return "".join(json.dumps(r, ensure_ascii=False, sort_keys=True) + "\n" for r in self.records)
 
+    @classmethod
+    def load_dir(cls, campaign_dir: Any) -> "CampaignLedger":
+        """从 campaign 目录 events.jsonl 载入并全量校验链（成员追加工具复用；篡改 fail-closed）。"""
+        ledger = cls()
+        path = Path(campaign_dir) / "events.jsonl"
+        if not path.is_file():
+            return ledger
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            try:
+                record = json.loads(line)
+            except ValueError as exc:
+                raise ContractError(f"campaign ledger invalid json: {exc}") from None
+            if not isinstance(record, dict):
+                raise ContractError("campaign ledger record must be an object")
+            ledger.records.append(record)
+        if not ledger.verify():
+            raise ContractError("campaign ledger verify failed")
+        return ledger
+
+    def append_persisted(self, campaign_dir: Any, event: str, **fields: Any) -> Dict[str, Any]:
+        """追加一条事件并落盘（append-only 行追加，既有字节零改写；链格式唯一出处）。"""
+        record = self.append(event, **fields)
+        path = Path(campaign_dir) / "events.jsonl"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8", newline="\n") as fh:
+            fh.write(json.dumps(record, ensure_ascii=False, sort_keys=True) + "\n")
+        return record
+
 
 _GOAL_REQUIRED = ("objective_id", "objective", "target_id", "target_ref", "surface_type",
                   "intent", "deliverables", "fidelity_requirements", "autonomy_level",

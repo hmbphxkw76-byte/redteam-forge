@@ -97,8 +97,8 @@ intent_to_cli.yaml 调度引擎；禁止任何组件/文档/SKILL.md 出现绕�
 - scripts/generate_index.py
 - scripts/lint_arch_refs.py
 
-### glue/ (10)
-- glue/ — glue/engines.py · glue/evidence.py · glue/intent_to_cli.yaml · glue/opsec.py · glue/orchestrate.py · glue/payloads.py · glue/retest.py · glue/run.py · glue/scope.py · glue/verifiers.py
+### glue/ (11)
+- glue/ — glue/engines.py · glue/evidence.py · glue/intent_to_cli.yaml · glue/operator.py · glue/opsec.py · glue/orchestrate.py · glue/payloads.py · glue/retest.py · glue/run.py · glue/scope.py · glue/verifiers.py
 
 ### config/ (30)
 - config/ — config/attack_paths/sp_a2a_chain.yaml · config/attack_paths/sp_agent_chain.yaml · config/attack_paths/sp_cross_surface_campaign.yaml · config/attack_paths/sp_embedding_vector.yaml · config/attack_paths/sp_llm_direct.yaml · config/attack_paths/sp_mcp_toolchain.yaml · config/attack_paths/sp_multi_agent_chain.yaml · config/attack_paths/sp_rag_pipeline.yaml · config/constraints.txt · config/engines.yaml · config/engines/ad_system.lock · config/engines/mcp_harness.lock · config/engines/pyrit.lock · config/orchestration/action_catalog.yaml · config/orchestration/bounds.yaml · config/orchestration/opsec.yaml · config/orchestration/playbook.schema.yaml · config/orchestration/profiles/compliance.yaml · config/orchestration/profiles/ctf_lab.yaml · config/orchestration/profiles/osai_exam.yaml · config/orchestration/task_contract.schema.yaml · config/orchestration/verifiers.yaml · config/planner.yaml · config/pyrit_conf.yaml · config/scenarios/catalog.yaml · config/scope_keys.example.env · config/targets/llm_api.schema.yaml · config/targets/mcp_server.schema.yaml · config/targets/mock_exam.yaml · config/targets/network_infra.schema.yaml
