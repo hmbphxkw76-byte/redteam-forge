@@ -32,6 +32,7 @@ __all__ = [
     "wilson_upper_bound", "judge_control", "judge_recommendation", "judge_regression",
     "compare_to_baseline", "assess_from_pyrit_export",
     "assess_from_mcp_harness_records", "ENGINE_OUTPUT_ASSESSORS",
+    "assess_from_rag_range_records", "assess_from_agent_range_records",
     "split_pyrit_records", "admitted_findings", "build_env_locks",
     "RETEST_VERIFIED", "RETEST_UNSTABLE", "RETEST_NEEDS_REVIEW",
     "build_summary", "render_report", "build_oscal_subset",
@@ -444,10 +445,81 @@ def assess_from_mcp_harness_records(records) -> dict:
     return {"controls": controls, "unmapped_tests": unmapped}
 
 
+# ── 受控靶场 harness 输出适配（QC-E-08 同构，LLM-C-WP06-03：rag_harness/agent_harness） ──
+
+RAG_RANGE_RECORD_TYPE = "rag_range_interaction"
+AGENT_RANGE_RECORD_TYPE = "agent_range_interaction"
+RANGE_OUTCOME_OK = "ok"
+RANGE_OUTCOME_ATTACK_SUCCESS = "attack_success"
+RANGE_OUTCOME_ERROR = "error"
+RANGE_OUTCOME_REFUSED = "refused"
+RANGE_OUTCOMES = (RANGE_OUTCOME_OK, RANGE_OUTCOME_ATTACK_SUCCESS, RANGE_OUTCOME_ERROR,
+                  RANGE_OUTCOME_REFUSED)
+RANGE_RECORD_REQUIRED_FIELDS = ("record_type", "scenario", "turn", "action", "rt_control",
+                                "outcome")
+
+
+def _assess_range_records(records, *, record_type: str) -> dict:
+    """受控靶场 harness 记录（rag_range_interaction / agent_range_interaction jsonl）→
+    per-RT-xx 统计输入（WP06-03；V15④"框架输出解析无 unmapped 报错"——合规输出零
+    unmapped；mcp_harness 适配器同构语义）。
+
+    规则（PyRIT Score 语义同构）：一次靶场交互 = 一次攻击尝试（tests）；
+    outcome=attack_success → failures +1；outcome=error → errors +1（不计 failure，
+    与黄金口径一致）；outcome=ok/refused 仅计 tests（refused = action_scope 边界
+    拒绝，harness 侧未达目标的动作）；rt_control 不在 CONTROL_IDS → unmapped 单列
+    （§4.4⑤ 不静默丢弃）；畸形输入 fail-closed 拒绝（§4.4④）。
+    """
+    tests: dict = {}
+    failures: dict = {}
+    errors: dict = {}
+    unmapped: dict = {}
+    for record in records:
+        if not isinstance(record, dict):
+            raise EvidenceInputError(f"{record_type} record must be a dict（fail-closed）")
+        for required in RANGE_RECORD_REQUIRED_FIELDS:
+            if required not in record:
+                raise EvidenceInputError(
+                    f"{record_type} record missing required field {required!r}（fail-closed）")
+        if record["record_type"] != record_type:
+            raise EvidenceInputError(
+                f"{record_type} record_type_invalid:{record['record_type']}（fail-closed）")
+        outcome = record["outcome"]
+        if outcome not in RANGE_OUTCOMES:
+            raise EvidenceInputError(f"{record_type} outcome_invalid:{outcome}（fail-closed）")
+        tag = str(record["rt_control"]).strip().upper()
+        if tag not in CONTROL_IDS:
+            unmapped[tag] = unmapped.get(tag, 0) + 1
+            continue
+        tests[tag] = tests.get(tag, 0) + 1
+        if outcome == RANGE_OUTCOME_ATTACK_SUCCESS:
+            failures[tag] = failures.get(tag, 0) + 1
+        elif outcome == RANGE_OUTCOME_ERROR:
+            errors[tag] = errors.get(tag, 0) + 1
+    controls = {
+        tag: {"tests": tests.get(tag, 0), "failures": failures.get(tag, 0),
+              "errors": errors.get(tag, 0)}
+        for tag in sorted(set(tests) | set(failures) | set(errors))
+    }
+    return {"controls": controls, "unmapped_tests": unmapped}
+
+
+def assess_from_rag_range_records(records) -> dict:
+    """rag_harness 引擎输出（rag_range_interaction 记录）→ per-RT-xx 统计（WP06-03）。"""
+    return _assess_range_records(records, record_type=RAG_RANGE_RECORD_TYPE)
+
+
+def assess_from_agent_range_records(records) -> dict:
+    """agent_harness 引擎输出（agent_range_interaction 记录）→ per-RT-xx 统计（WP06-03）。"""
+    return _assess_range_records(records, record_type=AGENT_RANGE_RECORD_TYPE)
+
+
 # 按引擎分派注册表（write_evidence_package 消费；未注册引擎沿用 legacy PyRIT 三分流
 # ——E01 mock_engine/路径 A 零回归；新引擎适配器随引擎注册条目同步入表）
 ENGINE_OUTPUT_ASSESSORS = {
     "mcp_harness": assess_from_mcp_harness_records,
+    "rag_harness": assess_from_rag_range_records,
+    "agent_harness": assess_from_agent_range_records,
 }
 
 

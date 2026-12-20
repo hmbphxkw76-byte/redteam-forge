@@ -292,8 +292,10 @@ class TestMcpEvidenceAdapter(unittest.TestCase):
 
     def test_engine_dispatch_registry(self):
         """QC-E-08：按引擎分派——mcp_harness 在适配器注册表（write_evidence_package
-        消费）；未注册引擎沿用 legacy PyRIT 三分流（E01 mock_engine 零回归）。"""
-        self.assertEqual(set(evidence_mod.ENGINE_OUTPUT_ASSESSORS), {"mcp_harness"})
+        消费）；未注册引擎沿用 legacy PyRIT 三分流（E01 mock_engine 零回归）。
+        WP06-03：rag_harness/agent_harness 受控靶场适配器同步入表。"""
+        self.assertEqual(set(evidence_mod.ENGINE_OUTPUT_ASSESSORS),
+                         {"mcp_harness", "rag_harness", "agent_harness"})
         self.assertIs(evidence_mod.ENGINE_OUTPUT_ASSESSORS["mcp_harness"],
                       evidence_mod.assess_from_mcp_harness_records)
 

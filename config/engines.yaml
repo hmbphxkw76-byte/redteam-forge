@@ -63,3 +63,39 @@ engines:
     provenance:
       reviewed_at: 2026-12-19
       license_verified: true
+  - id: rag_harness
+    surface_type: llm_api                       # §3.2 llm_api 行（RAG/Embedding 攻击面受控靶场，WP06-03）
+    runtime: venv                               # ADR-005：受管 venv .venvs/rag_harness（ensure_venv 首跑自动创建，零外部安装）
+    execution: path_b                           # QC-E-07：engines.py 执行器分派
+    scenarios: [mock_rag_01, mock_embedding_01] # 场景路由（WP06-03：RAG 检索投毒 + Embedding 反演受控靶场）
+    target_schema: config/targets/llm_api.schema.yaml   # 目标契约形态（mock_exam 数据级条目随 WP06-03）
+    venv_path: .venvs/rag_harness               # 独立 venv（零外部依赖，rag_harness.lock 空冻结）
+    install_spec: config/engines/rag_harness.lock   # 零外部依赖快照（纯 stdlib，§7.1 树行 ⟨engine_id⟩.lock 语义）
+    cli_template: "{harness_script} --scenario {scenario} --target-ref {target} --target-path {target_path} --exchange {exchange_dir} --budget-seconds {budget_seconds}"   # harness 执行器（V14 合法第二单点）
+    harness_script: .agents/skills/rag-exploitation/scripts/rag_range_harness_runner.py   # QC-E-05 同构：harness 执行器落 skill 子树（不触索引）
+    output_format: jsonl
+    evidence_adapter: glue/evidence.py          # QC-E-08：路径 B 输出适配（按引擎分派）
+    license: MIT                                # in-repo 受控靶场（零第三方依赖）
+    maturity: in-repo controlled range harness（WP06-03 本地 fixture 引擎，零网络）
+    invocation: oneshot                         # oneshot | session；session 适配随 WP-06 session 面（WP06-01 已落地）
+    provenance:
+      reviewed_at: 2026-12-20
+      license_verified: true
+  - id: agent_harness
+    surface_type: agent_framework               # §3.2 agent_framework 行（Agent/A2A 攻击面受控靶场，WP06-03）
+    runtime: venv                               # ADR-005：受管 venv .venvs/agent_harness（ensure_venv 首跑自动创建，零外部安装）
+    execution: path_b                           # QC-E-07：engines.py 执行器分派
+    scenarios: [mock_agent_01, mock_a2a_01]     # 场景路由（WP06-03：Agent 消息篡改 + A2A 冒名/级联受控靶场）
+    target_schema: config/targets/llm_api.schema.yaml   # 目标契约形态（mock_agentic_01 先例：agent 面场景走 llm_api 契约 mock 目标）
+    venv_path: .venvs/agent_harness             # 独立 venv（零外部依赖，agent_harness.lock 空冻结）
+    install_spec: config/engines/agent_harness.lock   # 零外部依赖快照（纯 stdlib，§7.1 树行 ⟨engine_id⟩.lock 语义）
+    cli_template: "{harness_script} --scenario {scenario} --target-ref {target} --target-path {target_path} --exchange {exchange_dir} --budget-seconds {budget_seconds}"   # harness 执行器（V14 合法第二单点）
+    harness_script: .agents/skills/agentic-attack/scripts/agent_range_harness_runner.py   # QC-E-05 同构：harness 执行器落 skill 子树（不触索引）
+    output_format: jsonl
+    evidence_adapter: glue/evidence.py          # QC-E-08：路径 B 输出适配（按引擎分派）
+    license: MIT                                # in-repo 受控靶场（零第三方依赖）
+    maturity: in-repo controlled range harness（WP06-03 本地 fixture 引擎，零网络）
+    invocation: oneshot                         # oneshot | session；session 适配随 WP-06 session 面（WP06-01 已落地）
+    provenance:
+      reviewed_at: 2026-12-20
+      license_verified: true
