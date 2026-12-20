@@ -5,10 +5,12 @@ evidence/runs/*
 !evidence/runs/.gitkeep
 __pycache__/
 *.pyc
+.pytest_cache/
 
 # 敏感与本地
 config/targets/*.local.yaml
 config/scope_keys.env
 
-# 工具数据（WorkBuddy 工作区数据，不入库）
+# 工具数据（WorkBuddy 工作区数据、截图缓存，不入库）
 .workbuddy/
+.screenshots/
