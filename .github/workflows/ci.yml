@@ -8,8 +8,11 @@
 # config/constraints.txt 单一出处）；smoke/evidence job 按 constraints.txt 在 repo 内
 # .venvs/pyrit 重建（§9.5 依赖缓存行），执行统一走 repo 内 venv 解释器（§8.3 标题行）。
 # 解释器口径（QA-B-04）：测试代码零 pyrit 依赖引用；venv 重建仅为 §8.3 字面载体承载。
-# 分支保护③（§九 9.3）：required_status_checks 引用 job id「static-checks」+ up-to-date；
-#   F01 新增 smoke-test/evidence-drill 不纳入必检（工单裁决：默认保持 static 单必检，P3 核定）。
+# 分支保护③（§九 9.3）：required_status_checks 引用四类 job id 全必检 + up-to-date；
+#   2026-12-20 用户拍板「减少人工干预 + 保障数据完整」择优：static-checks /
+#   arch-docs-consistency / smoke-test / evidence-drill 全部纳入必检（闭合 F01 期
+#   「仅 static 单必检」留下的冒烟红仍可合并缺口），enforce_admins=true 管理员同样受限；
+#   required_linear_history 保持 false（merge commit 非 squash 为 SSOT 决策，保留 TDD 轨迹）。
 
 name: ci
 
