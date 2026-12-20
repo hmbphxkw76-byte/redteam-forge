@@ -7,7 +7,7 @@
 纪律：纯 stdlib（hashlib/json/math）零外部依赖（D9，QC-09）——不调用 PyRIT、
 不依赖 yaml、不 import 任何 glue 兄弟模块（V1 单向叶模块）。
 行为规格 = clean-room 黄金样例快照（tests/fixtures/golden_samples/，D4）；
-公式与判定口径见 .planning/PyRIT-RTxx字段映射规格.md（决策 23）：
+公式与判定口径见 .planning/archive/pyrit_rtxx_field_mapping_spec.md（决策 23）：
   - Wilson 上界 z = 1.96 字面常量（19/19 机器精度复现，zexact 0/20 证伪）；
   - 四态 PASS/FAIL/INCONCLUSIVE/NOT TESTED + n_min/tolerance 默认表（QC-02）；
   - 建议 BLOCK/REVIEW/APPROVE；基线回归 = 状态变差 或 (Δ>2pp 且 z 显著)。

@@ -1,6 +1,6 @@
 # state-keeper 字段与回写模板
 
-> 字段口径以 `.planning/执行状态.md` 现状与总控 §五 为准；本文件只做操作提示。
+> 字段口径以 `.planning/execution_status.md` 现状与总控 §五 为准；本文件只做操作提示。
 
 ## 一、状态文件字段
 

@@ -1,15 +1,15 @@
 # dev-workflow 技能最佳实践对齐 · 闭环交付物
 
 > 版本：v1.1｜日期：2026-12-19｜状态：**已闭环（设计 → 实施 → 验证全流程完成，12/12 对齐项关闭，27/27 验证用例通过）**
-> 对象：`.planning/skills/dev-workflow/`｜归档位置：`.planning/04-专题/dev-workflow-对齐/`
+> 对象：`.planning/skills/dev-workflow/`｜归档位置：`.planning/04-topics/dev-workflow-alignment/`
 
 ## 一、交付物索引
 
 | 阶段 | 文档 | 内容 |
 |---|---|---|
-| 设计 | [01-设计文档.md](01-设计文档.md) | 现状盘点、规范基线、对齐项 A-01~A-12（优先级/验收指标/验证用例）、适配范围、实施步骤、风险回滚、验证方案 |
-| 实施 | [02-实施记录.md](02-实施记录.md) | 改动文件清单、对齐项实施追踪表、原有核心功能保留核对（6/6）、schema_version 迁移说明 |
-| 验证 | [03-验证报告.md](03-验证报告.md) | 验证命令、F/S/C 三维 26 条用例结果与证据、核心验收指标达成、验证结论 |
+| 设计 | [01_design_doc.md](01_design_doc.md) | 现状盘点、规范基线、对齐项 A-01~A-12（优先级/验收指标/验证用例）、适配范围、实施步骤、风险回滚、验证方案 |
+| 实施 | [02_implementation_record.md](02_implementation_record.md) | 改动文件清单、对齐项实施追踪表、原有核心功能保留核对（6/6）、schema_version 迁移说明 |
+| 验证 | [03_verification_report.md](03_verification_report.md) | 验证命令、F/S/C 三维 26 条用例结果与证据、核心验收指标达成、验证结论 |
 
 技能本体（已对齐）：
 - `.planning/skills/dev-workflow/SKILL.md`（v1.3）
@@ -56,11 +56,11 @@
 
 ## 五、变更边界确认
 
-- 仅改动/新增 `.planning/skills/dev-workflow/` 与 `.planning/04-专题/dev-workflow-对齐/`。
+- 仅改动/新增 `.planning/skills/dev-workflow/` 与 `.planning/04-topics/dev-workflow-alignment/`。
 - 未触碰：`.agents/skills/`（20 个攻击技能）、`AGENTS.md`、`glue/`、`config/`、`rules/`、`tests/`、`.github/workflows/ci.yml`、`.planning/` 根级现有文件与既有阶段目录。
 - 未触发 P4（无方案级变更）；无方案外路径新增文件。
 
 ## 六、闭环结论与后续
 
 - 结论：**对齐完成，无遗漏项、无未闭环环节**。设计（01）→ 实施（02）→ 验证（03）三段逐项对应；所有 P0/P1/P2 对齐项关闭；原有功能零回退。
-- 后续：首次真实执行后将生成 `.planning/02-状态/执行日志/execution_log.jsonl`，按 `references/execution-log-schema.md` §五 指标做阈值调优；调优只改 `execution_policy.yaml`（结构变化递增 schema_version），并重跑本验证脚本确认不回归。
+- 后续：首次真实执行后将生成 `.planning/02-state/execution-log/execution_log.jsonl`，按 `references/execution-log-schema.md` §五 指标做阈值调优；调优只改 `execution_policy.yaml`（结构变化递增 schema_version），并重跑本验证脚本确认不回归。

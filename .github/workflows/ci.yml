@@ -112,11 +112,11 @@ jobs:
             echo "FAIL: 架构 SSOT INDEX.md 版本行与 AGENTS.md plan:v$VER 漂移"
             exit 1
           }
-          grep -q "v$VER" .planning/新会话启动提示词.md || {
-            echo "FAIL: 新会话启动提示词版本引用与 AGENTS.md plan:v$VER 漂移"
+          grep -q "v$VER" .planning/new_session_startup_prompt.md || {
+            echo "FAIL: new_session_startup_prompt 版本引用与 AGENTS.md plan:v$VER 漂移"
             exit 1
           }
-          echo "版本一致 OK: AGENTS.md plan:v$VER = INDEX.md = 新会话启动提示词引用"
+          echo "版本一致 OK: AGENTS.md plan:v$VER = INDEX.md = new_session_startup_prompt 引用"
 
   # ── 架构文档一致性 job（v7.0 新增，ARCH-SSOT-001）─────────────────────────────────
   # docs/architecture/chapters/08 §8.3 第 4 类 job：dist 重组装 diff 校验 + § 引用可解析/

@@ -404,12 +404,12 @@ engines:
 
 **配套工具链（本需求治理四件套）**
 
-| 文档 | 路径（`.planning/01-规格与编排/llm-security-optimization/`） | 职责 |
+| 文档 | 路径（`.planning/01-specs-orchestration/llm-security-optimization/`） | 职责 |
 |---|---|---|
-| 本方案（唯一事实源） | `最终LLM安全优化方案.md` | 全部规格权威；一切实施只引用本方案章节号 |
-| 实施对齐与验证提示词模板 | `实施对齐与验证提示词模板.md` | P1–P5 提示词块 + 《方案-实施覆盖矩阵》（H/AG/Gate/WP/X/O/R/S/UC/FV/M/T/C/P 共 191 行，0.10.0 增 M1×4/M2×1）；实施工具，非第二事实源 |
-| 自动化执行总控 | `自动化执行总控.md` | 阶段状态机 A→F→P5、自动门（门-P1/T/P3/P5）、升级人工（R1/R2/R3）、续跑与双机协议；状态回写 `.planning/执行状态.md` 本需求段 |
-| Python 目录结构与模块拆分优化方案 | `Python目录结构与模块拆分优化方案.md` | v0.4.0 裁决留档：redteam_forge 否决；残留标准（新文件行数/命名/编码软标准）以不违背本方案 §3.3 为限引用 |
+| 本方案（唯一事实源） | `llm_security_optimization_plan.md` | 全部规格权威；一切实施只引用本方案章节号 |
+| 实施对齐与验证提示词模板 | `implementation_alignment_prompt_template.md` | P1–P5 提示词块 + 《方案-实施覆盖矩阵》（H/AG/Gate/WP/X/O/R/S/UC/FV/M/T/C/P 共 191 行，0.10.0 增 M1×4/M2×1）；实施工具，非第二事实源 |
+| 自动化执行总控 | `automated_execution_master_control.md` | 阶段状态机 A→F→P5、自动门（门-P1/T/P3/P5）、升级人工（R1/R2/R3）、续跑与双机协议；状态回写 `.planning/execution_status.md` 本需求段 |
+| Python 目录结构与模块拆分优化方案 | `python_dir_structure_module_split_plan.md` | v0.4.0 裁决留档：redteam_forge 否决；残留标准（新文件行数/命名/编码软标准）以不违背本方案 §3.3 为限引用 |
 
 **联动更新协议（本方案升版时的强制伴生动作，同一 P4 事务内完成）**
 
@@ -417,11 +417,11 @@ engines:
 2. 总控：同步状态机阶段工单映射、门判据、红线核对表；
 3. Python 目录方案：按裁决口径同步（新增 glue 文件清单/软标准/测试组织）；
 4. 涉执行层架构（glue 文件清单、目录树、命名、V1 边集、schema_version）时**先升 SSOT**（《最终定稿方案-唯一真实事实源.md》§0.4，当前基线 v6.7），同步 AGENTS.md 头部版本行与主模板引用，CI 版本一致检查通过后再动实现；
-5. 版本引用三处一致：本方案头部版本 ↔ 模板/总控头部"配套方案"引用 ↔ `.planning/执行状态.md` 本需求段头部声明。
+5. 版本引用三处一致：本方案头部版本 ↔ 模板/总控头部"配套方案"引用 ↔ `.planning/execution_status.md` 本需求段头部声明。
 
 **dev-workflow 集成（执行引擎）**
 
-本需求实施按 `.planning/skills/dev-workflow`（SKILL.md + execution_policy.yaml）驱动：模板 P1–P5 块与 dev-workflow 环节一一对应（需求理解↔P1 澄清、资源探索↔文档盘点、计划制定↔工单集、结构搭建↔分支/锁/骨架、执行交付↔P2/门-T、总结↔handoff）；R-01 自主决策闭环把模板人工确认点收敛为总控 §二 自动门；R-02 多 Agent 动态并发用于阶段内无共享文件依赖的工单并行（§9.2 依赖序不变）；执行日志按 execution-log-schema 写共用日志并以 `stage=LLM-<阶段>`、`trigger=llm-security-optimization` 过滤；阶段产物落 `.planning/03-阶段/`。
+本需求实施按 `.planning/skills/dev-workflow`（SKILL.md + execution_policy.yaml）驱动：模板 P1–P5 块与 dev-workflow 环节一一对应（需求理解↔P1 澄清、资源探索↔文档盘点、计划制定↔工单集、结构搭建↔分支/锁/骨架、执行交付↔P2/门-T、总结↔handoff）；R-01 自主决策闭环把模板人工确认点收敛为总控 §二 自动门；R-02 多 Agent 动态并发用于阶段内无共享文件依赖的工单并行（§9.2 依赖序不变）；执行日志按 execution-log-schema 写共用日志并以 `stage=LLM-<阶段>`、`trigger=llm-security-optimization` 过滤；阶段产物落 `.planning/03-stages/`。
 
 ---
 

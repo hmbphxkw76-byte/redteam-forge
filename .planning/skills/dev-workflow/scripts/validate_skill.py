@@ -4,14 +4,14 @@
 运行（ADR-004 唯一环境，PyYAML 由 .venvs/pyrit 提供）：
   .venvs/pyrit/Scripts/python.exe .planning/skills/dev-workflow/scripts/validate_skill.py
 
-四维断言（与 .planning/04-专题/dev-workflow-对齐/ 验证用例编号一致）：
+四维断言（与 .planning/04-topics/dev-workflow-alignment/ 验证用例编号一致）：
   F-01..F-09 功能完整性
   S-01..S-09 规范符合性
   C-01..C-10 场景适配性（确定性规则模拟）
 退出码：0 = 全部通过；1 = 存在失败；2 = 环境缺失（如 PyYAML 不可用）。
 
 ARCH-SSOT-001 P3（v1.4 随技能迁移）：权威路径 = 架构 SSOT docs/architecture/
-（INDEX.md + chapters/）+ 需求级模板/总控（01-规格与编排/llm-security-optimization/）；
+（INDEX.md + chapters/）+ 需求级模板/总控（01-specs-orchestration/llm-security-optimization/）；
 F-09 = 文档联动门（R-03 半自动）就位断言。
 """
 
@@ -33,17 +33,17 @@ SCRIPT = Path(__file__).resolve()
 SKILL_DIR = SCRIPT.parents[1]
 REPO = SCRIPT.parents[4]
 PLANNING = REPO / ".planning"
-REQ_DIR = PLANNING / "01-规格与编排" / "llm-security-optimization"
+REQ_DIR = PLANNING / "01-specs-orchestration" / "llm-security-optimization"
 SKILL_MD = SKILL_DIR / "SKILL.md"
 POLICY = SKILL_DIR / "execution_policy.yaml"
 REFS = SKILL_DIR / "references"
-LOGS = PLANNING / "02-状态" / "执行日志"
-DELIVERY = PLANNING / "04-专题" / "dev-workflow-对齐"
+LOGS = PLANNING / "02-state" / "execution-log"
+DELIVERY = PLANNING / "04-topics" / "dev-workflow-alignment"
 ARCH = REPO / "docs" / "architecture"
 INDEX_MD = ARCH / "INDEX.md"
 CH_DIR = ARCH / "chapters"
-REQ_TPL = REQ_DIR / "实施对齐与验证提示词模板.md"
-REQ_ZK = REQ_DIR / "自动化执行总控.md"
+REQ_TPL = REQ_DIR / "implementation_alignment_prompt_template.md"
+REQ_ZK = REQ_DIR / "automated_execution_master_control.md"
 
 RESULTS: list[tuple[str, bool, str]] = []
 
@@ -158,11 +158,11 @@ def main() -> int:
         CH_DIR,
         REQ_TPL,
         REQ_ZK,
-        PLANNING / "执行状态.md",
+        PLANNING / "execution_status.md",
         REPO / "AGENTS.md",
     ]
-    check("F-06", all(p.exists() for p in auth_paths) and "新会话启动提示词.md" in skill_text,
-          f"权威路径存在={all(p.exists() for p in auth_paths)} 入口指针={ '新会话启动提示词.md' in skill_text }")
+    check("F-06", all(p.exists() for p in auth_paths) and "new_session_startup_prompt.md" in skill_text,
+          f"权威路径存在={all(p.exists() for p in auth_paths)} 入口指针={ 'new_session_startup_prompt.md' in skill_text }")
 
     s6 = section(skill_text, "## 六、")
     chain_ok = all(k in s6 for k in ["P1：", "P2：", "P3：", "P4：", "P5：", "diagnosing-bugs"])
@@ -264,14 +264,14 @@ def main() -> int:
     missing = [a for text, group in anchors for a in group if a not in text]
     check("S-05", not missing, f"缺失章节锚点={missing}")
 
-    entry = (PLANNING / "新会话启动提示词.md").read_text(encoding="utf-8")
+    entry = (PLANNING / "new_session_startup_prompt.md").read_text(encoding="utf-8")
     dirs_ok = all(p.exists() for p in [
         SKILL_DIR, REFS / "policy-schema.md", REFS / "execution-log-schema.md",
         SCRIPT, LOGS, DELIVERY,
     ])
     check(
         "S-06",
-        dirs_ok and "dev-workflow" in entry and "新会话启动提示词.md" in skill_text,
+        dirs_ok and "dev-workflow" in entry and "new_session_startup_prompt.md" in skill_text,
         "references/scripts/日志目录/交付物目录齐全；入口指针一致",
     )
 
@@ -299,27 +299,22 @@ def main() -> int:
     s5 = section(skill_text, "## 五、")
     multi_need = [
         "多需求归属", "一仓库一套顶层目录", "<需求 slug>",
-        "01-规格与编排/", "02-状态/", "04-专题/", "99-归档/",
+        "01-specs-orchestration/", "02-state/", "04-topics/", "archive/",
         "需求 slug 命名", "独立的新项目", "不按需求",
     ]
     slug_re = re.compile(r"^[a-z0-9\u4e00-\u9fff][a-z0-9\u4e00-\u9fff-]*$")
     type_subdirs: list[str] = []
-    for td in ("01-规格与编排", "02-状态", "04-专题", "99-归档"):
+    for td in ("01-specs-orchestration", "02-state", "04-topics", "archive"):
         base = PLANNING / td
         if base.is_dir():
             type_subdirs += [
                 p.name for p in base.iterdir()
                 if p.is_dir() and not p.name.startswith(".")
             ]
-    # 99-归档 内主方案阶段工单目录 = 历史遗留命名（a05d93a 归档保名，处置表「原样不动」），
-    # 豁免 slug 校验；新增需求归档目录仍须合规（§五 落点表 99-归档/<需求 slug>/）。
-    legacy_archived = re.compile(r"^阶段[A-Z]-工单$")
-    bad_slug = sorted(d for d in type_subdirs
-                      if not slug_re.match(d) and not legacy_archived.match(d))
+    bad_slug = sorted(d for d in type_subdirs if not slug_re.match(d))
     allowed_top = {
         "skills", "spike", "archive",
-        "阶段A-工单", "阶段B-工单", "阶段C-工单", "阶段D-工单", "阶段E-工单",
-        "01-规格与编排", "02-状态", "03-阶段", "04-专题", "99-归档",
+        "01-specs-orchestration", "02-state", "03-stages", "04-topics",
     }
     top_dirs = sorted(
         p.name for p in PLANNING.iterdir()

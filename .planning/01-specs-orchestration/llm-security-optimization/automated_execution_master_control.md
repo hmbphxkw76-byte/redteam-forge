@@ -1,8 +1,8 @@
 # 自动化执行总控（llm-security-optimization · 配套优化方案 v0.10.0 + 模板 v1.1）
 
-> 版本：v1.2｜日期：2026-12-19｜v1.2 增补（ARCH-SSOT-001 · P3）：自包含化——顶层《自动化执行总控.md》v1.1 归档，其 §四/§五 通用协议已由本文需求适配版承载、§九 双机与 CI/CD 协议全文并入本文 §九；头部修正（模板引用 v1.0→v1.1 漂移；SSOT 引用迁移 docs/architecture/INDEX.md v7.0）
-> **地位声明**：本文件是执行编排工具，不是事实源。规格只引用《最终LLM安全优化方案.md》v0.10.0（下称"优化方案"，路径 `.planning/01-规格与编排/llm-security-optimization/最终LLM安全优化方案.md`）；执行层架构与治理以 `docs/architecture/INDEX.md`（v7.0，下称"SSOT"——INDEX.md + chapters/ 为架构唯一事实源，§ 号与 v6.8 一致冻结）为准；流程只引用本需求《实施对齐与验证提示词模板.md》v1.1 的 P1–P5 块（下称"模板"）。冲突以优化方案/SSOT 原文为准，发现方案问题一律走 P4，禁止就地私改。
-> **续跑方式**：任意新会话输入"继续执行 LLM 安全优化总控"（或引用本文件）→ 读 `.planning/执行状态.md` 的 llm-security-optimization 段 → 按本文状态机定位当前工单续行；无该段则按 §五 初始化。
+> 版本：v1.2｜日期：2026-12-19｜v1.2 增补（ARCH-SSOT-001 · P3）：自包含化——顶层《automated_execution_master_control.md》v1.1 归档，其 §四/§五 通用协议已由本文需求适配版承载、§九 双机与 CI/CD 协议全文并入本文 §九；头部修正（模板引用 v1.0→v1.1 漂移；SSOT 引用迁移 docs/architecture/INDEX.md v7.0）
+> **地位声明**：本文件是执行编排工具，不是事实源。规格只引用《llm_security_optimization_plan.md》v0.10.0（下称"优化方案"，路径 `.planning/01-specs-orchestration/llm-security-optimization/llm_security_optimization_plan.md`）；执行层架构与治理以 `docs/architecture/INDEX.md`（v7.0，下称"SSOT"——INDEX.md + chapters/ 为架构唯一事实源，§ 号与 v6.8 一致冻结）为准；流程只引用本需求《implementation_alignment_prompt_template.md》v1.1 的 P1–P5 块（下称"模板"）。冲突以优化方案/SSOT 原文为准，发现方案问题一律走 P4，禁止就地私改。
+> **续跑方式**：任意新会话输入"继续执行 LLM 安全优化总控"（或引用本文件）→ 读 `.planning/execution_status.md` 的 llm-security-optimization 段 → 按本文状态机定位当前工单续行；无该段则按 §五 初始化。
 
 ## 一、执行状态机（总序）
 
@@ -58,11 +58,11 @@ A 治理升版与契约 → B 静态底座 → C 静态增强与评测 → D 门
 
 ## 五、跨会话续跑协议
 
-- 状态文件：`.planning/执行状态.md`——全需求共用（主方案 A–F+P5 段落之上**追加式**续写，不改写主方案历史记录），本需求维护独立段落 `## 需求：llm-security-optimization（方案 v0.10.x）`；单写者协议：谁持有工单谁写，`pull --rebase → 改 → push`，冲突重试 ≤2，冲突即停升级（绝不自动裁剪他人记录，fail-closed）。
+- 状态文件：`.planning/execution_status.md`——全需求共用（主方案 A–F+P5 段落之上**追加式**续写，不改写主方案历史记录），本需求维护独立段落 `## 需求：llm-security-optimization（方案 v0.10.x）`；单写者协议：谁持有工单谁写，`pull --rebase → 改 → push`，冲突重试 ≤2，冲突即停升级（绝不自动裁剪他人记录，fail-closed）。
 - 字段：当前阶段｜当前工单｜阶段状态表（A–F 行：状态/P3 结论/证据）｜决策日志｜待拍板队列（P4 草案）｜人工验证待办清单｜环境依赖清单｜双机状态（等待人工｜人工确认至｜占用共享文件，§九）｜会话交接（handoff 摘要）。
 - 执行日志：按 dev-workflow `execution_policy.yaml` 写共用执行日志（append-only jsonl），以 `stage=LLM-<A..F>`、`trigger=llm-security-optimization` 过滤；R-01 自主决策与 R-02 并发事件必记。
-- 阶段产物：`.planning/03-阶段/LLM-<阶段>-<名称>/`（条目清单、工单集、P3 结论、双轴评审记录、Gate 留档）。
-- 续跑指令（新会话任一句）：`继续执行 LLM 安全优化总控` 或 `@.planning/01-规格与编排/llm-security-optimization/自动化执行总控.md 继续`。
+- 阶段产物：`.planning/03-stages/LLM-<阶段>-<名称>/`（条目清单、工单集、P3 结论、双轴评审记录、Gate 留档）。
+- 续跑指令（新会话任一句）：`继续执行 LLM 安全优化总控` 或 `@.planning/01-specs-orchestration/llm-security-optimization/automated_execution_master_control.md 继续`。
 - 续跑动作：读状态文件本需求段 → 校验上次门的完成状态 → 定位当前阶段/工单 → 按本文继续；禁止跳过门。
 - 每次会话收尾按模板 P2 第 5 步调用 handoff，摘要写回状态文件。
 
@@ -72,9 +72,9 @@ A 治理升版与契约 → B 静态底座 → C 静态增强与评测 → D 门
 
 ## 七、提交与推送（按用户级长期约定）
 
-- 工单粒度 commit（小步提交，信息含优化方案章节号）→ 推工单分支 `auto/LLM-<阶段>-<工单号>`（如 `auto/LLM-B-WP02-01`）→ PR → CI 全绿自动并入 main（merge commit 保留 TDD 红→绿轨迹）；《执行状态.md》随工单回写推送。
+- 工单粒度 commit（小步提交，信息含优化方案章节号）→ 推工单分支 `auto/LLM-<阶段>-<工单号>`（如 `auto/LLM-B-WP02-01`）→ PR → CI 全绿自动并入 main（merge commit 保留 TDD 红→绿轨迹）；《execution_status.md》随工单回写推送。
 - 推送三方式轮询：`ssh` → `gh` → `git`（HTTPS），某方式失败后从剩余未试方式中选下一个，同一推送任务内每种至多一次；三种全败 → 登记失败原因，转 GitHub Desktop 人工兜底（自动化不驱动 GUI）；禁止自研变通方法。下一推送任务重新开始轮询。
-- 共享文件串行化：`glue/scope.py`、`glue/evidence.py`、`rules/framework-mapping.yaml`、`config/engines.yaml`、`AGENTS.md`、`.planning/执行状态.md`——锁中工单排队不并行（锁 = 执行状态"占用共享文件"字段）。
+- 共享文件串行化：`glue/scope.py`、`glue/evidence.py`、`rules/framework-mapping.yaml`、`config/engines.yaml`、`AGENTS.md`、`.planning/execution_status.md`——锁中工单排队不并行（锁 = 执行状态"占用共享文件"字段）。
 
 ## 八、最终交付定义
 
@@ -96,10 +96,10 @@ A 治理升版与契约 → B 静态底座 → C 静态增强与评测 → D 门
 
 ### 9.2 停机点、确认通道与执行机触发
 
-- 停机点 = 三类升级人工（R1/R2/R3，§四）+ P5 终验宣布：到达即把待办打包写入《执行状态.md》并 push，对应工单/阶段挂起，其余继续。
-- 确认通道（人在任意设备可经 GitHub 网页/App 完成）：① 《执行状态.md》`等待人工` 置否、`人工确认至` 填阶段/工单号；② commit 信息 `确认: <类型>-<编号>`；③ push main。
+- 停机点 = 三类升级人工（R1/R2/R3，§四）+ P5 终验宣布：到达即把待办打包写入《execution_status.md》并 push，对应工单/阶段挂起，其余继续。
+- 确认通道（人在任意设备可经 GitHub 网页/App 完成）：① 《execution_status.md》`等待人工` 置否、`人工确认至` 填阶段/工单号；② commit 信息 `确认: <类型>-<编号>`；③ push main。
 - 执行机触发：定时任务（Windows 任务计划程序或 WorkBuddy 定时自动化，建议 30–60 分钟）→ `git pull` → 仅当 `等待人工 = 否` 且存在未完成工单时启动新会话执行"继续执行 LLM 安全优化总控"，否则退出不动作。
-- 执行机安全基线：最小权限凭据（单 repo push PAT，见《执行机环境预置清单.md》）；单会话工单数上限（建议 ≤3）；关闭自动睡眠；Kali/AD 工具链要求执行机位于授权测试环境网络内（R3 环境承接）。
+- 执行机安全基线：最小权限凭据（单 repo push PAT，见《executor_environment_setup_checklist.md》）；单会话工单数上限（建议 ≤3）；关闭自动睡眠；Kali/AD 工具链要求执行机位于授权测试环境网络内（R3 环境承接）。
 
 ### 9.3 分支与合并策略
 
@@ -111,8 +111,8 @@ A 治理升版与契约 → B 静态底座 → C 静态增强与评测 → D 门
 ### 9.4 并行规则（并行单位 = 阶段内工单；阶段序列串行不变）
 
 1. 一工单一分支互不共享工作区（多任务时用 git worktree 按分支分目录）。
-2. 共享文件串行化（本需求清单见 §七）：锁中工单排队不并行（锁 = 《执行状态.md》"占用共享文件"字段）。
-3. 《执行状态.md》单写者协议：谁持有工单谁写；写入走 `pull --rebase → 改 → push`（冲突重试 ≤2）；追加式记录冲突极少，冲突即停升级，绝不自动裁剪他人记录（fail-closed，§三.4）。
+2. 共享文件串行化（本需求清单见 §七）：锁中工单排队不并行（锁 = 《execution_status.md》"占用共享文件"字段）。
+3. 《execution_status.md》单写者协议：谁持有工单谁写；写入走 `pull --rebase → 改 → push`（冲突重试 ≤2）；追加式记录冲突极少，冲突即停升级，绝不自动裁剪他人记录（fail-closed，§三.4）。
 4. 冲突升级：共享文件代码冲突执行机不得自行裁决 → 冻结该工单入《待拍板队列》（R1 路径），继续其余。
 
 ### 9.5 CI/CD 实践原则（个人项目最小干预口径）

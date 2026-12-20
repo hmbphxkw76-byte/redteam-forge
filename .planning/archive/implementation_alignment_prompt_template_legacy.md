@@ -1,6 +1,6 @@
 # 实施对齐与验证提示词模板（redteam-forge · 配套方案 v6.8）
 
-> 已归档（2026-12-19 · ARCH-SSOT-001 P3）：权威去向 = `.planning/01-规格与编排/llm-security-optimization/实施对齐与验证提示词模板.md`（需求级模板 v1.1，P1–P5 流程块自包含）与 `docs/architecture/INDEX.md`（架构 SSOT v7.0）。主方案 A–F+P5 已终验收口，本文件为历史留档，非权威、不再维护，禁止被活文档引用为事实源。
+> 已归档（2026-12-19 · ARCH-SSOT-001 P3）：权威去向 = `.planning/01-specs-orchestration/llm-security-optimization/implementation_alignment_prompt_template.md`（需求级模板 v1.1，P1–P5 流程块自包含）与 `docs/architecture/INDEX.md`（架构 SSOT v7.0）。主方案 A–F+P5 已终验收口，本文件为历史留档，非权威、不再维护，禁止被活文档引用为事实源。
 
 > 版本：v1.6｜日期：2026-12-18｜配套权威：《最终定稿方案-唯一真实事实源.md》v6.8（下称"方案"，路径 `.planning/最终定稿方案-唯一真实事实源.md`）
 > **地位声明**：本模板是方案的实施配套工具，不是第二事实源。一切规格只引用方案章节号；矩阵中的"摘要"仅为定位提示，冲突时以方案原文为准（§0.2）。

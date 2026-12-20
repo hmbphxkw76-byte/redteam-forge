@@ -1,6 +1,6 @@
 # dev-workflow 技能最佳实践对齐 · 验证报告
 
-> 版本：v1.0｜日期：2026-12-19｜对应设计：`01-设计文档.md`；对应实施：`02-实施记录.md`
+> 版本：v1.0｜日期：2026-12-19｜对应设计：`01_design_doc.md`；对应实施：`02_implementation_record.md`
 > 验证对象：`.planning/skills/dev-workflow/`（SKILL.md v1.3 + execution_policy.yaml schema_version 2 + references + scripts）
 
 ## 一、验证环境与命令

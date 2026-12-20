@@ -20,8 +20,8 @@ description: redteam-forge 框架映射季度复核技能——季度复核、�
 | 角色 | 路径 | 用途 |
 |---|---|---|
 | 架构 SSOT | `docs/architecture/INDEX.md`（§ 号冻结，正文 = chapters/） | §6.3 版本表与机制、§12.2 审计对齐、§5.2 RT-xx 对照、§8.1 V5 |
-| 模板（需求级） | `.planning/01-规格与编排/llm-security-optimization/实施对齐与验证提示词模板.md` | §三 矩阵 M33 等对应条目 |
-| 总控（需求级） | `.planning/01-规格与编排/llm-security-optimization/自动化执行总控.md` | §三 自主决策、§四 R1 升级人工 |
+| 模板（需求级） | `.planning/01-specs-orchestration/llm-security-optimization/implementation_alignment_prompt_template.md` | §三 矩阵 M33 等对应条目 |
+| 总控（需求级） | `.planning/01-specs-orchestration/llm-security-optimization/automated_execution_master_control.md` | §三 自主决策、§四 R1 升级人工 |
 | 映射文件 | `rules/framework-mapping.yaml` | 复核对象（元数据 + RT-xx 对照表） |
 
 ## 三、核心流程（每步带完成判据）
@@ -30,7 +30,7 @@ description: redteam-forge 框架映射季度复核技能——季度复核、�
 2. **上游核实**：按官方来源核对现行版本与条目；LLM Top 10 按 `llm_top_10.edition` 参数化（现行 2025；2026 官方发布按 §0.4 追加 edition 快照与双版对照）。完成判据：每框架均有核实结论、来源与核实日期。
 3. **更新与固化**：按需更新映射字段/快照哈希/`verified_at`；结构或口径变更走 schema_version / p4-change（§0.4），禁写 `latest`。完成判据：映射文件通过 lint（编号格式 `LLM\d\d` / `AML.T\d+` / AI RMF 函数-子类别 / 必填字段）且快照哈希一致。
 4. **影响面与回归**：grep 引用该框架版本/章节号的位置；跑 `.venvs/pyrit` 相关测试（V5/V12/映射 lint 与黄金样例）。完成判据：受影响位置清单与测试结果已记录。
-5. **输出复核报告**：落 `.planning/04-专题/framework-review/<YYYY-QN>.md`（多需求 slug 规则），含逐框架结论、变更项、待拍板项、下次复核时间。完成判据：报告落盘且待办清零或入《待拍板队列》。
+5. **输出复核报告**：落 `.planning/04-topics/framework-review/<YYYY-QN>.md`（多需求 slug 规则），含逐框架结论、变更项、待拍板项、下次复核时间。完成判据：报告落盘且待办清零或入《待拍板队列》。
 
 ## 四、红线（违者即停）
 
@@ -43,9 +43,9 @@ description: redteam-forge 框架映射季度复核技能——季度复核、�
 
 | 产出 | 落点 | 说明 |
 |---|---|---|
-| 复核报告 | `.planning/04-专题/framework-review/<YYYY-QN>.md` | 逐框架结论 + 来源 + 待办 |
+| 复核报告 | `.planning/04-topics/framework-review/<YYYY-QN>.md` | 逐框架结论 + 来源 + 待办 |
 | 映射更新 | `rules/framework-mapping.yaml` | 方案 §7.1 树内既有路径 |
-| 待拍板/变更 | `.planning/执行状态.md`、`.planning/01-规格与编排/p4-<偏差号>/` | 队列登记 / 转 p4-change |
+| 待拍板/变更 | `.planning/execution_status.md`、`.planning/01-specs-orchestration/p4-<偏差号>/` | 队列登记 / 转 p4-change |
 
 ## 六、参考与验证脚本
 

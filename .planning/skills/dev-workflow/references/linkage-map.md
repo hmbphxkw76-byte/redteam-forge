@@ -7,7 +7,7 @@
 
 | 架构章节（chapters/） | 主题 | 需联动核对的活文档 | 联动动作 |
 |---|---|---|---|
-| 00 §0.2 / §0.4 | 单一出处纪律 / 变更控制 | 需求级模板 P4 块；需求级总控 §四（R1）；p4-change SKILL；执行状态.md 决策日志与待拍板队列口径 | 变更控制流程表述、升版三处一致（INDEX/AGENTS/dist）引用核对 |
+| 00 §0.2 / §0.4 | 单一出处纪律 / 变更控制 | 需求级模板 P4 块；需求级总控 §四（R1）；p4-change SKILL；execution_status.md 决策日志与待拍板队列口径 | 变更控制流程表述、升版三处一致（INDEX/AGENTS/dist）引用核对 |
 | 00 §0.6 / §0.8 / §0.10（增补区） | 工程化原则 / 冲突裁决 / R-01–R-10 | 需求级总控 §二/§三（自动门与自主决策）；dev-workflow SKILL.md 3.2 | 自动门判据、择优顺序与 ASR 首要引用核对 |
 | 01 §1.1 | H0 硬边界 / ASR 优先目标函数 | 需求级模板红线总纲；需求级总控 §一红线行 | 红线表述引用核对 |
 | 02 §2 | ADR D1–D13 决策 | AGENTS.md 扩展规则（ADR 引用行）；需求级模板 P-4 行（redteam_forge 否决留档） | 决策引用与落位裁决核对 |
@@ -22,7 +22,7 @@
 | 07 §7.3 | 命名 10 硬规则 | AGENTS.md 扩展规则；asset-onboarding SKILL | 命名规则引用核对 |
 | 08 §8.1 / §8.2 | V1–V16 / G1–G8 | gate-runner SKILL；tests/（断言载体） | 验收项与测试载体联动核对 |
 | 08 §8.3 | CI 四类 job | .github/workflows/ci.yml 头注与 job 结构；gate-runner SKILL；需求级总控 9.5 | job 结构与版本一致步骤引用核对 |
-| 09 §9 | 实施顺序（阶段路线） | 需求级总控 §一状态机；需求级模板 §三矩阵阶段行；执行状态.md 阶段状态表 | 阶段序列与判据引用核对 |
+| 09 §9 | 实施顺序（阶段路线） | 需求级总控 §一状态机；需求级模板 §三矩阵阶段行；execution_status.md 阶段状态表 | 阶段序列与判据引用核对 |
 | 10 §10 | 风险登记簿 | 执行机环境预置清单（Kali/AD 运行器边界）；需求级总控 9.2 安全基线 | 运行器边界与授权环境引用核对 |
 | 11 §11.2 | 变更记录 | docs/architecture/INDEX.md 版本行；AGENTS.md 头部版本行 | 版本三处一致（CI arch job 承载） |
 | 12 §12 | 审计与实战对齐 | framework-review SKILL | 审计锚点引用核对 |
@@ -31,13 +31,13 @@
 
 | 活文档 | 归属 / 版本 | 备注 |
 |---|---|---|
-| 需求级模板（实施对齐与验证提示词模板.md） | `.planning/01-规格与编排/llm-security-optimization/` v1.1 | P1–P5 块 + §三矩阵 191 行 |
-| 需求级总控（自动化执行总控.md） | 同上 v1.2 | §四/§五/§九 自包含（顶层总控 v1.1 已归档） |
-| 优化方案（最终LLM安全优化方案.md） | 同上 v0.10.0 | 保留降级：架构语义已吸收至 chapters/ 增补区 |
-| Python目录结构与模块拆分优化方案.md | 同上 v0.4.0 | 保留降级：裁决留档 + §0.0 软标准 |
-| 新会话启动提示词.md | `.planning/` 根级 v1.2 | 便利入口，非事实源 |
-| 执行机环境预置清单.md | `.planning/` 根级 | 双机协议以需求级总控 v1.2 §九 为准 |
-| 执行状态.md | `.planning/` 根级 | 唯一进度真源（追加式） |
+| 需求级模板（implementation_alignment_prompt_template.md） | `.planning/01-specs-orchestration/llm-security-optimization/` v1.1 | P1–P5 块 + §三矩阵 191 行 |
+| 需求级总控（automated_execution_master_control.md） | 同上 v1.2 | §四/§五/§九 自包含（顶层总控 v1.1 已归档） |
+| 优化方案（llm_security_optimization_plan.md） | 同上 v0.10.0 | 保留降级：架构语义已吸收至 chapters/ 增补区 |
+| python_dir_structure_module_split_plan.md | 同上 v0.4.0 | 保留降级：裁决留档 + §0.0 软标准 |
+| new_session_startup_prompt.md | `.planning/` 根级 v1.2 | 便利入口，非事实源 |
+| executor_environment_setup_checklist.md | `.planning/` 根级 | 双机协议以需求级总控 v1.2 §九 为准 |
+| execution_status.md | `.planning/` 根级 | 唯一进度真源（追加式） |
 | dev-workflow 及六流程技能族 | `.planning/skills/` | asset-onboarding / evidence-audit / framework-review / gate-runner / p4-change / state-keeper |
 
 ## 三、使用协议（R-03 文档联动门 · 半自动）

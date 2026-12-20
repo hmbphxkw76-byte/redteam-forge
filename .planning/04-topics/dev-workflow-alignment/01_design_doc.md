@@ -16,7 +16,7 @@
 
 | 能力 | 实现位置 | 边界 |
 |---|---|---|
-| 流程入口与定位 | SKILL.md 头部 + §一/§二 | 非自动发现路径，依赖 `.planning/新会话启动提示词.md` 指针 |
+| 流程入口与定位 | SKILL.md 头部 + §一/§二 | 非自动发现路径，依赖 `.planning/new_session_startup_prompt.md` 指针 |
 | 执行循环 | SKILL.md §3.1（7 步，含完成判据） | 只覆盖主流程，规则细节外挂 §3.2–§3.4 |
 | R-01 自主决策闭环 | SKILL.md §3.2 + `rule_r01_autonomous_decision` | 参数与规则文本存在；无完成判据与可执行验证 |
 | R-02 多 Agent 动态并发 | SKILL.md §3.3 + `rule_r02_parallel_agents` | 同上；阈值同时硬编码在 SKILL.md 与 YAML，存在漂移风险 |
@@ -39,7 +39,7 @@
 
 ## 三、对齐项清单与优先级
 
-> 优先级：P0 = 必须关闭（不关闭不得宣布对齐完成）；P1 = 应当关闭；P2 = 增强项。验收指标逐项对应验证用例（见 `03-验证报告.md`）。
+> 优先级：P0 = 必须关闭（不关闭不得宣布对齐完成）；P1 = 应当关闭；P2 = 增强项。验收指标逐项对应验证用例（见 `03_verification_report.md`）。
 
 | ID | 优先级 | 对齐项 | 现状 → 目标 | 验收指标 | 验证用例 |
 |---|---|---|---|---|---|
@@ -47,13 +47,13 @@
 | A-02 | P0 | 日志字段/事件单一出处 | SKILL.md 与 YAML 双写 → YAML `defaults.log_format`/`log_fields` + 各规则 `logging.events` 唯一定义，schema_version 1→2 | 字段集/事件集一致且仅一处定义 | F-05 / S-03 |
 | A-03 | P1 | 渐进披露 | 无 references → 新增 `references/policy-schema.md`、`references/execution-log-schema.md`，SKILL.md 保留步骤与指针 | SKILL.md ≤120 行；无孤儿 reference | S-08 |
 | A-04 | P1 | 规则完成判据 | R-01/R-02/日志无 → 各补"完成判据"且可检查 | 3 处完成判据存在且可断言 | F-03/F-04/F-05 |
-| A-05 | P1 | 调用入口说明 | 未写明 → SKILL.md 写明指针入口与显式口令，与 `新会话启动提示词.md` 一致 | 两处入口一致 | F-01/S-06 |
+| A-05 | P1 | 调用入口说明 | 未写明 → SKILL.md 写明指针入口与显式口令，与 `new_session_startup_prompt.md` 一致 | 两处入口一致 | F-01/S-06 |
 | A-06 | P0 | 自动验证脚本 | 无 → 新增 `scripts/validate_skill.py`（结构/规范/参数约束/场景模拟） | 脚本退出码 0，全部用例 PASS | F-01~F-08 / S-01~S-08 / C-01~C-10 |
 | A-07 | P1 | 元数据规范 | 缺 version、description 未列全触发分支 → 补 `version`、完善 description 触发分支、name=目录名 | frontmatter 三字段合规，description ≤200 字符 | F-01 |
 | A-08 | P0 | 项目红线合规 | 无自动断言 → 脚本断言不绕 run.py、不在 `.agents/skills/`、V2 索引不变、G1 无新增 | 断言全过 + `generate_index.py --check` 绿 | S-02/S-04/S-07 |
 | A-09 | P0 | 口径引用可定位 | 章节引用未校验 → 断言引用章节标题在方案/总控/模板中存在 | 引用存在性断言全过 | S-05 |
 | A-10 | P0 | 回退行为可验证 | 回退仅文字描述 → 场景模拟覆盖配置非法/负载超限/不可测/冲突/R-01 边界 | 场景用例 ≥10 条全过 | C-01~C-10 |
-| A-11 | P2 | 交付物落点与索引 | 无归档位 → `.planning/04-专题/dev-workflow-对齐/` 四件套；SKILL.md 落点表补 references/scripts/交付物 | 四件套齐全互链；落点表含新行 | S-06 |
+| A-11 | P2 | 交付物落点与索引 | 无归档位 → `.planning/04-topics/dev-workflow-alignment/` 四件套；SKILL.md 落点表补 references/scripts/交付物 | 四件套齐全互链；落点表含新行 | S-06 |
 | A-12 | P0 | 原有核心功能保留 | 重构风险 → 7 步循环、门判据、红线、落点表、技能链、记录全部保留 | 保留项 6/6 断言通过 | F-02/F-06/F-07/F-08 |
 
 ## 四、适配范围
@@ -64,7 +64,7 @@
 - 新增 `.planning/skills/dev-workflow/references/policy-schema.md`
 - 新增 `.planning/skills/dev-workflow/references/execution-log-schema.md`
 - 新增 `.planning/skills/dev-workflow/scripts/validate_skill.py`
-- 新增 `.planning/04-专题/dev-workflow-对齐/` 四件套
+- 新增 `.planning/04-topics/dev-workflow-alignment/` 四件套
 
 **Out of scope（明确不动）**
 - `.agents/skills/` 20 个攻击技能及其索引（方案 §6.2 口径）
@@ -109,4 +109,4 @@
 
 | 日期 | 版本 | 变更 | 验证用例 |
 |---|---|---|---|
-| 2026-12-19 | v1.3 | §五 增补多需求子目录命名与归属规则：一仓库一套顶层目录；多需求共用顶层并按 `<需求 slug>` 建子目录（01-规格与编排 / 02-状态 / 04-专题 / 99-归档）；阶段类固定 `03-阶段/<阶段>-<名称>/` 不按需求另建；slug 命名规范；归属去重（跨需求共享放顶层公共目录、独立项目各自仓库）；状态/日志全局共写并用 `stage`/`ticket`/`trigger` 过滤。验证脚本新增 S-09 | S-09 |
+| 2026-12-19 | v1.3 | §五 增补多需求子目录命名与归属规则：一仓库一套顶层目录；多需求共用顶层并按 `<需求 slug>` 建子目录（01-specs-orchestration / 02-state / 04-topics / 99-归档）；阶段类固定 `03-stages/<阶段>-<名称>/` 不按需求另建；slug 命名规范；归属去重（跨需求共享放顶层公共目录、独立项目各自仓库）；状态/日志全局共写并用 `stage`/`ticket`/`trigger` 过滤。验证脚本新增 S-09 | S-09 |
