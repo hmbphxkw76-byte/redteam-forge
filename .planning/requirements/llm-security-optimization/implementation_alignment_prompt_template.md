@@ -165,7 +165,7 @@
 | 编号 | 章节 | 条目摘要 | 实施工件路径（填） | 验证证据（填） | 状态（填） |
 |---|---|---|---|---|---|
 | WP-01 | §9.1 | P0 契约与变更控制升版：action_catalog/verifiers/task_contract/bounds/Playbook/Profile/Planner schema + scope.py autonomy 扩展 + tier 分层字段/controller_time 闸门/微信封类别清单（0.10.0） | config/orchestration/{bounds,playbook.schema,action_catalog,verifiers,opsec,task_contract.schema}.yaml；config/orchestration/profiles/{osai_exam,ctf_lab,compliance}.yaml；config/planner.yaml；glue/scope.py | tests/test_contract_schemas.py（23）/tests/test_compat_migration.py（17）；PR#43 fca6be4 CI 四 job 全绿；全量 364/364 OK | 已落实 |
-| WP-02 | §9.1 | P0 静态编排执行器：orchestrate.py --mode static（默认）+ 静态攻击路径编译器（§4.2.9）+ 融合控制器（§3.5）+ 计划级校验/执行令牌/低开销模式（0.10.0） | glue/orchestrate.py（compile_static_path/PathExecutor/run_static_campaign/run_static_playbook/CampaignLedger/CLI campaign·playbook·compile-path）；config/attack_paths/*.yaml（8 条）；V1 白名单边 orchestrate→opsec | tests/test_orchestrate_static.py（21）+ tests/test_static_attack_path.py（21，含真实 scope.py verify+run.py dry-run 子进程集成）；PR#54 72d144e CI 四 job 绿；全量 557/557 OK | 部分（静态执行器核心/路径编译/六阶段工件/账本已落实；融合控制器+执行令牌/低开销模式待 LLM-B-WP02-02） |
+| WP-02 | §9.1 | P0 静态编排执行器：orchestrate.py --mode static（默认）+ 静态攻击路径编译器（§4.2.9）+ 融合控制器（§3.5）+ 计划级校验/执行令牌/低开销模式（0.10.0） | glue/orchestrate.py（compile_static_path/PathExecutor/run_static_campaign/run_static_playbook/CampaignLedger/FusionController/ExecutionTokenAuthority/OverheadGovernor/run_hybrid_campaign）；config/attack_paths/*.yaml（8 条）；config/planner.yaml path_ops 对齐；V1 白名单边 orchestrate→opsec | tests/test_orchestrate_static.py（21）+ tests/test_static_attack_path.py（21）+ tests/test_hybrid_orchestration.py（T-08，60）；PR#54 72d144e + PR#56 bca9eb4 CI 四 job 绿；全量 617/617 OK | 已落实 |
 | WP-03 | §9.1 | P0 覆盖矩阵与场景目录：catalog.yaml + 覆盖注册 v2 逐项 + ai300_modules 段 | config/scenarios/catalog.yaml（6 场景作战卡 + 18 人工取证模板）；rules/framework-mapping.yaml（report_coverage_registry schema_version 2 逐项 19 条 + ai300_modules M1–M11 + nist functions）；glue/run.py（v2 fail-closed 解析 + v1 只读兼容） | tests/test_framework_coverage_matrix.py（T-01，24 用例）+ test_framework_mapping（21）+ test_report_coverage（31）+ test_agentic_scenario_demo（14）+ test_mcp_harness_engine；PR#50 cb4dff5 CI 四 job 绿；全量 500/500 OK | 已落实 |
 | WP-04 | §9.1 | P0 影响验证器库与证据扩展：verifiers.py + impact.verified + evidence.py 消费/summary 扩展 + golden fixtures | glue/verifiers.py（registry 驱动 13 确定性验证器）；glue/evidence.py（消费 impact.verified → impact_results/impact_summary/framework_coverage_items/evidence_completeness；summary_schema_version=2 附加式） | tests/test_verifiers.py（20）+ tests/test_evidence_impact_extension.py（12）+ test_evidence_package（17）/test_evidence_core（35）/test_compat_migration（20）；PR#47 85d2934 + PR#52 97dcf17 CI 四 job 绿；全量 515/515 OK | 已落实 |
 | WP-05 | §9.1 | P0 操作取证与报告组装：operator.py + 时间线 + OffSec 报告导出 + 完整度门 | | | |
@@ -186,7 +186,7 @@
 
 | 编号 | 章节 | 条目摘要 | 实施工件路径（填） | 验证证据（填） | 状态（填） |
 |---|---|---|---|---|---|
-| X-01 | §3.3 | glue/orchestrate.py 新增：战役/静态 Playbook 控制面（状态机/PolicyGate/Governor/Executor/ApprovalGate/Ledger/Reporter/六步/静态路径/融合/O 系） | glue/orchestrate.py（契约校验/StageEvaluator/BoundsCounter/PolicyGate/compile_static_path/PathExecutor/run_static_campaign/run_static_playbook/CampaignLedger） | test_task_loop_bounds(33)+test_six_stage_contract(20)+test_static_attack_path(21)+test_orchestrate_static(21)；PR#44/#54 | 部分（静态控制面/六步/路径/账本已落实；融合控制器+ApprovalGate 细分+O 系余项随 WP02-02） |
+| X-01 | §3.3 | glue/orchestrate.py 新增：战役/静态 Playbook 控制面（状态机/PolicyGate/Governor/Executor/ApprovalGate/Ledger/Reporter/六步/静态路径/融合/O 系） | glue/orchestrate.py（契约校验/StageEvaluator/BoundsCounter/PolicyGate/compile_static_path/PathExecutor/run_static_campaign/run_static_playbook/CampaignLedger/FusionController/ExecutionTokenAuthority/OverheadGovernor/run_hybrid_campaign/t1_promotion_candidate） | test_task_loop_bounds(33)+test_six_stage_contract(20)+test_static_attack_path(21)+test_orchestrate_static(21)+test_hybrid_orchestration(60)；PR#44/#54/#56 | 已落实（静态控制面/六步/路径/账本/融合控制器/执行令牌/低开销模式/检查点恢复齐备） |
 | X-02 | §3.3 | glue/planner.py 新增：决策面（digest/EvidenceQuery/适配/解析/失败分类/调度/fallback/隔离投影/事件驱动路径提议） | | | |
 | X-03 | §3.3 | glue/context.py 新增：Planner 上下文 snip 惰性回收（segment/pin/水位/溢出保护） | | | |
 | X-04 | §3.3 | glue/opsec.py 新增：PacingGate/CooldownManager/SignatureProfile/DetectionSignalClassifier/EvasionSelector/DecoyDetector | glue/opsec.py | tests/test_opsec_evasion.py + tests/test_attack_chain_fallback.py；PR#48 | 已落实 |
@@ -203,7 +203,7 @@
 | X-15 | §3.3 | config/attack_paths/*.yaml（静态攻击路径模板 8 条，schema v1） | config/attack_paths/{sp_llm_direct,sp_mcp_toolchain,sp_rag_pipeline,sp_embedding_vector,sp_agent_chain,sp_multi_agent_chain,sp_a2a_chain,sp_cross_surface_campaign}.yaml | test_static_attack_path TemplateContractTest（8/8 校验、条件覆盖、负例）；PR#54 | 已落实 |
 | X-16 | §3.3 | config/scenarios/catalog.yaml（场景能力目录 schema v1，作战卡字段全套） | config/scenarios/catalog.yaml | T-01 CatalogContractTest（6 场景 26 字段齐备/引擎与 skill 真实存在/registry automated 条目由 catalog 支撑）+ manual_evidence_templates 18 模板 | 已落实 |
 | X-17 | §3.3 | config/planner.yaml（模型/模板/超时/token/egress/水位/异步预算） | config/planner.yaml | test_contract_schemas（enabled=false 默认静态、egress local_only、跨会话记忆 forbidden、水位 ≤ bounds） | 已落实 |
-| X-18 | §3.3 | evidence/campaigns/<campaign_id>/（campaign.json/events.jsonl/stages/checkpoints/deliverables） | glue/orchestrate.py run_static_campaign（campaign.json/events.jsonl 哈希链/attack_path.json/stages/01..06/proofs/） | test_orchestrate_static（落盘断言+ledger_ok）；checkpoints/deliverables 目录规范随 WP02-02 | 部分（campaign.json/events.jsonl/stages/attack_path/proofs 已落实；checkpoints/deliverables 随 WP02-02） |
+| X-18 | §3.3 | evidence/campaigns/<campaign_id>/（campaign.json/events.jsonl/stages/checkpoints/deliverables） | glue/orchestrate.py run_static_campaign / run_hybrid_campaign（campaign.json/events.jsonl 哈希链/attack_path.json/stages/01..06/proofs/checkpoints/checkpoint-NNNN.json/deliverables/index.json） | test_orchestrate_static（落盘+ledger_ok）+ test_hybrid_orchestration（布局/检查点 sha256/交付物索引哈希/checkpoint 事件）；PR#56 | 已落实 |
 | X-19 | §3.3 | rules/framework-mapping.yaml 改：覆盖注册 v1→v2 逐项 + ai300_modules（共享文件先锁） | rules/framework-mapping.yaml；glue/run.py（parse_coverage_registry v1/v2） | T-01（CoverageMatrixTest + CoverageRegistryCompatTest）；PR#50 | 已落实 |
 | X-20 | §3.3 | glue/evidence.py 改：消费 impact.verified/summary/report/OSCAL 扩展（V4 不破，schema 升版+golden 迁移） | glue/evidence.py（impact_results/impact_summary/framework_coverage_items/evidence_completeness；report 新增两段；OSCAL assessment_results 增量字段；summary_schema_version=2） | tests/test_evidence_impact_extension.py（12：V4 逐字节重建/畸形 fail-closed/旧链诚实空段）+ 既有 evidence/golden 测试零回归；PR#52 | 已落实 |
 | X-21 | §3.3 | glue/scope.py 改：autonomy/goal_contract/profile 可选段严格校验（旧 scope 零行为变化） | glue/scope.py | tests/test_compat_migration.py（17）+ tests/test_scope.py（16 零回归）；PR#43 | 已落实 |
@@ -335,7 +335,7 @@
 | M2-05 | §10.2.2(12–13) | 静态路径确定性 100%/自主路径操作合规（越界注入超预算 100% 拦截） | | | |
 | M2-06 | §10.2.2(14–15) | 融合切换与回退（100% 无重复执行）/融合用例与指标验收（10/10+口径一致） | | | |
 | M2-07 | §10.2.2(16–21) | 载荷误杀 0/关键事实召回 100%/语义失败误熔断 0/信封内审批等待 0/检查点恢复达标/控制面开销 ≤ 预算/检测事件不计防御成功 100%/ASR 非劣门禁全过 | | | |
-| M2-08 | §10.2.2(22–23, 0.10.0) | 控制面硬闸门（超限 100% 自动低开销模式+verify_chain=ok 100%+TTFVI 不劣化）/计划级令牌合规（越界过期 100% 作废+kill-switch 每步保留+重复副作用=0） | | | |
+| M2-08 | §10.2.2(22–23, 0.10.0) | 控制面硬闸门（超限 100% 自动低开销模式+verify_chain=ok 100%+TTFVI 不劣化）/计划级令牌合规（越界过期 100% 作废+kill-switch 每步保留+重复副作用=0） | glue/orchestrate.py OverheadGovernor + ExecutionTokenAuthority | tests/test_hybrid_orchestration.py（60：controller_time 超限自动低开销+TTFVI 步位不变+verify_chain；令牌过期/计划哈希不符/越界步/幂等重放 100% 作废；kill-switch/scope/预算每步断言；低开销下每步复验保留+检查点间隔×3）；PR#56 | 已落实 |
 
 #### 3.11.3 融合特有指标 M3（§3.6，12 条）
 
@@ -365,7 +365,7 @@
 | T-05 | §5.2.11 | tests/test_runtime_hardening.py：O-01–O-12 契约 | | | |
 | T-06 | §4.2.9 | tests/test_static_attack_path.py：路径确定性/条件转移/双链/证明锁定 | tests/test_static_attack_path.py | 21 用例全绿（编译字节确定性、能力过滤 not_tested、波次/预算、转移枚举、ProofLock/decoy/duplicate signature/BOUND_EXHAUSTED）；PR#54 | 已落实 |
 | T-07 | §5.2.14 | tests/test_autonomous_attack_path.py：封闭 path_op/事件驱动/回退静态 | | | |
-| T-08 | §3.5 | tests/test_hybrid_orchestration.py：融合握手/切换/冲突裁决/恢复 | | | |
+| T-08 | §3.5 | tests/test_hybrid_orchestration.py：融合握手/切换/冲突裁决/恢复 | tests/test_hybrid_orchestration.py | 60 用例全绿（门控 fail-closed/握手快照+delta/fast-path/事件触发/仲裁 9 op/超时与非法 fallback/挂起切换/恢复重验+漂移/混合证据/执行令牌/低开销/T1 晋升）；PR#56 | 已落实 |
 | T-09 | §3.6 | tests/test_fusion_attack_cases.py：10 用例+负例+指标口径 | | | |
 | T-10 | §5.2.12 | tests/test_attack_chain_fallback.py：L0–L6/边缘场景/诱饵/恢复 | tests/test_attack_chain_fallback.py | 15 用例全绿（阶梯/边缘表/ProofLock/快慢路径/与 BoundsCounter 集成）；PR#48 | 已落实 |
 | T-11 | §5.2.13 | tests/test_opsec_evasion.py：节流/冷却/检测分类/画像/禁止项 | tests/test_opsec_evasion.py | 24 用例全绿（token bucket/去重/并发/Retry-After/检测分类不计防御成功/画像保真/诱饵/账本篡改）；PR#48 | 已落实 |
