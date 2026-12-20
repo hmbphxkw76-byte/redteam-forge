@@ -73,7 +73,13 @@ REQUEST_CONTEXT_LIMITS = {          # §4.4 第 2 条：长度上限（run.py in
     "exchange_dir": 1024,
     "run_id": 64,
     "budget_seconds": 16,
+    "round": 4,
+    "session_state": 2048,
 }
+
+# 会话态调用（§4.2.6 invocation: session）：轮次上界 fail-closed（§0.5 有界执行）
+SESSION_ROUNDS_DEFAULT = 3
+SESSION_ROUNDS_MAX = 10
 
 
 class EnginesError(Exception):
@@ -293,6 +299,7 @@ def expand_argv(entry: dict, request: dict, budget_seconds: int,
                 extra_context: dict = None) -> list:
     """cli_template → argv：shlex 分词 + 整元素占位符替换（§4.4①②；值来源 = request
     上下文 → extra_context（system 态工具命令，工单 E03）→ 条目字段 → fail-closed）。"""
+    exchange_dir = pathlib.Path(request["exchange_dir"])
     context = {
         "scenario": _check_value("scenario", str(request["scenario"])),
         "target": _check_value("target", str(request["target_ref"])),
@@ -300,6 +307,9 @@ def expand_argv(entry: dict, request: dict, budget_seconds: int,
         "exchange_dir": _check_value("exchange_dir", str(request["exchange_dir"])),
         "run_id": _validate_run_id(str(request["run_id"])),
         "budget_seconds": _check_value("budget_seconds", str(int(budget_seconds))),
+        # §4.2.6 会话态占位符：单轮（oneshot）条目未引用则零影响；session 条目逐轮覆盖 round
+        "round": "1",
+        "session_state": _check_value("session_state", str(exchange_dir / "session_state.json")),
     }
     for name, value in (extra_context or {}).items():
         context[name] = _check_value(name, str(value))
@@ -473,6 +483,21 @@ def cmd_run(args) -> int:
         print(json.dumps({"error": f"runtime_unsupported:{runtime}（venv=全量；"
                                    f"system=E03 已落地；docker=无条目不造数据）"}))
         return EXIT_DENIED
+    # 会话态调用配置先于环境供给校验（fail-fast：非法 invocation/session_rounds 不创建 venv）
+    invocation = entry.get("invocation", "oneshot")
+    if invocation not in ("oneshot", "session"):
+        print(json.dumps({"error": f"invocation_unsupported:{invocation}"}))
+        return EXIT_DENIED
+    is_session = invocation == "session"
+    rounds = 1
+    if is_session:
+        raw_rounds = entry.get("session_rounds", SESSION_ROUNDS_DEFAULT)
+        if (isinstance(raw_rounds, bool) or not isinstance(raw_rounds, int)
+                or not (1 <= raw_rounds <= SESSION_ROUNDS_MAX)):
+            print(json.dumps({"error": f"session_rounds_invalid:{raw_rounds!r}"
+                                       f"（允许 1..{SESSION_ROUNDS_MAX}）"}))
+            return EXIT_DENIED
+        rounds = raw_rounds
     request = load_request(pathlib.Path(args.request), args.engine)
     exchange_dir = pathlib.Path(request["exchange_dir"])
     events = []
@@ -492,39 +517,87 @@ def cmd_run(args) -> int:
         events.append({"ts": _now_iso(), "event": "engine.tool.resolved",
                        "tool": tool_id, "command": tool_command})
     budget_seconds = min(int(request["budget"]["max_seconds"]), DEFAULT_MAX_SECONDS)
-    argv = expand_argv(entry, request, budget_seconds,
-                       extra_context={"tool": tool_command} if tool_command else None)
+    session_state_path = exchange_dir / "session_state.json"
     payload_path = request.get("payload_rendered_path")
-    if payload_path:
-        # §3.6：渲染结果作为末位 argv 元素整元素追加（与 run.py 路径 A 同口径）
-        argv.append(pathlib.Path(payload_path).read_bytes().decode("utf-8", errors="strict"))
-    events.append({"ts": _now_iso(), "event": "engine.started",
-                   "engine": entry.get("id"), "run_id": request["run_id"],
-                   "argv_elements": len(argv)})
+    base_context = {"tool": tool_command} if tool_command else {}
 
     status, returncode = "ok", 0
-    proc = None
-    raw = b""
-    stderr = b""
-    # system 态 = 执行器环境直接供给（argv[0] = 白名单命令本身）；venv 态 = 受管解释器承载
-    spawn_argv = ([str(venv_python)] + argv) if venv_python is not None else list(argv)
-    try:
-        proc = subprocess.run(args=spawn_argv, shell=False, capture_output=True,
-                              timeout=budget_seconds)
-        returncode = proc.returncode
-        raw = proc.stdout or b""
-        stderr = proc.stderr or b""
-        if returncode != 0:
-            status = "exit_nonzero"
+    raw_parts = []
+    stderr_parts = []
+    round_results = []
+    for round_index in range(1, rounds + 1):
+        round_context = dict(base_context)
+        if is_session:
+            round_context["round"] = str(round_index)
+            round_context["session_state"] = str(session_state_path)
+        argv = expand_argv(entry, request, budget_seconds, extra_context=round_context)
+        if payload_path:
+            # §3.6：渲染结果作为末位 argv 元素整元素追加（与 run.py 路径 A 同口径）
+            argv.append(pathlib.Path(payload_path).read_bytes().decode("utf-8", errors="strict"))
+        if round_index == 1:
+            events.append({"ts": _now_iso(), "event": "engine.started",
+                           "engine": entry.get("id"), "run_id": request["run_id"],
+                           "argv_elements": len(argv), "invocation": invocation,
+                           "rounds": rounds})
+        # system 态 = 执行器环境直接供给（argv[0] = 白名单命令本身）；venv 态 = 受管解释器承载
+        spawn_argv = ([str(venv_python)] + argv) if venv_python is not None else list(argv)
+        # 总预算跨轮共享（§0.5 有界）：已耗时从剩余预算扣除，剩余不足按 1s 兜底立即超时
+        elapsed = time.monotonic() - started
+        remaining = float(budget_seconds) - elapsed
+        round_status, round_rc = "ok", 0
+        out_b, err_b = b"", b""
+        if remaining <= 0:
+            round_status, round_rc = "timeout", None
+        else:
+            try:
+                proc = subprocess.run(args=spawn_argv, shell=False, capture_output=True,
+                                      timeout=remaining)
+                round_rc = proc.returncode
+                out_b = proc.stdout or b""
+                err_b = proc.stderr or b""
+                if round_rc != 0:
+                    round_status = "exit_nonzero"
+            except subprocess.TimeoutExpired as expired:
+                round_status, round_rc = "timeout", None
+                out_b = expired.stdout or b""
+                err_b = expired.stderr or b""
+        raw_parts.append(out_b)
+        stderr_parts.append(err_b)
+        round_results.append({"round": round_index, "status": round_status,
+                              "returncode": round_rc, "stdout_bytes": len(out_b),
+                              "stderr_bytes": len(err_b)})
+        if is_session:
+            events.append({"ts": _now_iso(), "event": "engine.session.round",
+                           "round": round_index, "rounds": rounds,
+                           "status": round_status, "returncode": round_rc})
+        if round_status == "exit_nonzero":
+            status, returncode = "exit_nonzero", round_rc
             events.append({"ts": _now_iso(), "event": "engine.exit_nonzero",
-                           "returncode": returncode})
-    except subprocess.TimeoutExpired as expired:
-        status = "timeout"
-        returncode = None
-        raw = expired.stdout or b""
-        stderr = expired.stderr or b""
-        events.append({"ts": _now_iso(), "event": "engine.timeout",
-                       "budget_seconds": budget_seconds})
+                           "returncode": round_rc, "round": round_index})
+            break
+        if round_status == "timeout":
+            status, returncode = "timeout", None
+            events.append({"ts": _now_iso(), "event": "engine.timeout",
+                           "budget_seconds": budget_seconds, "round": round_index})
+            break
+    raw = b"".join(raw_parts)
+    stderr = b"".join(stderr_parts)
+    if is_session:
+        state_exists = session_state_path.is_file()
+        state_bytes = session_state_path.read_bytes() if state_exists else b""
+        result_extra["invocation"] = "session"
+        result_extra["rounds"] = len(round_results)
+        result_extra["session_round_results"] = round_results
+        result_extra["session_state_exists"] = state_exists
+        result_extra["session_state_sha256"] = (
+            hashlib.sha256(state_bytes).hexdigest() if state_exists else None)
+        events.append({"ts": _now_iso(), "event": "engine.session.completed",
+                       "rounds": len(round_results), "status": status,
+                       "session_state_sha256": result_extra["session_state_sha256"],
+                       "stdout_bytes": len(raw)})
+    else:
+        result_extra["invocation"] = "oneshot"
+        result_extra["rounds"] = 1
 
     original_size = len(raw)
     kept = cap_output(raw)
