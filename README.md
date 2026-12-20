@@ -29,5 +29,8 @@ NIST AI RMF. Pure offensive focus: zero defensive assets.
 
 See `LICENSE` (original custom license continued for ported skills, plus an
 offensive-security authorization-boundary notice). Planning documents live in
-`.planning/` (English naming: kebab-case directories, `NN_snake_case.md`
-files; tracked in git, not part of the distribution surface).
+`.planning/` (four-layer structure: `requirements/`, `stages/`, `archive/` plus
+root-level `execution_status.md` and `execution_log.jsonl`; `skills/` and
+`spike/` retained; snake_case file names; tracked in git, not part of the
+distribution surface). See `.planning/README.md` for the full structure and
+both restructuring maps.
