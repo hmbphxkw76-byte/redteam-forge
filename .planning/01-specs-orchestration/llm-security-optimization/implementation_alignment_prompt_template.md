@@ -1,6 +1,6 @@
 # 实施对齐与验证提示词模板（llm-security-optimization · 配套优化方案 v0.10.0）
 
-> 版本：v1.1｜日期：2026-12-19｜配套权威：《最终LLM安全优化方案.md》v0.10.0（下称"优化方案"，路径 `.planning/01-规格与编排/llm-security-optimization/最终LLM安全优化方案.md`）；上游基线：`docs/architecture/INDEX.md`（SSOT v7.0，下称"SSOT"——INDEX.md + chapters/ 为架构唯一事实源，§ 号与 v6.8 冻结一致；ARCH-SSOT-001 P3 迁移）
+> 版本：v1.1｜日期：2026-12-19｜配套权威：《llm_security_optimization_plan.md》v0.10.0（下称"优化方案"，路径 `.planning/01-specs-orchestration/llm-security-optimization/llm_security_optimization_plan.md`）；上游基线：`docs/architecture/INDEX.md`（SSOT v7.0，下称"SSOT"——INDEX.md + chapters/ 为架构唯一事实源，§ 号与 v6.8 冻结一致；ARCH-SSOT-001 P3 迁移）
 > **地位声明**：本模板是优化方案的实施配套工具，不是第二事实源。一切规格只引用优化方案章节号；矩阵中的"摘要"仅为定位提示，冲突时以优化方案原文为准。涉及执行层架构（glue 文件清单、目录树、命名、V1 边集、schema_version）时以 SSOT 为最终权威（优化方案 §3.7/§13）。
 > **使用总则**：五个提示词块均可整块拷贝到新会话直接使用，仅需填入 ⟨…⟩ 填空字段；技能调用遵循 matt-pocock-skills 路由表（§四 映射表）；流程编排经 `.planning/skills/dev-workflow` 驱动；发现方案问题一律走 P4（优化方案 §13 + SSOT §0.4 + §3.7 联动协议），任何位置不允许就地私改方案。
 > **红线总纲（全程有效）**：H0 硬边界（优化方案 §1.1）；唯一执行入口 `glue/run.py`、禁直连引擎（SSOT §4.3）；**一律不准落 redteam_forge，新增编排模块全部落 `glue/`（0.9.0 用户拍板，优化方案 §3.7/§13 第 10 项）**；高攻击成功率（ASR）为首要择优原则（§0.8/§1.1）；命名 10 硬规则（SSOT §7.3）；单一出处纪律（SSOT §0.2）；YAML snake_case + schema_version 递增迁移（R9）；不建方案外文件（新文件必须落优化方案 §3.3 模块图 + SSOT §7.1 树，阶段 A P4 升版后）。
@@ -16,7 +16,7 @@
 | P5 全覆盖终验（全量审计） | 阶段 F 的 P3 通过后执行一次 | 《方案-实施覆盖矩阵》全量闭环 + 复盘 |
 
 执行顺序：P1 → P2 → P3 循环推进；P4 随时可插入（插入并升版后回到 P1 重新对齐受影响工单）；P5 只执行一次。
-门的自动放行判据见《自动化执行总控.md》§二（门-P1/门-T/门-P3/门-P5），人工确认点已最小化为总控停机点（R1/R2/R3 + P5 终验宣布）。
+门的自动放行判据见《automated_execution_master_control.md》§二（门-P1/门-T/门-P3/门-P5），人工确认点已最小化为总控停机点（R1/R2/R3 + P5 终验宣布）。
 
 ## 二、提示词块（整块拷贝使用）
 
@@ -26,10 +26,10 @@
 【llm-security-optimization 实施对齐 · P1 阶段启动】
 角色：本阶段实施负责人。
 输入（唯一权威，只引用章节号）：
-- 优化方案：.planning/01-规格与编排/llm-security-optimization/最终LLM安全优化方案.md（v0.10.0）
+- 优化方案：.planning/01-specs-orchestration/llm-security-optimization/llm_security_optimization_plan.md（v0.10.0）
 - SSOT（执行层架构与治理权威）：docs/architecture/INDEX.md（v7.0；§ 号与 v6.8 冻结一致，ARCH-SSOT-001 P3 迁移）
-- 本模板（覆盖矩阵与技能映射所在）：.planning/01-规格与编排/llm-security-optimization/实施对齐与验证提示词模板.md
-- 总控（状态机与自动门）：.planning/01-规格与编排/llm-security-optimization/自动化执行总控.md
+- 本模板（覆盖矩阵与技能映射所在）：.planning/01-specs-orchestration/llm-security-optimization/implementation_alignment_prompt_template.md
+- 总控（状态机与自动门）：.planning/01-specs-orchestration/llm-security-optimization/automated_execution_master_control.md
 填空：
 - 阶段名：⟨A 治理升版与契约 / B 静态底座 / C 静态增强与评测 / D 门控自主支线 / E 融合与实战终验 / F 治理收尾⟩（总控 §一 / 优化方案 §9.2）
 - 前置阶段完成态：⟨引用上一阶段 P3 覆盖矩阵结论；阶段 A 填"无（0.9.0 架构裁决已拍板）"⟩
@@ -60,7 +60,7 @@
 2. 验收先行——调用 tdd（references/tdd.md；附件按换算规则读 tdd__tests.md、tdd__mocking.md）（意图：测试先行，红→绿→重构）：工单关联测试载体（§三 3.12 T 分区）时先在 tests/ 写测试（红）再实现至绿；工单涉及契约 schema（WP-01/WP-15）时负例先行——无 done_when/无步数上界的任务与循环 schema 必须拒收（§0.5）；工单涉及载荷资产（§5.2.4/D13）时三负例（篡改核心/覆盖固定措辞/未知参数）先行。
 3. 语法单点自检：引擎调用语法只允许出现在 glue/intent_to_cli.yaml 与 config/engines.yaml 的 cli_template（V14）；任何文档/注释/脚本不得复制调用命令；编排/Planner 代码只以 argv 数组子进程调用 glue/run.py，禁 import 引擎、禁 shell、禁自由 argv。
 4. 覆盖矩阵回写：工单完成 → 在本模板 §三 对应行填三列：实施工件路径｜验证证据（测试名/CI job/人工审查记录）｜状态（已落实/部分/未落）。
-5. 会话收尾——调用 handoff（references/handoff.md）（意图：任务交接摘要）：任务/状态/关键路径/未决项/下一步；摘要写回 .planning/执行状态.md 本需求段（总控 §五）。
+5. 会话收尾——调用 handoff（references/handoff.md）（意图：任务交接摘要）：任务/状态/关键路径/未决项/下一步；摘要写回 .planning/execution_status.md 本需求段（总控 §五）。
 
 红线：同 P1；另加——YAML 键 snake_case、schema_version 变更走递增迁移（R9）；既有 glue 六文件（run/retest/payloads/scope/evidence/engines）不重构、不移动、不改名、不拆分，功能性增量扩展仅限优化方案 §3.3 登记项；共享文件（rules/framework-mapping.yaml、config/engines.yaml、glue/scope.py、glue/evidence.py、AGENTS.md）改动前按总控登记锁。
 ```
@@ -106,7 +106,7 @@
 
 ```text
 【llm-security-optimization 实施对齐 · P5 全覆盖终验】
-输入：优化方案 v0.10.x + 本模板 §三 全量覆盖矩阵 + 全部阶段 P3 结论 + .planning/执行状态.md 本需求段。
+输入：优化方案 v0.10.x + 本模板 §三 全量覆盖矩阵 + 全部阶段 P3 结论 + .planning/execution_status.md 本需求段。
 填空：
 - 实施完成声明范围：⟨阶段 A–E 全部 + F 收尾 / 其他⟩
 
@@ -397,7 +397,7 @@
 | P-5 | §3.7 | 配套三文档就位与版本联动（模板/总控/Python 目录方案，版本三处一致） | | | |
 | P-6 | §3.7/§9.5 | dev-workflow 集成：P1–P5 门禁映射；R-01/R-02 生效；日志 stage=LLM-* 过滤 | | | |
 | P-7 | §3.3 | AGENTS 索引回归：新 glue/config 文件落地后 generate_index --write 回填，--check 绿 | | | |
-| P-8 | 总控 §五 | 执行状态回写：.planning/执行状态.md 本需求段（追加式单写者，随工单推送） | | | |
+| P-8 | 总控 §五 | 执行状态回写：.planning/execution_status.md 本需求段（追加式单写者，随工单推送） | | | |
 
 ## 四、技能映射表（调用方式与真实路由表一致）
 
@@ -423,6 +423,6 @@
 ## 五、配套关系与升版联动（优化方案 §3.7 协议摘引）
 
 - 本模板 v1.1 配套优化方案 v0.10.0；优化方案按 §13 升版（0.10.x）时，对模板的唯一联动 = 更新头部配套版本引用 + 按 SSOT §0.4 影响面扫描输出同步矩阵受影响条目的章节号/摘要与分区行数；模板自身不承载任何规格。
-- 同一 P4 事务内必须联动：本模板 + 《自动化执行总控.md》+ 《Python目录结构与模块拆分优化方案.md》（裁决口径）；涉执行层架构先升 SSOT 并同步 AGENTS.md 头部版本行与 CI 版本一致检查。
+- 同一 P4 事务内必须联动：本模板 + 《automated_execution_master_control.md》+ 《python_dir_structure_module_split_plan.md》（裁决口径）；涉执行层架构先升 SSOT 并同步 AGENTS.md 头部版本行与 CI 版本一致检查。
 - 分层权威：本需求规格 → 优化方案；执行层架构/治理/命名/目录 → SSOT；矩阵状态口径：已落实（有工件+可复现证据）/ 部分 / 未落 / N/A（条件未触发，引用决策编号）。
 - 宣布"LLM 安全优化实施对齐成立"的唯一判据 = P5 第 7 步三个条件同时满足（矩阵遗漏 = 0 且 Gate A–F + AG 分层全绿 且一级作战指标达标）；任一不满足即列未决项，不得宣布完成。

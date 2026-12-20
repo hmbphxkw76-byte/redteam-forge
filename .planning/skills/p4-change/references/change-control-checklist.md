@@ -36,7 +36,7 @@ git grep -n "plan: v6\.\|v6\.6" -- AGENTS.md .planning
 - [ ] `config/engines.yaml` schema 变更 → `schema_version` 递增 + 迁移（R9）
 - [ ] 载荷注册表结构变更 → 同口径递增 schema_version（D13）
 - [ ] 全库引用 grep 更新完成（§0.4 影响面扫描输出）
-- [ ] 用户确认（R1）与决策日志登记（`执行状态.md`）
+- [ ] 用户确认（R1）与决策日志登记（`execution_status.md`）
 - [ ] 回 P1 重新对齐受影响工单并回写矩阵
 
 ## 五、铁律

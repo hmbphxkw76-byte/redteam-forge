@@ -20,9 +20,9 @@ description: redteam-forge 证据包审计技能——证据包生成后验收�
 | 角色 | 路径 | 用途 |
 |---|---|---|
 | 架构 SSOT | `docs/architecture/INDEX.md`（§ 号冻结，正文 = chapters/） | §5.1–§5.5 证据契约、§8.1 V3–V8/V12、§6.4 三场景 |
-| 模板（需求级） | `.planning/01-规格与编排/llm-security-optimization/实施对齐与验证提示词模板.md` | P3/P5 验收分层、§三 矩阵对应条目 |
-| 总控（需求级） | `.planning/01-规格与编排/llm-security-optimization/自动化执行总控.md` | §二 门-P3/P5、§九 9.6 证据层保障 |
-| 进度真源 | `.planning/执行状态.md` | 验收结论回写 |
+| 模板（需求级） | `.planning/01-specs-orchestration/llm-security-optimization/implementation_alignment_prompt_template.md` | P3/P5 验收分层、§三 矩阵对应条目 |
+| 总控（需求级） | `.planning/01-specs-orchestration/llm-security-optimization/automated_execution_master_control.md` | §二 门-P3/P5、§九 9.6 证据层保障 |
+| 进度真源 | `.planning/execution_status.md` | 验收结论回写 |
 | 证据包 | `evidence/runs/<run_id>/` | 审计对象（只读，gitignored） |
 
 ## 三、核心流程（每步带完成判据）
@@ -31,7 +31,7 @@ description: redteam-forge 证据包审计技能——证据包生成后验收�
 2. **契约完整性**：逐项核对 `scope.signed`、`manifest`、`events.jsonl`、`RT-01..10.json`、`summary`、`env_locks`、`raw-output.sha256` 等 §5.5 文件。完成判据：缺件清单 = 0 或有明确 FAIL 项。
 3. **哈希链与重建**：V3 逐条重算 `content_hash` 一致率 100%；V4 `summary`/`report` 可由 `events.jsonl` + `result.json` 重建且 sha256 一致；V5 `verdict`/`official_success` 两列分离。完成判据：三项断言均有 PASS/FAIL 与证据。
 4. **判定与准入**：核对 Wilson 四态与建议、基线回归（ASR Δ>2pp 且显著 → BLOCK，§5.3）、V6 准入（仅 effective/partial 且验证成功进报告）、V12 黄金样例口径一致。完成判据：判定/准入结论逐项记录。
-5. **输出审计报告**：落 `.planning/04-专题/evidence-audit/<run_id>.md`（多需求 slug 规则），含逐项 PASS/FAIL、命令/文件证据、偏差与建议。完成判据：报告落盘且无空格项；方案级偏差转 p4-change，实现缺陷转 dev-workflow 工单。
+5. **输出审计报告**：落 `.planning/04-topics/evidence-audit/<run_id>.md`（多需求 slug 规则），含逐项 PASS/FAIL、命令/文件证据、偏差与建议。完成判据：报告落盘且无空格项；方案级偏差转 p4-change，实现缺陷转 dev-workflow 工单。
 
 ## 四、红线（违者即停）
 
@@ -44,10 +44,10 @@ description: redteam-forge 证据包审计技能——证据包生成后验收�
 
 | 产出 | 落点 | 说明 |
 |---|---|---|
-| 审计报告 | `.planning/04-专题/evidence-audit/<run_id>.md` | 逐项结论 + 证据引用 |
-| 验收结论 | `.planning/执行状态.md` | 门-P3/P5 结论回写 |
-| 方案偏差 | `.planning/01-规格与编排/p4-<偏差号>/` | 转 p4-change |
-| 实现缺陷工单 | `.planning/03-阶段/<阶段>-<名称>/工单/` | 走 dev-workflow P2 |
+| 审计报告 | `.planning/04-topics/evidence-audit/<run_id>.md` | 逐项结论 + 证据引用 |
+| 验收结论 | `.planning/execution_status.md` | 门-P3/P5 结论回写 |
+| 方案偏差 | `.planning/01-specs-orchestration/p4-<偏差号>/` | 转 p4-change |
+| 实现缺陷工单 | `.planning/03-stages/<阶段>-<名称>/工单/` | 走 dev-workflow P2 |
 
 ## 六、参考与验证脚本
 

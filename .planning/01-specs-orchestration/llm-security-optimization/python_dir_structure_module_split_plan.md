@@ -1,6 +1,6 @@
 # Python 目录结构与模块拆分优化方案
 
-> version: 0.4.0 | 2026-12-19 | 关联方案: [最终LLM安全优化方案 (v0.10.0)](最终LLM安全优化方案.md) | 需求 slug: `llm-security-optimization`
+> version: 0.4.0 | 2026-12-19 | 关联方案: [最终LLM安全优化方案 (v0.10.0)](llm_security_optimization_plan.md) | 需求 slug: `llm-security-optimization`
 > 【v7.0 降级标注（ARCH-SSOT-001，2026-12-19）】本文架构语义已吸收至 `docs/architecture/`（03 章增补区等，plan: v7.0）；维持 v0.4.0 裁决留档 + §0.0 第 6 条软标准仍可引用；架构权威以 `docs/architecture/INDEX.md` 为准。
 > 状态: **核心架构已否决留档（v0.4.0 裁决）**——redteam_forge/ 独立编排层包、禁增 `glue/*.py`、glue 全量冻结三项核心设计经用户拍板否决（2026-12-19："redteam_forge 是过时的设计，以当前的 glue 为基准和原有的方案为基准；确保高的攻击成功率首要原则"）；本文降级为历史提案与残留标准参考，**不再作为实施依据**；实施落位一律以《最终LLM安全优化方案》§3.3 模块图（glue/ 唯一落位）为准，联动协议见该方案 §3.7。
 > 目标: 原目标中"新增编排层落 redteam_forge/、glue 冻结、测试目录迁移"部分已否决；残留目标：新文件编码/命名/文档软标准参考（见 §0.0 第 6 条）。
@@ -175,7 +175,7 @@
 
 - 目录唯一出处：方案 §7.1；命名唯一出处：§7.3（10 条硬规则）；gitignore 唯一出处：§7.2；验收：§8.1（V1-V16）；CI：§8.3。
 - `dev-workflow` 红线：不得在 `.planning/` 之外创建方案外路径文件；变更前 P4 修订方案并递增版本号。
-- 版本一致 CI：AGENTS.md 头部 `plan: vX` = 方案头部版本 = `.planning/实施对齐与验证提示词模板.md` 引用；AGENTS.md ≤120 行（手写区 ≤80 行），生成区仅由脚本回填。
+- 版本一致 CI：AGENTS.md 头部 `plan: vX` = 方案头部版本 = `.planning/implementation_alignment_prompt_template.md` 引用；AGENTS.md ≤120 行（手写区 ≤80 行），生成区仅由脚本回填。
 - 新增配置/资产命名须 snake_case；YAML 键 snake_case、结构变更递增 `schema_version`；目录契约固定（§7.3 规则 6/7）。
 
 ---
@@ -336,7 +336,7 @@ python -m redteam_forge report --campaign <id> --template osai
 
 | 变更项 | 具体修订 | 校验/说明 |
 |---|---|---|
-| 方案版本升版 | `.planning/最终定稿方案-唯一真实事实源.md`：修改头版本（v6.6→v6.7，或评审确定版本），按 §0.4 记录变更 | CI「版本号一致」要求三处同步：`AGENTS.md` 头部 `plan:` 行、方案头部、`.planning/实施对齐与验证提示词模板.md` 引用 |
+| 方案版本升版 | `.planning/final_plan_ssot_snapshot.md`：修改头版本（v6.6→v6.7，或评审确定版本），按 §0.4 记录变更 | CI「版本号一致」要求三处同步：`AGENTS.md` 头部 `plan:` 行、方案头部、`.planning/implementation_alignment_prompt_template.md` 引用 |
 | 方案 §3.3/§3.1 | 保留 glue 最小自研清单不变；新增「编排层（`redteam_forge/`）」小节：位于引擎之上的 campaign 控制层，不是新执行引擎入口；仅子进程调 `glue/run.py`/`glue/retest.py`；不改变唯一入口与五唯一组件 | 明确与核心规则关系，避免破坏“五唯一”口径 |
 | 方案 §7.1 目录树 | 增加 `redteam_forge/`（分层）、`config/orchestration/`、`config/playbooks/`、`config/scenarios/`、`evidence/campaigns/`、`tests/{support,unit,contract,integration}/` 的目录职责条目 | 解决「方案外路径不得建文件」红线；所有新路径先入树 |
 | 方案 §7.2 gitignore | 运行产物增加 `evidence/campaigns/*` + `!evidence/campaigns/.gitkeep` | 与 `evidence/runs/*` 同口径；避免提交 campaign 产物 |

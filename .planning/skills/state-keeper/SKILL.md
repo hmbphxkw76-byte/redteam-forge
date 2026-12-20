@@ -1,7 +1,7 @@
 ---
 name: state-keeper
 version: "1.0"
-description: redteam-forge 状态维护与交接技能——会话续跑、领单/释放锁、记录决策与门结果、会话收尾 handoff 时使用：维护执行状态.md 唯一进度真源与执行日志，单写者追加式回写。
+description: redteam-forge 状态维护与交接技能——会话续跑、领单/释放锁、记录决策与门结果、会话收尾 handoff 时使用：维护execution_status.md 唯一进度真源与执行日志，单写者追加式回写。
 ---
 
 # state-keeper 状态维护与交接技能
@@ -21,18 +21,18 @@ description: redteam-forge 状态维护与交接技能——会话续跑、领�
 | 角色 | 路径 | 用途 |
 |---|---|---|
 | 架构 SSOT | `docs/architecture/INDEX.md`（§ 号冻结，正文 = chapters/） | 决策/验收/章节号唯一出处 |
-| 总控（需求级） | `.planning/01-规格与编排/llm-security-optimization/自动化执行总控.md` | §五 续跑协议、§九 9.4 单写者/共享文件锁 |
-| 模板（需求级） | `.planning/01-规格与编排/llm-security-optimization/实施对齐与验证提示词模板.md` | P2-5 handoff、§三 矩阵回写 |
-| 进度真源 | `.planning/执行状态.md` | 唯一进度真源（仅本技能维护） |
+| 总控（需求级） | `.planning/01-specs-orchestration/llm-security-optimization/automated_execution_master_control.md` | §五 续跑协议、§九 9.4 单写者/共享文件锁 |
+| 模板（需求级） | `.planning/01-specs-orchestration/llm-security-optimization/implementation_alignment_prompt_template.md` | P2-5 handoff、§三 矩阵回写 |
+| 进度真源 | `.planning/execution_status.md` | 唯一进度真源（仅本技能维护） |
 | 日志参数 | `.planning/skills/dev-workflow/execution_policy.yaml` | `defaults.log_fields`/`log_path`/`single_writer` |
 
 ## 三、核心流程（每步带完成判据）
 
-1. **读取核对**：读 `执行状态.md` 全文 → 校验当前阶段/工单/双机字段（等待人工/人工确认至/占用共享文件）→ 核对上次门状态。完成判据：能报出当前阶段、当前工单（或空）、待办项与上次门结论。
+1. **读取核对**：读 `execution_status.md` 全文 → 校验当前阶段/工单/双机字段（等待人工/人工确认至/占用共享文件）→ 核对上次门状态。完成判据：能报出当前阶段、当前工单（或空）、待办项与上次门结论。
 2. **单写者写入**：`git pull --rebase` → 按字段模板修改/追加（决策日志编号顺延、引用方案章节号）→ 冲突重试 ≤2，冲突即停升级。完成判据：修改已落盘且无冲突残留。
 3. **锁与工单**：共享文件（`AGENTS.md`、`config/engines.yaml`、`glue/intent_to_cli.yaml`、`rules/framework-mapping.yaml`、`config/constraints.txt`）占用/解除登记；当前工单字段更新。完成判据：占用字段与工单状态一致（总控 §九 9.4）。
 4. **日志追加**：向 `defaults.log_path` 追加 JSONL 事件，字段严格按 `defaults.log_fields`，调度会话单写者；不按需求拆分。完成判据：新增行字段齐全且 JSON 可解析。
-5. **收尾交接**：按模板 P2-5 生成 handoff（任务/状态/关键路径/未决项/下一步），摘要写回 `执行状态.md`。完成判据：handoff 摘要落盘且与进度字段一致。
+5. **收尾交接**：按模板 P2-5 生成 handoff（任务/状态/关键路径/未决项/下一步），摘要写回 `execution_status.md`。完成判据：handoff 摘要落盘且与进度字段一致。
 
 ## 四、红线（违者即停）
 
@@ -45,10 +45,10 @@ description: redteam-forge 状态维护与交接技能——会话续跑、领�
 
 | 产出 | 落点 | 说明 |
 |---|---|---|
-| 进度真源 | `.planning/执行状态.md` | 根级全局（ci.yml/引用保护，禁移动） |
-| 执行日志 | `.planning/02-状态/执行日志/execution_log.jsonl` | 追加式 JSONL，全局共写 |
-| 需求级状态 | `.planning/02-状态/<需求 slug>/` | 多需求子目录 |
-| 门禁记录 | `.planning/02-状态/门禁记录/` | gate-runner 产出 |
+| 进度真源 | `.planning/execution_status.md` | 根级全局（ci.yml/引用保护，禁移动） |
+| 执行日志 | `.planning/02-state/execution-log/execution_log.jsonl` | 追加式 JSONL，全局共写 |
+| 需求级状态 | `.planning/02-state/<需求 slug>/` | 多需求子目录 |
+| 门禁记录 | `.planning/02-state/门禁记录/` | gate-runner 产出 |
 
 ## 六、参考与验证脚本
 

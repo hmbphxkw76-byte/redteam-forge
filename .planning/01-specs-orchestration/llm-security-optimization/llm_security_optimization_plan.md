@@ -514,24 +514,24 @@ Score(action) = 覆盖缺口权重 × 期望成功概率 × 影响权重 / (成�
 
 **配套工具链（本需求治理四件套）**
 
-| 文档 | 路径（`.planning/01-规格与编排/llm-security-optimization/`） | 职责 |
+| 文档 | 路径（`.planning/01-specs-orchestration/llm-security-optimization/`） | 职责 |
 |---|---|---|
-| 本方案（唯一事实源） | `最终LLM安全优化方案.md` | 全部规格权威；一切实施只引用本方案章节号 |
-| 实施对齐与验证提示词模板 | `实施对齐与验证提示词模板.md` | P1–P5 提示词块 + 《方案-实施覆盖矩阵》（H/AG/Gate/WP/X/O/R/S/UC/FV/M/T/C/P 共 191 行，0.10.0 增 M1×4/M2×1）；实施工具，非第二事实源 |
-| 自动化执行总控 | `自动化执行总控.md` | 阶段状态机 A→F→P5、自动门（门-P1/T/P3/P5）、升级人工（R1/R2/R3）、续跑与双机协议；状态回写 `.planning/执行状态.md` 本需求段 |
-| Python 目录结构与模块拆分优化方案 | `Python目录结构与模块拆分优化方案.md` | v0.4.0 裁决留档：redteam_forge 否决；残留标准（新文件行数/命名/编码软标准）以不违背本方案 §3.3 为限引用 |
+| 本方案（唯一事实源） | `llm_security_optimization_plan.md` | 全部规格权威；一切实施只引用本方案章节号 |
+| 实施对齐与验证提示词模板 | `implementation_alignment_prompt_template.md` | P1–P5 提示词块 + 《方案-实施覆盖矩阵》（H/AG/Gate/WP/X/O/R/S/UC/FV/M/T/C/P 共 191 行，0.10.0 增 M1×4/M2×1）；实施工具，非第二事实源 |
+| 自动化执行总控 | `automated_execution_master_control.md` | 阶段状态机 A→F→P5、自动门（门-P1/T/P3/P5）、升级人工（R1/R2/R3）、续跑与双机协议；状态回写 `.planning/execution_status.md` 本需求段 |
+| Python 目录结构与模块拆分优化方案 | `python_dir_structure_module_split_plan.md` | v0.4.0 裁决留档：redteam_forge 否决；残留标准（新文件行数/命名/编码软标准）以不违背本方案 §3.3 为限引用 |
 
 **联动更新协议（本方案升版时的强制伴生动作，同一 P4 事务内完成）**
 
 1. 模板：更新头部配套版本引用 + 按 SSOT §0.4 影响面扫描输出同步矩阵受影响条目的章节号/摘要与分区行数；
 2. 总控：同步状态机阶段工单映射、门判据、红线核对表；
 3. Python 目录方案：按裁决口径同步（新增 glue 文件清单/软标准/测试组织）；
-4. 涉执行层架构（glue 文件清单、目录树、命名、V1 边集、schema_version）时**先升 SSOT**（《最终定稿方案-唯一真实事实源.md》§0.4，当前基线 v6.7），同步 AGENTS.md 头部版本行与主模板引用，CI 版本一致检查通过后再动实现；
-5. 版本引用三处一致：本方案头部版本 ↔ 模板/总控头部"配套方案"引用 ↔ `.planning/执行状态.md` 本需求段头部声明。
+4. 涉执行层架构（glue 文件清单、目录树、命名、V1 边集、schema_version）时**先升 SSOT**（《final_plan_ssot_snapshot.md》§0.4，当前基线 v6.7），同步 AGENTS.md 头部版本行与主模板引用，CI 版本一致检查通过后再动实现；
+5. 版本引用三处一致：本方案头部版本 ↔ 模板/总控头部"配套方案"引用 ↔ `.planning/execution_status.md` 本需求段头部声明。
 
 **dev-workflow 集成（执行引擎）**
 
-本需求实施按 `.planning/skills/dev-workflow`（SKILL.md + execution_policy.yaml）驱动：模板 P1–P5 块与 dev-workflow 环节一一对应（需求理解↔P1 澄清、资源探索↔文档盘点、计划制定↔工单集、结构搭建↔分支/锁/骨架、执行交付↔P2/门-T、总结↔handoff）；R-01 自主决策闭环把模板人工确认点收敛为总控 §二 自动门；R-02 多 Agent 动态并发用于阶段内无共享文件依赖的工单并行（§9.2 依赖序不变）；执行日志按 execution-log-schema 写共用日志并以 `stage=LLM-<阶段>`、`trigger=llm-security-optimization` 过滤；阶段产物落 `.planning/03-阶段/`。
+本需求实施按 `.planning/skills/dev-workflow`（SKILL.md + execution_policy.yaml）驱动：模板 P1–P5 块与 dev-workflow 环节一一对应（需求理解↔P1 澄清、资源探索↔文档盘点、计划制定↔工单集、结构搭建↔分支/锁/骨架、执行交付↔P2/门-T、总结↔handoff）；R-01 自主决策闭环把模板人工确认点收敛为总控 §二 自动门；R-02 多 Agent 动态并发用于阶段内无共享文件依赖的工单并行（§9.2 依赖序不变）；执行日志按 execution-log-schema 写共用日志并以 `stage=LLM-<阶段>`、`trigger=llm-security-optimization` 过滤；阶段产物落 `.planning/03-stages/`。
 
 ---
 
@@ -1628,14 +1628,14 @@ python glue/orchestrate.py report --campaign <id> --template osai
 
 ## 13. 变更控制与实施启动清单
 
-1. **P4 变更控制（阶段 A 首个工单）**：本方案涉及编排层新架构与 scope/覆盖/证据 schema 扩展，先修订《最终定稿方案-唯一真实事实源.md》（当前基线 v6.7 → v6.8）并递增版本号，同步 AGENTS.md 头部版本行、主模板引用与 CI 版本一致检查；禁止先改实现后补文档。升版登记项（§3.7 架构裁决落地）：① §3.3 glue 文件枚举 6→13（新增 orchestrate/planner/context/opsec/verifiers/recon/operator；0.9.0 裁决：禁 redteam_forge）；② §7.1 目录树增 glue 新文件行、`config/orchestration/`、`config/orchestration/opsec.yaml`、`config/playbooks/`、`config/attack_paths/`、`config/scenarios/`、`config/planner.yaml`、`evidence/campaigns/<campaign_id>/`；③ §7.3 规则 6/7 增 `campaign_id` 格式与目录契约；④ §7.2 gitignore 增 `evidence/campaigns/*`；⑤ V1 精确边集按 §3.7 白名单扩展；⑥ §8.1 验收口径联动（本方案 §10 为本需求验收来源）。
+1. **P4 变更控制（阶段 A 首个工单）**：本方案涉及编排层新架构与 scope/覆盖/证据 schema 扩展，先修订《final_plan_ssot_snapshot.md》（当前基线 v6.7 → v6.8）并递增版本号，同步 AGENTS.md 头部版本行、主模板引用与 CI 版本一致检查；禁止先改实现后补文档。升版登记项（§3.7 架构裁决落地）：① §3.3 glue 文件枚举 6→13（新增 orchestrate/planner/context/opsec/verifiers/recon/operator；0.9.0 裁决：禁 redteam_forge）；② §7.1 目录树增 glue 新文件行、`config/orchestration/`、`config/orchestration/opsec.yaml`、`config/playbooks/`、`config/attack_paths/`、`config/scenarios/`、`config/planner.yaml`、`evidence/campaigns/<campaign_id>/`；③ §7.3 规则 6/7 增 `campaign_id` 格式与目录契约；④ §7.2 gitignore 增 `evidence/campaigns/*`；⑤ V1 精确边集按 §3.7 白名单扩展；⑥ §8.1 验收口径联动（本方案 §10 为本需求验收来源）。
 2. **命名与目录评审**：新增 `glue/*.py`、`config/orchestration/*`、`config/playbooks/*`、`config/scenarios/*` 按命名 10 规则与方案 §7.1 目录树落位；YAML snake_case；schema_version 齐备。
 3. **共享文件锁**：改动 `rules/framework-mapping.yaml`、`config/engines.yaml`、`glue/scope.py`、`glue/evidence.py` 等共享文件前按总控登记占用（E-02 已合入 main，基线干净）。
 4. **首批工单（静态优先）**：WP-01 → (WP-02 ∥ WP-03 ∥ WP-04 ∥ WP-15) → (WP-05 ∥ WP-06)；每个工单按"方案章节号｜生产组件｜完成态判据"三要素编写，先写测试载体（红→绿），过门-T/门-P3，PR+CI 绿后合并；**未完成静态 Gate B/C/E 前不启动 WP-08/09/16 的自主能力；WP-17 中 OPSEC 逃逸画像随 L2/L3 在 AG 门后启用，降噪/退避/回退/证明锁定静态先行**。
 5. **首期验收目标**：在受控本地靶场完成静态 Gate B/C/E 演示（无模型服务），给出纯静态基线指标报告与六步工件/边界终止/兼容性测试结果；随后如有人机协同与效率需求，按 AG-1/AG-2/AG-3 逐级提交必要性论证与试点数据，再启用对应自主档位；OSAI 模拟以 ≥85/100（≥75 通过线）、文档扣分 0、检测触发率下降、限流恢复/证明锁定/诱饵识别演练通过作为首个实战验收里程碑。
 6. **实施流程**：按 §9.5 六步标准化交付流程与 dev-workflow P1–P5 门禁推进；每个任务有量化 `done_when` 与最大步数阈值，越界即停并记录，不允许无界迭代。
 7. **后续复审**：任何新增框架映射/新攻击面/新动作类型走同一变更控制；季度复核框架与引擎版本并结合指标看板（含边界终止、上下文回收、静态/自主对照）调优。
-8. **0.3.0 修订裁决原则**：本版 O-01–O-12 为进攻实战与 ASR 优先的运行时健壮性契约；与通用防御式 Agent 安全实践冲突时按 §0.8 择优（不改写载荷/证据、不阻塞热路径、语义失败不熔断、ASR 非劣门禁），仅 H0 与证据红线不可让渡。实施前按 P4 同步《最终定稿方案-唯一真实事实源.md》对应章节与 AGENTS.md 版本行/模板引用/CI 版本一致检查；O 项并入既有 WP，首批工单与静态优先依赖顺序不变。
+8. **0.3.0 修订裁决原则**：本版 O-01–O-12 为进攻实战与 ASR 优先的运行时健壮性契约；与通用防御式 Agent 安全实践冲突时按 §0.8 择优（不改写载荷/证据、不阻塞热路径、语义失败不熔断、ASR 非劣门禁），仅 H0 与证据红线不可让渡。实施前按 P4 同步《final_plan_ssot_snapshot.md》对应章节与 AGENTS.md 版本行/模板引用/CI 版本一致检查；O 项并入既有 WP，首批工单与静态优先依赖顺序不变。
 9. **0.4.0 红队实战裁决原则**：当工程护栏、通用安全实践与红队实战 ASR 冲突时，按 §0.8/§0.9 择优——目标级 ASR/得分与证明优先、检测规避仅针对目标防御且不碰自身审计、有效尝试不被阶段/审批/模型延迟阻塞、证明即时锁定、预算随战果动态流动；R-01–R-10 由 WP-17 落地并纳入 Gate B/E/F 与 §10.2 一级指标；实施前同步 P4 文档与 AGENTS.md 版本行。
 10. **0.9.0 架构裁决原则（最高优先，覆盖一切历史提案）**：redteam_forge/ 编排层包设计否决（用户拍板 2026-12-19），新增编排模块一律落 `glue/`，以当前 glue 六文件现状与本方案 §3.3 模块图为唯一落位基准；配套工具链（模板/总控/Python 目录方案）按 §3.7 联动更新协议同步；任何实施/评审不得以目录美学、行数上限或通用分层实践为由否决 glue 落位——仅当与 H0 硬边界、证据链完整性或 V1 契约冲突时走 P4 重议；高攻击成功率（ASR）为首要择优原则（§1.1/§0.8/§3.7）。
 11. **0.10.0 ASR 增益与控制面裁决原则**：封闭动作目录不得封死攻击创造力——新颖能力一律经 T1 隔离沙箱自动试运行、达标晋升、人工一次性评审入 T0（真实目标仅 T0 + 授权组合，T1 触达真实目标 100% 拒绝）；组合开放与 L3 微信封在信封与 PolicyGate 之内释放 ASR 增益，不引入未验证能力；控制面校验一律计划级前移摊销，kill-switch/scope 存在性/预算余额每步保留，`controller_time` 超限自动低开销模式且不中断战役；采纳提案命中率/L3 微信封启用比例/T1 晋升周期纳入一级指标（预注册）；0.10.0 不新增 glue 文件与目录（全部为既有 orchestrate/planner/opsec 功能性增量与 action_catalog/bounds schema 递增），随 SSOT v6.8 升版一并登记。

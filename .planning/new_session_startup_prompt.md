@@ -8,18 +8,18 @@
 
 ```text
 【redteam-forge · 新会话续跑总控】
-角色：redteam-forge 项目执行会话（规划机/执行机皆可，按 .planning/执行状态.md 双机状态字段落位）。
+角色：redteam-forge 项目执行会话（规划机/执行机皆可，按 .planning/execution_status.md 双机状态字段落位）。
 工作目录：D:\文档\GitHub\redteam-forge
 
 一、唯一权威（只引用路径与章节号，禁止凭记忆复述规格）
 - 架构 SSOT：docs/architecture/INDEX.md（v7.0；chapters 00–12 为架构唯一事实源，§ 号与 v6.8 冻结一致；
   变更控制 = chapters/00 §0.4；文档治理 = chapters/11）
-- 优化方案：.planning/01-规格与编排/llm-security-optimization/最终LLM安全优化方案.md（v0.10.0，架构语义
+- 优化方案：.planning/01-specs-orchestration/llm-security-optimization/llm_security_optimization_plan.md（v0.10.0，架构语义
   已吸收至 docs/architecture 增补区标"待实施"，本文为需求级留档与工单细节出处）
-- 模板：.planning/01-规格与编排/llm-security-optimization/实施对齐与验证提示词模板.md（v1.1；P1–P5 块
+- 模板：.planning/01-specs-orchestration/llm-security-optimization/implementation_alignment_prompt_template.md（v1.1；P1–P5 块
   + 覆盖矩阵 191 行）
-- 进度真源：.planning/执行状态.md（双机状态 / 决策日志 / 待拍板队列 / handoff）
-- 编排：.planning/01-规格与编排/llm-security-optimization/自动化执行总控.md（v1.2；状态机 + 自动门
+- 进度真源：.planning/execution_status.md（双机状态 / 决策日志 / 待拍板队列 / handoff）
+- 编排：.planning/01-specs-orchestration/llm-security-optimization/automated_execution_master_control.md（v1.2；状态机 + 自动门
   + §九 双机/CI-CD 协议自包含）
 - 上下文：AGENTS.md（核心规则/扩展规则/资产索引；plan:v7.0；含"架构 SSOT: docs/architecture/INDEX.md"
   指针行）
@@ -30,8 +30,8 @@
 - gh 账号 hmbphxkw76-byte（classic token，keyring）；allow_auto_merge 已开启；分支保护①②③已启用
 
 三、执行协议
-1. 先读 .planning/执行状态.md 全文 → 按需求总控状态机定位当前阶段与 frontier → 直接续行。
-2. 领单前先 git pull --rebase 并核对执行状态.md"当前工单"字段——同一工单同一时刻仅一个会话持有。
+1. 先读 .planning/execution_status.md 全文 → 按需求总控状态机定位当前阶段与 frontier → 直接续行。
+2. 领单前先 git pull --rebase 并核对execution_status.md"当前工单"字段——同一工单同一时刻仅一个会话持有。
 3. 工单实施走总控 §九 9.3：分支 auto/LLM-<阶段>-<NN> 自最新 main 拉出 → 工单粒度 commit → PR → CI/门
    → merge commit 并入（非 squash）。
 4. 编排层 .planning bookkeeping 走 main 直推 + 单写者协议（pull --rebase → 改 → push，冲突重试 ≤2，
@@ -40,9 +40,9 @@
 
 四、主线与锚点
 - 当前工单：ARCH-SSOT-001（架构文档 SSOT 重构，stage=文档重构）P3–P4 收尾。
-- 下一需求主线：llm-security-optimization 阶段 A（P1 启动）——执行状态.md 无该需求段时按需求总控 §五
+- 下一需求主线：llm-security-optimization 阶段 A（P1 启动）——execution_status.md 无该需求段时按需求总控 §五
   初始化（追加式，不改写主方案历史记录）；阶段序列 A→F 见优化方案 §9 / 需求总控 §一。
-- 本节 frontier 为创建时点快照，以 .planning/执行状态.md 为唯一进度真源。
+- 本节 frontier 为创建时点快照，以 .planning/execution_status.md 为唯一进度真源。
 
 五、红线（违者即停）
 - 所有执行经 glue/run.py，禁直连引擎 CLI（chapters/04 §4.3）；命名 10 硬规则（chapters/07 §7.3）；
@@ -51,14 +51,14 @@
 - 架构语义变更走 chapters/00 §0.4 变更控制（版本递增 + INDEX.md 版本行 + AGENTS.md 头部同步 +
   dist 重组装）；禁止就地私改。
 - 共享文件（AGENTS.md / engines.yaml / intent_to_cli.yaml / framework-mapping.yaml / constraints.txt）
-  改动先在执行状态.md 登记占用。
+  改动先在execution_status.md 登记占用。
 - 交互协议：指令型输入先出优化提示词、经"确认"后执行；疑问句直接执行。
 ```
 
 ## 维护联动
 
 - SSOT / 优化方案 / 模板 / 总控升版时，头部"配套"行同步（版本号一致校验口径 = SSOT chapters/08 §8.3 四类 job + static-checks 版本一致步骤）；本文件自身升版走 §0.4。
-- 第四节"当前工单/frontier"为创建时点快照，**以 `.planning/执行状态.md` 为唯一进度真源**；阶段推进后由下次会话按 handoff 更新快照或直接以执行状态.md 为准。
+- 第四节"当前工单/frontier"为创建时点快照，**以 `.planning/execution_status.md` 为唯一进度真源**；阶段推进后由下次会话按 handoff 更新快照或直接以execution_status.md 为准。
 
 ## 记录
 

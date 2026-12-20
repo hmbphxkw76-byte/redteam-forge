@@ -14,11 +14,11 @@
      （.planning/archive/<文件>.md 形态）为权威来源——目录级机制性提及放行
      （归档机制自身的描述性文字，如「拷入/快照入 .planning/archive/」，含冻结章
      v6.8 原文与自检规则文本；引具体文件仍判漂移）；INDEX.md 吸收映射表、
-     执行状态.md 决策日志与架构文档重构执行提示词.md 任务规格的处置行提及除外。
+     execution_status.md 决策日志与architecture_doc_rebuild_execution_prompt.md 任务规格的处置行提及除外。
 
 活文档范围 = AGENTS.md、docs/（不含 dist/）、scripts/、config/、tests/、rules/、
-.agents/、.github/、.planning/ 活文档（显式排除 archive/、99-归档/、spike/、
-04-专题/ 历史留档——归档留历史原貌，不参与校验也不被校验）。仅 stdlib。
+.agents/、.github/、.planning/ 活文档（显式排除 archive/（含 archive/stages/）、spike/、
+04-topics/ 历史留档——归档留历史原貌，不参与校验也不被校验）。仅 stdlib。
 """
 from __future__ import annotations
 
@@ -39,14 +39,14 @@ DIST_PATH = gen.DIST_PATH
 AGENTS_PATH = gen.AGENTS_PATH
 PLANNING = os.path.join(REPO, ".planning")
 ARCHIVE_DIR = os.path.join(PLANNING, "archive")
-REQ_DIR = os.path.join(PLANNING, "01-规格与编排", "llm-security-optimization")
-OPT010 = os.path.join(REQ_DIR, "最终LLM安全优化方案.md")
-PYOPT = os.path.join(REQ_DIR, "Python目录结构与模块拆分优化方案.md")
-SNAPSHOT68 = os.path.join(ARCHIVE_DIR, "最终定稿方案-唯一真实事实源.md")
-TASK_SPEC = os.path.join(REQ_DIR, "架构文档重构执行提示词.md")
+REQ_DIR = os.path.join(PLANNING, "01-specs-orchestration", "llm-security-optimization")
+OPT010 = os.path.join(REQ_DIR, "llm_security_optimization_plan.md")
+PYOPT = os.path.join(REQ_DIR, "python_dir_structure_module_split_plan.md")
+SNAPSHOT68 = os.path.join(ARCHIVE_DIR, "final_plan_ssot_snapshot.md")
+TASK_SPEC = os.path.join(REQ_DIR, "architecture_doc_rebuild_execution_prompt.md")
 
 TEXT_EXTS = {".md", ".py", ".yaml", ".yml", ".txt"}
-PLANNING_EXCLUDE_DIRS = {"archive", "99-归档", "spike", "04-专题"}
+PLANNING_EXCLUDE_DIRS = {"archive", "spike", "04-topics"}
 HEAD_RE = re.compile(r"^(#{2,6})\s+(\d+(?:\.\d+)*)[\.\s]")
 REF_RE = re.compile(r"§\s*(\d+(?:\.\d+)*)")
 REGISTRY_RE = re.compile(r"^\|\s*§(\d+)\s*\|\s*(chapters/\S+?)\s*\|\s*([^|]+?)\s*\|")
@@ -232,10 +232,10 @@ def check_archive(problems):
     if not os.path.isdir(ARCHIVE_DIR):
         return
     # 活文档正文不得引用具体归档文件为权威来源（目录级机制性提及放行）；
-    # 允许清单 = INDEX.md（吸收映射表）、执行状态.md（决策日志历史性提及）、
-    # 架构文档重构执行提示词.md（任务规格处置行）。
+    # 允许清单 = INDEX.md（吸收映射表）、execution_status.md（决策日志历史性提及）、
+    # architecture_doc_rebuild_execution_prompt.md（任务规格处置行）。
     allow = {os.path.normcase(INDEX_PATH),
-             os.path.normcase(os.path.join(PLANNING, "执行状态.md")),
+             os.path.normcase(os.path.join(PLANNING, "execution_status.md")),
              os.path.normcase(TASK_SPEC)}
     for name in sorted(os.listdir(ARCHIVE_DIR)):
         full = os.path.join(ARCHIVE_DIR, name)
