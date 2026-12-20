@@ -314,7 +314,7 @@
 
 > 初始化 2026-12-20（需求总控 §五 产出字段；配套模板 v1.3 / 总控 v1.8 / SSOT v7.3）。原「阶段 A P1 需求段」于 2026-12-20 决策 58 清理后，由「LLM 优化增补区实施波次」启动提示词 v1.0 重新初始化。
 
-- 当前阶段：**阶段 A done；阶段 B done（Gate B PASS + Gate C PASS，2026-12-20）；阶段 C（静态增强与评测）· P2 进行中（4/9 并入：WP05-01、WP06-01、WP06-02、WP10-01）**
+- 当前阶段：**阶段 A done；阶段 B done（Gate B PASS + Gate C PASS，2026-12-20）；阶段 C（静态增强与评测）· P2 进行中（5/9 并入：WP05-01、WP06-01、WP06-02、WP10-01、WP06-03）**
 - 当前工单：无；阶段 C 已并入 LLM-C-WP05-01（#60 3b0b6b0）、LLM-C-WP06-01（#61 d67ecc9）、LLM-C-WP06-02（#63 c95d028）、LLM-C-WP10-01（#65 903e8bb）、LLM-C-WP06-03（#69 c962cbe）；下一 frontier = LLM-C-WP06-04（system 运行时与 env_locks 核验，E03 ad_system 载体验收口径）→ LLM-C-WP07-01 → LLM-C-WP10-02 → LLM-C-GATE-01
 - 阶段状态表：
 
@@ -330,7 +330,7 @@
 - 待拍板队列：空（R1-05 已拍板执行闭环 @ PR #67，决策 79；阶段 C P2 各单 R-01 裁决随决策流水留档）
 - 人工验证待办清单：空（阶段 A 无人工验证项；G3 历史项已闭环）
 - 环境依赖清单：空（阶段 A 仅本地 stdlib + PyYAML；无联网依赖）
-- 双机状态：等待人工 = 否；占用共享文件 = config/engines.yaml + glue/evidence.py + rules/framework-mapping.yaml（LLM-C-WP06-03 领单中，随并入解除）
+- 双机状态：等待人工 = 否；占用共享文件 = 空（LLM-C-WP06-03 占用已随 PR #69 并入解除；同清 2026-12-20 复核）
 - 阶段产物：`.planning/stages/llm-security-optimization/A/item_list_and_tickets.md` + `gates/gate-P1-A-2026-12-20.md`
 - 会话交接（handoff）：
   - 任务：LLM 优化增补区实施波次 · 阶段 A P1 + P2（WP-01 契约 + WP-15 六步契约与步数闸）
