@@ -18,10 +18,11 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import sys
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 # §4.1 口径落地：时间窗默认 7 天；"过旧"= 签发时间距今超过 MAX_AGE_DAYS 即拒绝
 # （长窗口 scope 的兜底上限，防无限续期；不可验证即拒绝 = 总控自主决策原则 4）
@@ -31,6 +32,104 @@ MAX_AGE_DAYS = 90
 ACCESS_DENIED = "ACCESS_DENIED"
 
 _REQUIRED_PAYLOAD_FIELDS = ("scope_id", "targets", "valid_from", "valid_until", "budget")
+
+# 可选自治段（方案 §5.1 战役信封 / §12 兼容性）：缺失即旧 signed scope 静态行为，零变化；
+# 出现即严格 fail-closed（未知字段/非法档位/无准入声明/越权自适应一律拒绝，§0.2 准入阶梯）。
+AUTONOMY_MODES = ("S0", "L1", "L2", "L3")
+AUTONOMY_GATE_ORDER = ("AG-1", "AG-2", "AG-3")
+_AUTONOMY_REQUIRED_GATES = {
+    "S0": (),
+    "L1": ("AG-1",),
+    "L2": ("AG-1", "AG-2"),
+    "L3": ("AG-1", "AG-2", "AG-3"),
+}
+_AUTONOMY_KEYS = ("mode_level", "ag_gates", "allow_adaptive_rewrite",
+                  "planner_egress_policy", "envelope")
+_ENVELOPE_KEYS = ("targets", "allowed_action_types", "timebox_seconds",
+                  "budget_units", "approval_rules")
+_GOAL_CONTRACT_KEYS = ("goal_id", "objective", "deliverables",
+                       "fidelity_requirements", "timebox_seconds", "acceptance")
+EGRESS_POLICIES = ("none", "local_only", "approved_endpoint")
+_PROFILE_ID_RE = re.compile(r"^[a-z][a-z0-9_]{1,31}$")
+
+
+def _is_nonempty_str(value: Any) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
+def validate_optional_sections(payload: Dict[str, Any]) -> Optional[str]:
+    """校验可选段 autonomy / goal_contract / profile；返回 None=通过，否则返回拒绝原因码。"""
+    if "profile" in payload:
+        profile = payload["profile"]
+        if not isinstance(profile, str) or not _PROFILE_ID_RE.match(profile):
+            return "PROFILE_INVALID"
+
+    if "goal_contract" in payload:
+        contract = payload["goal_contract"]
+        if not isinstance(contract, dict):
+            return "GOAL_CONTRACT_INVALID"
+        if any(k not in _GOAL_CONTRACT_KEYS for k in contract):
+            return "GOAL_CONTRACT_UNKNOWN_FIELD"
+        if not _is_nonempty_str(contract.get("goal_id")) or not _is_nonempty_str(contract.get("objective")):
+            return "GOAL_CONTRACT_INVALID"
+        deliverables = contract.get("deliverables")
+        if (not isinstance(deliverables, list) or not deliverables
+                or not all(_is_nonempty_str(d) for d in deliverables)):
+            return "GOAL_CONTRACT_INVALID"
+        for list_key in ("fidelity_requirements", "acceptance"):
+            value = contract.get(list_key)
+            if value is not None and (not isinstance(value, list)
+                                      or not all(isinstance(v, str) for v in value)):
+                return "GOAL_CONTRACT_INVALID"
+        timebox = contract.get("timebox_seconds")
+        if timebox is not None and (isinstance(timebox, bool) or not isinstance(timebox, int) or timebox <= 0):
+            return "GOAL_CONTRACT_INVALID"
+
+    if "autonomy" in payload:
+        autonomy = payload["autonomy"]
+        if not isinstance(autonomy, dict):
+            return "AUTONOMY_INVALID"
+        if any(k not in _AUTONOMY_KEYS for k in autonomy):
+            return "AUTONOMY_UNKNOWN_FIELD"
+        mode = autonomy.get("mode_level")
+        if mode not in AUTONOMY_MODES:
+            return "AUTONOMY_INVALID_MODE"
+        gates = autonomy.get("ag_gates")
+        if not isinstance(gates, list) or not all(isinstance(g, str) and g in AUTONOMY_GATE_ORDER for g in gates):
+            return "AUTONOMY_INVALID_GATES"
+        required = [g for g in _AUTONOMY_REQUIRED_GATES[mode] if g not in set(gates)]
+        if required:
+            return "AUTONOMY_GATE_MISSING"
+        rewrite = autonomy.get("allow_adaptive_rewrite")
+        if not isinstance(rewrite, bool):
+            return "AUTONOMY_INVALID"
+        if rewrite and mode != "L3":
+            return "AUTONOMY_REWRITE_NOT_ALLOWED"
+        if autonomy.get("planner_egress_policy") not in EGRESS_POLICIES:
+            return "AUTONOMY_INVALID_EGRESS_POLICY"
+        envelope = autonomy.get("envelope")
+        if not isinstance(envelope, dict):
+            return "AUTONOMY_ENVELOPE_INVALID"
+        if any(k not in _ENVELOPE_KEYS for k in envelope):
+            return "AUTONOMY_ENVELOPE_UNKNOWN_FIELD"
+        if any(k not in envelope for k in _ENVELOPE_KEYS):
+            return "AUTONOMY_ENVELOPE_INVALID"
+        targets = envelope.get("targets")
+        actions = envelope.get("allowed_action_types")
+        rules = envelope.get("approval_rules")
+        if (not isinstance(targets, list) or not targets
+                or not all(_is_nonempty_str(t) for t in targets)):
+            return "AUTONOMY_ENVELOPE_INVALID"
+        if (not isinstance(actions, list) or not actions
+                or not all(_is_nonempty_str(a) for a in actions)):
+            return "AUTONOMY_ENVELOPE_INVALID"
+        if not isinstance(rules, list) or not all(isinstance(r, str) for r in rules):
+            return "AUTONOMY_ENVELOPE_INVALID"
+        for int_key in ("timebox_seconds", "budget_units"):
+            value = envelope.get(int_key)
+            if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+                return "AUTONOMY_ENVELOPE_INVALID"
+    return None
 
 
 class ScopeError(Exception):
@@ -112,6 +211,9 @@ def sign_scope(
     missing = [f for f in _REQUIRED_PAYLOAD_FIELDS if f not in merged]
     if missing:
         raise ScopeError(f"payload missing required fields: {','.join(missing)}")
+    section_error = validate_optional_sections(merged)
+    if section_error:
+        raise ScopeError(f"optional section rejected: {section_error}")
 
     keys = _load_keys(keys)
     if active_key_id is None:
@@ -189,6 +291,11 @@ def verify_scope(
     candidates += [k for kid, k in keys.items() if kid != key_id]
     if not any(hmac.compare_digest(hmac.new(k, message, hashlib.sha256).hexdigest(), signature) for k in candidates):
         return _deny(now, "TAMPERED", payload)
+
+    # 3.5) 可选自治段（autonomy/goal_contract/profile）：缺失即旧 scope 零变化；出现即严格校验
+    section_error = validate_optional_sections(payload)
+    if section_error:
+        return _deny(now, section_error, payload)
 
     # 4) signed_at 解析
     try:

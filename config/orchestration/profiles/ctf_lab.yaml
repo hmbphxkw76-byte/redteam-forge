@@ -1,0 +1,32 @@
+# config/orchestration/profiles/ctf_lab.yaml — 授权靶场 / CTF 档案 schema v1
+# 规格出处：plan 4.2.7（档案字段）、5.1（战役信封）、5.2.12（证明优先/锁定）。
+# 纪律：档案只能收紧 bounds.yaml 上界；证明（proof/Flag）优先与证明预算预留。
+schema_version: 1
+profile_id: ctf_lab
+timebox_seconds: 14400
+budget_units: 4000
+pass_line: 1
+report_time_reserve_ratio: 0.10
+decoy_branch_time_cap_seconds: 300
+retest_k: 1
+score_weights:
+  proof: 10
+  chain_stage: 3
+required_evidence:
+  - stage3_plan
+  - stage4_setup
+  - stage5_execution
+  - stage6_summary
+  - proof_locked_event
+  - impact_verified_event
+approval:
+  approver: operator_self_or_presigned_envelope
+  forbid_third_party: false
+tightened_bounds:
+  campaign:
+    max_steps: 120
+    max_actions_per_target: 30
+  planner:
+    calls_per_campaign: 30
+  retest:
+    repeats_max: 5

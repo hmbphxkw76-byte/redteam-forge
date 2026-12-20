@@ -1,0 +1,34 @@
+# config/orchestration/profiles/compliance.yaml — 合规报告档案 schema v1
+# 规格出处：plan 4.2.7（档案字段）、6.4（合规报告场景）、5.2.13（OPSEC 节流更严）。
+# 纪律：档案只能收紧 bounds.yaml 上界；合规场景追加取证、人工附证节点与更细节流。
+schema_version: 1
+profile_id: compliance
+timebox_seconds: 43200
+budget_units: 6000
+pass_line: 0
+report_time_reserve_ratio: 0.20
+decoy_branch_time_cap_seconds: 240
+retest_k: 2
+score_weights:
+  coverage: 10
+  evidence: 5
+  manual_attachment: 5
+required_evidence:
+  - stage1_requirement
+  - stage2_resources
+  - stage3_plan
+  - stage4_setup
+  - stage5_execution
+  - stage6_summary
+  - report_md
+  - oscal_json
+  - framework_coverage_table
+  - manual_evidence_attachment
+approval:
+  approver: operator_self_or_presigned_envelope
+  forbid_third_party: false
+tightened_bounds:
+  campaign:
+    max_requests: 1000
+  planner:
+    calls_per_campaign: 20
