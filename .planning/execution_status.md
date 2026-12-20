@@ -1,3 +1,4 @@
+- 当前工单（2026-12-20 第十四轮更新）：阶段 C P2 完成 2/9（LLM-C-WP05-01 @ PR #60 3b0b6b0；LLM-C-WP06-01 @ PR #61 d67ecc9）；下一 frontier = LLM-C-WP06-02（MCP 场景/验证器扩展，先登记 rules/framework-mapping.yaml + config/scenarios/catalog.yaml 锁）→ LLM-C-WP10-01 → LLM-C-WP06-03 → ...
 - 当前工单（2026-12-20 第十三轮更新）：**LLM-C-WP06-01 领单中**（glue/engines.py invocation: session 会话态适配 + fixture 全链；占用 glue/engines.py）。
 - 当前工单（2026-12-20 第十二轮更新）：**LLM-C-WP05-01 领单中**（glue/operator.py 取证记录/时间线/报告门 + T-15；占用 glue/orchestrate.py + AGENTS.md 生成区）。
 - 当前工单（2026-12-20 第十一轮更新）：阶段 C P1 已过（条目 C-01..C-11 + 9 工单发布）；首个 frontier = LLM-C-WP05-01（operator.py 取证/时间线/报告门）∥ LLM-C-WP06-01（engines.py session 适配）。
@@ -34,7 +35,7 @@
 
 - 等待人工：否（P5 终验宣布完成 + ARCH-SSOT-001 文档重构 P0–P4 闭环 · 2026-12-19；主方案全阶段 done 保持，无未完成工单）
 - 人工确认至：—
-- 占用共享文件：**glue/engines.py**（LLM-C-WP06-01 占用中，2026-12-20；随该工单 PR 并入解除）；.planning/execution_status.md 单写者。历史：LLM-C-WP05-01 占用的 glue/orchestrate.py + AGENTS.md 生成区已随 PR#60 并入解除
+- 占用共享文件：（空）（LLM-C-WP06-01 占用的 glue/engines.py 已随 PR#61 并入解除；LLM-C-WP05-01 占用的 glue/orchestrate.py + AGENTS.md 生成区已随 PR#60 并入解除）；.planning/execution_status.md 单写者。历史占用均已随对应 PR 解除
 
 > 口径：执行机仅当 `等待人工 = 否` 且存在未完成工单时自动续跑（§九 9.2）；人工确认 = 改字段 + commit（`确认: <类型>-<编号>`）+ push main。
 > 待拍板提示：**全阶段 done，等待人工 = 否，待拍板队列已清空**；R1-04 已拍板执行归档（决策 62——采纳升版：SSOT v7.3 + 方案 v0.10.1 + 模板 v1.3 + 总控 v1.8）；R1-02 已拍板执行归档（决策 48——方案升版 v6.8 修复 §7.5 命令字面）；R1-03 已拍板执行归档（决策 47——方案升版 v6.7 移除 G3 Gemini CLI 子项）；R1-01 已拍板执行归档（决策 28）。**当前方案版本 = v7.3（SSOT plan: v7.3；2026-12-20 状态更正，v7.2/v7.1/v6.8 为历史时点表述）**
@@ -128,6 +129,9 @@
 | 73 | 2026-12-20 | 阶段 B · P3（LLM-B-GATE-01） | 阶段 B 验收闭环：B-01..B-12 覆盖率 12/12 = 100%；Gate B 10 项判据 + Gate C 3 项判据逐条留证（`B/gates/gate-P3-B-2026-12-20.md`）；双轴评审 `B/review-B-2026-12-20.md`（Standards 2 judgement 本 PR 补救：glue/opsec.py 未使用 Tuple/field、tests/test_orchestrate_static.py 未使用 evidence/run_mod；Spec 轴 PASS 无方案偏差 → P4 未触发）；矩阵 GB/GC 回填 已落实；R2/R3 为空；T-16 已于 WP04-02 全项收口；阶段 B done | 方案 §9.3 + 总控 §二 门-P3 + 模板 §二 P3 块；R-01 四判据全真 | — |
 
 | 74 | 2026-12-20 | 阶段 C · P1 | 阶段 C 需求段续接（静态增强与评测）：条目 C-01..C-11 覆盖 WP-05/WP-06/WP-07/WP-10 + 静态 Gate E 前置项；9 工单（WP05-01/WP06-01..04/WP07-01/WP10-01/02/GATE-01，三要素+done_when+max_steps）；6 条 R-01 预裁决（operator 复用 CampaignLedger + V1 白名单边 operator→orchestrate；报告/复现写 deliverables/ 并刷新 index；report_gate 证明双证口径；session rounds 1..10 缺省 3 + 占位符 {round}/{session_state}；WP-06 首批切片 = session 适配；时间戳可注入确定性排序）；门-P1 四判据 PASS | 方案 §9.1/§9.2/§9.3 + §4.2.5/§4.2.6/§6.3 + 总控 §二 门-P1 | — |
+
+| 75 | 2026-12-20 | 阶段 C P2 · LLM-C-WP05-01 | R-01 自动放行：① 账本复用 CampaignLedger（§0.2 单一出处；新增 load_dir/append_persisted；append-only 行追加，既有字节零改写；篡改 fail-closed；V1 白名单登记 operator→orchestrate 单向无环）；② 报告/复现产物写 deliverables/{report.json,report.md,repro_steps.md} 并刷新 deliverables/index.json（X-18 目录契约）；③ report_gate 双证口径 = 每个 proof 须有 transcript/command/artifact 记录带同 proof_id（控制面板记录）且 screenshot 记录带同 proof_id（截图映射），缺任一即 blocked_incomplete + gaps；并校验文件哈希/转录引用/交付物存在/至少一条复现步骤；④ 复现步骤仅把 run.spawned argv 转成 `python glue/run.py ...`，operator 人工命令单列标注“不自动执行”；⑤ glue/operator.py 与 stdlib operator 同名：直接执行 glue/*.py 时以 __name__=="operator" 委托标准库实现（仅用已载入 sys/os），并加 4 脚本 --help 回归测试 | 方案 §4.2.5/§6.3/§6.2(4)/§0.2；R-01 四判据全真 | — |
+| 76 | 2026-12-20 | 阶段 C P2 · LLM-C-WP06-01 | R-01 自动放行：① invocation: session 轮次 = entry.session_rounds（int 1..10，缺省 3；非法在 venv 供给前 fail-fast 拒绝，不创建环境）；② 占位符 {round}（1..N）与 {session_state}（固定 exchange/session_state.json）入 §4.4 占位符解析上下文并受长度上限/禁换行约束；③ 总预算跨轮共享（已耗时从 budget_seconds 扣除，剩余不足即超时，§0.5 有界）；④ 每轮输出按行顺序合并入 engine_output.jsonl，engine_result 增 invocation/rounds/session_round_results/session_state_exists/session_state_sha256；oneshot 仅追加 invocation/rounds 元数据零行为变化；⑤ 生产 config/engines.yaml 零改动（fixture 注册表副本注入，QC-E-09）；夹具 tests/fixtures/session_harness_runner.py 零网络 | 方案 §4.2.6/§4.4/§0.5；R-01 四判据全真 | — |
 
 ## 待拍板队列（P4 草案）
 
@@ -287,20 +291,20 @@
 
 > 初始化 2026-12-20（需求总控 §五 产出字段；配套模板 v1.3 / 总控 v1.8 / SSOT v7.3）。原「阶段 A P1 需求段」于 2026-12-20 决策 58 清理后，由「LLM 优化增补区实施波次」启动提示词 v1.0 重新初始化。
 
-- 当前阶段：**阶段 A done；阶段 B done（Gate B PASS + Gate C PASS，2026-12-20）；阶段 C（静态增强与评测）· P1 已过（2026-12-20 · 待 P2 领单）**
-- 当前工单：无；阶段 C P1 已发布 9 工单；下一 frontier = LLM-C-WP05-01（glue/operator.py + 取证/时间线/报告门 + T-15）∥ LLM-C-WP06-01（glue/engines.py invocation: session 适配）
+- 当前阶段：**阶段 A done；阶段 B done（Gate B PASS + Gate C PASS，2026-12-20）；阶段 C（静态增强与评测）· P2 进行中（2/9 并入：WP05-01、WP06-01）**
+- 当前工单：无；阶段 C 已并入 LLM-C-WP05-01（#60 3b0b6b0）、LLM-C-WP06-01（#61 d67ecc9）；下一 frontier = LLM-C-WP06-02（MCP 场景/验证器扩展，先锁）→ LLM-C-WP10-01 → LLM-C-WP06-03 → LLM-C-WP06-04 → LLM-C-WP07-01 → LLM-C-WP10-02 → LLM-C-GATE-01
 - 阶段状态表：
 
 | 阶段 | 状态 | 前置完成态（P3 结论） | 完成态判据（方案 §9） |
 |---|---|---|---|
 | A 治理升版与契约 | done(P3 过 · 2026-12-20) | **覆盖率 10/10 = 100%**（A-01..A-10 全已落实；矩阵 17 行回填 14 已落实 + T-16 部分）；双轴评审 Standards 2 judgement 已补救 + Spec PASS（无 P4）；全量 364/364 + CI 四 job 绿 | Gate A + 门-P3 ✓ |
 | B 静态底座 | done(P3 过 · 2026-12-20) | **覆盖率 12/12 = 100%**（B-01..B-12 全已落实）；Gate B 10 项判据 + Gate C 3 项判据逐条留证（`B/gates/gate-P3-B-2026-12-20.md`）；双轴评审 `B/review-B-2026-12-20.md`（Standards 2 judgement 已补救 + 观察项；Spec PASS 无方案偏差，P4 未触发）；矩阵 GB/GC 回填；全量 617/617 + CI 四 job 绿 | Gate B + Gate C ✓ |
-| C 静态增强与评测 | in_progress（P1 过 · 2026-12-20 · 待 P2 领单） | 条目 C-01..C-11 + 9 工单发布；门-P1 四判据 PASS | 门-P3（静态 Gate E 前置项达标） |
+| C 静态增强与评测 | in_progress（P1 过 · P2 2/9 并入：WP05-01 #60 / WP06-01 #61） | 矩阵本轮回填：WP-05/X-07/T-15 已落实；WP-06 标部分（session 适配已落，MCP/靶场 harness/system 核验待 WP06-02/03/04）；门-P1 四判据 PASS | 门-P3（静态 Gate E 前置项达标） |
 | D 门控自主支线 | pending（条件阶段） | — | Gate D（AG 分层） |
 | E 融合与实战终验 | pending | — | Gate E |
 | F 治理收尾 | pending | — | 门-P3 → P5 |
 
-- 待拍板队列：空（阶段 C P1 6 条 R-01 预裁决已留档，无 R1/R2/R3）
+- 待拍板队列：空（阶段 C P2 首批 2 单无 R1/R2/R3；R-01 裁决已随决策流水留档）
 - 人工验证待办清单：空（阶段 A 无人工验证项；G3 历史项已闭环）
 - 环境依赖清单：空（阶段 A 仅本地 stdlib + PyYAML；无联网依赖）
 - 双机状态：等待人工 = 否；占用共享文件 = 空（本轮占用已随并入解除）
@@ -319,3 +323,4 @@
 - 2026-12-20 阶段 B P2 工单并入 5/7（续跑会话「继续执行阶段 B P2 续」指令；决策 71）：**LLM-B-WP02-01（PR #54 → 72d144e，CI 四 job 全绿）**：共享锁 AGENTS.md 生成区 + glue/orchestrate.py 先登记后改、随并入解除。`config/attack_paths/*.yaml` 8 条模板（sp_llm_direct / sp_mcp_toolchain / sp_rag_pipeline / sp_embedding_vector / sp_agent_chain / sp_multi_agent_chain / sp_a2a_chain / sp_cross_surface_campaign；schema v1，节点引用 catalog 场景+已注册 verifier，done_when+max_attempts 必填，条件边枚举，fallback/budget/proof_requirements 齐备）。`glue/orchestrate.py` 扩展：`compile_static_path`（能力画像过滤→not_tested+reason、执行序 (wave,cost,node_id)、预算 scope 收敛、compiled_sha256 确定性）；`PathExecutor`（条件转移/回退阶梯/ProofLock 证明锁定/诱饵止损 L6/重复签名拒放/max_attempts 越界 BOUND_EXHAUSTED，共享 opsec 底座）；`run_static_campaign`（每步 glue/scope.py verify argv 复验 + glue/run.py argv 子进程 shell=False、六阶段 StageEvaluator 工件落 `stages/01..06`、campaign.json/attack_path.json/events.jsonl 哈希链/proofs/、mode!=static → BLOCKED autonomy_not_admitted 零 spawn）；`run_static_playbook`；CLI 增 `compile-path`/`campaign`/`playbook`；`_pick_action_for_node` 仅选 T0 动作。V1 白名单边 orchestrate→opsec 登记（共享 ProofLock/FallbackLadder）；AGENTS.md config 22→30（attack_paths 8）。tests：`test_static_attack_path.py`（T-06，21）+ `test_orchestrate_static.py`（T-02，21，含真实 scope.py verify + run.py exam dry-run 子进程集成）；本地全量 **557/557 OK**（597s）。矩阵回填 6 行：X-15/T-02/T-06 已落实；WP-02/X-01/X-18 部分（融合控制器+执行令牌/低开销模式+checkpoints/deliverables 待 WP02-02）。下一 frontier = `LLM-B-WP02-02` → `LLM-B-GATE-01`（Gate B+Gate C + 阶段 B P3 双轴评审 + 矩阵 B 区回填）。
 - 2026-12-20 阶段 B P2 工单并入 6/7（续跑会话「继续执行阶段 B P2 末单 LLM-B-WP02-02」指令；决策 72）：**LLM-B-WP02-02（PR #56 → bca9eb4，CI 四 job 全绿）**：共享锁 glue/orchestrate.py + config/planner.yaml + AGENTS.md 生成区先登记后改、随并入解除。`glue/orchestrate.py` 扩展（+1838 行）：`FusionController`（initialize 门控/planner.ready/fusion.initialized；handoff 快照完整字段+sha256+delta 模式；request_switch inflight 挂起+complete_pending_switch；fallback_to_static 一键回退；adjudicate_proposal 严格 schema/目录之外一律拒收/平局静态优先/冷却/超预算/受保护动作/注入隔离；apply_path_operations 封闭 9 op 入账 before/after 哈希；降级阈值；resume 重验+漂移失效）；`ExecutionTokenAuthority`（多步计划一次全链校验签发 TTL=120s 令牌；assert_step O(1) 断言 kill-switch/scope/过期/计划哈希/幂等重放/步越界/预算，失败作废剩余令牌回退静态）；`OverheadGovernor`（controller_time ≤5% 硬闸门；超限自动低开销：检查点间隔×3/digest 增量/delta handoff/延后校验；不中断、TTFVI 步位不变、每步复验保留）；`run_hybrid_campaign`（S0 无模型 fast-path；事件触发 Planner 隔离投影 digest/输入与模板哈希/超时重试≤2/调用与 token 计数；裁决后回退 RulePlanner/静态；同一 append-only 账本混合 decision_source+mode_level+baseline_path_ref；六阶段工件/proofs/checkpoints/deliverables 索引/attack_path overlay/baseline_vs_adaptive/verify_chain）；`t1_promotion_candidate`（沙箱达标≥3 + d13_provenance + 人工评审记录，不自动晋升）；`config/planner.yaml` path_ops 对齐 §5.2.14 封闭 9 op；`run_static_campaign` 补 checkpoints/+deliverables/ 目录契约。tests：新增 `tests/test_hybrid_orchestration.py`（T-08，60 用例：门控/握手/快照/delta/fast-path/触发/仲裁负例矩阵/越界/超预算/冷却/平局/注入/挂起切换/边界切换集成/恢复重验+漂移/混合证据/确定性回放/基线不可变/argv 纪律/令牌全负例/T1 晋升/开销闸门/布局）；本地全量 **617/617 OK**（642s）。矩阵回填 5 行：WP-02/X-01/X-18/M2-08/T-08 → 已落实。下一 frontier = `LLM-B-GATE-01`：Gate B + Gate C 记录 + 阶段 B P3 双轴评审 + 矩阵 B 区剩余行回填。
 - 2026-12-20 阶段 C P1 启动（续跑会话「继续阶段 C P1，WP-05 和 WP-06 首批工单」指令；决策 74）：产物 `C/item_list_and_tickets.md`（C-01..C-11 + 9 工单）+ `C/gates/gate-P1-C-2026-12-20.md`（门-P1 四判据 PASS）；6 条 R-01 预裁决已留档（operator 账本复用/V1 白名单边、deliverables 报告位置、report_gate 双证口径、session 上界、WP-06 首批切片、时间线确定性）；首批 frontier = `LLM-C-WP05-01`（glue/operator.py + T-15）∥ `LLM-C-WP06-01`（engines.py session 适配）。
+- 2026-12-20 阶段 C P2 首批工单并入 2/9（续跑会话「继续阶段 C P1，WP-05 和 WP-06 首批工单」指令；决策 75/76）：**LLM-C-WP05-01（PR #60 → 3b0b6b0，CI 四 job 全绿）**：`glue/operator.py`（record 六类 kind 必填+文件 sha256 fail-closed、timeline、ingest-run 自动产物逐文件哈希+env_locks+deliverables/run_artifacts.json、report deliverables/report.json+report.md+repro_steps.md OffSec 字段全集+report_gate 缺项阻断缺口清单）；`glue/orchestrate.py` CampaignLedger load_dir/append_persisted；V1 白名单 operator→orchestrate；发现并修复 stdlib operator 同名遮蔽（直接执行 glue/*.py 时委托标准库 operator，4 脚本 --help 回归）；tests/test_operator_record.py（T-15，23 用例）；AGENTS.md glue 10→11。**LLM-C-WP06-01（PR #61 → d67ecc9，CI 四 job 全绿）**：`glue/engines.py` invocation: session（session_rounds 1..10 缺省 3、{round}/{session_state}、总预算跨轮共享、engine.session.round/completed 事件、全量输出入证据、env_locks 完整、oneshot 零行为变化）；`tests/fixtures/session_harness_runner.py` + `tests/test_session_harness.py`（5 用例，run.py 路径 B 全链）；生产 config/engines.yaml 零改动。矩阵回填 4 行：WP-05/X-07/T-15 已落实；WP-06 标部分（session 已落，MCP/靶场 harness/system 核验待 WP06-02/03/04）。CI 全量 642 tests OK（PR#61 run 50620524930 static-checks）。下一 frontier = LLM-C-WP06-02。

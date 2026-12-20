@@ -168,8 +168,8 @@
 | WP-02 | §9.1 | P0 静态编排执行器：orchestrate.py --mode static（默认）+ 静态攻击路径编译器（§4.2.9）+ 融合控制器（§3.5）+ 计划级校验/执行令牌/低开销模式（0.10.0） | glue/orchestrate.py（compile_static_path/PathExecutor/run_static_campaign/run_static_playbook/CampaignLedger/FusionController/ExecutionTokenAuthority/OverheadGovernor/run_hybrid_campaign）；config/attack_paths/*.yaml（8 条）；config/planner.yaml path_ops 对齐；V1 白名单边 orchestrate→opsec | tests/test_orchestrate_static.py（21）+ tests/test_static_attack_path.py（21）+ tests/test_hybrid_orchestration.py（T-08，60）；PR#54 72d144e + PR#56 bca9eb4 CI 四 job 绿；全量 617/617 OK | 已落实 |
 | WP-03 | §9.1 | P0 覆盖矩阵与场景目录：catalog.yaml + 覆盖注册 v2 逐项 + ai300_modules 段 | config/scenarios/catalog.yaml（6 场景作战卡 + 18 人工取证模板）；rules/framework-mapping.yaml（report_coverage_registry schema_version 2 逐项 19 条 + ai300_modules M1–M11 + nist functions）；glue/run.py（v2 fail-closed 解析 + v1 只读兼容） | tests/test_framework_coverage_matrix.py（T-01，24 用例）+ test_framework_mapping（21）+ test_report_coverage（31）+ test_agentic_scenario_demo（14）+ test_mcp_harness_engine；PR#50 cb4dff5 CI 四 job 绿；全量 500/500 OK | 已落实 |
 | WP-04 | §9.1 | P0 影响验证器库与证据扩展：verifiers.py + impact.verified + evidence.py 消费/summary 扩展 + golden fixtures | glue/verifiers.py（registry 驱动 13 确定性验证器）；glue/evidence.py（消费 impact.verified → impact_results/impact_summary/framework_coverage_items/evidence_completeness；summary_schema_version=2 附加式） | tests/test_verifiers.py（20）+ tests/test_evidence_impact_extension.py（12）+ test_evidence_package（17）/test_evidence_core（35）/test_compat_migration（20）；PR#47 85d2934 + PR#52 97dcf17 CI 四 job 绿；全量 515/515 OK | 已落实 |
-| WP-05 | §9.1 | P0 操作取证与报告组装：operator.py + 时间线 + OffSec 报告导出 + 完整度门 | | | |
-| WP-06 | §9.1 | P0→P1 执行面打通：MCP 场景扩展 + RAG/Embedding/Agent/A2A 靶场 harness；P1 system 运行时（E03）+ session 支持 | | | |
+| WP-05 | §9.1 | P0 操作取证与报告组装：operator.py + 时间线 + OffSec 报告导出 + 完整度门 | glue/operator.py（record 六类 kind 必填校验/sha256、timeline、ingest-run 逐文件哈希+env_locks+deliverables/run_artifacts.json、report 组装 deliverables/report.json+report.md+repro_steps.md、report_gate 证明双证+缺口清单）；glue/orchestrate.py CampaignLedger load_dir/append_persisted（链格式单一出处） | tests/test_operator_record.py（T-15，23 用例：记录/时间线/摄取/报告门/真实静态 campaign 集成/CLI/确定性/append-only/篡改检测）；PR#60 3b0b6b0 CI 四 job 绿 | 已落实 |
+| WP-06 | §9.1 | P0→P1 执行面打通：MCP 场景扩展 + RAG/Embedding/Agent/A2A 靶场 harness；P1 system 运行时（E03）+ session 支持 | glue/engines.py invocation: session 会话态适配（session_rounds 1..10、{round}/{session_state}、总预算跨轮共享、engine.session.round/completed 事件、全量输出入证据、env_locks 完整）；tests/fixtures/session_harness_runner.py；tests/test_session_harness.py（5 用例）；既有 ad_system（E03）与 mcp_harness 载体 | tests/test_session_harness.py（5：run.py 路径 B 全链/状态跨轮持久/V4 重建一致/无效轮次 fail-closed/oneshot 零变化/生产注册表零改动）；PR#61 d67ecc9 CI 四 job 绿；test_engines_schema 23 + test_engines_path_b 17 + test_engines_system_runtime 绿 | 部分（session 适配已落实；MCP 场景/验证器扩展、RAG/Embedding/Agent/A2A 本地靶场 harness、system 运行时/env_locks 核验待 WP06-02/03/04） |
 | WP-07 | §9.1 | P1 侦察与攻击路径：recon.py 资产图/目标能力图/威胁模型草案/路径状态机/干扰分支管理 | | | |
 | WP-08 | §9.1 | P2（门控 AG-3）自适应载荷/策略实验室：双轨/会话管理/egress/注入隔离 + T1 试运行沙箱轨（0.10.0） | | | |
 | WP-09 | §9.1 | P2（门控 AG-1/2/3）Planner 决策面：digest/只读查询/提案解析/失败分类/调度/fallback + 自主路径协议（§5.2.14）+ 融合边界（§3.5）+ 多步组合提案与令牌签发/采纳提案命中率计量（0.10.0） | | | |
@@ -192,7 +192,7 @@
 | X-04 | §3.3 | glue/opsec.py 新增：PacingGate/CooldownManager/SignatureProfile/DetectionSignalClassifier/EvasionSelector/DecoyDetector | glue/opsec.py | tests/test_opsec_evasion.py + tests/test_attack_chain_fallback.py；PR#48 | 已落实 |
 | X-05 | §3.3 | glue/verifiers.py 新增：影响验证器注册/执行/聚合（纯函数优先，输入全 schema 校验） | glue/verifiers.py | tests/test_verifiers.py；PR#47 | 已落实 |
 | X-06 | §3.3 | glue/recon.py 新增：资产图/攻击路径状态/目标能力图/威胁模型生成/fingerprint | | | |
-| X-07 | §3.3 | glue/operator.py 新增：人工/系统操作取证记录器（只记录不执行，append-only） | | | |
+| X-07 | §3.3 | glue/operator.py 新增：人工/系统操作取证记录器（只记录不执行，append-only） | glue/operator.py（record 六类 kind / timeline / ingest-run / report 组装 / report_gate 完整度门 / stdlib operator 影子防护）；stdlib 目录测试夹具 tests/fixtures/session_harness_runner.py | tests/test_operator_record.py（T-15，23 用例）；tests/test_integration_verify.py（V1 边集登记 operator→orchestrate 单向无环）；PR#60 3b0b6b0；CI 全量 642 tests OK（PR#61 run 50620524930 static-checks） | 已落实 |
 | X-08 | §3.3 | config/orchestration/action_catalog.yaml（封闭动作目录 schema v1） | config/orchestration/action_catalog.yaml | test_contract_schemas::ActionCatalog（tier T0/T1/T2、场景引用存在、verifier 绑定）；PR#43 | 已落实 |
 | X-09 | §3.3 | config/orchestration/verifiers.yaml（验证器注册表 schema v1） | config/orchestration/verifiers.yaml | test_contract_schemas（13 verifier 唯一/确定性/正负样例/params 封闭）；glue/verifiers.py 执行属 X-05/WP-04 | 已落实 |
 | X-10 | §3.3 | config/orchestration/task_contract.schema.yaml（六步契约 schema v1） | config/orchestration/task_contract.schema.yaml | test_contract_schemas（S1–S6 工件 + task 必填 done_when/max_steps）；glue/orchestrate.py 校验器；PR#43/#44 | 已落实 |
@@ -372,7 +372,7 @@
 | T-12 | §5.2.10 | tests/test_context_snip.py：惰性回收/pin/水位/溢出回退 | | | |
 | T-13 | §4.2.4 | tests/test_verifiers.py：验证器正负黄金样例 | tests/test_verifiers.py | 20 用例全绿（13 verifier 正/负 + 参数负例 + 逐字节保真 + 聚合 k/n）；PR#47 | 已落实 |
 | T-14 | §5.2.6 | tests/test_planner_contract.py：提案 schema/PolicyGate/回放 | | | |
-| T-15 | §4.2.5 | tests/test_operator_record.py：取证记录/时间线/报告门 | | | |
+| T-15 | §4.2.5 | tests/test_operator_record.py：取证记录/时间线/报告门 | tests/test_operator_record.py | 23 用例全绿（六类 kind 必填/哈希不符/重复记录/时间线与摄取/报告门缺证明双证与交付物/真实静态 campaign 集成/CLI 退出码/确定性/篡改检测/影子防护）；PR#60 3b0b6b0 | 已落实 |
 | T-16 | §12 | tests/test_compat_migration.py：旧 scope/旧证据链/旧 CLI 零破坏 | tests/test_compat_migration.py（20）+ tests/test_framework_coverage_matrix.py（v1/v2 兼容段 6） | scope 17 + 覆盖注册边界 6 + 旧证据链重建/run.py CLI 子命令不变/retest MAX_REPEATS=20（3）；PR#43/#52 绿 | 已落实 |
 
 ### 3.13 框架覆盖 C（§7/§4.2.2，6 条分组）
