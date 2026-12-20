@@ -22,7 +22,7 @@ import re
 import sys
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 # §4.1 口径落地：时间窗默认 7 天；"过旧"= 签发时间距今超过 MAX_AGE_DAYS 即拒绝
 # （长窗口 scope 的兜底上限，防无限续期；不可验证即拒绝 = 总控自主决策原则 4）
