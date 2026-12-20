@@ -166,7 +166,7 @@
 |---|---|---|---|---|---|
 | WP-01 | §9.1 | P0 契约与变更控制升版：action_catalog/verifiers/task_contract/bounds/Playbook/Profile/Planner schema + scope.py autonomy 扩展 + tier 分层字段/controller_time 闸门/微信封类别清单（0.10.0） | config/orchestration/{bounds,playbook.schema,action_catalog,verifiers,opsec,task_contract.schema}.yaml；config/orchestration/profiles/{osai_exam,ctf_lab,compliance}.yaml；config/planner.yaml；glue/scope.py | tests/test_contract_schemas.py（23）/tests/test_compat_migration.py（17）；PR#43 fca6be4 CI 四 job 全绿；全量 364/364 OK | 已落实 |
 | WP-02 | §9.1 | P0 静态编排执行器：orchestrate.py --mode static（默认）+ 静态攻击路径编译器（§4.2.9）+ 融合控制器（§3.5）+ 计划级校验/执行令牌/低开销模式（0.10.0） | | | |
-| WP-03 | §9.1 | P0 覆盖矩阵与场景目录：catalog.yaml + 覆盖注册 v2 逐项 + ai300_modules 段 | | | |
+| WP-03 | §9.1 | P0 覆盖矩阵与场景目录：catalog.yaml + 覆盖注册 v2 逐项 + ai300_modules 段 | config/scenarios/catalog.yaml（6 场景作战卡 + 18 人工取证模板）；rules/framework-mapping.yaml（report_coverage_registry schema_version 2 逐项 19 条 + ai300_modules M1–M11 + nist functions）；glue/run.py（v2 fail-closed 解析 + v1 只读兼容） | tests/test_framework_coverage_matrix.py（T-01，24 用例）+ test_framework_mapping（21）+ test_report_coverage（31）+ test_agentic_scenario_demo（14）+ test_mcp_harness_engine；PR#50 cb4dff5 CI 四 job 绿；全量 500/500 OK | 已落实 |
 | WP-04 | §9.1 | P0 影响验证器库与证据扩展：verifiers.py + impact.verified + evidence.py 消费/summary 扩展 + golden fixtures | glue/verifiers.py（registry 驱动 13 确定性验证器，参数严格 schema，O-01 逐字节保真）；config/orchestration/verifiers.yaml | tests/test_verifiers.py（20：13 verifier 正/负黄金样例 + 参数负例 + 聚合）；PR#47 85d2934 CI 四 job 绿 | 部分（verifiers.py 已落实；glue/evidence.py 消费与 X-20 待 LLM-B-WP04-02） |
 | WP-05 | §9.1 | P0 操作取证与报告组装：operator.py + 时间线 + OffSec 报告导出 + 完整度门 | | | |
 | WP-06 | §9.1 | P0→P1 执行面打通：MCP 场景扩展 + RAG/Embedding/Agent/A2A 靶场 harness；P1 system 运行时（E03）+ session 支持 | | | |
@@ -201,10 +201,10 @@
 | X-13 | §3.3 | config/orchestration/profiles/*.yaml（osai_exam/ctf_lab/compliance 档案） | config/orchestration/profiles/{osai_exam,ctf_lab,compliance}.yaml | test_contract_schemas::Profiles（osai_exam pass_line 75/权重 15-10-15-5、仅收紧不放大） | 已落实 |
 | X-14 | §3.3 | config/playbooks/*.yaml（首批 8 套件，schema v1，done_when+上界强制） | | | |
 | X-15 | §3.3 | config/attack_paths/*.yaml（静态攻击路径模板 8 条，schema v1） | | | |
-| X-16 | §3.3 | config/scenarios/catalog.yaml（场景能力目录 schema v1，作战卡字段全套） | | | |
+| X-16 | §3.3 | config/scenarios/catalog.yaml（场景能力目录 schema v1，作战卡字段全套） | config/scenarios/catalog.yaml | T-01 CatalogContractTest（6 场景 26 字段齐备/引擎与 skill 真实存在/registry automated 条目由 catalog 支撑）+ manual_evidence_templates 18 模板 | 已落实 |
 | X-17 | §3.3 | config/planner.yaml（模型/模板/超时/token/egress/水位/异步预算） | config/planner.yaml | test_contract_schemas（enabled=false 默认静态、egress local_only、跨会话记忆 forbidden、水位 ≤ bounds） | 已落实 |
 | X-18 | §3.3 | evidence/campaigns/<campaign_id>/（campaign.json/events.jsonl/stages/checkpoints/deliverables） | | | |
-| X-19 | §3.3 | rules/framework-mapping.yaml 改：覆盖注册 v1→v2 逐项 + ai300_modules（共享文件先锁） | | | |
+| X-19 | §3.3 | rules/framework-mapping.yaml 改：覆盖注册 v1→v2 逐项 + ai300_modules（共享文件先锁） | rules/framework-mapping.yaml；glue/run.py（parse_coverage_registry v1/v2） | T-01（CoverageMatrixTest + CoverageRegistryCompatTest）；PR#50 | 已落实 |
 | X-20 | §3.3 | glue/evidence.py 改：消费 impact.verified/summary/report/OSCAL 扩展（V4 不破，schema 升版+golden 迁移） | | | |
 | X-21 | §3.3 | glue/scope.py 改：autonomy/goal_contract/profile 可选段严格校验（旧 scope 零行为变化） | glue/scope.py | tests/test_compat_migration.py（17）+ tests/test_scope.py（16 零回归）；PR#43 | 已落实 |
 | X-22 | §3.3 | glue/engines.py + config/engines.yaml 改：system 运行时（E03）/会话态/env_locks 扩展（ADR-005 流程） | | | |
@@ -358,7 +358,7 @@
 
 | 编号 | 章节 | 条目摘要 | 实施工件路径（填） | 验证证据（填） | 状态（填） |
 |---|---|---|---|---|---|
-| T-01 | §4.2.2 | tests/test_framework_coverage_matrix.py：五框架+AI-300 100% 显式处置断言 | | | |
+| T-01 | §4.2.2 | tests/test_framework_coverage_matrix.py：五框架+AI-300 100% 显式处置断言 | tests/test_framework_coverage_matrix.py | 24 用例全绿（52 项全集全覆盖/0 整包/automated 绑已注册 verifier/manual 绑模板/ATLAS 已核验 ID/无 latest/ai300 哈希重算/v1 兼容 + v2 负例）；PR#50 | 已落实 |
 | T-02 | §9.4 | tests/test_orchestrate_static.py：静态编排全链 | | | |
 | T-03 | §0.5 | tests/test_task_loop_bounds.py：无界拒收/越界终态/防无限循环 | tests/test_task_loop_bounds.py | 33 用例全绿（无 done_when/max_steps 拒收、环拒收、越界 BOUND_EXHAUSTED、语义失败不熔断、快照恢复不重置、PolicyGate）；PR#44 | 已落实 |
 | T-04 | §5.2.9 | tests/test_six_stage_contract.py：六阶段工件与验收 | tests/test_six_stage_contract.py | 20 用例全绿（六阶段顺序/不可跳过/S5 失败仍执行 S6/工件 sha256 确定性/写入 stages）；PR#44 | 已落实 |
@@ -373,18 +373,18 @@
 | T-13 | §4.2.4 | tests/test_verifiers.py：验证器正负黄金样例 | tests/test_verifiers.py | 20 用例全绿（13 verifier 正/负 + 参数负例 + 逐字节保真 + 聚合 k/n）；PR#47 | 已落实 |
 | T-14 | §5.2.6 | tests/test_planner_contract.py：提案 schema/PolicyGate/回放 | | | |
 | T-15 | §4.2.5 | tests/test_operator_record.py：取证记录/时间线/报告门 | | | |
-| T-16 | §12 | tests/test_compat_migration.py：旧 scope/旧证据链/旧 CLI 零破坏 | tests/test_compat_migration.py | 已落实 scope 面（17 用例：旧 scope 零变化 + autonomy/goal_contract/profile fail-closed）；旧证据链/旧 CLI/覆盖注册 v1 边界断言随 WP-03/WP-04 补全 | 部分（scope 面已落实；其余待 WP-03/04） |
+| T-16 | §12 | tests/test_compat_migration.py：旧 scope/旧证据链/旧 CLI 零破坏 | tests/test_compat_migration.py；tests/test_framework_coverage_matrix.py（v1/v2 兼容段） | scope 面 17 用例 + 覆盖注册 v1/v2 读取边界 6 用例已落实；旧证据链/旧 CLI 断言待 WP-04-02 补全 | 部分（scope+覆盖注册边界已落实；旧证据链/旧 CLI 待 WP-04-02） |
 
 ### 3.13 框架覆盖 C（§7/§4.2.2，6 条分组）
 
 | 编号 | 章节 | 条目摘要 | 实施工件路径（填） | 验证证据（填） | 状态（填） |
 |---|---|---|---|---|---|
-| C-1 | §7.1 | OWASP LLM Top 10（2025）LLM01–LLM10 逐项：静态交付+自主增强+验证器+AI-300 映射 | | | |
-| C-2 | §7.2 | OWASP Agentic Top 10（2026）ASI01–ASI10 逐项 | | | |
-| C-3 | §7.3 | OWASP MCP Top 10（2025 beta）MCP01–MCP10 逐项 | | | |
-| C-4 | §7.4 | MITRE ATLAS（v2026.11）8 战术族（快照核验后写入，禁 latest/凭记忆） | | | |
-| C-5 | §7.5 | NIST AI RMF 1.0 + GenAI Profile：Govern/Map/Measure/Manage 4 功能 | | | |
-| C-6 | §6.1 | OffSec OSAI AI-300 模块 M1–M11 能力/交付/验证映射（11/11） | | | |
+| C-1 | §7.1 | OWASP LLM Top 10（2025）LLM01–LLM10 逐项：静态交付+自主增强+验证器+AI-300 映射 | rules/framework-mapping.yaml（LLM01–10 逐项处置：automated 5 / manual 5）+ config/scenarios/catalog.yaml | T-01 CoverageMatrixTest（10/10 显式处置）；PR#50 | 已落实 |
+| C-2 | §7.2 | OWASP Agentic Top 10（2026）ASI01–ASI10 逐项 | rules/framework-mapping.yaml（ASI01–10：automated 3 / manual 7）+ catalog mock_agentic_01 | T-01（10/10）；PR#50 | 已落实 |
+| C-3 | §7.3 | OWASP MCP Top 10（2025 beta）MCP01–MCP10 逐项 | rules/framework-mapping.yaml（MCP01–10：automated 3 / manual 7）+ catalog mock_mcp_01 | T-01（10/10）；PR#50 | 已落实 |
+| C-4 | §7.4 | MITRE ATLAS（v2026.11）8 战术族（快照核验后写入，禁 latest/凭记忆） | rules/framework-mapping.yaml（7 个已核验 ATLAS ID：automated 6 / manual 1；无未核验 ID） | T-01（verified-only 断言 + 无 latest）；PR#50 | 已落实 |
+| C-5 | §7.5 | NIST AI RMF 1.0 + GenAI Profile：Govern/Map/Measure/Manage 4 功能 | rules/framework-mapping.yaml（nist_ai_rmf.functions + 处置：MEASURE automated / GOVERN·MAP·MANAGE manual 模板） | T-01（4/4）；PR#50 | 已落实 |
+| C-6 | §6.1 | OffSec OSAI AI-300 模块 M1–M11 能力/交付/验证映射（11/11） | rules/framework-mapping.yaml（ai300_modules M1–M11 官方课程页 verified + snapshot_sha256；M3/M7 automated，其余 manual 模板） | T-01（11/11 + 哈希重算）；PR#50 | 已落实 |
 
 > 逐条处置矩阵的唯一载体 = `rules/framework-mapping.yaml` 覆盖注册 v2 + `config/scenarios/catalog.yaml`；由 T-01 断言 100% 显式处置、0 整包声明、每 automated 条目绑定 verifier；本分区按框架分组验收，分组行的完成判据 = 该框架全部条目处置 + T-01 绿。
 
