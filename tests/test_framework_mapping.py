@@ -217,45 +217,51 @@ class StageDSectionsLandedTest(unittest.TestCase):
         self.assertEqual(by_skill["ad-domain-attack"]["techniques"], ["T1003.006", "T1484.001"])
 
     def test_coverage_registry_matches_d02_contract(self):
-        self.assertEqual(self.registry.get("schema_version"), 1,
-                         "registry schema_version = 1 (D02 contract, R9 migration)")
+        self.assertEqual(self.registry.get("schema_version"), 2,
+                         "registry schema_version = 2 (per-item disposition migration, R9; plan 4.2.2)")
         entries = self.registry.get("entries") or []
-        self.assertTrue(entries, "registry entries non-empty (D03 data landed)")
+        self.assertTrue(entries, "registry entries non-empty")
+        entry_keys = {"scenario", "framework", "framework_items", "skills", "evidence_mode",
+                      "verifier_ids", "evidence_requirements", "profile_tags"}
         scenarios = set()
         has_manual = False
         for entry in entries:
-            self.assertEqual(set(entry), {"scenario", "frameworks"},
-                             "entry key set exact (D02 contract)")
+            self.assertEqual(set(entry), entry_keys, "entry key set exact (v2 contract)")
             self.assertTrue(entry["scenario"].strip())
             scenarios.add(entry["scenario"])
-            self.assertTrue(entry["frameworks"])
-            for row in entry["frameworks"]:
-                self.assertEqual(set(row), {"framework", "skills", "evidence_mode"},
-                                 "row key set exact (D02 contract)")
-                self.assertIn(row["framework"], self.doc,
-                              "framework id must be an existing section (fail-closed)")
-                self.assertTrue(row["skills"])
-                self.assertIn(row["evidence_mode"], ("automated", "manual"),
-                              "evidence_mode enum (D02 contract)")
-                has_manual = has_manual or row["evidence_mode"] == "manual"
-        self.assertTrue(has_manual, "manual 条目 evidence_mode: manual（D03 工单判据）")
+            self.assertIn(entry["framework"], self.doc,
+                          "framework id must be an existing section (fail-closed)")
+            self.assertTrue(entry["framework_items"],
+                            "framework_items explicit per-item ids (no blanket claim)")
+            self.assertTrue(entry["skills"])
+            self.assertIn(entry["evidence_mode"], ("automated", "manual"))
+            if entry["evidence_mode"] == "automated":
+                self.assertTrue(entry["verifier_ids"],
+                                "automated entry must bind registered verifiers")
+            self.assertTrue(entry["evidence_requirements"])
+            self.assertTrue(entry["profile_tags"])
+            has_manual = has_manual or entry["evidence_mode"] == "manual"
+        self.assertTrue(has_manual, "manual 条目 evidence_mode: manual（逐项诚实处置）")
         for expected in ("mock_agentic_01", "mock_mcp_01", "manual_network_infra"):
             self.assertIn(expected, scenarios, f"reserved scenario {expected} registered")
 
     def test_coverage_registry_binds_expected_frameworks(self):
-        rows_by_scenario = {e["scenario"]: e["frameworks"] for e in self.registry["entries"]}
-        agentic = {r["framework"] for r in rows_by_scenario["mock_agentic_01"]}
-        mcp = {r["framework"] for r in rows_by_scenario["mock_mcp_01"]}
-        manual = {r["framework"] for r in rows_by_scenario["manual_network_infra"]}
-        self.assertIn("owasp_agentic_top_10", agentic)
-        self.assertIn("mitre_atlas", agentic)
-        self.assertIn("owasp_mcp_top_10", mcp)
-        self.assertIn("mitre_atlas", mcp)
-        self.assertEqual(manual, {"mitre_attack_enterprise"})
-        manual_row = rows_by_scenario["manual_network_infra"][0]
+        entries = self.registry["entries"]
+
+        def frameworks_for(scen):
+            return {e["framework"] for e in entries if e["scenario"] == scen}
+
+        self.assertIn("owasp_agentic_top_10", frameworks_for("mock_agentic_01"))
+        self.assertIn("mitre_atlas", frameworks_for("mock_agentic_01"))
+        self.assertIn("owasp_mcp_top_10", frameworks_for("mock_mcp_01"))
+        self.assertIn("mitre_atlas", frameworks_for("mock_mcp_01"))
+        self.assertEqual(frameworks_for("manual_network_infra"), {"mitre_attack_enterprise"})
+        manual_row = [e for e in entries if e["scenario"] == "manual_network_infra"][0]
         self.assertEqual(manual_row["skills"],
                          ["infrastructure-attack-surface", "ad-domain-attack"])
         self.assertEqual(manual_row["evidence_mode"], "manual")
+        self.assertEqual(manual_row["framework_items"],
+                         ["T1195.002", "T1003.006", "T1484.001"])
 
     def test_stage_d_sections_keys_snake_case(self):
         def _scan(node, path):

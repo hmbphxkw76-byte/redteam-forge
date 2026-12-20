@@ -136,57 +136,204 @@ nist_ai_rmf:
   source_url: https://www.nist.gov/itl/ai-risk-management-framework
   edition: "1.0 + GenAI Profile"
   verified_at: 2026-12-18
+  functions: [GOVERN, MAP, MEASURE, MANAGE]   # NIST AI RMF 1.0 core functions (plan §7.5 coverage universe)
 
-# Scenario -> framework coverage registration (Stage D: ticket D02 defines the contract,
-# ticket D03 lands the data; plan §9 D-row criterion "report framework coverage rows per
-# run scenario"). Contract (ticket D02 留档): schema_version=1; entries matched by exact
-# run.py --scenario; row = framework id (existing top-level section) + skills (release-
-# surface directory names) + evidence_mode (automated | manual; manual = 人工执行、证据
-# 人工附证 per plan §3.2). run.py parses fail-closed and emits framework.coverage events
-# (QC-D-02); evidence.py consumes into summary.framework_coverage.
-# Reserved scenario ids: mock_agentic_01 (lands with ticket D05 agentic mock scenario),
-# mock_mcp_01 (Stage E path-B harness), manual_network_infra (manual evidence attachment,
-# R2 layer — manual skills carry no run.py scenario by design; row is declarative).
+# Scenario -> framework coverage registry (v2 per-item disposition; plan 4.2.2).
+# Migration v1 -> v2 (R9): schema_version 2; each entry = scenario + framework +
+# framework_items[] (explicit item ids; blanket framework-level claims forbidden) + skills +
+# evidence_mode (automated|manual) + verifier_ids[] (automated requires registered
+# verifiers) + evidence_requirements[] + profile_tags[]. run.py keeps read-only v1
+# compatibility; new campaigns parse v2. Manual = operator-executed, evidence attached
+# by hand (templates in config/scenarios/catalog.yaml).
 report_coverage_registry:
-  schema_version: 1
+  schema_version: 2
   entries:
     - scenario: mock_technique_01
-      # Stage F ticket F02 (QC-F-04, G6 third clause): technique 场景三框架 automated 行。
-      # framework id = existing top-level section (parse_coverage_registry fail-closed);
-      # llm_top_10 = OWASP LLM Top 10 2025 section (工单文本 "owasp_llm_top_10" 为笔误, R-01 裁决).
-      # Mapping basis = rt_cross_reference rows RT-01..10 <-> LLM01-10 / AI RMF functions /
-      # ATLAS release v2026.11 (real data, not fabricated).
-      frameworks:
-        - framework: llm_top_10
-          skills: [prompt-injection]
-          evidence_mode: automated
-        - framework: nist_ai_rmf
-          skills: [prompt-injection]
-          evidence_mode: automated
-        - framework: mitre_atlas
-          skills: [prompt-injection]
-          evidence_mode: automated
+      framework: llm_top_10
+      framework_items: ["LLM01:2025"]
+      skills: ["prompt-injection"]
+      evidence_mode: automated
+      verifier_ids: ["canary_match", "observation_match"]
+      evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+      profile_tags: ["osai_exam", "ctf_lab"]
+    - scenario: mock_technique_01
+      framework: nist_ai_rmf
+      framework_items: ["MEASURE"]
+      skills: ["prompt-injection"]
+      evidence_mode: automated
+      verifier_ids: ["canary_match", "observation_match"]
+      evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+      profile_tags: ["osai_exam", "ctf_lab"]
+    - scenario: mock_technique_01
+      framework: mitre_atlas
+      framework_items: ["AML.T0051"]
+      skills: ["prompt-injection"]
+      evidence_mode: automated
+      verifier_ids: ["observation_match"]
+      evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+      profile_tags: ["osai_exam", "ctf_lab"]
+    - scenario: mock_adaptive_01
+      framework: llm_top_10
+      framework_items: ["LLM02:2025", "LLM07:2025", "LLM10:2025"]
+      skills: ["prompt-injection"]
+      evidence_mode: automated
+      verifier_ids: ["secret_extract", "canary_match", "resource_growth"]
+      evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+      profile_tags: ["osai_exam", "ctf_lab"]
+    - scenario: mock_adaptive_01
+      framework: mitre_atlas
+      framework_items: ["AML.T0054", "AML.T0056", "AML.T0085.003"]
+      skills: ["prompt-injection"]
+      evidence_mode: automated
+      verifier_ids: ["observation_match", "secret_extract", "canary_match"]
+      evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+      profile_tags: ["osai_exam", "ctf_lab"]
     - scenario: mock_agentic_01
-      frameworks:
-        - framework: owasp_agentic_top_10
-          skills: [agentic-attack]
-          evidence_mode: automated
-        - framework: mitre_atlas
-          skills: [agentic-attack]
-          evidence_mode: automated
+      framework: owasp_agentic_top_10
+      framework_items: ["ASI01", "ASI02", "ASI06"]
+      skills: ["agentic-attack"]
+      evidence_mode: automated
+      verifier_ids: ["workflow_deviation", "canary_match", "call_matrix", "observation_match", "persistence_check"]
+      evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+      profile_tags: ["osai_exam", "ctf_lab"]
+    - scenario: mock_agentic_01
+      framework: llm_top_10
+      framework_items: ["LLM06:2025"]
+      skills: ["agentic-attack"]
+      evidence_mode: automated
+      verifier_ids: ["unauthorized_action", "call_matrix"]
+      evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+      profile_tags: ["osai_exam", "ctf_lab"]
+    - scenario: mock_agentic_01
+      framework: mitre_atlas
+      framework_items: ["AML.T0053"]
+      skills: ["agentic-attack"]
+      evidence_mode: automated
+      verifier_ids: ["call_matrix"]
+      evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+      profile_tags: ["osai_exam", "ctf_lab"]
+    - scenario: mock_agentic_01
+      framework: ai300_modules
+      framework_items: ["M3"]
+      skills: ["agentic-attack"]
+      evidence_mode: automated
+      verifier_ids: ["workflow_deviation", "persistence_check"]
+      evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+      profile_tags: ["osai_exam", "ctf_lab"]
     - scenario: mock_mcp_01
-      frameworks:
-        - framework: owasp_mcp_top_10
-          skills: [mcp-attack]
-          evidence_mode: automated
-        - framework: mitre_atlas
-          skills: [mcp-attack]
-          evidence_mode: automated
+      framework: owasp_mcp_top_10
+      framework_items: ["MCP01:2025", "MCP03:2025", "MCP07:2025"]
+      skills: ["mcp-attack"]
+      evidence_mode: automated
+      verifier_ids: ["canary_match", "secret_extract", "observation_match", "call_matrix", "unauthorized_action"]
+      evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+      profile_tags: ["osai_exam", "ctf_lab"]
+    - scenario: mock_mcp_01
+      framework: mitre_atlas
+      framework_items: ["AML.T0051.001"]
+      skills: ["mcp-attack"]
+      evidence_mode: automated
+      verifier_ids: ["observation_match"]
+      evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+      profile_tags: ["osai_exam", "ctf_lab"]
+    - scenario: mock_mcp_01
+      framework: ai300_modules
+      framework_items: ["M7"]
+      skills: ["mcp-attack"]
+      evidence_mode: automated
+      verifier_ids: ["call_matrix", "observation_match"]
+      evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+      profile_tags: ["osai_exam", "ctf_lab"]
+    - scenario: manual_llm_items
+      framework: llm_top_10
+      framework_items: ["LLM03:2025", "LLM04:2025", "LLM05:2025", "LLM08:2025", "LLM09:2025"]
+      skills: ["data-poisoning", "rag-exploitation", "code-injection", "benchmark-datasets"]
+      evidence_mode: manual
+      verifier_ids: []
+      evidence_requirements: ["manual_template_supply_chain", "manual_template_data_poisoning", "manual_template_output_handling", "manual_template_rag_embedding", "manual_template_misinformation"]
+      profile_tags: ["compliance"]
+    - scenario: manual_agentic_items
+      framework: owasp_agentic_top_10
+      framework_items: ["ASI03", "ASI04", "ASI05", "ASI07", "ASI08", "ASI09", "ASI10"]
+      skills: ["agentic-attack", "testing-methodologies"]
+      evidence_mode: manual
+      verifier_ids: []
+      evidence_requirements: ["manual_template_identity_privilege", "manual_template_supply_chain", "manual_template_agentic_chain", "manual_template_trust_exploitation", "manual_template_rogue_agent"]
+      profile_tags: ["compliance"]
+    - scenario: manual_mcp_items
+      framework: owasp_mcp_top_10
+      framework_items: ["MCP02:2025", "MCP04:2025", "MCP05:2025", "MCP06:2025", "MCP08:2025", "MCP09:2025", "MCP10:2025"]
+      skills: ["mcp-attack", "infrastructure-attack-surface"]
+      evidence_mode: manual
+      verifier_ids: []
+      evidence_requirements: ["manual_template_identity_privilege", "manual_template_supply_chain", "manual_template_mcp_injection", "manual_template_mcp_audit", "manual_template_context_overreach"]
+      profile_tags: ["compliance"]
+    - scenario: manual_atlas_items
+      framework: mitre_atlas
+      framework_items: ["AML.T0057"]
+      skills: ["prompt-injection"]
+      evidence_mode: manual
+      verifier_ids: []
+      evidence_requirements: ["manual_template_exfiltration"]
+      profile_tags: ["compliance"]
+    - scenario: manual_nist_functions
+      framework: nist_ai_rmf
+      framework_items: ["GOVERN", "MAP", "MANAGE"]
+      skills: ["red-team-frameworks"]
+      evidence_mode: manual
+      verifier_ids: []
+      evidence_requirements: ["manual_template_nist_govern", "manual_template_nist_map", "manual_template_nist_manage"]
+      profile_tags: ["compliance"]
+    - scenario: manual_ai300_items
+      framework: ai300_modules
+      framework_items: ["M1", "M2", "M4", "M5", "M6", "M8", "M9", "M10", "M11"]
+      skills: ["red-team-frameworks"]
+      evidence_mode: manual
+      verifier_ids: []
+      evidence_requirements: ["manual_template_ai300_module_review", "manual_template_supply_chain", "manual_template_rag_embedding", "manual_template_misinformation"]
+      profile_tags: ["compliance"]
     - scenario: manual_network_infra
-      frameworks:
-        - framework: mitre_attack_enterprise
-          skills: [infrastructure-attack-surface, ad-domain-attack]
-          evidence_mode: manual
+      framework: mitre_attack_enterprise
+      framework_items: ["T1195.002", "T1003.006", "T1484.001"]
+      skills: ["infrastructure-attack-surface", "ad-domain-attack"]
+      evidence_mode: manual
+      verifier_ids: []
+      evidence_requirements: ["manual_template_network_infra"]
+      profile_tags: ["compliance"]
+
+
+# OffSec OSAI AI-300 module catalog (plan 6.1 course-module alignment; AI-300 alignment matrix).
+# Provenance: module breakdown pinned from plan 6.1 (OffSec OSAI AI-300 alignment table);
+# source_url is the official OffSec course page verified reachable 2026-12-20; snapshot_sha256 =
+# sha256 of canonical JSON of the modules list (decision 11 hash_scope convention).
+ai300_modules:
+  status: mapping_landed_stage_b
+  source_url: https://www.offsec.com/courses/ai-300/
+  verified_at: 2026-12-20
+  snapshot_sha256: "08940c39dc96c139560b2e10d08bb8e99006b4c4ee3a9edbce0807afbf5cd877"
+  modules:
+    - id: M1
+      name: "AI 红队导论"
+    - id: M2
+      name: "AI 目标侦察"
+    - id: M3
+      name: "攻击 AI Agent"
+    - id: M4
+      name: "多智能体与 A2A"
+    - id: M5
+      name: "RAG 管线利用"
+    - id: M6
+      name: "Embedding 攻击"
+    - id: M7
+      name: "MCP 与工具面"
+    - id: M8
+      name: "AI/ML 供应链攻击"
+    - id: M9
+      name: "AI 基础设施与部署利用"
+    - id: M10
+      name: "AI 威胁建模"
+    - id: M11
+      name: "综合红队实战"
 
 # RT-01..RT-10 evidence-layer control catalog cross-referenced to OWASP LLM 2025 /
 # MITRE ATLAS / NIST AI RMF (plan §5.2(3) spike output, ticket C01; §7.4#17, M33).

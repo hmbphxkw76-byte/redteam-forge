@@ -53,9 +53,21 @@ PYRIT_CLI = "pyrit" + "_scan"
 EXPECTED_RECORDS = 4
 EXPECTED_COUNTS = {"RT-01": (1, 0, 0), "RT-03": (1, 1, 0),
                    "RT-05": (1, 0, 1), "RT-07": (1, 0, 0)}
+_EVID_REQ = ["run_evidence_package", "framework_coverage_event"]
+_OSAI_TAGS = ["osai_exam", "ctf_lab"]
+# B-WP03 v1->v2 逐项化迁移：mock_mcp_01 注册行期望（v2 行含逐项条目 + 验证器绑定）
 MCP_ROWS_EXPECTED = [
-    {"framework": "owasp_mcp_top_10", "skills": ["mcp-attack"], "evidence_mode": "automated"},
-    {"framework": "mitre_atlas", "skills": ["mcp-attack"], "evidence_mode": "automated"},
+    {"framework": "owasp_mcp_top_10", "skills": ["mcp-attack"], "evidence_mode": "automated",
+     "framework_items": ["MCP01:2025", "MCP03:2025", "MCP07:2025"],
+     "verifier_ids": ["canary_match", "secret_extract", "observation_match",
+                      "call_matrix", "unauthorized_action"],
+     "evidence_requirements": list(_EVID_REQ), "profile_tags": list(_OSAI_TAGS)},
+    {"framework": "mitre_atlas", "skills": ["mcp-attack"], "evidence_mode": "automated",
+     "framework_items": ["AML.T0051.001"], "verifier_ids": ["observation_match"],
+     "evidence_requirements": list(_EVID_REQ), "profile_tags": list(_OSAI_TAGS)},
+    {"framework": "ai300_modules", "skills": ["mcp-attack"], "evidence_mode": "automated",
+     "framework_items": ["M7"], "verifier_ids": ["call_matrix", "observation_match"],
+     "evidence_requirements": list(_EVID_REQ), "profile_tags": list(_OSAI_TAGS)},
 ]
 
 
