@@ -1,3 +1,4 @@
+- 当前工单（2026-12-20 第三轮更新）：**无活跃工单**；阶段 A done（P3 过 · 覆盖率 10/10）+ 阶段 B P1 已过（7 工单待 P2 领单：首个 frontier = LLM-B-WP04-01 / LLM-B-WP17-01 可并行）。详见文末需求段。
 - 当前工单（2026-12-20 更新）：**llm-security-optimization 阶段 A · 工单 LLM-A-WP01-01（PR #43 并入 @ fca6be4）与 LLM-A-WP15-01（PR #44 并入 @ 1691aa3）均已并入**；下一 frontier = 阶段 A P3 验收（Gate A 门禁记录 + 模板矩阵 WP-01/WP-15/GA 行三列回写）→ 阶段 B P1（见文末需求段）。
 - 当前工单：**无（待指派；原「llm-security-optimization 阶段 A P1」需求段未初始化即于 2026-12-20 按用户指令清理，见决策 58）**；ARCH-SSOT-001（架构文档 SSOT 重构 · stage = 文档重构 · ticket = ARCH-SSOT-001 · trigger = 用户拍板（提示词模板 v1.3 + 执行前确认报告 · v1.4）· 2026-12-19 启动）已闭环（P0–P4 done）——P0 done（决策 49/50/51 + v1.4 升版 40b3e63）；**P1 done（章节拆分与合并）**：docs/architecture/ 三层落位——chapters 00–12 = v6.8 全量逐字（机械保真校验 13/13 PASS，仅 frontmatter/A 类修正差异）+ INDEX.md（元数据唯一真源：版本行 plan: v7.0/章节注册表/吸收映射表/变更控制入口/头部留档）+ 11 个 v0.10.0 源章节增补区（§0/1/3/4/5/6/7/8/10/11/12，76 个【原优化方案 §x.y】装饰标题逐字 PASS、锚点唯一）；v7.0 变更行已入 chapters/11 §11.2；定稿方案 git mv 归档（.planning/archive/ 带指针头，含 A 类修正的吸收基准快照）+ PyRIT-RTxx 同步归档；最终LLM安全优化方案/Python目录方案 头部加 v7.0 降级标注。基线 = 工作树 P1 前干净（4f56875 + 40b3e63 + 19f0bd6）。**P2 done（治理脚本与 CI，2026-12-19）**：scripts/generate_arch_docs.py（组装/幂等/--check 漂移 exit 1/--sync-version 显式同步 AGENTS 版本行，159 行 ≤500）+ scripts/lint_arch_refs.py（§ 引用双源并集解析 = v6.8 ∪ 保留 v0.10.0 ∪ Python目录方案锚点并集 + 归档 v6.8 快照悬空溯源引用白名单/版本三处一致/锚点唯一/INDEX 注册表与 frontmatter 固定 schema 一致/重组装 diff 为空/归档指针纪律，285 行 ≤500，均仅 stdlib）；tests/test_arch_docs.py（4 用例：INDEX 版本行缺失 fail-closed/手改 dist → --check exit 1/重组装幂等/--sync-version 同步+幂等）+ tests/test_arch_refs_lint.py（6 用例：基线绿/悬空引用/注册表行与磁盘不一致/锚点重复/归档缺指针头/目录级提及放行+文件级引用报错）新增（unittest 平铺、tmp 假仓 13 章文件、monkeypatch 两模块常量）；ci.yml 三处（R-A2 carve-out 内）：首行注释「三类→四类 job（docs/architecture/chapters/08 §8.3 唯一出处）」+ static-checks 版本一致步骤 grep 目标机械迁移（→ docs/architecture/INDEX.md + .planning/new_session_startup_prompt.md，失败提示语同步，其余 job 与全局配置零改动）+ 新增 arch-docs-consistency job（needs static-checks；checkout+setup-python 3.13+generate --check && lint）；AGENTS.md 头部版本行 plan: v7.0（手写区）+ generated 区块 scripts/ 1→3（generate_index.py --write 幂等）；新会话启动提示词配套行「方案 v6.8」→「SSOT v7.0（docs/architecture/INDEX.md）」；dist 重组装 v7.0。**两项执行中裁决留痕**：① lint 归档检查精化（表述层，v1.4 §3 P2 ⑤「归档文件不得被引用为权威来源」本义对齐）——文件级归档引用禁（豁免清单 INDEX.md/execution_status.md/architecture_doc_rebuild_execution_prompt.md 三文件不变）+ 目录级机制提及放行（冻结章 00/11 的 v6.8 原文「拷入/快照入」目录级句式与 lint 自检规则文本过检，冻结正文零改动；全库枚举证明文件级引用仅存豁免三文件；lint 测试双断言锁定语义防回退）；② **V14 豁免面随 SSOT 迁移 = 用户拍板（2026-12-19 · AskUserQuestion；R-A2 同构机械迁移）**——test_engines_schema.py SCAN_SKIP_DIRS 增 "architecture"（仅命中 docs/architecture SSOT 子树；判据不变：契约文件外零语法面仍强制，AGENTS/SKILL/代码/配置全在扫描面）；根因 = chapters/03 §3.4 cli_template 契约规格行（v6.8 逐字冻结禁改）随 P1 迁入发布面扫描、原 .planning 豁免口径（「SSOT 非发布面」）未随 SSOT 迁移。验证：--check OK + lint OK + 全量 unittest 324/324 绿（314 既有 + 10 新增，473s）。**P3 done（引用与配套联动，2026-12-19，commit 803ea9a）**：AGENTS.md SSOT 指针行 + 手写区 chapters/xx §x.y 迁移 + Glossary（120/120 行，generate_index --write 幂等，AGENTS→INDEX→chapters 四跳可达）；需求级总控 v1.2 §四/§五/§九 自包含化（顶层总控 §九 9.1–9.6 全文并入需求适配，grep「沿主总控口径」=0）+ 需求级模板 v1.1 头部上游基线迁移 INDEX.md v7.0 + 新会话启动提示词 v1.2（唯一权威块迁移 + frontier → ARCH-SSOT-001 收尾 → llm-security-optimization 阶段 A）；顶层模板 v1.6/总控 v1.1 git mv 归档 .planning/archive/ 带指针头；执行机环境预置清单引用同步需求级总控 v1.2；dev-workflow v1.4 半自动文档联动门（references/linkage-map.md + SKILL.md 3.5 R-03 人工确认硬门 + execution_policy.yaml schema v2→v3 + validate_skill.py 28/28——S-09 潜伏误报修正 + F-09 联动门断言）；六流程技能族权威输入表指针迁移（R-01 裁决见决策 52）；活文档旧路径引用清零（残留命中均为豁免类）。**P4 done（验证与收尾，2026-12-19）**：全量回归 324/324 OK（477.7s，PYTHONPATH= + .venvs/pyrit 双口径基线）+ generate_index --write 幂等（hash 前后一致）；漂移演练双场景实证（手改 dist → --check/lint 双 exit 1；改章节不重组装 → 双 exit 1 = CI diff 校验报错等价；恢复后重组装 diff 为空 + lint 全过）；偏差清单 A/B/C 终态入账（决策 53）+ handoff 更新。**ARCH-SSOT-001 全阶段（P0–P4）闭环。** CI：P4 首推 run 50508484071 static-checks G1 红（docs/architecture 冻结正文「model: sonnet」8 处命中——chapters/06:34、07:42/123、08:39 G1 判据定义行本身 + dist 同内容；P1 内容首次触 CI 暴露，原 .planning 豁免口径「SSOT 非发布面」未随迁）→ **用户拍板 V14/R-A2 同构 carve-out（决策 54）**：G1 EXCL 增 `--exclude-dir=architecture`（判据语义不变：发布面 = docs/architecture 之外绑定词 0，本地实测通过）→ 修复重推 run 50509193126：G1 绿，**G8 步骤 4 绝对路径 grep 红**（冻结正文 5 处命中：INDEX.md:72 落地目标 preamble 留档、chapters/07:14 `<SRC>` 移植来源、07:169 §7.5 步骤 4 判据定义行自身 + dist:1709/1864——原 `.planning/**` 排除口径未随 SSOT 迁移，同根因）→ **用户拍板同构 carve-out（决策 55）**：G8 pathspec 增 `':(exclude)docs/architecture/**'`（判据语义不变：发布面 = 规格树之外绝对路径 0，Python 精确复现 5 命中全在规格树/排除后 0）→ 修复重推 **run 50509520869 四 job 全绿**（static-checks 1m13s / smoke-test 46s / arch-docs-consistency 5s / evidence-drill 46s）——§4 第③条 CI 全绿兑现。
 
@@ -99,6 +100,9 @@
 
 | 63 | 2026-12-20 | 需求 · llm-security-optimization 阶段 A · P1 | 需求段重新初始化（原段 2026-12-20 决策 58 清理）；P1 切片 = WP-01 + WP-15（§9.2 静态主线起点）；技能链 matt-pocock-skills 路由本会话不可用 → 按启动提示词降级口径声明（等价手工执行）；P1 确认点由总控 §二 门-P1 自动门承接（用户启动提示词已授权直接进入实施事务） | 方案 §9.1/§9.2/§9.3 + 总控 §二/§三 + dev-workflow §三.1 | — |
 | 64 | 2026-12-20 | 阶段 A · LLM-A-WP01-01 / LLM-A-WP15-01 | R-01 自动放行（四判据全真，≤20/单）：① 契约默认值取方案明文值（campaign max_steps=200/每目标 50/无进展 3/连续失败 5/水位 0.75-0.50-0.95/复验 1..20/controller_time ≤5%/Planner 重试 2）；② 未明文默认值（T1 晋升 N=3、Planner calls=60/token=120000、审批超时 1800s、profile 收紧值）按「最小工件+可测性」补齐并落 bounds.yaml 单一出处；③ glue/orchestrate.py 本轮只落契约校验/StageEvaluator/BoundsCounter/PolicyGate（引擎执行接线属 WP-02，依据 §9.2）；④ scope.py 可选段字段集按 §5.1 战役信封 + §12 兼容口径最小化，旧 scope 零行为变化；无 R1/R2/R3 触碰、无 §0.4 语义变更（R-03 门未触发） | 总控 §三 第 1/3/5 条 + R-01 四判据；方案 §5.1/§5.2.9/§5.2.11/§12/§3.3 | — |
+
+| 65 | 2026-12-20 | 阶段 A · P3 验收 | 覆盖率 10/10 = 100%；双轴评审（Standards 2 judgement 已补救〔orchestrate.py 死代码、scope.py 未使用导入〕+ 4 观察项；Spec 轴 PASS 无方案偏差 → P4 未触发）；矩阵 17 行三列回填；Gate A 判据逐条留证 → 阶段 A done（P3 过）；R2/R3 清单为空 | 总控 §二 门-P3 + 模板 §二 P3 块；方案 §9.3 Gate A | — |
+| 66 | 2026-12-20 | 阶段 B · P1 | 静态主线 WP-02 ∥ WP-03 ∥ WP-04 ∥ WP-17 P0 子集切入（§9.2）；条目 B-01..B-12 + 7 工单（LLM-B-WP04-01/02、WP03-01、WP17-01、WP02-01/02、GATE-01，done_when+max_steps）；4 条 R-01 预裁决（verifiers 单一出处读 registry / 覆盖注册 v2 兼容 v1 / WP-17 仅静态 P0 面 / WP-02 子进程 argv 调 run.py）；共享文件锁计划 = rules/framework-mapping.yaml、glue/run.py、glue/evidence.py、AGENTS.md 生成区 | 方案 §9.1/§9.2/§9.3/§4.2.x/§5.2.x + 总控 §二 门-P1 | — |
 
 ## 待拍板队列（P4 草案）
 
@@ -258,20 +262,20 @@
 
 > 初始化 2026-12-20（需求总控 §五 产出字段；配套模板 v1.3 / 总控 v1.8 / SSOT v7.3）。原「阶段 A P1 需求段」于 2026-12-20 决策 58 清理后，由「LLM 优化增补区实施波次」启动提示词 v1.0 重新初始化。
 
-- 当前阶段：**阶段 A（治理升版与契约）· P2 完成、待 P3 验收**
-- 当前工单：无（LLM-A-WP01-01 @ PR #43 / fca6be4；LLM-A-WP15-01 @ PR #44 / 1691aa3，均 CI 四 job 全绿 auto-merge）
+- 当前阶段：**阶段 A done（P3 过，2026-12-20）；阶段 B（静态底座）· P1 已过、待 P2 领单**
+- 当前工单：无；阶段 A 已闭环（LLM-A-WP01-01 #43 fca6be4、LLM-A-WP15-01 #44 1691aa3、P3 评审 PR）；阶段 B 工单集已发布，首个 frontier = LLM-B-WP04-01 / LLM-B-WP17-01（可并行，无共享文件冲突）
 - 阶段状态表：
 
 | 阶段 | 状态 | 前置完成态（P3 结论） | 完成态判据（方案 §9） |
 |---|---|---|---|
-| A 治理升版与契约 | in_progress（P1 已过 · P2 2/2 并入 · 待 P3） | — | Gate A + 门-P3 |
-| B 静态底座 | pending | — | Gate B + Gate C |
+| A 治理升版与契约 | done(P3 过 · 2026-12-20) | **覆盖率 10/10 = 100%**（A-01..A-10 全已落实；矩阵 17 行回填 14 已落实 + T-16 部分）；双轴评审 Standards 2 judgement 已补救 + Spec PASS（无 P4）；全量 364/364 + CI 四 job 绿 | Gate A + 门-P3 ✓ |
+| B 静态底座 | in_progress（P1 过 · 2026-12-20 · 待 P2） | 条目 B-01..B-12 + 7 工单发布；门-P1 四判据 PASS | Gate B + Gate C |
 | C 静态增强与评测 | pending | — | 门-P3（静态 Gate E 前置项达标） |
 | D 门控自主支线 | pending（条件阶段） | — | Gate D（AG 分层） |
 | E 融合与实战终验 | pending | — | Gate E |
 | F 治理收尾 | pending | — | 门-P3 → P5 |
 
-- 待拍板队列：空（本轮无 R1 事项）
+- 待拍板队列：空（阶段 A P3 无 R1/R2/R3；阶段 B P1 4 条 R-01 预裁决已留档）
 - 人工验证待办清单：空（阶段 A 无人工验证项；G3 历史项已闭环）
 - 环境依赖清单：空（阶段 A 仅本地 stdlib + PyYAML；无联网依赖）
 - 双机状态：等待人工 = 否；占用共享文件 = 空（本轮占用已随并入解除）
@@ -283,3 +287,4 @@
   - 未决项：阶段 A P3（Gate A 记录 + 模板 §三矩阵 GA/WP-01/WP-15/X 行三列回写 + 双轴评审）；WP-02 引擎执行接线未做（按 §9.2 属下一轮）；`pyrit`/`mcp_harness` 运行时未动（零触碰）
   - 下一步：P3 收尾后进入阶段 B P1（WP-02 ∥ WP-03 ∥ WP-04 ∥ WP-17 P0 子集，按 §9.2 依赖顺序；首批工单以 §9 底册 + 矩阵待实施行拆分）
   - 推送实录：PR #43 push HTTPS 首中；PR #44 分支 push HTTPS 502 → ssh 首中；main 同步 HTTPS schannel 失败 → ssh fetch 成功
+- 2026-12-20 llm-security-optimization 阶段 A P3 验收闭环 + 阶段 B P1 闭环（规划机续跑会话，用户指令「继续下一 frontier = 阶段 A P3 验收 → 阶段 B P1」；决策 65/66）：**阶段 A P3（done）**：覆盖率 10/10 = 100%；双轴评审 `.planning/stages/llm-security-optimization/A/review-A-2026-12-20.md`（Standards 轴 2 judgement 已补救：orchestrate.py 残留死代码 + scope.py 未使用导入，本 PR 修复并定向复跑 33+20+16 OK；Spec 轴 PASS 无方案偏差）；Gate A 记录 `A/gates/gate-P3-A-2026-12-20.md`；模板 §三 17 行三列回填（GA/WP-01/WP-15/X-08..X-13/X-17/X-21/T-03/T-04/P-1..P-3 = 已落实 14 行；T-16 = 部分，scope 面 17 断言已落实，旧证据链/旧 CLI/覆盖注册 v1 边界随 WP-03/04 补全）；R2/R3 清单为空。**阶段 B P1**：条目 B-01..B-12 + 工单集 7 张（LLM-B-WP04-01 verifiers.py+T-13、LLM-B-WP04-02 evidence.py 扩展、LLM-B-WP03-01 catalog+覆盖注册 v2+T-01、LLM-B-WP17-01 opsec.py P0 子集+T-10/T-11、LLM-B-WP02-01 static 执行器+attack_paths、LLM-B-WP02-02 融合/令牌/低开销、LLM-B-GATE-01）落 `B/item_list_and_tickets.md` + `B/gates/gate-P1-B-2026-12-20.md`（门-P1 四判据 PASS）。下一 frontier = 阶段 B P2：`LLM-B-WP04-01` 与 `LLM-B-WP17-01` 可并行；随后 `LLM-B-WP03-01` → `LLM-B-WP04-02` → `LLM-B-WP02-01` → `LLM-B-WP02-02` → `LLM-B-GATE-01`。共享文件锁：rules/framework-mapping.yaml、glue/run.py、glue/evidence.py、AGENTS.md 生成区（领单时登记占用）。

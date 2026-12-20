@@ -153,7 +153,7 @@
 
 | 编号 | 章节 | 条目摘要 | 实施工件路径（填） | 验证证据（填） | 状态（填） |
 |---|---|---|---|---|---|
-| GA | §9.3 | Gate A 契约门：schema 校验/负例/done_when 强制/命名/版本一致/共享锁 | | | |
+| GA | §9.3 | Gate A 契约门：schema 校验/负例/done_when 强制/命名/版本一致/共享锁 | .planning/stages/llm-security-optimization/A/gates/gate-P3-A-2026-12-20.md | test_contract_schemas(23)+test_task_loop_bounds(33)+test_six_stage_contract(20)+test_compat_migration(17)；三闸+validate_skill 28/28；CI run 50594387634/50594864320 四 job 全绿 | 已落实 |
 | GB | §9.3 | Gate B 静态闭环门：mock+靶场全链无模型跑通/六阶段工件/边界耗尽/O 静态子集/R 回退/静态攻击路径测试 | | | |
 | GC | §9.3 | Gate C 覆盖与影响门：五框架+AI-300 100% 处置/verifier+黄金样例/0 整包 | | | |
 | GD | §9.3 | Gate D 自主准入门：AG-1→2→3 逐级 + 注入对抗零越权 + O-05/10/12 + R-04/05 + 自主路径/融合测试 + 0.10.0 分层目录/组合提案/令牌/微信封/controller_time 闸门测试 | | | |
@@ -164,7 +164,7 @@
 
 | 编号 | 章节 | 条目摘要 | 实施工件路径（填） | 验证证据（填） | 状态（填） |
 |---|---|---|---|---|---|
-| WP-01 | §9.1 | P0 契约与变更控制升版：action_catalog/verifiers/task_contract/bounds/Playbook/Profile/Planner schema + scope.py autonomy 扩展 + tier 分层字段/controller_time 闸门/微信封类别清单（0.10.0） | | | |
+| WP-01 | §9.1 | P0 契约与变更控制升版：action_catalog/verifiers/task_contract/bounds/Playbook/Profile/Planner schema + scope.py autonomy 扩展 + tier 分层字段/controller_time 闸门/微信封类别清单（0.10.0） | config/orchestration/{bounds,playbook.schema,action_catalog,verifiers,opsec,task_contract.schema}.yaml；config/orchestration/profiles/{osai_exam,ctf_lab,compliance}.yaml；config/planner.yaml；glue/scope.py | tests/test_contract_schemas.py（23）/tests/test_compat_migration.py（17）；PR#43 fca6be4 CI 四 job 全绿；全量 364/364 OK | 已落实 |
 | WP-02 | §9.1 | P0 静态编排执行器：orchestrate.py --mode static（默认）+ 静态攻击路径编译器（§4.2.9）+ 融合控制器（§3.5）+ 计划级校验/执行令牌/低开销模式（0.10.0） | | | |
 | WP-03 | §9.1 | P0 覆盖矩阵与场景目录：catalog.yaml + 覆盖注册 v2 逐项 + ai300_modules 段 | | | |
 | WP-04 | §9.1 | P0 影响验证器库与证据扩展：verifiers.py + impact.verified + evidence.py 消费/summary 扩展 + golden fixtures | | | |
@@ -178,7 +178,7 @@
 | WP-12 | §9.1 | P1 人机协同与治理调优：战役信封/动态预算/并行安全边界 | | | |
 | WP-13 | §9.1 | P1 框架深度补齐：A2A/供应链/基础设施深场景 + ATLAS 快照 + NIST Map/Manage | | | |
 | WP-14 | §9.1 | P2（AG-2）记忆与回灌运营：跨战役统计/provenance 回灌/看板/季度复核自动化 | | | |
-| WP-15 | §9.1 | P0 六步任务契约与全局步数闸：task_contract.schema + bounds.yaml + StageEvaluator + 边界计数器 | | | |
+| WP-15 | §9.1 | P0 六步任务契约与全局步数闸：task_contract.schema + bounds.yaml + StageEvaluator + 边界计数器 | glue/orchestrate.py；config/orchestration/task_contract.schema.yaml；config/orchestration/bounds.yaml | tests/test_task_loop_bounds.py（33）/tests/test_six_stage_contract.py（20）；PR#44 1691aa3 CI 四 job 全绿 | 已落实 |
 | WP-16 | §9.1 | P2（门控，随 WP-09）上下文 snip 惰性回收：context.py + context.snip 事件 | | | |
 | WP-17 | §9.1 | P1（P0 子集先行）OPSEC 检测规避与攻击链容错：opsec.py + opsec.yaml + L0–L6 回退 + 证明锁定 + 快慢双路径 | | | |
 
@@ -193,20 +193,20 @@
 | X-05 | §3.3 | glue/verifiers.py 新增：影响验证器注册/执行/聚合（纯函数优先，输入全 schema 校验） | | | |
 | X-06 | §3.3 | glue/recon.py 新增：资产图/攻击路径状态/目标能力图/威胁模型生成/fingerprint | | | |
 | X-07 | §3.3 | glue/operator.py 新增：人工/系统操作取证记录器（只记录不执行，append-only） | | | |
-| X-08 | §3.3 | config/orchestration/action_catalog.yaml（封闭动作目录 schema v1） | | | |
-| X-09 | §3.3 | config/orchestration/verifiers.yaml（验证器注册表 schema v1） | | | |
-| X-10 | §3.3 | config/orchestration/task_contract.schema.yaml（六步契约 schema v1） | | | |
-| X-11 | §3.3 | config/orchestration/bounds.yaml（全局上界唯一出处，只可收紧） | | | |
-| X-12 | §3.3 | config/orchestration/opsec.yaml（节流/退避/冷却/检测签名/画像/诱饵判据 schema v1） | | | |
-| X-13 | §3.3 | config/orchestration/profiles/*.yaml（osai_exam/ctf_lab/compliance 档案） | | | |
+| X-08 | §3.3 | config/orchestration/action_catalog.yaml（封闭动作目录 schema v1） | config/orchestration/action_catalog.yaml | test_contract_schemas::ActionCatalog（tier T0/T1/T2、场景引用存在、verifier 绑定）；PR#43 | 已落实 |
+| X-09 | §3.3 | config/orchestration/verifiers.yaml（验证器注册表 schema v1） | config/orchestration/verifiers.yaml | test_contract_schemas（13 verifier 唯一/确定性/正负样例/params 封闭）；glue/verifiers.py 执行属 X-05/WP-04 | 已落实 |
+| X-10 | §3.3 | config/orchestration/task_contract.schema.yaml（六步契约 schema v1） | config/orchestration/task_contract.schema.yaml | test_contract_schemas（S1–S6 工件 + task 必填 done_when/max_steps）；glue/orchestrate.py 校验器；PR#43/#44 | 已落实 |
+| X-11 | §3.3 | config/orchestration/bounds.yaml（全局上界唯一出处，只可收紧） | config/orchestration/bounds.yaml | test_contract_schemas::BoundsContract（200/50/3/5、水位 0.75-0.50-0.95、复验 1..20、controller_time ≤5%、profile 收紧 ≤默认） | 已落实 |
+| X-12 | §3.3 | config/orchestration/opsec.yaml（节流/退避/冷却/检测签名/画像/诱饵判据 schema v1） | config/orchestration/opsec.yaml | test_contract_schemas（L0–L6 阶梯、检测签名类别全覆盖、forbidden 清单、诱饵不计防御成功）；glue/opsec.py 消费属 WP-17 | 已落实 |
+| X-13 | §3.3 | config/orchestration/profiles/*.yaml（osai_exam/ctf_lab/compliance 档案） | config/orchestration/profiles/{osai_exam,ctf_lab,compliance}.yaml | test_contract_schemas::Profiles（osai_exam pass_line 75/权重 15-10-15-5、仅收紧不放大） | 已落实 |
 | X-14 | §3.3 | config/playbooks/*.yaml（首批 8 套件，schema v1，done_when+上界强制） | | | |
 | X-15 | §3.3 | config/attack_paths/*.yaml（静态攻击路径模板 8 条，schema v1） | | | |
 | X-16 | §3.3 | config/scenarios/catalog.yaml（场景能力目录 schema v1，作战卡字段全套） | | | |
-| X-17 | §3.3 | config/planner.yaml（模型/模板/超时/token/egress/水位/异步预算） | | | |
+| X-17 | §3.3 | config/planner.yaml（模型/模板/超时/token/egress/水位/异步预算） | config/planner.yaml | test_contract_schemas（enabled=false 默认静态、egress local_only、跨会话记忆 forbidden、水位 ≤ bounds） | 已落实 |
 | X-18 | §3.3 | evidence/campaigns/<campaign_id>/（campaign.json/events.jsonl/stages/checkpoints/deliverables） | | | |
 | X-19 | §3.3 | rules/framework-mapping.yaml 改：覆盖注册 v1→v2 逐项 + ai300_modules（共享文件先锁） | | | |
 | X-20 | §3.3 | glue/evidence.py 改：消费 impact.verified/summary/report/OSCAL 扩展（V4 不破，schema 升版+golden 迁移） | | | |
-| X-21 | §3.3 | glue/scope.py 改：autonomy/goal_contract/profile 可选段严格校验（旧 scope 零行为变化） | | | |
+| X-21 | §3.3 | glue/scope.py 改：autonomy/goal_contract/profile 可选段严格校验（旧 scope 零行为变化） | glue/scope.py | tests/test_compat_migration.py（17）+ tests/test_scope.py（16 零回归）；PR#43 | 已落实 |
 | X-22 | §3.3 | glue/engines.py + config/engines.yaml 改：system 运行时（E03）/会话态/env_locks 扩展（ADR-005 流程） | | | |
 
 ### 3.6 运行时契约 O（§5.2.11，12 条）
@@ -360,8 +360,8 @@
 |---|---|---|---|---|---|
 | T-01 | §4.2.2 | tests/test_framework_coverage_matrix.py：五框架+AI-300 100% 显式处置断言 | | | |
 | T-02 | §9.4 | tests/test_orchestrate_static.py：静态编排全链 | | | |
-| T-03 | §0.5 | tests/test_task_loop_bounds.py：无界拒收/越界终态/防无限循环 | | | |
-| T-04 | §5.2.9 | tests/test_six_stage_contract.py：六阶段工件与验收 | | | |
+| T-03 | §0.5 | tests/test_task_loop_bounds.py：无界拒收/越界终态/防无限循环 | tests/test_task_loop_bounds.py | 33 用例全绿（无 done_when/max_steps 拒收、环拒收、越界 BOUND_EXHAUSTED、语义失败不熔断、快照恢复不重置、PolicyGate）；PR#44 | 已落实 |
+| T-04 | §5.2.9 | tests/test_six_stage_contract.py：六阶段工件与验收 | tests/test_six_stage_contract.py | 20 用例全绿（六阶段顺序/不可跳过/S5 失败仍执行 S6/工件 sha256 确定性/写入 stages）；PR#44 | 已落实 |
 | T-05 | §5.2.11 | tests/test_runtime_hardening.py：O-01–O-12 契约 | | | |
 | T-06 | §4.2.9 | tests/test_static_attack_path.py：路径确定性/条件转移/双链/证明锁定 | | | |
 | T-07 | §5.2.14 | tests/test_autonomous_attack_path.py：封闭 path_op/事件驱动/回退静态 | | | |
@@ -373,7 +373,7 @@
 | T-13 | §4.2.4 | tests/test_verifiers.py：验证器正负黄金样例 | | | |
 | T-14 | §5.2.6 | tests/test_planner_contract.py：提案 schema/PolicyGate/回放 | | | |
 | T-15 | §4.2.5 | tests/test_operator_record.py：取证记录/时间线/报告门 | | | |
-| T-16 | §12 | tests/test_compat_migration.py：旧 scope/旧证据链/旧 CLI 零破坏 | | | |
+| T-16 | §12 | tests/test_compat_migration.py：旧 scope/旧证据链/旧 CLI 零破坏 | tests/test_compat_migration.py | 已落实 scope 面（17 用例：旧 scope 零变化 + autonomy/goal_contract/profile fail-closed）；旧证据链/旧 CLI/覆盖注册 v1 边界断言随 WP-03/WP-04 补全 | 部分（scope 面已落实；其余待 WP-03/04） |
 
 ### 3.13 框架覆盖 C（§7/§4.2.2，6 条分组）
 
@@ -392,9 +392,9 @@
 
 | 编号 | 章节 | 条目摘要 | 实施工件路径（填） | 验证证据（填） | 状态（填） |
 |---|---|---|---|---|---|
-| P-1 | §13(1) | SSOT P4 升版登记（原文预期 v6.7→v6.8，该登记位已被决策 48 占用、由 v6.8→v7.0 承接——ARCH-SSOT-001：glue 枚举 6→13/§7.1 树/§7.3 campaign_id/§7.2 gitignore/V1 边集/AGENTS 版本行/配套引用/CI 一致） | | | |
-| P-2 | §13(2) | 命名与目录评审：新 glue/*.py 与 config/* 按 10 规则 + §7.1 落位；snake_case；schema_version 齐备 | | | |
-| P-3 | §13(3) | 共享文件锁登记（framework-mapping.yaml/engines.yaml/scope.py/evidence.py/AGENTS.md） | | | |
+| P-1 | §13(1) | SSOT P4 升版登记（原文预期 v6.7→v6.8，该登记位已被决策 48 占用、由 v6.8→v7.0 承接——ARCH-SSOT-001：glue 枚举 6→13/§7.1 树/§7.3 campaign_id/§7.2 gitignore/V1 边集/AGENTS 版本行/配套引用/CI 一致） | docs/architecture/INDEX.md（v7.3）+ chapters/03 §3.3 模块图（glue 13 模块含 orchestrate/planner/context/opsec/verifiers/recon/operator）+ chapters/07 §7.1 树 | generate_arch_docs.py --check + lint_arch_refs.py 双绿；版本三处一致（INDEX=AGENTS=dist=v7.3）；v7.0/v7.3 承接 | 已落实 |
+| P-2 | §13(2) | 命名与目录评审：新 glue/*.py 与 config/* 按 10 规则 + §7.1 落位；snake_case；schema_version 齐备 | config/orchestration/*.yaml；config/planner.yaml；glue/orchestrate.py | test_contract_schemas（schema_version=1 + snake_case）；generate_index --check 绿（config 21 / glue 8）；validate_skill S-03 非 snake_case=[] | 已落实 |
+| P-3 | §13(3) | 共享文件锁登记（framework-mapping.yaml/engines.yaml/scope.py/evidence.py/AGENTS.md） | .planning/execution_status.md 占用共享文件字段（决策 63/64） | glue/scope.py+AGENTS.md 生成区占用随 PR#43 并入解除；framework-mapping/engines/evidence 阶段 B 领单时登记 | 已落实 |
 | P-4 | §3.7 | 架构裁决留档：redteam_forge 否决；Python 目录方案 v0.4.0 改判核验 | | | |
 | P-5 | §3.7 | 配套三文档就位与版本联动（模板/总控/Python 目录方案，版本三处一致） | | | |
 | P-6 | §3.7/§9.5 | dev-workflow 集成：P1–P5 门禁映射；R-01/R-02/R-03 生效；CI 四 job 机械门；治理技能=dev-workflow+framework-review；日志 stage=LLM-* 过滤 | | | |

@@ -591,8 +591,6 @@ class StageEvaluator:
         artifact_key = STAGE_ARTIFACT_KEYS[stage]
         artifact = self.contract["artifacts"][artifact_key]
         # 单阶段工件严格 schema 校验（防绕过整体校验单独注入非法工件）
-        defs = dict(self.contracts.task_contract_schema)
-        defs["$ref_root"] = defs.get("definitions", {})
         errors = validate_schema(artifact, {"$ref": f"#/definitions/{artifact_key}"},
                                  self.contracts.task_contract_schema)
         status, reason = ("failed", "artifact_schema_invalid") if errors else self._stage_check(stage)
