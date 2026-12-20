@@ -1,3 +1,4 @@
+- 当前工单（2026-12-20 第十二轮更新）：**LLM-C-WP05-01 领单中**（glue/operator.py 取证记录/时间线/报告门 + T-15；占用 glue/orchestrate.py + AGENTS.md 生成区）。
 - 当前工单（2026-12-20 第十一轮更新）：阶段 C P1 已过（条目 C-01..C-11 + 9 工单发布）；首个 frontier = LLM-C-WP05-01（operator.py 取证/时间线/报告门）∥ LLM-C-WP06-01（engines.py session 适配）。
 - 当前工单（2026-12-20 第十轮更新）：**阶段 B done（P3 过）**——B-01..B-12 覆盖 12/12 + Gate B PASS + Gate C PASS；下一 frontier = 阶段 C P1（§9.2 静态主线续：WP-05 ∥ WP-06）。
 - 当前工单（2026-12-20 第九轮更新）：阶段 B P2 完成 6/7（LLM-B-WP02-02 @ PR #56 bca9eb4 已并入）；下一 frontier = LLM-B-GATE-01（Gate B + Gate C + 阶段 B P3 双轴评审 + 矩阵 B 区回填）。
@@ -32,7 +33,7 @@
 
 - 等待人工：否（P5 终验宣布完成 + ARCH-SSOT-001 文档重构 P0–P4 闭环 · 2026-12-19；主方案全阶段 done 保持，无未完成工单）
 - 人工确认至：—
-- 占用共享文件：（空）（LLM-B-WP02-02 占用的 glue/orchestrate.py + config/planner.yaml + AGENTS.md 生成区已随 PR#56 并入解除）；.planning/execution_status.md 单写者。历史占用均已随对应 PR 解除
+- 占用共享文件：**glue/orchestrate.py + AGENTS.md 生成区**（LLM-C-WP05-01 占用中，2026-12-20；随该工单 PR 并入解除）；.planning/execution_status.md 单写者。历史：阶段 B 占用均已随对应 PR 解除
 
 > 口径：执行机仅当 `等待人工 = 否` 且存在未完成工单时自动续跑（§九 9.2）；人工确认 = 改字段 + commit（`确认: <类型>-<编号>`）+ push main。
 > 待拍板提示：**全阶段 done，等待人工 = 否，待拍板队列已清空**；R1-04 已拍板执行归档（决策 62——采纳升版：SSOT v7.3 + 方案 v0.10.1 + 模板 v1.3 + 总控 v1.8）；R1-02 已拍板执行归档（决策 48——方案升版 v6.8 修复 §7.5 命令字面）；R1-03 已拍板执行归档（决策 47——方案升版 v6.7 移除 G3 Gemini CLI 子项）；R1-01 已拍板执行归档（决策 28）。**当前方案版本 = v7.3（SSOT plan: v7.3；2026-12-20 状态更正，v7.2/v7.1/v6.8 为历史时点表述）**
