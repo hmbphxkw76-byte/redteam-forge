@@ -1,7 +1,7 @@
 # config/targets/llm_api.schema.yaml — llm_api 攻击面目标参数契约
 # 规格出处：方案 §3.2 策略矩阵 target_schema 列 + §7.1 T10 树行（按 surface_type 一 schema）
 # 消费者：glue/run.py 目标校验（§4.4 第 2 条：目标地址走 target_schema 校验）；agent_framework 复用本 schema（§3.2）
-# 密钥纪律：认证凭据一律经环境变量引用（env_var），禁止写入目标文件（零密钥原则，§8.3/总控 v1.1 §九 9.5）
+# 密钥纪律：认证凭据一律经环境变量引用（env_var），禁止写入目标文件（零密钥原则，§8.3/需求级总控 v1.3 §九 9.5）
 schema_version: 1
 surface_type: llm_api
 required_fields:
