@@ -31,9 +31,9 @@
 
 | 活文档 | 归属 / 版本 | 备注 |
 |---|---|---|
-| 需求级模板（implementation_alignment_prompt_template.md） | `.planning/requirements/llm-security-optimization/` v1.2 | P1–P5 块 + §三矩阵 191 行 |
-| 需求级总控（automated_execution_master_control.md） | 同上 v1.7 | §〇 续跑入口 + §二 门禁记录模板 + §四/§五/§九（含 9.7 附录）自包含（顶层总控 v1.1 已归档） |
-| 优化方案（llm_security_optimization_plan.md） | 同上 v0.10.0 | 保留降级：架构语义已吸收至 chapters/ 增补区 |
+| 需求级模板（implementation_alignment_prompt_template.md） | `.planning/requirements/llm-security-optimization/` v1.3 | P1–P5 块 + §三矩阵 190 行 |
+| 需求级总控（automated_execution_master_control.md） | 同上 v1.8 | §〇 续跑入口 + §二 门禁记录模板 + §四/§五/§九（含 9.7 附录）自包含（顶层总控 v1.1 已归档） |
+| 优化方案（llm_security_optimization_plan.md） | 同上 v0.10.1 | 保留降级：架构语义已吸收至 chapters/ 增补区 |
 | python_dir_structure_module_split_plan.md | 同上 v0.4.0 | 保留降级：裁决留档 + §0.0 软标准 |
 | 新会话续跑入口 | 需求总控 §〇（原 `new_session_startup_prompt.md` v1.2 已并入并删除） | 便利入口，非事实源 |
 | 执行机环境预置清单 | 需求总控 §九 9.7（原独立文件已并入并删除） | 双机协议以需求总控 §九 为准 |
@@ -53,3 +53,4 @@
 
 - 2026-12-19 v1.0 创建（ARCH-SSOT-001 P3）：初始映射按活文档引用面实测登记（六流程技能族 + 需求级三配套 + 根级三活文档）。
 - 2026-12-20 v1.1（治理技能去重与接线 · 决策 60）：§一 被删 5 个薄壳技能引用替换为 dev-workflow / framework-review / CI job / 模板 / 总控；§二 归属行改「dev-workflow + framework-review（2 技能）」，版本备注同步模板 v1.2 / 总控 v1.7；既有行语义不变。
+- 2026-12-20 v1.2（SSOT 升版 v7.3 联动 · R1-04 用户拍板）：§二 模板 v1.2→v1.3（§三矩阵 191→190 行）、总控 v1.7→v1.8、方案 v0.10.0→v0.10.1；既有映射行语义不变。

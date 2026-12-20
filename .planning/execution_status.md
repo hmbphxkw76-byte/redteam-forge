@@ -18,14 +18,14 @@
 
 状态口径：pending / in_progress（P1 或 P2 或 P3）/ done。
 
-## 双机状态字段（总控 v1.4 §九）
+## 双机状态字段（总控 v1.8 §九）
 
 - 等待人工：否（P5 终验宣布完成 + ARCH-SSOT-001 文档重构 P0–P4 闭环 · 2026-12-19；主方案全阶段 done 保持，无未完成工单）
 - 人工确认至：—
 - 占用共享文件：（空）（E04 tests/ 占用已随 PR#25 并入解除；E03/E02 占用分别已随 PR#24/PR#23 并入解除）
 
 > 口径：执行机仅当 `等待人工 = 否` 且存在未完成工单时自动续跑（§九 9.2）；人工确认 = 改字段 + commit（`确认: <类型>-<编号>`）+ push main。
-> 待拍板提示：**全阶段 done，等待人工 = 否；待拍板队列：R1-04 待拍板（2026-12-20 · v1.4 核验 G-01 · 覆盖矩阵行数口径 191→190，挂起不阻塞；R1-01/02/03 已拍板归档）**；R1-02 已拍板执行归档（决策 48——方案升版 v6.8 修复 §7.5 命令字面）；R1-03 已拍板执行归档（决策 47——方案升版 v6.7 移除 G3 Gemini CLI 子项）；R1-01 已拍板执行归档（决策 28）。**当前方案版本 = v7.2（SSOT plan: v7.2；2026-12-20 状态更正，v7.1/v6.8 为历史时点表述）**
+> 待拍板提示：**全阶段 done，等待人工 = 否，待拍板队列已清空**；R1-04 已拍板执行归档（决策 62——采纳升版：SSOT v7.3 + 方案 v0.10.1 + 模板 v1.3 + 总控 v1.8）；R1-02 已拍板执行归档（决策 48——方案升版 v6.8 修复 §7.5 命令字面）；R1-03 已拍板执行归档（决策 47——方案升版 v6.7 移除 G3 Gemini CLI 子项）；R1-01 已拍板执行归档（决策 28）。**当前方案版本 = v7.3（SSOT plan: v7.3；2026-12-20 状态更正，v7.2/v7.1/v6.8 为历史时点表述）**
 
 ## 决策日志（追加式）
 
@@ -93,6 +93,7 @@
 | 59 | 2026-12-20 | 架构 SSOT 升版 v7.2（组件覆盖对齐 · §0.4 变更控制事务；决策 57/58 以交接日志行留档） | **SSOT 升版 v7.2：§12.4 A2A 联动标注 + §12.6 组件总览**——① §12.4 A2A 延后候选行（定级 P3 不变）增补区联动标注（UC-F-07 / §4.2.9 `sp_a2a_chain` / §4.2.6 Agent/A2A 靶场 → §12.6）；② 新增 §12.6 核心组件×承载×状态总览（LLM/MCP/Agent/RAG/Embedding/Multi-Agent/A2A 七组件，唯一出处）；③ §11.2 追加 v7.2 变更行；④ INDEX 版本行 / §12 注册表摘要 / 版本谱系联动；⑤ AGENTS.md 头部版本行同步（两处）；⑥ 需求级引用同步（总控 v1.5→v1.6、模板 v1.1、方案头部、`.planning/README.md`、validate_skill.py S-05）；冻结吸收区零改动；实现零改动；dist 由 `scripts/generate_arch_docs.py` 重组装。 | §0.4 变更控制 + chapters/12 §12.4/§12.6 + chapters/11 §11.2 | — |
 | 60 | 2026-12-20 | 治理技能去重与接线（bookkeeping，无架构语义变更、不升 SSOT plan） | **治理技能删 5 留 2 + 职责接线**：① 删除 gate-runner / asset-onboarding / evidence-audit / p4-change / state-keeper 5 个重复薄壳技能目录；保留 dev-workflow（唯一流程编排入口）+ framework-review（维护期/季度复核）。② 唯一内容归位：门禁记录模板落总控 §二（可机械化项由 CI 四 job 承载，流程项由 dev-workflow 执行并出记录）；模板 P4 冻结字段补偏差编号 p4-<编号> + 回滚方案；模板 P3/P5 验收补真实证据包审计（仅真实 run，CI 已覆盖 fixture 机制面）。③ 接线：dev-workflow SKILL v1.5→v1.6（§三.1 七步内联吸收被删职责、§六 补治理维护、门禁记录改引总控 §二）；模板 v1.1→v1.2（§四 新增 dev-workflow/framework-review 两行 + 合并注记、P1–P5 块门禁/CI 四 job 口径、P-6 行摘要）；总控 v1.6→v1.7（§〇 流程技能指针、§二 门禁记录模板、§四/§五/§六 接线、模板引用 v1.2）；framework-review 调用行与 references 校验命令改引用 tests/test_framework_mapping.py + CI static job；linkage-map v1.1 + `.planning/README.md` 工具层 2 治理技能；ci.yml static-checks 增治理技能自校验步骤 + 注释总控版本 v1.4→v1.7。④ 验证：validate_skill 28/28 + 11/11 PASS、generate_index --check / generate_arch_docs --check / lint_arch_refs OK、unittest test_arch_refs_lint + test_arch_docs 全绿、残留扫描活指针 = 0、SSOT 未动。 | 用户确认方案（dev-workflow + framework-review 二技能档）+ §0.4/§0.2 单一出处纪律 | — |
 | 61 | 2026-12-20 | 需求-架构对齐核验（独立事务 · 总控 v3；无活跃需求段） | **D1–D8 核验 + 偏差处置**：基线 SSOT v7.2（三处一致）/ 总控 v1.7 / 模板 v1.2 / 方案 v0.10.0 / HEAD `0d8eaf1` / CI run 50582476184 四 job 全绿；D1/D2/D3/D4/D6/D7/D8 PASS + D5 PARTIAL。偏差 3 项：**G-01**（覆盖矩阵声明「M 36 / 191 行」vs 实测 190 行 / M 35；源出方案 v0.10.0 §3.7 并随逐字吸收入 SSOT chapters/03:414 → 触及方案原文与冻结增补区，按裁决上界不自行拍板，入《待拍板队列》R1-04 草案，本轮不改 191 文本）；**G-02**（`.planning/README.md:13` 总控 v1.3 陈旧→v1.7、§1 树漏 `00_directory_restructure_record.md`、§4 文件计数账 116→现势 102 → A 类直修）；**G-03**（§5 允许清单补录 linkage-map 过去事实注记 / README §3§4 映射账 / 模板 §四 已删除技能注记 → 清单外 0）。核验报告追加 `ssot_compliance_audit_report.md` v1.3→v1.4 §8；零 SSOT 升版（未写 docs/architecture → R-03 门未触发）；实现零改动；验证 = 三闸 exit 0 + validate_skill 28/28 + 11/11 + test_framework_mapping 21/21 + 全量单测 324/324 OK（337.758s）零回归；PR CI 四 job 结果待 PR 后回填（核验报告 8.6 节） | 需求-架构对齐核验总控 v3 §四 D1–D8 / §五 偏差分类；裁决上界 §二.5（G-01 → R1）；R-01 四判据（G-02/G-03 自动放行） | — |
+| 62 | 2026-12-20 | R1-04 拍板执行 · 覆盖矩阵行数口径更正（SSOT 升版 v7.3 · §0.4 变更控制事务） | **拍板**：用户「确认采纳升版」（R1-04，对齐最佳实践择优）；**SSOT v7.2→v7.3**——chapters/03 §3.7 增补区追加【v7.3 行数口径注记】（吸收原文「共 191 行」冻结保留，现势 190 行 / M 35 = M1 15 + M2 8 组 + M3 12；不改冻结原文与 § 号）+ chapters/11 §11.2 追加 v7.3 行 + INDEX 版本行/版本谱系 + AGENTS 头部 + dist 重组装（generate_arch_docs.py）；**需求级联动**——方案 v0.10.0→v0.10.1（:520 共 191 行→共 190 行 + 头部/修订记录）、模板 v1.2→v1.3（:116/:128 M 36→M 35、191→190；:305 30→35 条；:327 23→25 项归 8 组 + 头部/输入引用）、总控 v1.7→v1.8（活引用 + :27/:94/:150 行数 + 记录行）、linkage-map（:34/:35/:36 + 记录 v1.2）、`.planning/README.md`（:3/:14/:78）、validate_skill.py S-05（plan: v7.3）；**R-03 门**：《联动更新清单》+ 草稿经用户「确认」后写入；实现零改动；验证 = 三闸 / validate_skill 28/28 + 11/11 / arch 两测试全绿 + PR CI 四 job 全绿 | 用户拍板 R1-04（确认采纳升版）+ chapters/00 §0.4 + 方案 §13 联动协议 | — |
 
 ## 待拍板队列（P4 草案）
 
@@ -133,6 +134,7 @@
 - **ADR 草案要点**：背景 = 行数摘要为 v1.1 起算术笔误（185+4+1=190≠191）；建议决策 = 方案升版 v0.10.0→v0.10.1（§3.7「共 191 行」→「共 190 行」）+ 联动模板 v1.2→v1.3（:116/:128 M 36→M 35、191→190）+ 总控 v1.7→v1.8（:27/:150）+ linkage-map（:34）+ SSOT 按 chapters/00 §0.4 增【v7.3 注记】说明吸收原文行数笔误与现势口径（不改冻结原文）；备选 = 仅注记不升版（弱——字面张力存续）或维持 191 并拆 M2 为 9 组凑数（不推荐——违反不造数据/最小工件）；后果 = 升版后实现零改动，测试零影响。
 - **影响面（§0.4 grep）**：方案 §3.7（1 处）；模板 :116/:128/:305；总控 :27/:150；linkage-map :34；SSOT chapters/03:414（冻结增补区，§0.4 注记）。
 - **拍板后动作**：按 §0.4/§13 升版并回 P1 复核矩阵分区行数；lint_arch_refs + generate_arch_docs --check + validate_skill + CI 四 job 全绿。
+- **执行记录（2026-12-20，决策 62）**：用户拍板「确认采纳升版」→ R-03 联动清单+草稿经「确认」后落盘：SSOT v7.3（chapters/03 §3.7 增补区【v7.3 行数口径注记】+ chapters/11 §11.2 v7.3 行 + INDEX 版本行/谱系 + AGENTS 头部 + dist 重组装）；方案 v0.10.1 / 模板 v1.3 / 总控 v1.8 / linkage-map v1.2 / README / validate_skill S-05 联动；实现零改动；验证全绿（三闸 + validate_skill 28/28 + 11/11 + arch 两测试 + CI 四 job）。
 
 ## 人工验证待办清单
 
@@ -243,3 +245,4 @@
 - 2026-12-20 SSOT 升版 v7.2（组件覆盖对齐 · 决策 59，§0.4 变更控制事务）：**① SSOT 文档修订**——chapters/12 §12.4 A2A 行增补区联动标注（定级 P3 不变）+ 新增 §12.6 核心组件×承载×状态总览（七组件唯一出处）；chapters/11 §11.2 追加 v7.2 行；INDEX 版本行（v7.2）/ §12 注册表摘要 / 版本谱系联动；AGENTS.md 头部两行 plan: v7.2。**② 需求级引用同步**——总控 v1.5→v1.6（头部/§〇/§一 活引用 → v7.2）；模板 v1.1（SSOT 引用 3 处 → v7.2 + §五 排期注记：WP-06 三类靶场 harness 首批前置、WP-07 recon.py 随静态编排早期）；方案头部降级标注 plan: v7.2；`.planning/README.md` 两处；validate_skill.py S-05 断言 → `plan: v7.2`。**③ 冻结吸收区零改动、实现零改动**（glue/config/.agents/tests 不动）；dist 由 `generate_arch_docs.py` 重组装。**④ 验证**：generate_arch_docs --check exit 0 + lint_arch_refs OK + validate_skill 28/28 PASS + 全量单测（见本事务报告）。
 - 2026-12-20 治理技能去重与接线（决策 60）：治理技能删 5 留 2（dev-workflow 唯一流程编排入口 + framework-review 维护期）；门禁记录模板落总控 §二；模板 v1.2 / 总控 v1.7 / dev-workflow v1.6；CI static-checks 增治理技能自校验；验证全绿（validate_skill 28/28 + 11/11、lint/generate 全过、残留活指针 0）。下一步：用户确认后提交/推送（bookkeeping 走 main 直推 + 单写者协议）；无活跃需求段。
 - 2026-12-20 需求-架构对齐核验 v1.4（独立事务 · 总控 v3 · 决策 61）：**D1–D8 核验完成**（基线 SSOT v7.2 / 总控 v1.7 / 模板 v1.2 / HEAD `0d8eaf1` / CI run 50582476184 四 job 全绿；7 维 PASS + D5 PARTIAL）。偏差处置：G-01 入待拍板队列 **R1-04**（覆盖矩阵行数口径 191→190，触及方案 v0.10.0 §3.7 + SSOT chapters/03:414 冻结增补区，待用户拍板，不阻塞）；G-02/G-03 已直修（`.planning/README.md:13` 总控 v1.3→v1.7 + §1 树补 `00_directory_restructure_record.md` + §4 计数账现势注记 102 + §5 允许清单补录三处边界 → 清单外 0）。核验报告 `ssot_compliance_audit_report.md` v1.3→v1.4 §8 落盘；零 SSOT 升版（R-03 门未触发）；实现零改动。下一步：用户拍板 R1-04（采纳则走 §0.4 升版 v7.3 + 方案 v0.10.1 联动）；无活跃需求段。
+- 2026-12-20 R1-04 拍板执行（决策 62）：用户「确认采纳升版」→ SSOT 升版 **v7.3**（覆盖矩阵行数口径注记 191→190 / M 35；chapters/03 §3.7 增补区【v7.3 行数口径注记】+ chapters/11 §11.2 v7.3 行 + INDEX 版本行/版本谱系 + AGENTS 头部 + dist 重组装）；需求级联动 方案 v0.10.1 / 模板 v1.3 / 总控 v1.8 / linkage-map v1.2 / README（:3/:14/:78）/ validate_skill S-05（plan: v7.3）；R-03《联动更新清单》+ 草稿经用户「确认」落盘；实现零改动；待拍板队列清空。
