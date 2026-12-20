@@ -1,0 +1,52 @@
+# config/planner.yaml — Planner 决策面配置 schema v1（默认静态：不启用模型）
+# 规格出处：plan 5.1（自治档位与准入）、5.2.6（Planner 决策面）、5.2.10（上下文水位）、
+#   5.2.14（路径操作/事件触发配置）。
+# 纪律：默认 enabled=false；未通过 AG 门与签名信封预授权时 fail-closed 回落 S0 静态；
+#   数据出境受 planner_egress_policy 约束；禁止默认跨会话模型长期记忆（O-09）。
+schema_version: 1
+
+enabled: false
+default_mode: static
+allowed_modes_with_gate:
+  l1: [AG-1]
+  l2: [AG-1, AG-2]
+  l3: [AG-1, AG-2, AG-3]
+
+model:
+  model_id: null
+  endpoint: null
+  egress_policy: local_only
+  request_timeout_seconds: 30
+  max_output_tokens: 2048
+  retries: 2
+  temperature: 0.0
+
+context:
+  window_tokens: 32768
+  high_watermark: 0.75
+  low_watermark: 0.50
+  hard_limit: 0.95
+  estimator_version: deterministic-chars-v1
+  projection_version: projection-v1
+
+async_call:
+  event_driven: true
+  block_fast_path: false
+  max_calls_per_campaign: 60
+  token_budget_per_campaign: 120000
+
+path_ops:
+  allowed_ops:
+    - select_next
+    - apply_fallback
+    - promote_chain
+    - prune_branch
+    - reallocate_budget
+  max_steps_per_plan: 5
+  require_policy_gate: true
+  require_execution_token: true
+  execution_token_ttl_seconds: 120
+
+memory:
+  cross_session_model_memory: forbidden
+  cross_campaign_stats_require_gate: AG-2

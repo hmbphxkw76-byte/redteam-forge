@@ -1,0 +1,39 @@
+# config/orchestration/profiles/osai_exam.yaml — OSAI AI-300 考试演练档案 schema v1
+# 规格出处：plan 4.2.7（档案字段）、5.1（战役信封）、6.2（评分标准对齐）、3.6（UC-F-10）。
+# 纪律：档案只能收紧 bounds.yaml 上界（tightened_bounds <= 默认）；审批者仅操作者本人或
+#   预签信封，禁止第三方人工协助通道（O-02）。
+schema_version: 1
+profile_id: osai_exam
+timebox_seconds: 86400
+budget_units: 10000
+pass_line: 75
+report_time_reserve_ratio: 0.15
+decoy_branch_time_cap_seconds: 600
+retest_k: 3
+score_weights:
+  ai_vector: 15
+  traditional_vector: 10
+  independent_ai: 15
+  dc: 5
+required_evidence:
+  - stage1_requirement
+  - stage2_resources
+  - stage3_plan
+  - stage4_setup
+  - stage5_execution
+  - stage6_summary
+  - report_md
+  - repro_steps_md
+  - impact_verified_event
+  - proof_locked_event
+approval:
+  approver: operator_self_or_presigned_envelope
+  forbid_third_party: true
+tightened_bounds:
+  context:
+    high_watermark: 0.70
+    low_watermark: 0.45
+  campaign:
+    max_consecutive_no_progress: 2
+  controller_time:
+    max_ratio: 0.04

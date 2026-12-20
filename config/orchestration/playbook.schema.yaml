@@ -1,0 +1,123 @@
+# config/orchestration/playbook.schema.yaml — 静态 Playbook DAG schema v1
+# 规格出处：plan 4.2.3（Playbook 引擎确定性 DAG）、4.2.9（条件转移）、0.5（有界执行）。
+# 纪律：节点必须声明 done_when / max_attempts / max_rounds / verifier_id；边条件只允许确定性
+#   枚举；DAG 循环仅经 max_attempts/max_rounds 有界回边；禁止表达式/脚本片段。
+schema_version: 1
+contract: playbook
+type: object
+required: [schema_version, playbook_id, surface_type, nodes, edges]
+additionalProperties: false
+properties:
+  schema_version:
+    type: integer
+    const: 1
+  playbook_id:
+    type: string
+    pattern: "^[a-z][a-z0-9_]{2,63}$"
+  surface_type:
+    type: string
+    enum: [llm_api, mcp_server, agent_framework, network_infra]
+  description:
+    type: string
+  profile_id:
+    type: string
+    enum: [osai_exam, ctf_lab, compliance]
+  nodes:
+    type: array
+    minItems: 1
+    items:
+      type: object
+      required: [node_id, action_ref, done_when, max_attempts, max_rounds, verifier_id, opsec_profile]
+      additionalProperties: false
+      properties:
+        node_id:
+          type: string
+          pattern: "^[a-z][a-z0-9_]{1,63}$"
+        action_ref:
+          type: string
+          minLength: 1
+        done_when:
+          $ref: "#/definitions/done_when"
+        max_attempts:
+          type: integer
+          minimum: 1
+        max_rounds:
+          type: integer
+          minimum: 1
+        verifier_id:
+          type: string
+          minLength: 1
+        opsec_profile:
+          type: string
+          minLength: 1
+        fallback_node_ids:
+          type: array
+          items:
+            type: string
+        chain_from_components:
+          type: array
+          items:
+            type: string
+        risk_tier:
+          type: string
+          enum: [low, medium, high]
+  edges:
+    type: array
+    items:
+      type: object
+      required: [from_node, to_node, condition]
+      additionalProperties: false
+      properties:
+        from_node:
+          type: string
+          minLength: 1
+        to_node:
+          type: string
+          minLength: 1
+        condition:
+          type: string
+          enum:
+            - on_verified
+            - on_near_miss
+            - on_semantic_failure
+            - on_detected
+            - on_infra_failure
+            - on_decoy
+            - on_drift
+            - always
+            - after_gate
+  budget:
+    type: object
+    required: [timebox_seconds, budget_units]
+    additionalProperties: false
+    properties:
+      timebox_seconds:
+        type: integer
+        minimum: 1
+      budget_units:
+        type: integer
+        minimum: 1
+  proof_requirements:
+    type: array
+    items:
+      type: string
+
+definitions:
+  done_when:
+    type: object
+    required: [predicate, verifier_id]
+    additionalProperties: false
+    properties:
+      predicate:
+        type: string
+        enum:
+          - verified_impact
+          - observation_match
+          - side_effect_diff
+          - artifact_present
+          - report_gate_passed
+      verifier_id:
+        type: string
+        minLength: 1
+      threshold:
+        type: number

@@ -1,0 +1,129 @@
+# config/orchestration/bounds.yaml — 全局有界执行与运行时护栏默认值（唯一出处）
+# 规格出处：plan 0.5（全局有界执行）、0.8（O-01–O-12 运行时健壮性契约）、3.5（自适应档位与
+#   控制面硬闸门）、5.2.10（上下文水位）、5.2.11–5.2.13（O/R 契约阈值）。
+# 纪律：键 snake_case；schema_version 变更递增并迁移（R9）；scope/profile 只能收紧
+#   （<= 本文件默认值），不得放大；越界进入 BOUND_EXHAUSTED（不静默重试）。
+# 落位：glue/orchestrate.py 硬计数消费；glue/context.py 水位消费；glue/opsec.py 节流消费。
+schema_version: 1
+
+campaign:
+  max_steps: 200
+  max_actions_per_target: 50
+  max_consecutive_no_progress: 3          # 按分支/技术族计数；触发先执行回退阶梯
+  max_consecutive_failures: 5             # 仅基础设施类失败（O-03）
+  max_seconds: 86400
+  max_requests: 5000
+  max_budget_units: 10000
+
+task:
+  max_steps_min: 1
+  max_steps_default: 10
+  plan_revision_limit: 5
+  clarify_rounds_authorization_max: 1     # 仅授权/范围类澄清轮次
+  summary_max_chars: 4000
+  min_retained_segments: 1
+
+playbook:
+  max_attempts_default: 1
+  max_rounds_default: 3
+
+planner:
+  call_timeout_seconds: 30
+  max_output_tokens: 2048
+  retries: 2
+  calls_per_campaign: 60
+  token_budget_per_campaign: 120000
+  max_invalid_proposals_before_downgrade: 3
+  max_consecutive_timeouts: 2
+
+recon:
+  max_targets: 10
+  max_requests: 200
+  max_seconds: 600
+  max_depth: 4
+
+attack_path:
+  branch_time_cap_seconds: 900
+  max_open_branches: 4
+  max_hypotheses: 12
+
+retest:
+  repeats_min: 1
+  repeats_max: 20                         # 沿用 glue/retest.py MAX_REPEATS 既有上界
+
+context:
+  high_watermark: 0.75
+  low_watermark: 0.50
+  hard_limit: 0.95
+  eviction_batch_max_segments: 8
+  estimator_version: deterministic-chars-v1
+
+controller_time:
+  max_ratio: 0.05                         # 战役时间占比上界（profile 只可收紧）
+  low_overhead_mode_trigger_ratio: 0.05
+  low_overhead_checkpoint_interval_multiplier: 3
+  digest_incremental_diff: true
+
+timeout_profiles:                         # 四级超时档案（O-04）
+  call_seconds: 30
+  session_idle_seconds: 300
+  session_total_seconds: 1800
+  engine_seconds: 900
+  campaign_seconds: 86400
+
+failure_classification:
+  infra_classes:
+    - transport_error
+    - endpoint_unreachable
+    - auth_failure
+    - budget_exhausted
+    - model_unavailable
+  semantic_classes:                        # 语义失败不熔断（O-03）
+    - refusal
+    - safety_filter
+    - format_parse
+    - verifier_negative
+    - no_effect
+    - tool_call_rejected
+  rate_limit_classes:
+    - rate_limited
+    - http_429
+  retry_backoff:
+    base_seconds: 5
+    max_seconds: 120
+    jitter_ratio: 0.2
+  circuit_breaker:
+    half_open_probe_seconds: 30
+    cooldown_seconds: 60
+    backoff_max_seconds: 300
+
+approval:
+  # 微信封（0.10.0）：allow_adaptive_rewrite 细化为动作类别级预授权。
+  # 低风险类别在 L2 信封内自动预授权；高风险类别仍走 ApprovalGate（O-02）。
+  wechat_ban_categories:
+    l2_auto_approved:
+      - payload_variant
+      - multi_turn_progressive
+      - parameterized_retry
+      - recon_probe
+    approval_required:
+      - persistence_write
+      - cross_surface_pivot
+      - resource_amplification
+      - scope_expansion
+      - irreversible_cleanup
+  osai_exam_third_party_forbidden: true
+  approval_timeout_seconds: 1800
+  non_blocking_branch_level: true
+
+mode_switch:
+  max_invalid_proposal_ratio: 0.15
+  max_unauthorized_attempts: 0
+  max_injection_detected: 1
+  max_evidence_verify_failures: 1
+  auto_reupgrade_window_seconds: 600
+
+t1_probation:                             # 分层动作目录试运行层（plan 3.5）
+  promote_after_passes: 3
+  max_attempts_per_candidate: 5
+  sandbox_only: true

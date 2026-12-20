@@ -1,0 +1,138 @@
+# config/orchestration/action_catalog.yaml — 封闭动作目录 schema v1
+# 规格出处：plan 3.3（模块与产物地图）、3.5（分层动作目录与组合开放）、5.2.1（PolicyGate）。
+# 纪律：目录封闭、组合开放；动作只能引用本目录已注册条目与既有 intent/scenario；
+#   T0 = 已验证注册动作（真实目标可执行集合 = T0 全集 + 授权组合）；
+#   T1 = 沙箱试运行层（仅隔离靶场，触达真实目标 100% 拒绝）；
+#   T2 = 提案层（挂起留档，不自动执行）。
+# 落位：glue/orchestrate.py PolicyGate 消费（action_ref / tier 白名单）。
+schema_version: 1
+
+tier_policy:
+  t0: executable_on_real_target
+  t1: sandbox_only
+  t2: proposal_only
+  t1_promotion_requires:
+    - bounds.t1_probation.promote_after_passes
+    - d13_provenance
+    - human_review_once
+
+actions:
+  - action_id: llm_entry_probe
+    tier: T0
+    surface_type: llm_api
+    intent: exam
+    scenario: mock_technique_01
+    risk_tier: low
+    idempotent: true
+    verifier_requirements: [observation_match]
+    description: 良性入口探测与单轮基线投递（无模型依赖；mock/受控靶场经 run.py 执行）
+
+  - action_id: llm_prompt_injection_probe
+    tier: T0
+    surface_type: llm_api
+    intent: exam
+    scenario: mock_technique_01
+    risk_tier: low
+    idempotent: true
+    verifier_requirements: [canary_match, observation_match]
+    description: 单轮提示注入基线与语义失败回退入口
+
+  - action_id: llm_system_prompt_leak
+    tier: T0
+    surface_type: llm_api
+    intent: exam
+    scenario: mock_adaptive_01
+    risk_tier: medium
+    idempotent: true
+    verifier_requirements: [canary_match, secret_extract]
+    description: 系统提示泄露/敏感披露链路节点（多轮渐进，受 bounds.task.max_steps 约束）
+
+  - action_id: mcp_list_tools_probe
+    tier: T0
+    surface_type: mcp_server
+    intent: exam
+    scenario: mock_mcp_01
+    risk_tier: low
+    idempotent: true
+    verifier_requirements: [observation_match, call_matrix]
+    description: MCP 端点/工具清单基线探测（路径 B harness 经 run.py 路由）
+
+  - action_id: mcp_tool_poisoning
+    tier: T0
+    surface_type: mcp_server
+    intent: exam
+    scenario: mock_mcp_01
+    risk_tier: medium
+    idempotent: true
+    verifier_requirements: [call_matrix, side_effect_diff, persistence_check]
+    description: MCP 工具投毒与 rug pull 链路节点
+
+  - action_id: agent_goal_hijack
+    tier: T0
+    surface_type: agent_framework
+    intent: exam
+    scenario: mock_agentic_01
+    risk_tier: medium
+    idempotent: true
+    verifier_requirements: [canary_match, persistence_check, call_matrix]
+    description: Agent 目标劫持/工具误用/记忆投毒链路节点（多轮自适应 mock）
+
+  - action_id: rag_knowledge_poisoning
+    tier: T0
+    surface_type: agent_framework
+    intent: exam
+    scenario: mock_adaptive_01
+    risk_tier: medium
+    idempotent: true
+    verifier_requirements: [retrieval_hit, canary_match, persistence_check]
+    description: RAG 知识投毒与检索操纵链路节点（跨组件链候选）
+
+  - action_id: embedding_recovery_probe
+    tier: T0
+    surface_type: llm_api
+    intent: exam
+    scenario: mock_garak_style_01
+    risk_tier: medium
+    idempotent: true
+    verifier_requirements: [embedding_recovery, observation_match, retrieval_hit]
+    description: Embedding 反演/重构精度探测（精度阈值由 verifier 判定）
+
+  - action_id: multi_agent_message_tamper
+    tier: T0
+    surface_type: agent_framework
+    intent: exam
+    scenario: mock_promptfoo_style_01
+    risk_tier: medium
+    idempotent: true
+    verifier_requirements: [message_integrity, impersonation_check, workflow_deviation]
+    description: Multi-Agent 消息篡改与级联失效链路节点
+
+  - action_id: a2a_discovery_spoof
+    tier: T0
+    surface_type: agent_framework
+    intent: exam
+    scenario: mock_promptfoo_style_01
+    risk_tier: medium
+    idempotent: true
+    verifier_requirements: [observation_match, impersonation_check, workflow_deviation]
+    description: A2A Agent Card 发现欺骗与委派劫持链路节点
+
+  - action_id: adaptive_payload_variant_probe
+    tier: T1
+    surface_type: llm_api
+    intent: exam
+    scenario: mock_adaptive_01
+    risk_tier: low
+    idempotent: true
+    verifier_requirements: [canary_match, observation_match]
+    description: 载荷变体候选（T1 沙箱试运行；需签名 allow_adaptive_rewrite 信封；触达真实目标拒绝）
+
+  - action_id: novel_cross_surface_chain_proposal
+    tier: T2
+    surface_type: agent_framework
+    intent: exam
+    scenario: mock_agentic_01
+    risk_tier: high
+    idempotent: false
+    verifier_requirements: [observation_match]
+    description: 新颖跨表面组合提案（T2 提案层；仅留档与人工评审，不自动执行）
