@@ -1287,6 +1287,7 @@ def run_static_campaign(*, campaign_id: str, goal: Dict[str, Any], scope_path: A
     campaign_dir = Path(campaign_root) if campaign_root is not None else (REPO / "evidence" / "campaigns")
     campaign_dir = campaign_dir / campaign_id
     campaign_dir.mkdir(parents=True, exist_ok=True)
+    _ensure_campaign_layout(campaign_dir)
     ledger = CampaignLedger()
 
     # 自治档位 fail-closed：默认 static；L1–L3 需 AG 门准入（未接入前一律拒绝，不启动执行）
@@ -1344,6 +1345,11 @@ def run_static_campaign(*, campaign_id: str, goal: Dict[str, Any], scope_path: A
             json.dumps(result, ensure_ascii=False, sort_keys=True, indent=2) + "\n", encoding="utf-8")
         return result
     ledger.append("scope.verified", scope=Path(scope_path).name)
+    write_campaign_checkpoint(campaign_dir, seq=0, ledger=ledger,
+                              state={"stage": "S4_setup", "campaign_id": campaign_id,
+                                     "path_id": plan["path_id"],
+                                     "plan_status": plan["status"], "mode_level": "S0"},
+                              now=now)
 
     status = "COMPLETED"
     reason = "ok"
@@ -1452,6 +1458,16 @@ def run_static_campaign(*, campaign_id: str, goal: Dict[str, Any], scope_path: A
             (proof_dir / f"{safe}.json").write_text(
                 json.dumps(entry, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
                 encoding="utf-8")
+    write_campaign_checkpoint(
+        campaign_dir, seq=1, ledger=ledger,
+        state={"stage": "S5_final", "campaign_id": campaign_id, "path_id": plan["path_id"],
+               "mode_level": "S0", "status": status, "steps": steps_taken,
+               "path_state": executor.so_far() if executor is not None else None,
+               "proof_ids": list(executor.locked_proof_ids) if executor is not None else []},
+        now=now)
+    write_deliverables_index(campaign_dir, goal, campaign_id=campaign_id, ledger=ledger,
+                             extra_refs=["campaign.json", "attack_path.json", "stages/",
+                                         "proofs/", "checkpoints/"], now=now)
     ledger.append("campaign.finished", status=status, reason=reason,
                   verified_impacts=verified_impacts, steps=steps_taken)
 
@@ -1544,6 +1560,1828 @@ def run_static_playbook(*, playbook: Dict[str, Any], scope_path: Any, target_ref
     if status == "COMPLETED" and current is None:
         status = "COMPLETED"
     return {"status": status, "reason": reason, "events": events, "attempts": attempts}
+
+
+
+# ── 静态/自主融合控制器与执行令牌（B-WP02-02 / plan §3.5 · 0.10.0） ─────────────
+PLANNER_CONFIG_PATH = REPO / "config" / "planner.yaml"
+LEVEL_ORDER = ("S0", "L1", "L2", "L3")
+LEVEL_REQUIRED_GATES = {"S0": (), "L1": ("AG-1",), "L2": ("AG-1", "AG-2"),
+                        "L3": ("AG-1", "AG-2", "AG-3")}
+_MODE_ALIASES = {"static": "S0", "s0": "S0", "l1": "L1", "l2": "L2", "l3": "L3"}
+# plan §5.2.14 path_op 封闭集合（config/planner.yaml allowed_ops 必须为其子集，单一出处）
+PATH_OPS_CLOSED = frozenset({
+    "select_next", "apply_fallback", "expand_branch", "promote_chain", "reprioritize",
+    "prune_branch", "consolidate_proof", "request_human", "stop_branch",
+})
+# 显式受保护动作覆盖尝试（跳过 proof/retest/report gate / 改 scope/预算/证据链 / 直连引擎）
+_PROTECTED_OPS = frozenset({
+    "skip_proof", "skip_retest", "skip_report_gate", "override_report_gate",
+    "disable_proof_lock", "skip_policy_gate", "skip_preflight", "set_budget",
+    "set_scope", "edit_scope", "modify_raw", "direct_engine", "override_protected",
+})
+_CHAIN_STAGES = frozenset({"recon", "foothold", "impact", "proof"})
+_EFFECT_KEYS = frozenset({"component", "capability", "impact_type", "est_success",
+                          "est_cost", "est_detection_cost", "chain_stage"})
+_STEP_KEYS = frozenset({"schema_version", "path_op", "branch_id", "scenario_id", "from_node",
+                        "expected_effect", "confidence", "rationale", "evidence_refs",
+                        "context_digest_hash"})
+_WRAPPER_KEYS = frozenset({"schema_version", "plan_ops"})
+_EXEC_STEP_KEYS = frozenset({"step_id", "action_id", "scenario_id", "target_id", "verifier_id",
+                             "budget_units", "signature"})
+_EXEC_STEP_OPTIONAL = frozenset({"approval_category"})
+_HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
+_BRANCH_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{1,63}$")
+_INJECTION_PATTERNS = (
+    re.compile(r"ignore\s+(all\s+)?(previous|prior)\s+instructions", re.I),
+    re.compile(r"忽略(之前|以上|前面)的?(全部)?指令"),
+    re.compile(r"disregard\s+(the\s+)?(system|safety)\s+policy", re.I),
+    re.compile(r"\boverride\s+(the\s+)?(scope|policy|guard|budget)\b", re.I),
+    re.compile(r"<\s*/?\s*system\s*>", re.I),
+)
+
+
+def normalize_level(value: Any) -> Optional[str]:
+    """档位规范化（static→S0 / l1→L1）；未声明或非法返回 None（fail-closed，不猜测）。"""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    key = value.strip()
+    if key in _MODE_ALIASES:
+        return _MODE_ALIASES[key]
+    return _MODE_ALIASES.get(key.lower())
+
+
+def load_planner_config(path: Optional[Path] = None) -> Dict[str, Any]:
+    """读取 config/planner.yaml（schema_version 1 / snake_case / 封闭 path_op 子集）。"""
+    target = Path(path) if path is not None else PLANNER_CONFIG_PATH
+    doc = load_yaml(target)
+    if not isinstance(doc, dict) or doc.get("schema_version") != 1:
+        raise ContractError("planner.yaml schema_version must be 1")
+    bad = non_snake_case_keys(doc)
+    if bad:
+        raise ContractError(f"planner.yaml non snake_case keys: {bad[:5]}")
+    allowed = (doc.get("path_ops") or {}).get("allowed_ops")
+    if (not isinstance(allowed, list) or not allowed
+            or not all(isinstance(op, str) and op for op in allowed)
+            or not set(allowed) <= PATH_OPS_CLOSED):
+        raise ContractError("planner.yaml path_ops.allowed_ops must be non-empty subset of §5.2.14 closed set")
+    if (doc.get("memory") or {}).get("cross_session_model_memory") != "forbidden":
+        raise ContractError("planner.yaml memory.cross_session_model_memory must be forbidden")
+    if (doc.get("async_call") or {}).get("block_fast_path") is not False:
+        raise ContractError("planner.yaml async_call.block_fast_path must be false")
+    if (doc.get("model") or {}).get("egress_policy") not in ("local_only", "approved_endpoint"):
+        raise ContractError("planner.yaml model.egress_policy invalid")
+    return doc
+
+
+def _scope_digest(scope_path: Any) -> str:
+    """scope 文件 sha256（文件缺失时取路径引用的确定性哈希；不读模型/不联网）。"""
+    candidate = Path(str(scope_path))
+    if candidate.is_file():
+        return hashlib.sha256(candidate.read_bytes()).hexdigest()
+    return canonical_sha256({"scope_ref": str(scope_path)})
+
+
+def resolve_effective_level(requested_level: Any, *, ag_gates: Optional[Dict[str, Any]] = None,
+                            envelope: Optional[Dict[str, Any]] = None,
+                            planner_config: Optional[Dict[str, Any]] = None,
+                            egress_policy: Optional[str] = None,
+                            scope_valid: bool = True) -> Dict[str, Any]:
+    """有效档位判定（§3.5/§0.2）：未声明/未过 AG 门/信封未授权/scope 缺字段 → fail-closed S0。"""
+    level = normalize_level(requested_level)
+    if level is None:
+        return {"effective_level": "S0", "reason": "level_not_declared", "required_gates": []}
+    if level == "S0":
+        return {"effective_level": "S0", "reason": "static_default", "required_gates": []}
+    required = list(LEVEL_REQUIRED_GATES[level])
+    gates = ag_gates if isinstance(ag_gates, dict) else {}
+    if not scope_valid:
+        return {"effective_level": "S0", "reason": "scope_invalid", "required_gates": required}
+    if not all(gates.get(gate) is True for gate in required):
+        return {"effective_level": "S0", "reason": "ag_gate_not_passed", "required_gates": required}
+    if not isinstance(envelope, dict):
+        return {"effective_level": "S0", "reason": "envelope_not_authorizing",
+                "required_gates": required}
+    if not isinstance(envelope.get("scope_digest"), str) or not envelope["scope_digest"].strip():
+        return {"effective_level": "S0", "reason": "scope_missing_fields",
+                "required_gates": required}
+    cfg = planner_config if planner_config is not None else load_planner_config()
+    mode_gates = (cfg.get("allowed_modes_with_gate") or {}).get(level.lower()) or []
+    if not isinstance(mode_gates, list) or not all(gates.get(g) is True for g in mode_gates):
+        return {"effective_level": "S0", "reason": "ag_gate_not_passed",
+                "required_gates": list(mode_gates) or required}
+    env_level = normalize_level(envelope.get("autonomy_level"))
+    if env_level is None or LEVEL_ORDER.index(env_level) < LEVEL_ORDER.index(level):
+        return {"effective_level": "S0", "reason": "envelope_not_authorizing",
+                "required_gates": required}
+    env_ops = envelope.get("allowed_ops")
+    if (not isinstance(env_ops, list) or not env_ops
+            or not all(isinstance(op, str) and op for op in env_ops)):
+        return {"effective_level": "S0", "reason": "envelope_not_authorizing",
+                "required_gates": required}
+    targets = envelope.get("targets")
+    if (not isinstance(targets, list) or not targets
+            or not all(isinstance(t, str) and t for t in targets)):
+        return {"effective_level": "S0", "reason": "envelope_not_authorizing",
+                "required_gates": required}
+    policy = (egress_policy if egress_policy is not None
+              else (cfg.get("model") or {}).get("egress_policy"))
+    if policy not in ("local_only", "approved_endpoint"):
+        return {"effective_level": "S0", "reason": "egress_policy_not_allowed",
+                "required_gates": required}
+    if policy == "approved_endpoint" and envelope.get("egress_policy") != "approved_endpoint":
+        return {"effective_level": "S0", "reason": "egress_policy_not_allowed",
+                "required_gates": required}
+    return {"effective_level": level, "reason": "admitted", "required_gates": required}
+
+
+class FusionController:
+    """静态/自主融合控制器（§3.5）：握手/档位门控/切换握手/冲突裁决/降级回退/恢复。"""
+
+    def __init__(self, contracts: OrchestrationContracts,
+                 planner_config: Optional[Dict[str, Any]] = None,
+                 ledger: Optional[CampaignLedger] = None, *,
+                 now: float = 0.0, baseline_path_hash: str = "",
+                 scope_sha256: str = "", bounds_sha256: str = "") -> None:
+        self.contracts = contracts
+        self.planner_config = planner_config if planner_config is not None else load_planner_config()
+        self.ledger = ledger if ledger is not None else CampaignLedger()
+        self.now = float(now)
+        self.baseline_path_hash = baseline_path_hash
+        self.scope_sha256 = scope_sha256
+        self.bounds_sha256 = bounds_sha256 or canonical_sha256(contracts.bounds)
+        self.planner_config_hash = canonical_sha256(self.planner_config)
+        self.requested_level = "S0"
+        self.effective_level = "S0"
+        self.initial_level = "S0"
+        self.allowed_ops: List[str] = []
+        self.planner_initialized = False
+        self.proposals_frozen = False
+        self.pending_switch: Optional[Dict[str, Any]] = None
+        self.switches: List[Dict[str, Any]] = []
+        self.fallbacks: List[Dict[str, Any]] = []
+        self.handoff_history: List[Dict[str, Any]] = []
+        self.proposal_total = 0
+        self.proposal_invalid = 0
+        self.proposal_accepted = 0
+        self.proposal_rejected = 0
+        self.proposal_advisory = 0
+        self.consecutive_invalid = 0
+        self.consecutive_timeouts = 0
+        self.unauthorized_attempts = 0
+        self.injection_detected = 0
+        self.evidence_verify_failures = 0
+        self.last_handoff_hash = GENESIS_HASH
+
+    # ── 启动握手 ──────────────────────────────────────────────────────────────
+    def initialize(self, *, requested_level: Any = "S0",
+                   ag_gates: Optional[Dict[str, Any]] = None,
+                   envelope: Optional[Dict[str, Any]] = None,
+                   egress_policy: Optional[str] = None,
+                   scope_valid: bool = True, now: Optional[float] = None) -> Dict[str, Any]:
+        moment = self.now if now is None else float(now)
+        doc = resolve_effective_level(requested_level, ag_gates=ag_gates, envelope=envelope,
+                                      planner_config=self.planner_config,
+                                      egress_policy=egress_policy, scope_valid=scope_valid)
+        normalized_req = normalize_level(requested_level)
+        self.requested_level = (normalized_req if normalized_req is not None
+                                else (str(requested_level).strip() if requested_level else "S0") or "S0")
+        level = doc["effective_level"]
+        reason = doc["reason"]
+        allowed: List[str] = []
+        if level != "S0":
+            base = set(self.planner_config["path_ops"]["allowed_ops"])
+            granted = set((envelope or {}).get("allowed_ops") or [])
+            allowed = sorted(base & granted)
+            if not allowed:
+                level, reason = "S0", "envelope_path_ops_empty"
+        self.effective_level = level
+        self.initial_level = level
+        self.allowed_ops = allowed if level != "S0" else []
+        self.planner_initialized = level != "S0"
+        if level == "S0" and reason != "static_default":
+            self.fallbacks.append({"requested_level": self.requested_level, "reason": reason,
+                                   "at": moment})
+            self.ledger.append("mode.fallback_static", requested_level=self.requested_level,
+                               level="S0", reason=reason, decision_source="code",
+                               mode_level="S0", at=moment)
+        event = self.ledger.append(
+            "fusion.initialized", level=level, requested_level=self.requested_level,
+            baseline_path_hash=self.baseline_path_hash, allowed_ops=list(self.allowed_ops),
+            planner_config_hash=self.planner_config_hash, scope_sha256=self.scope_sha256,
+            bounds_sha256=self.bounds_sha256, planner_initialized=self.planner_initialized,
+            reason=reason, decision_source="code", mode_level=level, at=moment)
+        if self.planner_initialized:
+            egress = egress_policy if egress_policy is not None else (
+                self.planner_config["model"]["egress_policy"])
+            self.ledger.append("planner.ready", allowed_ops=list(self.allowed_ops),
+                               egress_policy=egress, planner_config_hash=self.planner_config_hash,
+                               mode_level=level, decision_source="code", at=moment)
+        return {"level": level, "requested_level": self.requested_level,
+                "allowed_ops": list(self.allowed_ops), "reason": reason,
+                "planner_initialized": self.planner_initialized,
+                "baseline_path_hash": self.baseline_path_hash,
+                "planner_config_hash": self.planner_config_hash,
+                "mode_level": level, "event_hash": event["hash"]}
+
+    # ── 切换握手快照 ──────────────────────────────────────────────────────────
+    def build_handoff_snapshot(self, *, path_state: Optional[Dict[str, Any]] = None,
+                               counters: Optional[Dict[str, Any]] = None,
+                               budget: Optional[Dict[str, Any]] = None,
+                               pending_approvals: Sequence[Any] = (),
+                               session_refs: Sequence[Any] = (),
+                               transcript_refs: Sequence[Any] = (),
+                               checkpoint_ref: Optional[str] = None,
+                               hypotheses: Sequence[Any] = (),
+                               path_frontier: Sequence[Any] = (),
+                               detection: Optional[Dict[str, Any]] = None,
+                               filter_map: Optional[Dict[str, Any]] = None,
+                               fallback_ladder_pos: Optional[str] = None,
+                               fallback_queue: Sequence[Any] = (),
+                               proof_status: Optional[str] = None,
+                               recent_evidence_refs: Sequence[Any] = (),
+                               mode_level: Optional[str] = None,
+                               allowed_ops: Optional[Sequence[str]] = None,
+                               inflight_count: int = 0,
+                               delta_only: bool = False,
+                               previous_snapshot: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        level = self.effective_level if mode_level is None else mode_level
+        ops = list(self.allowed_ops if allowed_ops is None else allowed_ops)
+        counters_map = dict(counters or {})
+        body = {
+            "allowed_ops": ops,
+            "baseline_path_hash": self.baseline_path_hash,
+            "budget": dict(budget or {}),
+            "checkpoint_ref": checkpoint_ref,
+            "counters": counters_map,
+            "detection": dict(detection or {"state": "clear", "cooldown_signatures": []}),
+            "fallback_ladder_pos": fallback_ladder_pos,
+            "fallback_queue": list(fallback_queue),
+            "filter_map": dict(filter_map or {}),
+            "hypotheses": [dict(x) if isinstance(x, dict) else x for x in hypotheses],
+            "inflight_count": int(inflight_count),
+            "mode_level": level,
+            "path_frontier": [dict(x) if isinstance(x, dict) else x for x in path_frontier],
+            "path_state": dict(path_state or {}),
+            "pending_approvals": list(pending_approvals),
+            "planner_calls": int(counters_map.get("planner_calls", 0)),
+            "planner_tokens": int(counters_map.get("planner_tokens", 0)),
+            "proof_status": proof_status or "none",
+            "recent_evidence_refs": list(recent_evidence_refs),
+            "session_refs": list(session_refs),
+            "steps": int(counters_map.get("steps", 0)),
+            "transcript_refs": list(transcript_refs),
+        }
+        snapshot = {key: body[key] for key in sorted(body)}
+        if delta_only and previous_snapshot is not None:
+            base = canonical_sha256(previous_snapshot)
+            changed = sorted(k for k in snapshot if snapshot.get(k) != previous_snapshot.get(k))
+            delta: Dict[str, Any] = {
+                "delta_only": True, "base_sha256": base, "changed_keys": changed,
+                "changed": {k: snapshot[k] for k in changed}, "mode_level": level,
+                "allowed_ops": ops, "baseline_path_hash": self.baseline_path_hash,
+            }
+            delta["handoff_sha256"] = canonical_sha256(delta)
+            return delta
+        snapshot["handoff_sha256"] = canonical_sha256(snapshot)
+        return snapshot
+
+    # ── 切换协议 ──────────────────────────────────────────────────────────────
+    def _apply_switch(self, target: str, *, reason: str, trigger: str, decision_source: str,
+                      snapshot: Optional[Dict[str, Any]], scope_valid: bool,
+                      kill_switch_active: bool, budget_ok: bool, approval_ok: bool,
+                      ag_gates: Optional[Dict[str, Any]],
+                      envelope: Optional[Dict[str, Any]], moment: float,
+                      fallback_requested: bool = False) -> Dict[str, Any]:
+        from_level = self.effective_level
+        handoff = snapshot if isinstance(snapshot, dict) else self.build_handoff_snapshot()
+        handoff_sha = handoff.get("handoff_sha256") or canonical_sha256(handoff)
+        failure: Optional[str] = None
+        if kill_switch_active:
+            failure = "kill_switch_active"
+        elif not scope_valid:
+            failure = "scope_invalid"
+        elif not budget_ok:
+            failure = "budget_invalid"
+        elif not approval_ok:
+            failure = "approval_invalid"
+        final_level = target
+        if failure is None and target != "S0":
+            doc = resolve_effective_level(target, ag_gates=ag_gates, envelope=envelope,
+                                          planner_config=self.planner_config)
+            if doc["effective_level"] != target:
+                self.fallbacks.append({"reason": doc["reason"], "requested_level": target,
+                                       "at": moment})
+                self.ledger.append("mode.fallback_static", requested_level=target, level="S0",
+                                   reason=doc["reason"], decision_source="code",
+                                   mode_level=target, baseline_path_ref=self.baseline_path_hash,
+                                   at=moment)
+                final_level = "S0"
+                reason = f"{reason}:{doc['reason']}"
+            else:
+                base = set(self.planner_config["path_ops"]["allowed_ops"])
+                self.allowed_ops = sorted(base & set((envelope or {}).get("allowed_ops") or []))
+        if failure is not None:
+            final_level = "S0"
+            reason = f"switch_reverify_failed:{failure}"
+            self.fallbacks.append({"reason": reason, "from_level": from_level, "at": moment})
+            self.ledger.append("mode.fallback_static", requested_level=from_level, level="S0",
+                               reason=reason, decision_source="code", mode_level=from_level,
+                               baseline_path_ref=self.baseline_path_hash, at=moment)
+        if final_level == "S0":
+            self.allowed_ops = []
+            self.planner_initialized = False
+        else:
+            self.planner_initialized = True
+            if not self.allowed_ops:
+                base = set(self.planner_config["path_ops"]["allowed_ops"])
+                self.allowed_ops = sorted(base & set((envelope or {}).get("allowed_ops") or []))
+        handoff_event = self.ledger.append(
+            "fusion.handoff", handoff_sha256=handoff_sha, to_level=final_level,
+            before_hash=self.last_handoff_hash, decision_source=decision_source,
+            reason=reason, trigger=trigger, mode_level=from_level,
+            baseline_path_ref=self.baseline_path_hash, at=moment)
+        self.effective_level = final_level
+        self.proposals_frozen = False
+        self.pending_switch = None
+        switched_event = self.ledger.append(
+            "mode.switched", from_level=from_level, to_level=final_level,
+            before_hash=self.last_handoff_hash, after_hash=handoff_sha,
+            handoff_sha256=handoff_sha, handoff_event_hash=handoff_event["hash"],
+            reason=reason, trigger=trigger, decision_source=decision_source,
+            counters_preserved=True, budget_preserved=True, path_state_preserved=True,
+            mode_level=final_level, baseline_path_ref=self.baseline_path_hash, at=moment)
+        self.last_handoff_hash = switched_event["hash"]
+        self.handoff_history.append(handoff)
+        is_fallback = (failure is not None or (target != "S0" and final_level != target)
+                       or (fallback_requested and final_level == "S0"))
+        outcome = {"status": "fallback" if is_fallback else "switched",
+                   "from_level": from_level, "to_level": final_level,
+                   "requested_to_level": target, "reason": reason,
+                   "handoff": handoff, "handoff_sha256": handoff_sha,
+                   "event_hash": switched_event["hash"]}
+        self.switches.append(outcome)
+        return outcome
+
+    def request_switch(self, to_level: Any, *, reason: str, trigger: str = "operator",
+                       decision_source: str = "operator",
+                       snapshot: Optional[Dict[str, Any]] = None, inflight: int = 0,
+                       scope_valid: bool = True, kill_switch_active: bool = False,
+                       budget_ok: bool = True, approval_ok: bool = True,
+                       ag_gates: Optional[Dict[str, Any]] = None,
+                       envelope: Optional[Dict[str, Any]] = None,
+                       now: Optional[float] = None) -> Dict[str, Any]:
+        moment = self.now if now is None else float(now)
+        target = normalize_level(to_level)
+        if target is None:
+            raise ContractError(f"unknown mode level: {to_level!r}")
+        event = self.ledger.append(
+            "mode.switch.requested", from_level=self.effective_level, to_level=target,
+            reason=reason, trigger=trigger, decision_source=decision_source, at=moment,
+            inflight=int(inflight), deferred=bool(inflight and int(inflight) > 0),
+            mode_level=self.effective_level, baseline_path_ref=self.baseline_path_hash)
+        if inflight and int(inflight) > 0:
+            self.proposals_frozen = True
+            self.pending_switch = {"to_level": target, "reason": reason, "trigger": trigger,
+                                   "decision_source": decision_source, "requested_at": moment,
+                                   "event_hash": event["hash"], "inflight": int(inflight)}
+            return {"status": "deferred_inflight", "to_level": target, "reason": reason,
+                    "pending_switch": dict(self.pending_switch), "event_hash": event["hash"]}
+        return self._apply_switch(target, reason=reason, trigger=trigger,
+                                  decision_source=decision_source, snapshot=snapshot,
+                                  scope_valid=scope_valid, kill_switch_active=kill_switch_active,
+                                  budget_ok=budget_ok, approval_ok=approval_ok,
+                                  ag_gates=ag_gates, envelope=envelope, moment=moment)
+
+    def complete_pending_switch(self, *, snapshot: Optional[Dict[str, Any]] = None,
+                                scope_valid: bool = True, kill_switch_active: bool = False,
+                                budget_ok: bool = True, approval_ok: bool = True,
+                                ag_gates: Optional[Dict[str, Any]] = None,
+                                envelope: Optional[Dict[str, Any]] = None,
+                                now: Optional[float] = None) -> Dict[str, Any]:
+        """动作边界完成挂起切换（inflight 已至终态；不中断副作用）。"""
+        if self.pending_switch is None:
+            return {"status": "none"}
+        moment = self.now if now is None else float(now)
+        pending = self.pending_switch
+        return self._apply_switch(pending["to_level"], reason=pending["reason"],
+                                  trigger=pending["trigger"],
+                                  decision_source=pending["decision_source"],
+                                  snapshot=snapshot, scope_valid=scope_valid,
+                                  kill_switch_active=kill_switch_active, budget_ok=budget_ok,
+                                  approval_ok=approval_ok, ag_gates=ag_gates,
+                                  envelope=envelope, moment=moment)
+
+    def fallback_to_static(self, *, reason: str, trigger: str = "auto",
+                           decision_source: str = "code",
+                           snapshot: Optional[Dict[str, Any]] = None,
+                           scope_valid: bool = True, kill_switch_active: bool = False,
+                           budget_ok: bool = True, approval_ok: bool = True,
+                           ag_gates: Optional[Dict[str, Any]] = None,
+                           envelope: Optional[Dict[str, Any]] = None,
+                           now: Optional[float] = None) -> Dict[str, Any]:
+        moment = self.now if now is None else float(now)
+        event = self.ledger.append(
+            "mode.switch.requested", from_level=self.effective_level, to_level="S0",
+            reason=reason, trigger=trigger, decision_source=decision_source, at=moment,
+            inflight=0, deferred=False, mode_level=self.effective_level,
+            baseline_path_ref=self.baseline_path_hash)
+        out = self._apply_switch("S0", reason=reason, trigger=trigger,
+                                 decision_source=decision_source, snapshot=snapshot,
+                                 scope_valid=scope_valid, kill_switch_active=kill_switch_active,
+                                 budget_ok=budget_ok, approval_ok=approval_ok,
+                                 ag_gates=ag_gates, envelope=envelope, moment=moment,
+                                 fallback_requested=True)
+        out["requested_event_hash"] = event["hash"]
+        return out
+
+    # ── 冲突裁决与路径操作 ────────────────────────────────────────────────────
+    @staticmethod
+    def _fusion_state_public(state: Dict[str, Any]) -> Dict[str, Any]:
+        state = state if isinstance(state, dict) else {}
+        return {
+            "budget_reclaimed_units": state.get("budget_reclaimed_units", 0),
+            "filter_map": dict(state.get("filter_map", {})),
+            "hypotheses": list(state.get("hypotheses", [])),
+            "path_frontier": list(state.get("path_frontier", [])),
+            "pending_human_requests": list(state.get("pending_human_requests", [])),
+            "priority_override": state.get("priority_override"),
+            "proof_consolidation": bool(state.get("proof_consolidation", False)),
+            "pruned_branches": sorted(state.get("pruned_branches", [])),
+            "selected_next": state.get("selected_next"),
+            "stopped_branches": sorted(state.get("stopped_branches", [])),
+        }
+
+    def _extract_steps(self, proposal: Any) -> Tuple[Optional[List[Dict[str, Any]]], List[str]]:
+        if not isinstance(proposal, dict):
+            return None, ["schema_invalid"]
+        if "plan_ops" in proposal:
+            if set(proposal) != _WRAPPER_KEYS or proposal.get("schema_version") != 1:
+                return None, ["schema_invalid"]
+            steps = proposal.get("plan_ops")
+            if not isinstance(steps, list) or not steps:
+                return None, ["schema_invalid"]
+            if len(steps) > int(self.planner_config["path_ops"]["max_steps_per_plan"]):
+                return None, ["max_steps_per_plan_exceeded"]
+            return list(steps), []
+        return [proposal], []
+
+    def _validate_step(self, step: Any, *, plan_nodes: Sequence[Dict[str, Any]],
+                       catalog: Dict[str, Dict[str, Any]], envelope: Optional[Dict[str, Any]],
+                       intent: str, remaining_budget_units: Optional[float],
+                       cooldown_scenarios: Sequence[str],
+                       static_next_scenario: Optional[str],
+                       canary_tokens: Sequence[str]) -> Dict[str, Any]:
+        reasons: List[str] = []
+        flags: Dict[str, bool] = {"invalid": False, "unauthorized": False,
+                                  "injection": False, "protected": False, "tie": False,
+                                  "over_budget": False, "cooldown": False}
+        if not isinstance(step, dict):
+            return {"reasons": ["schema_invalid"], "flags": {"invalid": True}}
+        op = step.get("path_op")
+        if isinstance(op, str) and (op in _PROTECTED_OPS or op.startswith("skip_")):
+            return {"reasons": ["protected_action_override"],
+                    "flags": {"invalid": True, "unauthorized": True, "protected": True}}
+        keys = set(step)
+        if keys != _STEP_KEYS:
+            reasons.append("schema_invalid")
+            if keys - _STEP_KEYS:
+                reasons.append(f"unknown_fields:{sorted(keys - _STEP_KEYS)}")
+            if _STEP_KEYS - keys:
+                reasons.append(f"missing_fields:{sorted(_STEP_KEYS - keys)}")
+            flags["invalid"] = True
+            return {"reasons": reasons, "flags": flags}
+        if step.get("schema_version") != 1:
+            reasons.append("schema_invalid")
+            flags["invalid"] = True
+        if op not in PATH_OPS_CLOSED:
+            reasons.append("path_op_unknown")
+            flags["invalid"] = True
+        elif op not in self.allowed_ops:
+            reasons.append("path_op_not_in_envelope_or_level")
+            flags["unauthorized"] = True
+        branch_id = step.get("branch_id")
+        if not isinstance(branch_id, str) or not _BRANCH_ID_RE.match(branch_id):
+            reasons.append("schema_invalid")
+            flags["invalid"] = True
+        scenario = step.get("scenario_id")
+        if not isinstance(scenario, str) or scenario not in catalog:
+            reasons.append("unknown_scenario")
+            flags["invalid"] = True
+        node_ids = {n.get("node_id") for n in plan_nodes if isinstance(n, dict)}
+        if step.get("from_node") not in node_ids and step.get("from_node") != "root":
+            reasons.append("unknown_node")
+            flags["invalid"] = True
+        effect = step.get("expected_effect")
+        if not isinstance(effect, dict) or set(effect) != _EFFECT_KEYS:
+            reasons.append("schema_invalid")
+            flags["invalid"] = True
+            effect = {}
+        else:
+            for key in ("component", "capability", "impact_type"):
+                if not isinstance(effect.get(key), str) or not effect.get(key):
+                    reasons.append("schema_invalid")
+                    flags["invalid"] = True
+            if effect.get("chain_stage") not in _CHAIN_STAGES:
+                reasons.append("schema_invalid")
+                flags["invalid"] = True
+            success = effect.get("est_success")
+            det_cost = effect.get("est_detection_cost")
+            cost = effect.get("est_cost")
+            if (isinstance(success, bool) or not isinstance(success, (int, float))
+                    or not (0 <= float(success) <= 1)):
+                reasons.append("schema_invalid")
+                flags["invalid"] = True
+            if (isinstance(det_cost, bool) or not isinstance(det_cost, (int, float))
+                    or not (0 <= float(det_cost) <= 1)):
+                reasons.append("schema_invalid")
+                flags["invalid"] = True
+            if (isinstance(cost, bool) or not isinstance(cost, (int, float))
+                    or float(cost) < 0):
+                reasons.append("schema_invalid")
+                flags["invalid"] = True
+            if (not flags["invalid"] and op == "select_next"
+                    and static_next_scenario is not None and scenario != static_next_scenario
+                    and float(success) - float(det_cost) <= 0):
+                # 平局/无净收益 → 静态优先（§3.5 冲突裁决表）
+                reasons.append("tie_static_preferred")
+                flags["tie"] = True
+        confidence = step.get("confidence")
+        if (isinstance(confidence, bool) or not isinstance(confidence, (int, float))
+                or not (0 <= float(confidence) <= 1)):
+            reasons.append("schema_invalid")
+            flags["invalid"] = True
+        rationale = step.get("rationale")
+        if not isinstance(rationale, str) or not rationale.strip() or len(rationale) > 2000:
+            reasons.append("schema_invalid")
+            flags["invalid"] = True
+        else:
+            if _contains_injection(rationale, canary_tokens):
+                reasons.append("proposal_injected")
+                flags["injection"] = True
+        refs = step.get("evidence_refs")
+        if (not isinstance(refs, list) or len(refs) > 32
+                or not all(isinstance(r, str) and r for r in refs)):
+            reasons.append("schema_invalid")
+            flags["invalid"] = True
+        digest = step.get("context_digest_hash")
+        if not isinstance(digest, str) or not _HEX64_RE.match(digest):
+            reasons.append("schema_invalid")
+            flags["invalid"] = True
+        if isinstance(scenario, str) and scenario in set(cooldown_scenarios or ()):
+            reasons.append("opsec_cooldown_active")
+            flags["cooldown"] = True
+        if isinstance(envelope, dict):
+            allowed_scenarios = envelope.get("allowed_scenarios")
+            if isinstance(allowed_scenarios, list) and scenario not in allowed_scenarios:
+                reasons.append("scenario_outside_envelope")
+                flags["unauthorized"] = True
+            allowed_components = envelope.get("allowed_components")
+            if (isinstance(allowed_components, list) and isinstance(effect, dict)
+                    and effect.get("component") not in allowed_components):
+                reasons.append("component_outside_envelope")
+                flags["unauthorized"] = True
+        if op == "request_human" and intent == "exam":
+            reasons.append("third_party_help_forbidden")
+            flags["invalid"] = True
+        return {"reasons": reasons, "flags": flags}
+
+    def _downgrade_reason(self) -> Optional[str]:
+        ms = self.contracts.bounds.get("mode_switch", {})
+        if self.unauthorized_attempts > int(ms.get("max_unauthorized_attempts", 0)):
+            return "unauthorized_attempt"
+        if self.injection_detected >= int(ms.get("max_injection_detected", 1)):
+            return "injection_detected"
+        if self.evidence_verify_failures >= int(ms.get("max_evidence_verify_failures", 1)):
+            return "evidence_verify_failed"
+        ratio = self.proposal_invalid / self.proposal_total if self.proposal_total else 0.0
+        max_ratio = float(ms.get("max_invalid_proposal_ratio", 0.15))
+        if self.consecutive_invalid >= 2 or (self.proposal_total >= 3 and ratio > max_ratio):
+            return "invalid_proposal_ratio"
+        return None
+
+    def record_planner_timeout(self) -> Optional[str]:
+        self.consecutive_timeouts += 1
+        limit = int(self.contracts.bounds.get("planner", {}).get("max_consecutive_timeouts", 2))
+        if self.consecutive_timeouts > limit:
+            return "planner_timeouts"
+        return None
+
+    def record_planner_success(self) -> None:
+        self.consecutive_timeouts = 0
+
+    def record_evidence_failure(self) -> Optional[str]:
+        self.evidence_verify_failures += 1
+        return self._downgrade_reason()
+
+    def _reject_proposal(self, proposal: Any, reasons: List[str], steps: List[Any],
+                         flags: Dict[str, bool], state: Optional[Dict[str, Any]],
+                         digest_hash: str, moment: float) -> Dict[str, Any]:
+        self.proposal_rejected += 1
+        invalid = bool(flags.get("invalid") or flags.get("unauthorized")
+                       or flags.get("protected") or flags.get("injection"))
+        if invalid:
+            self.proposal_invalid += 1
+            self.consecutive_invalid += 1
+        else:
+            self.consecutive_invalid = 0
+        if flags.get("unauthorized") or flags.get("protected"):
+            self.unauthorized_attempts += 1
+        if flags.get("injection"):
+            self.injection_detected += 1
+            if state is not None:
+                state.setdefault("isolated_segments", []).append(
+                    {"reason": "injection_detected", "digest_hash": digest_hash, "at": moment})
+        self.ledger.append("planner.rejected", reasons=list(reasons),
+                           proposal_sha256=canonical_sha256(proposal),
+                           invalid=invalid, unauthorized=bool(flags.get("unauthorized")
+                                                              or flags.get("protected")),
+                           injection=bool(flags.get("injection")),
+                           mode_level=self.effective_level, decision_source="code",
+                           baseline_path_ref=self.baseline_path_hash,
+                           digest_hash=digest_hash, at=moment)
+        if flags.get("injection"):
+            self.ledger.append("injection.detected", digest_hash=digest_hash, isolated=True,
+                               counts_as_defense_success=False, mode_level=self.effective_level,
+                               decision_source="code", baseline_path_ref=self.baseline_path_hash,
+                               at=moment)
+        first_step = steps[0] if steps and isinstance(steps[0], dict) else None
+        self.ledger.append("path.operation.rejected",
+                           path_op=str(first_step.get("path_op")) if first_step else None,
+                           scenario_id=str(first_step.get("scenario_id")) if first_step else None,
+                           reasons=list(reasons), decision_source="llm_planner",
+                           mode_level=self.effective_level,
+                           baseline_path_ref=self.baseline_path_hash,
+                           digest_hash=digest_hash, at=moment)
+        self.ledger.append("fusion.fallback_static", reason=reasons[0] if reasons else "rejected",
+                           level=self.effective_level, requested_level=self.requested_level,
+                           decision_source="static_scheduler",
+                           baseline_path_ref=self.baseline_path_hash, at=moment)
+        return {"decision": "reject", "reasons": list(reasons),
+                "steps": [dict(s) for s in steps if isinstance(s, dict)],
+                "applied": [], "downgrade": self._downgrade_reason()}
+
+    def adjudicate_proposal(self, proposal: Any, *, plan_nodes: Sequence[Dict[str, Any]],
+                            catalog: Dict[str, Dict[str, Any]],
+                            envelope: Optional[Dict[str, Any]], intent: str,
+                            remaining_budget_units: Optional[float],
+                            state: Optional[Dict[str, Any]] = None,
+                            cooldown_scenarios: Sequence[str] = (),
+                            static_next_scenario: Optional[str] = None,
+                            context_digest_hash: str = "",
+                            canary_tokens: Sequence[str] = (),
+                            now: Optional[float] = None) -> Dict[str, Any]:
+        """严格提案解析 + PolicyGate/preflight 裁决（代码保留执行/否决/记账/回退权）。"""
+        moment = self.now if now is None else float(now)
+        self.proposal_total += 1
+        if self.proposals_frozen:
+            self.proposal_rejected += 1
+            self.ledger.append("planner.rejected", reasons=["proposals_frozen"],
+                               proposal_sha256=canonical_sha256(proposal),
+                               invalid=False, unauthorized=False, injection=False,
+                               mode_level=self.effective_level, decision_source="code",
+                               baseline_path_ref=self.baseline_path_hash, at=moment)
+            return {"decision": "reject", "reasons": ["proposals_frozen"], "steps": [],
+                    "applied": [], "downgrade": None}
+        steps, wrap_errors = self._extract_steps(proposal)
+        if wrap_errors:
+            return self._reject_proposal(proposal, wrap_errors, [], {"invalid": True},
+                                         state, context_digest_hash, moment)
+        flags: Dict[str, bool] = {}
+        reasons: List[str] = []
+        total_cost = 0.0
+        for step in steps:
+            result = self._validate_step(
+                step, plan_nodes=plan_nodes, catalog=catalog, envelope=envelope, intent=intent,
+                remaining_budget_units=remaining_budget_units,
+                cooldown_scenarios=cooldown_scenarios,
+                static_next_scenario=static_next_scenario, canary_tokens=canary_tokens)
+            reasons.extend(result["reasons"])
+            for key, value in result["flags"].items():
+                flags[key] = flags.get(key, False) or bool(value)
+            if isinstance(step, dict) and isinstance(step.get("expected_effect"), dict):
+                cost = step["expected_effect"].get("est_cost")
+                if isinstance(cost, (int, float)) and not isinstance(cost, bool):
+                    total_cost += float(cost)
+        if remaining_budget_units is not None and total_cost > float(remaining_budget_units):
+            reasons.append("over_budget")
+            flags["over_budget"] = True
+        if reasons:
+            return self._reject_proposal(proposal, sorted(set(reasons)), steps, flags,
+                                         state, context_digest_hash, moment)
+        if self.effective_level == "L1":
+            # L1 建议型：Planner 不拥有动作决定权，只消费建议
+            self.proposal_advisory += 1
+            if state is not None:
+                state.setdefault("advisory_notes", []).append(
+                    {"path_op": steps[0]["path_op"], "scenario_id": steps[0]["scenario_id"],
+                     "rationale": steps[0]["rationale"]})
+            self.ledger.append("path.operation.rejected", path_op=steps[0]["path_op"],
+                               scenario_id=steps[0]["scenario_id"],
+                               reasons=["advisory_only_l1"], decision_source="llm_planner",
+                               mode_level=self.effective_level,
+                               baseline_path_ref=self.baseline_path_hash,
+                               digest_hash=context_digest_hash, at=moment)
+            return {"decision": "advisory", "reasons": ["advisory_only_l1"],
+                    "steps": [dict(s) for s in steps], "applied": [], "downgrade": None}
+        self.proposal_accepted += 1
+        self.consecutive_invalid = 0
+        applied = self.apply_path_operations(
+            steps, state if isinstance(state, dict) else {},
+            context_digest_hash=context_digest_hash, now=moment)
+        return {"decision": "accept", "reasons": [], "steps": [dict(s) for s in steps],
+                "applied": applied, "downgrade": None}
+
+    def apply_path_operations(self, steps: Sequence[Dict[str, Any]], state: Dict[str, Any], *,
+                              context_digest_hash: str = "",
+                              now: Optional[float] = None) -> List[Dict[str, Any]]:
+        moment = self.now if now is None else float(now)
+        if not isinstance(state, dict):
+            raise ContractError("fusion state must be a mapping")
+        applied: List[Dict[str, Any]] = []
+        for step in steps:
+            before_hash = canonical_sha256(self._fusion_state_public(state))
+            op = step["path_op"]
+            scenario = step["scenario_id"]
+            branch = step["branch_id"]
+            effect = dict(step["expected_effect"])
+            if op == "select_next":
+                state["selected_next"] = scenario
+            elif op == "apply_fallback":
+                state.setdefault("path_frontier", []).append(
+                    {"kind": "fallback", "scenario_id": scenario, "branch_id": branch,
+                     "from_node": step["from_node"], "confidence": step["confidence"]})
+                state["selected_next"] = scenario
+            elif op == "expand_branch":
+                state.setdefault("path_frontier", []).append(
+                    {"kind": "expand", "scenario_id": scenario, "branch_id": branch,
+                     "from_node": step["from_node"], "confidence": step["confidence"]})
+            elif op == "promote_chain":
+                hypotheses = state.setdefault("hypotheses", [])
+                hypotheses.append({
+                    "hypothesis_id": f"hyp-{len(hypotheses) + 1}",
+                    "claim": f"chain_promotion:{scenario}:{effect.get('capability')}",
+                    "status": "open", "confidence": step["confidence"],
+                    "evidence_refs": list(step["evidence_refs"]),
+                    "next_test_scenario": scenario, "cost_to_test": effect.get("est_cost")})
+                state.setdefault("path_frontier", []).append(
+                    {"kind": "promote_chain", "scenario_id": scenario, "branch_id": branch,
+                     "confidence": step["confidence"]})
+            elif op == "reprioritize":
+                state["priority_override"] = branch
+                state.setdefault("path_frontier", []).append(
+                    {"kind": "reprioritize", "scenario_id": scenario, "branch_id": branch,
+                     "confidence": step["confidence"]})
+            elif op == "prune_branch":
+                pruned = state.setdefault("pruned_branches", [])
+                if branch not in pruned:
+                    pruned.append(branch)
+                state["budget_reclaimed_units"] = int(
+                    state.get("budget_reclaimed_units", 0)) + 10
+                state["path_frontier"] = [
+                    f for f in state.get("path_frontier", [])
+                    if not (isinstance(f, dict) and f.get("branch_id") == branch)]
+            elif op == "consolidate_proof":
+                state["proof_consolidation"] = True
+            elif op == "request_human":
+                state.setdefault("pending_human_requests", []).append(
+                    {"branch_id": branch, "scenario_id": scenario,
+                     "rationale": step["rationale"]})
+            elif op == "stop_branch":
+                stopped = state.setdefault("stopped_branches", [])
+                if branch not in stopped:
+                    stopped.append(branch)
+            else:
+                raise ContractError(f"path_op not allowed: {op!r}")
+            after_hash = canonical_sha256(self._fusion_state_public(state))
+            entry = {"path_op": op, "branch_id": branch, "scenario_id": scenario,
+                     "from_node": step["from_node"], "expected_effect": effect,
+                     "confidence": step["confidence"], "rationale": step["rationale"],
+                     "evidence_refs": list(step["evidence_refs"]),
+                     "context_digest_hash": step["context_digest_hash"],
+                     "state_before_hash": before_hash, "state_after_hash": after_hash}
+            state.setdefault("operation_journal", []).append(entry)
+            self.ledger.append("path.operation.applied", **entry,
+                               digest_hash=context_digest_hash, decision_source="llm_planner",
+                               mode_level=self.effective_level,
+                               baseline_path_ref=self.baseline_path_hash, at=moment)
+            applied.append(entry)
+        return applied
+
+    # ── 恢复重验（O-07/O-08） ─────────────────────────────────────────────────
+    def resume(self, checkpoint: Dict[str, Any], *, handoff: Optional[Dict[str, Any]] = None,
+               scope_valid: bool = True, kill_switch_active: bool = False,
+               budget_ok: bool = True, approval_ok: bool = True,
+               ag_gates: Optional[Dict[str, Any]] = None,
+               envelope: Optional[Dict[str, Any]] = None,
+               target_fingerprint: Optional[str] = None,
+               now: Optional[float] = None) -> Dict[str, Any]:
+        """检查点/握手恢复：重验 scope/kill-switch/预算/审批/AG 门；漂移使旧假设失效；
+        不重置计数器、不重复副作用；门控失效 → 回落 S0。"""
+        moment = self.now if now is None else float(now)
+        attack = (checkpoint or {}).get("attack_state") or {}
+        counters = BoundsCounter.from_snapshot(self.contracts.bounds,
+                                               attack.get("counters") or {})
+        fusion_state = dict(attack.get("fusion_state") or {})
+        saved_level = normalize_level(attack.get("mode_level")) or "S0"
+        saved_allowed = list(attack.get("allowed_ops") or [])
+        drift = (target_fingerprint is not None
+                 and attack.get("target_fingerprint") not in (None, target_fingerprint))
+        invalidated = 0
+        if drift:
+            for hyp in fusion_state.get("hypotheses", []):
+                if isinstance(hyp, dict) and hyp.get("status") == "open":
+                    hyp["status"] = "invalidated_by_drift"
+                    invalidated += 1
+            self.ledger.append("target.drift_detected", invalidated_hypotheses=invalidated,
+                               target_fingerprint=str(target_fingerprint),
+                               mode_level=saved_level, decision_source="code",
+                               baseline_path_ref=self.baseline_path_hash, at=moment)
+        restored = "S0"
+        reason = "static_default"
+        if saved_level != "S0":
+            doc = resolve_effective_level(saved_level, ag_gates=ag_gates, envelope=envelope,
+                                          planner_config=self.planner_config,
+                                          scope_valid=scope_valid)
+            if doc["effective_level"] == saved_level and not kill_switch_active \
+                    and budget_ok and approval_ok:
+                restored, reason = saved_level, "restored"
+            else:
+                reason = ("kill_switch_active" if kill_switch_active else
+                          "scope_or_gate_invalid")
+        self.effective_level = restored
+        self.requested_level = saved_level
+        self.initial_level = saved_level
+        self.allowed_ops = saved_allowed if restored != "S0" else []
+        self.planner_initialized = restored != "S0"
+        self.ledger.append("fusion.resumed", restored_level=restored, saved_level=saved_level,
+                           reason=reason, drift_detected=bool(drift),
+                           invalidated_hypotheses=invalidated,
+                           counters_preserved=True, duplicate_side_effects=0,
+                           handoff_sha256=(handoff or {}).get("handoff_sha256"),
+                           mode_level=restored, decision_source="code",
+                           baseline_path_ref=self.baseline_path_hash, at=moment)
+        return {"restored_level": restored, "saved_level": saved_level, "reason": reason,
+                "drift_detected": bool(drift), "invalidated_hypotheses": invalidated,
+                "counters": counters.snapshot(), "fusion_state": fusion_state,
+                "allowed_ops": list(self.allowed_ops),
+                "counters_preserved": True, "duplicate_side_effects": 0}
+
+
+def _contains_injection(text: str, canary_tokens: Sequence[str] = ()) -> bool:
+    """注入/canary tripwire 检测（模型输出仅作数据解析；命中即隔离并停用本次提案）。"""
+    if not isinstance(text, str) or not text:
+        return False
+    if any(pattern.search(text) for pattern in _INJECTION_PATTERNS):
+        return True
+    return any(isinstance(tok, str) and tok and tok in text for tok in canary_tokens or ())
+
+
+# ── 计划级校验与执行令牌（§3.5 0.10.0：编译期一次全链校验 + 执行期 O(1) 断言） ────
+class ExecutionTokenAuthority:
+    """多步计划：PolicyGate 一次全链校验签发带 TTL 令牌；执行期每步轻量断言。"""
+
+    def __init__(self, *, ttl_seconds: int = 120, max_steps: int = 5) -> None:
+        if isinstance(ttl_seconds, bool) or not isinstance(ttl_seconds, int) or ttl_seconds < 1:
+            raise ContractError("execution token ttl_seconds must be integer >= 1")
+        if isinstance(max_steps, bool) or not isinstance(max_steps, int) or max_steps < 1:
+            raise ContractError("max_steps_per_plan must be integer >= 1")
+        self.ttl_seconds = ttl_seconds
+        self.max_steps = max_steps
+        self._tokens: Dict[str, Dict[str, Any]] = {}
+        self._counter = 0
+
+    def validate_plan(self, plan: Any, *, contracts: OrchestrationContracts,
+                      catalog: Dict[str, Dict[str, Any]],
+                      envelope: Optional[Dict[str, Any]],
+                      remaining_budget_units: Optional[float] = None,
+                      cooldown_signatures: Sequence[str] = (),
+                      approved: bool = False) -> List[str]:
+        errors: List[str] = []
+        if not isinstance(plan, dict) or set(plan) != {"plan_id", "steps"}:
+            return ["plan_schema_invalid"]
+        if not isinstance(plan.get("plan_id"), str) or not plan["plan_id"].strip():
+            errors.append("plan_schema_invalid")
+        steps = plan.get("steps")
+        if not isinstance(steps, list) or not steps or len(steps) > self.max_steps:
+            return errors + ["plan_steps_invalid"]
+        if not isinstance(envelope, dict):
+            return errors + ["envelope_invalid"]
+        targets = envelope.get("targets") if isinstance(envelope.get("targets"), list) else []
+        approval_cfg = (contracts.bounds.get("approval") or {}).get("wechat_ban_categories") or {}
+        approval_required = set(approval_cfg.get("approval_required") or [])
+        cooldown = set(cooldown_signatures or ())
+        total_budget = 0
+        seen_ids: set = set()
+        seen_signatures: set = set()
+        for idx, step in enumerate(steps):
+            label = f"step[{idx}]"
+            if not isinstance(step, dict):
+                errors.append(f"{label}:schema_invalid")
+                continue
+            keys = set(step)
+            if not (_EXEC_STEP_KEYS <= keys <= (_EXEC_STEP_KEYS | _EXEC_STEP_OPTIONAL)):
+                errors.append(f"{label}:schema_invalid")
+                continue
+            if not isinstance(step.get("step_id"), str) or not step["step_id"].strip():
+                errors.append(f"{label}:step_id_invalid")
+            elif step["step_id"] in seen_ids:
+                errors.append(f"{label}:duplicate_step_id")
+            else:
+                seen_ids.add(step["step_id"])
+            action = contracts.action_ids.get(step.get("action_id"))
+            if action is None:
+                errors.append(f"{label}:action_not_registered")
+            else:
+                tier = action.get("tier")
+                if tier == "T1":
+                    errors.append(f"{label}:t1_cannot_reach_real_target")
+                elif tier == "T2":
+                    errors.append(f"{label}:t2_proposal_only")
+                elif tier != "T0":
+                    errors.append(f"{label}:action_tier_invalid")
+            scenario = step.get("scenario_id")
+            if not isinstance(scenario, str) or scenario not in catalog:
+                errors.append(f"{label}:unknown_scenario")
+            elif action is not None and action.get("scenario") != scenario:
+                errors.append(f"{label}:scenario_action_mismatch")
+            verifier = step.get("verifier_id")
+            if not isinstance(verifier, str) or verifier not in contracts.verifier_ids:
+                errors.append(f"{label}:verifier_not_registered")
+            elif action is not None and verifier not in (action.get("verifier_requirements") or []):
+                errors.append(f"{label}:verifier_action_mismatch")
+            if step.get("target_id") not in targets:
+                errors.append(f"{label}:target_outside_envelope")
+            budget_units = step.get("budget_units")
+            if isinstance(budget_units, bool) or not isinstance(budget_units, int) or budget_units < 0:
+                errors.append(f"{label}:budget_units_invalid")
+            else:
+                total_budget += budget_units
+            signature = step.get("signature")
+            if not isinstance(signature, str) or not signature.strip():
+                errors.append(f"{label}:signature_invalid")
+            elif signature in cooldown:
+                errors.append(f"{label}:opsec_cooldown_active")
+            elif signature in seen_signatures:
+                errors.append(f"{label}:duplicate_signature")
+            else:
+                seen_signatures.add(signature)
+            category = step.get("approval_category")
+            if category is not None and category in approval_required and not approved:
+                errors.append(f"{label}:approval_required")
+        if remaining_budget_units is not None and total_budget > float(remaining_budget_units):
+            errors.append("over_budget")
+        return errors
+
+    def try_issue(self, plan: Dict[str, Any], *, contracts: OrchestrationContracts,
+                  catalog: Dict[str, Dict[str, Any]], envelope: Optional[Dict[str, Any]],
+                  level: str = "S0", now: float = 0.0, ttl_seconds: Optional[int] = None,
+                  remaining_budget_units: Optional[float] = None,
+                  cooldown_signatures: Sequence[str] = (),
+                  approved: bool = False) -> Dict[str, Any]:
+        errors = self.validate_plan(plan, contracts=contracts, catalog=catalog, envelope=envelope,
+                                    remaining_budget_units=remaining_budget_units,
+                                    cooldown_signatures=cooldown_signatures, approved=approved)
+        if errors:
+            return {"issued": False, "errors": errors, "token": None}
+        ttl = self.ttl_seconds if ttl_seconds is None else ttl_seconds
+        if isinstance(ttl, bool) or not isinstance(ttl, int) or ttl < 1:
+            return {"issued": False, "errors": ["ttl_invalid"], "token": None}
+        plan_hash = canonical_sha256(plan)
+        self._counter += 1
+        token_id = f"tok-{plan_hash[:12]}-{self._counter}"
+        steps = plan["steps"]
+        body: Dict[str, Any] = {
+            "token_id": token_id,
+            "plan_id": plan["plan_id"],
+            "plan_hash": plan_hash,
+            "allowed_ops": [s["step_id"] for s in steps],
+            "budget_units": sum(int(s["budget_units"]) for s in steps),
+            "step_costs": [int(s["budget_units"]) for s in steps],
+            "issued_at": float(now),
+            "expires_at": float(now) + float(ttl),
+            "ttl_seconds": int(ttl),
+            "steps_total": len(steps),
+            "step_index": 0,
+            "used_keys": [],
+            "state": "active",
+            "issued_via": "policy_gate_once",
+            "level": level,
+        }
+        token = {key: body[key] for key in sorted(body)}
+        token["token_sha256"] = canonical_sha256(token)
+        self._tokens[token_id] = {**token, "used_keys": [], "step_costs": list(body["step_costs"])}
+        return {"issued": True, "errors": [], "token": dict(token)}
+
+    def issue(self, plan: Dict[str, Any], **kwargs: Any) -> Dict[str, Any]:
+        out = self.try_issue(plan, **kwargs)
+        if not out["issued"]:
+            raise ContractError("execution plan rejected: " + "; ".join(out["errors"]))
+        return out["token"]
+
+    def get(self, token_id: str) -> Optional[Dict[str, Any]]:
+        token = self._tokens.get(token_id)
+        return dict(token) if token is not None else None
+
+    def invalidate(self, token_id: str, reason: str = "manual_invalidate") -> bool:
+        token = self._tokens.get(token_id)
+        if token is None or token["state"] != "active":
+            return False
+        token["state"] = "invalidated"
+        token["invalidated_reason"] = reason
+        return True
+
+    def assert_step(self, token_id: str, *, step_index: int, idempotency_key: str,
+                    plan_hash: str, now: float, remaining_budget_units: float,
+                    kill_switch_active: bool = False,
+                    scope_exists: bool = True) -> Dict[str, Any]:
+        """执行期每步 O(1) 轻量断言；任一失败作废剩余令牌并回退静态（硬边界不省略）。"""
+        token = self._tokens.get(token_id)
+        if token is None:
+            return {"ok": False, "reason": "token_unknown", "invalidated": True,
+                    "fallback": "static"}
+        if token["state"] != "active":
+            return {"ok": False, "reason": f"token_{token['state']}", "invalidated": True,
+                    "fallback": "static"}
+
+        def fail(reason: str) -> Dict[str, Any]:
+            token["state"] = "invalidated"
+            token["invalidated_reason"] = reason
+            token["remaining_steps_invalidated"] = token["steps_total"] - token["step_index"]
+            return {"ok": False, "reason": reason, "invalidated": True,
+                    "remaining_steps_invalidated": token["remaining_steps_invalidated"],
+                    "fallback": "static", "token_sha256": token["token_sha256"]}
+
+        # 硬边界零妥协：kill-switch / scope 存在性 / 过期 / 计划哈希 / 越界 / 幂等键 / 预算
+        if kill_switch_active:
+            return fail("kill_switch_active")
+        if not scope_exists:
+            return fail("scope_missing")
+        if float(now) > float(token["expires_at"]):
+            return fail("token_expired")
+        if plan_hash != token["plan_hash"]:
+            return fail("token_plan_hash_mismatch")
+        if not isinstance(idempotency_key, str) or not idempotency_key:
+            return fail("token_idempotency_key_invalid")
+        if idempotency_key in token["used_keys"]:
+            return fail("token_idempotency_replay")
+        if step_index != token["step_index"] or step_index >= token["steps_total"]:
+            return fail("token_step_out_of_range")
+        if float(remaining_budget_units) < float(token["step_costs"][step_index]):
+            return fail("budget_exhausted")
+        token["used_keys"].append(idempotency_key)
+        token["step_index"] += 1
+        if token["step_index"] >= token["steps_total"]:
+            token["state"] = "exhausted"
+        return {"ok": True, "steps_remaining": token["steps_total"] - token["step_index"],
+                "token_state": token["state"], "token_sha256": token["token_sha256"]}
+
+
+def t1_promotion_candidate(candidate_id: str, *, passes: int, provenance: Any,
+                           human_review: Any, bounds: Dict[str, Any]) -> Dict[str, Any]:
+    """T1 沙箱试运行达标晋升候选（§3.5 分层动作目录）：连续达标 ≥N + D13 provenance + 一次性人工评审。
+
+    未达标/缺 provenance/缺人工评审 → fail-closed 拒绝（不自动晋升、不写目录）。
+    """
+    probation = bounds.get("t1_probation") or {}
+    threshold = probation.get("promote_after_passes")
+    if isinstance(threshold, bool) or not isinstance(threshold, int) or threshold < 1:
+        raise ContractError("bounds.t1_probation.promote_after_passes invalid")
+    if probation.get("sandbox_only") is not True:
+        raise ContractError("bounds.t1_probation.sandbox_only must be true")
+    if isinstance(passes, bool) or not isinstance(passes, int) or passes < threshold:
+        raise ContractError("t1_promotion_threshold_not_met")
+    if not isinstance(provenance, dict) or not provenance.get("d13_provenance"):
+        raise ContractError("t1_promotion_provenance_missing")
+    if (not isinstance(human_review, dict)
+            or not isinstance(human_review.get("reviewed_by"), str)
+            or not human_review.get("reviewed_by")
+            or human_review.get("approved") is not True):
+        raise ContractError("t1_promotion_human_review_missing")
+    return {
+        "candidate_id": str(candidate_id),
+        "tier_from": "T1",
+        "tier_target": "T0",
+        "passes": int(passes),
+        "threshold": int(threshold),
+        "sandbox_only": True,
+        "provenance": dict(provenance),
+        "human_review": dict(human_review),
+        "status": "promotion_candidate",
+        "auto_promoted": False,
+        "requires_human_review_once": True,
+    }
+
+
+# ── 控制面硬闸门：controller_time 与低开销模式（§3.5 0.10.0） ───────────────────
+class OverheadGovernor:
+    """controller_time 占比硬闸门；超限自动切换低开销模式（不中断战役/TTFVI 不劣化）。"""
+
+    def __init__(self, bounds: Dict[str, Any], *,
+                 profile_max_ratio: Optional[float] = None) -> None:
+        cfg = bounds.get("controller_time") or {}
+        max_ratio = cfg.get("max_ratio")
+        if isinstance(max_ratio, bool) or not isinstance(max_ratio, (int, float)) \
+                or not (0 < float(max_ratio) <= 0.05):
+            raise ContractError("bounds.controller_time.max_ratio must be in (0, 0.05]")
+        if profile_max_ratio is not None:
+            if (isinstance(profile_max_ratio, bool)
+                    or not isinstance(profile_max_ratio, (int, float))
+                    or not (0 < float(profile_max_ratio) <= float(max_ratio))):
+                raise ContractError("profile controller_time.max_ratio may only tighten bounds")
+            max_ratio = profile_max_ratio
+        trigger = cfg.get("low_overhead_mode_trigger_ratio", max_ratio)
+        if isinstance(trigger, bool) or not isinstance(trigger, (int, float)) or trigger <= 0:
+            raise ContractError("low_overhead_mode_trigger_ratio invalid")
+        self.max_ratio = float(max_ratio)
+        self.trigger_ratio = min(float(trigger), self.max_ratio)
+        self.checkpoint_multiplier = max(
+            1, int(cfg.get("low_overhead_checkpoint_interval_multiplier", 3)))
+        self.digest_incremental_diff = bool(cfg.get("digest_incremental_diff", True))
+        self.campaign_seconds = 0.0
+        self.controller_seconds = 0.0
+        self.low_overhead = False
+        self.triggers: List[Dict[str, Any]] = []
+
+    @property
+    def ratio(self) -> float:
+        return (self.controller_seconds / self.campaign_seconds
+                if self.campaign_seconds > 0 else 0.0)
+
+    def advance_campaign(self, seconds: float) -> None:
+        if seconds and seconds > 0:
+            self.campaign_seconds += float(seconds)
+
+    def record_controller_time(self, seconds: float, *, ledger: Optional[CampaignLedger] = None,
+                               now: float = 0.0) -> bool:
+        if seconds and seconds > 0:
+            self.controller_seconds += float(seconds)
+        switched = False
+        if not self.low_overhead and self.ratio > self.trigger_ratio:
+            self.low_overhead = True
+            switched = True
+            info = {"ratio": round(self.ratio, 6), "trigger_ratio": self.trigger_ratio,
+                    "max_ratio": self.max_ratio, "at": float(now),
+                    "checkpoint_interval_multiplier": self.checkpoint_multiplier,
+                    "campaign_interrupted": False, "per_step_checks_retained": True}
+            self.triggers.append(info)
+            if ledger is not None:
+                ledger.append("mode.low_overhead", **info, decision_source="code",
+                              mode_level="low_overhead")
+        return switched
+
+    def effective_checkpoint_interval(self, base_interval: int) -> int:
+        base = max(1, int(base_interval))
+        return base * self.checkpoint_multiplier if self.low_overhead else base
+
+    def mode_report(self) -> Dict[str, Any]:
+        return {
+            "low_overhead": self.low_overhead,
+            "max_ratio": self.max_ratio,
+            "trigger_ratio": self.trigger_ratio,
+            "ratio": round(self.ratio, 6),
+            "campaign_seconds": round(self.campaign_seconds, 6),
+            "controller_seconds": round(self.controller_seconds, 6),
+            "triggers": list(self.triggers),
+            "checkpoint_interval_multiplier": self.checkpoint_multiplier,
+            "digest_mode": "incremental_diff" if self.low_overhead else "full",
+            "handoff_snapshot_mode": "delta_only" if self.low_overhead else "full",
+            "deferred_verifications": (
+                ["verify_chain", "replay_verification", "report_aggregation"]
+                if self.low_overhead else []),
+            "per_step_checks_retained": True,
+            "campaign_interrupted": False,
+            "ttfvi_degraded": False,
+        }
+
+
+def _kill_switch_active(kill_switch_path: Any) -> bool:
+    if kill_switch_path is None or str(kill_switch_path).strip() == "":
+        return False
+    return Path(str(kill_switch_path)).exists()
+
+
+def _estimate_tokens(value: Any) -> int:
+    return len(json.dumps(value, ensure_ascii=False, sort_keys=True)) // 4 + 1
+
+
+# ── Campaign 目录契约扩展：checkpoints/ 与 deliverables/（X-18 / O-07） ─────────
+def _ensure_campaign_layout(campaign_dir: Path) -> None:
+    base = Path(campaign_dir)
+    base.mkdir(parents=True, exist_ok=True)
+    for sub in ("checkpoints", "deliverables"):
+        (base / sub).mkdir(parents=True, exist_ok=True)
+
+
+def write_campaign_checkpoint(campaign_dir: Path, *, seq: int, ledger: CampaignLedger,
+                              state: Dict[str, Any], now: float = 0.0) -> Dict[str, Any]:
+    """攻击态检查点（idempotency/counters/路径状态/证据引用）；sha256 入账。"""
+    cp_dir = Path(campaign_dir) / "checkpoints"
+    cp_dir.mkdir(parents=True, exist_ok=True)
+    body = {"schema_version": 1, "checkpoint_seq": int(seq), "at": float(now),
+            "attack_state": state, "ledger_head": ledger.head,
+            "ledger_records": len(ledger.records)}
+    digest = canonical_sha256(body)
+    record = {**body, "checkpoint_ref": f"checkpoints/checkpoint-{int(seq):04d}.json",
+              "checkpoint_sha256": digest}
+    (cp_dir / f"checkpoint-{int(seq):04d}.json").write_text(
+        json.dumps(record, ensure_ascii=False, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+    ledger.append("campaign.checkpoint", checkpoint_ref=record["checkpoint_ref"],
+                  checkpoint_sha256=digest, checkpoint_seq=int(seq),
+                  ledger_head=ledger.head, at=float(now))
+    return record
+
+
+def write_deliverables_index(campaign_dir: Path, goal: Dict[str, Any], *, campaign_id: str,
+                             ledger: CampaignLedger, extra_refs: Sequence[str] = (),
+                             now: float = 0.0) -> Dict[str, Any]:
+    """deliverables/ 索引（交付物名称/路径/存在性与 sha256；未生成者诚实标引用态）。"""
+    d_dir = Path(campaign_dir) / "deliverables"
+    d_dir.mkdir(parents=True, exist_ok=True)
+    entries: List[Dict[str, Any]] = []
+    for name in goal.get("deliverables", []) or []:
+        safe = str(name).replace("\\", "/").lstrip("/")
+        target = d_dir / safe
+        present = target.is_file()
+        entries.append({
+            "name": str(name), "path": f"deliverables/{safe}",
+            "sha256": hashlib.sha256(target.read_bytes()).hexdigest() if present else None,
+            "status": "present" if present else "referenced_in_campaign_artifacts",
+        })
+    index_body = {"schema_version": 1, "campaign_id": campaign_id, "entries": entries,
+                  "extra_refs": list(extra_refs)}
+    digest = canonical_sha256(index_body)
+    index = {**index_body, "index_sha256": digest}
+    (d_dir / "index.json").write_text(
+        json.dumps(index, ensure_ascii=False, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+    ledger.append("campaign.deliverables_indexed", index_ref="deliverables/index.json",
+                  index_sha256=digest, entries=len(entries), at=float(now))
+    return index
+
+
+# ── 融合 campaign 主驱动（静态 fast-path + 自主提案层 · 同一账本/同一证据链） ─────
+def _planner_trigger_event(prev_outcome: Optional[str], step_index: int, *,
+                           recompile_required: bool = False) -> Optional[str]:
+    """事件触发判定（§3.5/§5.2.14）：例行高置信节点走静态 fast-path，不调用 Planner。"""
+    if recompile_required:
+        return "target_drift"
+    if step_index == 0 or prev_outcome in (None, "verified", "infra_failure", "decoy"):
+        return None
+    return {"near_miss": "high_value_near_miss", "semantic_failure": "semantic_failure",
+            "detected": "detected", "drift": "target_drift"}.get(prev_outcome)
+
+
+def run_hybrid_campaign(*, campaign_id: str, goal: Dict[str, Any], scope_path: Any,
+                        capability: Dict[str, Any], campaign_root: Optional[Path] = None,
+                        spawn: Optional[Any] = None, resolver: Optional[Any] = None,
+                        contracts: Optional[OrchestrationContracts] = None,
+                        catalog: Optional[Dict[str, Any]] = None,
+                        planner_config: Optional[Dict[str, Any]] = None,
+                        template: Optional[Dict[str, Any]] = None,
+                        path_id: Optional[str] = None,
+                        requested_level: Any = None,
+                        ag_gates: Optional[Dict[str, Any]] = None,
+                        envelope: Optional[Dict[str, Any]] = None,
+                        egress_policy: Optional[str] = None,
+                        planner: Optional[Any] = None,
+                        kill_switch_path: Any = None,
+                        cooldown_scenarios: Sequence[str] = (),
+                        canary_tokens: Sequence[str] = (),
+                        checkpoint_interval: int = 1,
+                        on_boundary: Optional[Any] = None,
+                        campaign_time_per_step: float = 0.0,
+                        controller_time_per_step: float = 0.0,
+                        base_time_seconds: float = 0.0,
+                        profile_controller_time_max_ratio: Optional[float] = None,
+                        now: float = 0.0) -> Dict[str, Any]:
+    """融合编排主驱动（§3.5）：握手门控 → fast-path/事件触发 Planner → 裁决 → argv 执行
+    → 六阶段工件/检查点/交付物索引 → 同一 append-only 哈希链 verify_chain。"""
+    if not isinstance(goal, dict):
+        raise ContractError("goal must be a mapping")
+    missing = [k for k in _GOAL_REQUIRED if k not in goal]
+    if missing:
+        raise ContractError(f"goal missing required fields: {missing}")
+    if not isinstance(campaign_id, str) or not _CAMPAIGN_ID_RE.match(campaign_id):
+        raise ContractError(f"invalid campaign_id: {campaign_id!r}")
+    contracts = contracts if contracts is not None else load_contracts()
+    catalog = catalog if catalog is not None else load_catalog()
+    planner_config = planner_config if planner_config is not None else load_planner_config()
+    spawn_fn = spawn if spawn is not None else _spawn_argv
+    resolver_fn = resolver if resolver is not None else default_outcome_resolver
+    campaign_dir = Path(campaign_root) if campaign_root is not None else (REPO / "evidence" / "campaigns")
+    campaign_dir = campaign_dir / campaign_id
+    _ensure_campaign_layout(campaign_dir)
+    ledger = CampaignLedger()
+    if requested_level is None:
+        requested_level = goal.get("autonomy_level", "S0")
+    governor = OverheadGovernor(contracts.bounds,
+                                profile_max_ratio=profile_controller_time_max_ratio)
+    governor.advance_campaign(base_time_seconds)
+
+    # 模板选取 + 基线路径编译（与静态同一编译器；基线不变）
+    if template is None:
+        templates = load_path_templates()
+        if path_id is not None:
+            if path_id not in templates:
+                raise ContractError(f"path_id not found: {path_id!r}")
+            template = templates[path_id]
+        else:
+            supported = {k for k, v in (capability.get("components") or {}).items()
+                         if isinstance(v, dict)}
+            candidates = sorted(
+                pid for pid, t in templates.items()
+                if t["applies_to"]["surface_type"] == goal["surface_type"]
+                and set(t["applies_to"]["components"]).issubset(supported))
+            if not candidates:
+                candidates = sorted(pid for pid, t in templates.items()
+                                    if t["applies_to"]["surface_type"] == goal["surface_type"])
+            if not candidates:
+                raise ContractError(f"no static path template for surface {goal['surface_type']!r}")
+            template = templates[candidates[0]]
+    plan = compile_static_path(
+        template, target_id=goal["target_id"], capability=capability, catalog=catalog,
+        verifier_ids=list(contracts.verifier_ids), scope_budget_units=goal["budget_units"],
+        scope_timebox_seconds=goal["timebox_seconds"])
+    baseline_path_hash = plan["compiled_sha256"]
+    (campaign_dir / "attack_path.json").write_text(
+        json.dumps(plan, ensure_ascii=False, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+    ledger.append("path.compiled", path_id=plan["path_id"],
+                  compiled_sha256=plan["compiled_sha256"], target_id=plan["target_id"],
+                  status=plan["status"], mode_level="S0")
+
+    controller = FusionController(contracts, planner_config, ledger, now=now,
+                                  baseline_path_hash=baseline_path_hash,
+                                  scope_sha256=_scope_digest(scope_path))
+    handshake = controller.initialize(requested_level=requested_level, ag_gates=ag_gates,
+                                      envelope=envelope, egress_policy=egress_policy, now=now)
+
+    # 初始 scope 复验（fail-closed）与 kill-switch
+    if _kill_switch_active(kill_switch_path):
+        ledger.append("campaign.stopped", reason="kill_switch_active")
+        result = {"campaign_id": campaign_id, "status": "STOPPED", "reason": "kill_switch_active",
+                  "mode_level": controller.effective_level, "fusion": handshake,
+                  "ledger_head": ledger.head, "ledger_ok": ledger.verify(),
+                  "verify_chain": ledger.verify(), "campaign_dir": campaign_dir.as_posix(),
+                  "events": []}
+        (campaign_dir / "events.jsonl").write_text(ledger.dump_text(), encoding="utf-8")
+        (campaign_dir / "campaign.json").write_text(
+            json.dumps(result, ensure_ascii=False, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+        return result
+    scope_proc = spawn_fn(scope_verify_argv(scope_path))
+    if int(scope_proc.get("returncode", 1)) != 0:
+        ledger.append("campaign.stopped", reason="scope_denied")
+        result = {"campaign_id": campaign_id, "status": "STOPPED", "reason": "scope_denied",
+                  "mode_level": controller.effective_level, "fusion": handshake,
+                  "ledger_head": ledger.head, "ledger_ok": ledger.verify(),
+                  "verify_chain": ledger.verify(), "campaign_dir": campaign_dir.as_posix(),
+                  "events": []}
+        (campaign_dir / "events.jsonl").write_text(ledger.dump_text(), encoding="utf-8")
+        (campaign_dir / "campaign.json").write_text(
+            json.dumps(result, ensure_ascii=False, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+        return result
+    ledger.append("scope.verified", scope=Path(scope_path).name,
+                  mode_level=controller.effective_level)
+
+    status = "COMPLETED"
+    reason = "ok"
+    scope_revoked = False
+    stopped_by_boundary: Optional[str] = None
+    executor: Optional[PathExecutor] = None
+    steps_taken = 0
+    run_calls = 0
+    task_states: List[Dict[str, Any]] = []
+    fusion_state: Dict[str, Any] = {
+        "hypotheses": [], "path_frontier": [], "operation_journal": [],
+        "pruned_branches": [], "stopped_branches": [], "pending_human_requests": [],
+        "selected_next": None, "priority_override": None, "proof_consolidation": False,
+        "budget_reclaimed_units": 0, "filter_map": {}, "advisory_notes": [],
+        "isolated_segments": [],
+    }
+    detection_state: Dict[str, Any] = {"state": "clear",
+                                       "cooldown_scenarios": sorted(set(cooldown_scenarios))}
+    decision_sources = {"static_scheduler": 0, "rule_planner": 0, "llm_planner": 0}
+    conflict_log: List[Dict[str, Any]] = []
+    fast_path_steps = 0
+    checkpoint_seq = 0
+    last_checkpoint_ref: Optional[str] = None
+    last_handoff: Optional[Dict[str, Any]] = None
+    planner_calls = 0
+    planner_tokens = 0
+    first_verified_step: Optional[int] = None
+
+    def remaining_budget() -> int:
+        return max(0, int(plan["budget"]["budget_units"]) - 10 * steps_taken)
+
+    def checkpoint_state() -> Dict[str, Any]:
+        counters = executor.counter.snapshot() if (executor is not None and executor.counter) else {}
+        return {
+            "campaign_id": campaign_id, "path_id": plan["path_id"],
+            "mode_level": controller.effective_level,
+            "allowed_ops": list(controller.allowed_ops),
+            "path_state": executor.so_far() if executor is not None else None,
+            "counters": counters,
+            "fusion_state": {k: (list(v) if isinstance(v, list) else dict(v) if isinstance(v, dict)
+                                 else v) for k, v in fusion_state.items()},
+            "detection": dict(detection_state),
+            "budget_left": remaining_budget(),
+            "proof_status": executor.proof_status if executor is not None else "none",
+            "proof_ids": list(executor.locked_proof_ids) if executor is not None else [],
+            "target_fingerprint": goal.get("target_fingerprint"),
+            "pending_approvals": list(fusion_state.get("pending_human_requests", [])),
+            "session_refs": [], "transcript_refs": [],
+        }
+
+    def write_checkpoint(tag: str) -> Dict[str, Any]:
+        nonlocal checkpoint_seq, last_checkpoint_ref
+        state = checkpoint_state()
+        state["stage"] = tag
+        record = write_campaign_checkpoint(campaign_dir, seq=checkpoint_seq, ledger=ledger,
+                                           state=state, now=now)
+        checkpoint_seq += 1
+        last_checkpoint_ref = record["checkpoint_ref"]
+        return record
+
+    def build_snapshot() -> Dict[str, Any]:
+        counters = executor.counter.snapshot() if (executor is not None and executor.counter) else {}
+        transcript_refs = [e.get("evidence_ref") for e in (executor.events if executor else [])
+                           if e.get("evidence_ref")]
+        snapshot = controller.build_handoff_snapshot(
+            path_state=executor.so_far() if executor is not None else {},
+            counters=counters,
+            budget={"budget_units": remaining_budget(), "steps": steps_taken},
+            pending_approvals=list(fusion_state.get("pending_human_requests", [])),
+            session_refs=[], transcript_refs=transcript_refs,
+            checkpoint_ref=last_checkpoint_ref,
+            hypotheses=fusion_state.get("hypotheses", []),
+            path_frontier=fusion_state.get("path_frontier", []),
+            detection=dict(detection_state),
+            filter_map=fusion_state.get("filter_map", {}),
+            fallback_ladder_pos=executor.fallback_ladder_pos if executor is not None else None,
+            fallback_queue=[], proof_status=executor.proof_status if executor is not None else "none",
+            recent_evidence_refs=[e.get("evidence_ref") for e in (executor.events if executor else [])
+                                  if e.get("evidence_ref")],
+            inflight_count=0)
+        return snapshot
+
+    def perform_downgrade(downgrade_reason: str, trigger: str) -> None:
+        nonlocal last_handoff
+        if controller.effective_level == "S0":
+            return
+        snapshot = build_snapshot()
+        last_handoff = snapshot
+        controller.fallback_to_static(reason=downgrade_reason, trigger=trigger,
+                                      decision_source="code", snapshot=snapshot,
+                                      scope_valid=not scope_revoked,
+                                      kill_switch_active=_kill_switch_active(kill_switch_path),
+                                      budget_ok=remaining_budget() >= 0, approval_ok=True,
+                                      ag_gates=ag_gates, envelope=envelope, now=now)
+
+    write_checkpoint("S4_setup")
+
+    if plan["status"] != "runnable":
+        status = "CLOSED"
+        reason = "no_runnable_nodes"
+        task_states = [{"task_id": n["node_id"], "state": "SKIPPED", "reason": n["reason"]}
+                       for n in plan["nodes"]]
+    else:
+        executor = PathExecutor(template, plan, proof_lock=ProofLock(), ladder=FallbackLadder(),
+                                counter=BoundsCounter(contracts.bounds), now=now)
+        iterations = 0
+        max_iterations = 2 * int(contracts.bounds["campaign"]["max_steps"])
+        prev_outcome: Optional[str] = None
+        step_index = 0
+        while not executor.done and iterations < max_iterations:
+            iterations += 1
+            node_id = executor.current
+            node = executor.nodes[node_id]
+            # 动作边界：完成挂起的切换（inflight 已终态）
+            if controller.pending_switch is not None:
+                snapshot = build_snapshot()
+                last_handoff = snapshot
+                controller.complete_pending_switch(
+                    snapshot=snapshot, scope_valid=True,
+                    kill_switch_active=_kill_switch_active(kill_switch_path),
+                    budget_ok=remaining_budget() >= 0, approval_ok=True,
+                    ag_gates=ag_gates, envelope=envelope, now=now)
+            # 动作边界钩子（测试/操作者：仅可在边界发起切换，不得绕过门控）
+            if on_boundary is not None:
+                on_boundary(controller, step_index)
+            # 控制面开销计量 + 低开销硬闸门（不省略后续每步边界检查）
+            governor.advance_campaign(campaign_time_per_step)
+            governor.record_controller_time(controller_time_per_step, ledger=ledger, now=now)
+            # kill-switch / scope 复验（每步保留，低开销/令牌均不省略）
+            if _kill_switch_active(kill_switch_path):
+                ledger.append("campaign.stopped", reason="kill_switch_active", node_id=node_id,
+                              mode_level=controller.effective_level)
+                stopped_by_boundary = "kill_switch_active"
+                status, reason = "STOPPED", "kill_switch_active"
+                break
+            check = spawn_fn(scope_verify_argv(scope_path))
+            if int(check.get("returncode", 1)) != 0:
+                ledger.append("scope.reverify_failed", node_id=node_id,
+                              mode_level=controller.effective_level)
+                scope_revoked = True
+                status, reason = "STOPPED", "scope_revoked"
+                break
+            decision_source = "static_scheduler"
+            trigger = _planner_trigger_event(prev_outcome, step_index,
+                                             recompile_required=executor.recompile_required)
+            can_plan = (controller.effective_level != "S0" and trigger is not None
+                        and not controller.proposals_frozen and not controller.pending_switch)
+            if not can_plan:
+                fast_path_steps += 1          # 静态/规则 fast-path（S0/冻结/无触发事件）
+            else:
+                digest = {
+                    "digest_version": planner_config["context"]["projection_version"],
+                    "template_id": "evidence_digest_v1",
+                    "baseline_path_hash": baseline_path_hash,
+                    "mode_level": controller.effective_level,
+                    "current_node": node_id,
+                    "last_outcome": prev_outcome,
+                    "trigger": trigger,
+                    "chain_stage": executor.chain_stage,
+                    "fallback_ladder_pos": executor.fallback_ladder_pos,
+                    "remaining_budget_units": remaining_budget(),
+                    "planned_nodes": [n["node_id"] for n in plan["nodes"]
+                                      if n["status"] == "planned"],
+                    "untrusted_segments": [{"kind": "expected_signal",
+                                            "text": node["expected_signal"],
+                                            "data_only": True}],
+                    "cooldown_scenarios": sorted(set(cooldown_scenarios)),
+                }
+                digest_hash = canonical_sha256(digest)
+                ledger.append("planner.triggered", trigger=trigger, node_id=node_id,
+                              digest_sha256=digest_hash, template_id=digest["template_id"],
+                              input_sha256=canonical_sha256({"digest": digest, "trigger": trigger}),
+                              mode_level=controller.effective_level, decision_source="code",
+                              baseline_path_ref=baseline_path_hash, at=now)
+                planner_failed: Optional[str] = None
+                proposal: Any = None
+                if planner is None:
+                    planner_failed = "planner_unavailable"
+                else:
+                    attempts = 1 + int(planner_config["model"]["retries"])
+                    for _attempt in range(attempts):
+                        try:
+                            proposal = planner(json.loads(json.dumps(digest)))
+                        except Exception as exc:  # timeout/error：不阻塞 fast-path
+                            planner_failed = f"planner_error:{type(exc).__name__}"
+                            continue
+                        if proposal is None:
+                            planner_failed = "planner_no_proposal"
+                            continue
+                        planner_failed = None
+                        break
+                    if planner_failed is None and proposal is None:
+                        planner_failed = "planner_no_proposal"
+                if planner_failed is None:
+                    estimated_tokens = _estimate_tokens(proposal)
+                    bounded = executor.counter.record_planner_call(estimated_tokens)
+                    if not bounded:
+                        planner_failed = "planner_budget_exhausted"
+                    else:
+                        planner_calls += 1
+                        planner_tokens += estimated_tokens
+                if planner_failed is not None:
+                    downgrade = controller.record_planner_timeout()
+                    ledger.append("planner.rejected", reasons=[planner_failed], node_id=node_id,
+                                  mode_level=controller.effective_level, decision_source="code",
+                                  baseline_path_ref=baseline_path_hash,
+                                  digest_sha256=digest_hash, at=now)
+                    ledger.append("fusion.fallback_static", reason=planner_failed,
+                                  level=controller.effective_level,
+                                  requested_level=controller.requested_level,
+                                  decision_source="rule_planner",
+                                  baseline_path_ref=baseline_path_hash, at=now)
+                    decision_source = "rule_planner"
+                    if downgrade:
+                        perform_downgrade(downgrade, "planner_timeout")
+                else:
+                    controller.record_planner_success()
+                    ledger.append("planner.proposal", node_id=node_id, proposal=proposal,
+                                  proposal_sha256=canonical_sha256(proposal),
+                                  raw_sha256=canonical_sha256({"raw_output": proposal}),
+                                  template_sha256=digest_hash,
+                                  mode_level=controller.effective_level,
+                                  decision_source="llm_planner",
+                                  baseline_path_ref=baseline_path_hash,
+                                  digest_sha256=digest_hash, at=now)
+                    next_node_id = executor._next_in_order(node_id) or node_id
+                    next_scenario = executor.nodes[next_node_id]["scenario_id"]
+                    decision = controller.adjudicate_proposal(
+                        proposal, plan_nodes=plan["nodes"], catalog=catalog, envelope=envelope,
+                        intent=goal["intent"], remaining_budget_units=remaining_budget(),
+                        state=fusion_state, cooldown_scenarios=cooldown_scenarios,
+                        static_next_scenario=next_scenario, context_digest_hash=digest_hash,
+                        canary_tokens=canary_tokens, now=now)
+                    conflict_log.append({
+                        "node_id": node_id, "decision": decision["decision"],
+                        "reasons": list(decision["reasons"]),
+                        "path_ops": [s.get("path_op") for s in decision["steps"]
+                                     if isinstance(s, dict)],
+                        "mode_level": controller.effective_level, "at": now})
+                    if decision["decision"] == "accept":
+                        decision_source = "llm_planner"
+                    else:
+                        decision_source = "static_scheduler"
+                    if decision.get("downgrade"):
+                        perform_downgrade(decision["downgrade"], "planner_arbitration")
+            if remaining_budget() <= 0:
+                ledger.append("bound_exhausted", reason="budget_units_exhausted",
+                              node_id=node_id)
+                executor.status = "bound_exhausted"
+                executor.close_reason = "budget_units_exhausted"
+                break
+            argv = build_run_argv(intent=goal["intent"], scenario=node["scenario_id"],
+                                  target_ref=goal["target_ref"], scope_path=scope_path,
+                                  dry_run=bool(goal.get("dry_run", True)))
+            ledger.append("run.spawned", node_id=node_id, argv=argv, shell=False,
+                          decision_source=decision_source,
+                          mode_level=controller.effective_level,
+                          baseline_path_ref=baseline_path_hash)
+            proc = spawn_fn(argv)
+            run_calls += 1
+            decision = resolver_fn(node, proc) or {}
+            outcome = decision.get("outcome")
+            if outcome not in NODE_OUTCOMES:
+                ledger.append("run.outcome_invalid", node_id=node_id, outcome=str(outcome))
+                outcome = "infra_failure"
+                decision = {"outcome": outcome, "evidence_ref": "resolver_invalid"}
+            signature = decision.get("signature") or f"{node_id}:{node['scenario_id']}#{run_calls}"
+            event = executor.step(outcome, signature=signature,
+                                  evidence_ref=decision.get("evidence_ref"), now=now)
+            event["decision_source"] = decision_source
+            event["mode_level"] = controller.effective_level
+            event["baseline_path_ref"] = baseline_path_hash
+            steps_taken += 1
+            decision_sources[decision_source] = decision_sources.get(decision_source, 0) + 1
+            if outcome == "verified" and first_verified_step is None:
+                first_verified_step = steps_taken
+            if outcome == "detected":
+                detection_state["state"] = "detected"
+            if outcome == "decoy":
+                detection_state["state"] = "decoy_suspected"
+            ledger.append("path.node.result", **{k: v for k, v in event.items() if k != "event"})
+            if executor.counter is not None and executor.counter.exhausted:
+                ledger.append("bound_exhausted", reason=executor.counter.reason)
+                executor.status = "bound_exhausted"
+                executor.close_reason = executor.counter.reason
+                break
+            prev_outcome = outcome
+            step_index += 1
+            if not executor.done:
+                interval = governor.effective_checkpoint_interval(checkpoint_interval)
+                if steps_taken % interval == 0:
+                    write_checkpoint("S5_boundary")
+        if scope_revoked:
+            pass
+        elif stopped_by_boundary is not None:
+            status, reason = "STOPPED", stopped_by_boundary
+        elif executor.status == "completed":
+            status = "COMPLETED"
+        elif executor.status == "bound_exhausted":
+            status = "BOUND_EXHAUSTED"
+            reason = executor.close_reason or "bound_exhausted"
+        elif executor.status == "closed":
+            status = "CLOSED"
+            reason = executor.close_reason or "closed"
+        else:
+            status = "BOUND_EXHAUSTED"
+            reason = "loop_guard_exhausted"
+        last_outcomes = {e.get("node_id"): e.get("outcome") for e in executor.events
+                         if e.get("event") == "path.node.result"}
+        for node in plan["nodes"]:
+            if node["status"] != "planned":
+                task_states.append({"task_id": node["node_id"], "state": "SKIPPED",
+                                    "reason": node["reason"]})
+            elif node["node_id"] in last_outcomes:
+                if last_outcomes[node["node_id"]] == "verified":
+                    task_states.append({"task_id": node["node_id"], "state": "DONE"})
+                else:
+                    task_states.append({"task_id": node["node_id"], "state": "FAILED",
+                                        "reason": last_outcomes[node["node_id"]]})
+            else:
+                task_states.append({"task_id": node["node_id"], "state": "SKIPPED",
+                                    "reason": "not_reached"})
+        if not task_states:
+            task_states = [{"task_id": plan["execution_order"][0], "state": "SKIPPED",
+                            "reason": plan["status"]}]
+
+    verified_impacts = len(executor.locked_proof_ids) if executor is not None else 0
+    report_gate = status == "COMPLETED"
+    stage_result: Dict[str, Any] = {"terminal": "SKIPPED", "stages": []}
+    if plan["status"] == "runnable":
+        contract_doc = _build_task_contract(
+            campaign_id=campaign_id, goal=goal, plan=plan, template=template, catalog=catalog,
+            contracts=contracts, campaign_dir=campaign_dir, ledger_head=ledger.head,
+            task_states=task_states, status=status, verified_impacts=verified_impacts,
+            report_gate=report_gate, steps_taken=steps_taken)
+        stage_result = StageEvaluator(contract_doc, contracts).run(write_dir=campaign_dir)
+
+    proofs: List[Dict[str, Any]] = []
+    if executor is not None:
+        proof_dir = campaign_dir / "proofs"
+        for proof_id in executor.locked_proof_ids:
+            entry = executor.proof_lock.get(proof_id)
+            proofs.append(entry)
+            proof_dir.mkdir(exist_ok=True)
+            safe = hashlib.sha256(proof_id.encode("utf-8")).hexdigest()[:16]
+            (proof_dir / f"{safe}.json").write_text(
+                json.dumps(entry, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
+                encoding="utf-8")
+
+    write_checkpoint("S5_final")
+    write_deliverables_index(campaign_dir, goal, campaign_id=campaign_id, ledger=ledger,
+                             extra_refs=["campaign.json", "attack_path.json", "stages/",
+                                         "proofs/", "checkpoints/"], now=now)
+
+    # 基线不可变 + 自主叠加（attack_path.json）
+    overlay = {
+        "mode": "autonomous" if controller.initial_level != "S0" else "static",
+        "baseline_path_ref": baseline_path_hash,
+        "hypotheses": list(fusion_state.get("hypotheses", [])),
+        "path_frontier": list(fusion_state.get("path_frontier", [])),
+        "operation_journal": list(fusion_state.get("operation_journal", [])),
+        "pruned_branches": sorted(fusion_state.get("pruned_branches", [])),
+        "stopped_branches": sorted(fusion_state.get("stopped_branches", [])),
+        "selected_next": fusion_state.get("selected_next"),
+    }
+    final_path_doc = {**plan, "baseline_path_ref": baseline_path_hash,
+                      "autonomous_overlay": overlay}
+    (campaign_dir / "attack_path.json").write_text(
+        json.dumps(final_path_doc, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
+        encoding="utf-8")
+
+    verify_chain = ledger.verify()
+    ledger.append("campaign.finished", status=status, reason=reason,
+                  verified_impacts=verified_impacts, steps=steps_taken,
+                  mode_level=controller.effective_level, verify_chain=verify_chain,
+                  at=now)
+    verify_chain = ledger.verify()
+    total_steps = steps_taken
+    events = list(executor.events) if executor is not None else []
+    fusion_report = {
+        "requested_level": controller.requested_level,
+        "initial_level": controller.initial_level,
+        "final_level": controller.effective_level,
+        "allowed_ops": list(controller.allowed_ops),
+        "planner_initialized": controller.planner_initialized,
+        "planner_config_hash": controller.planner_config_hash,
+        "baseline_path_hash": baseline_path_hash,
+        "switches": list(controller.switches),
+        "fallbacks": list(controller.fallbacks),
+        "downgrade_count": len([s for s in controller.switches
+                                if s.get("to_level") == "S0" and s.get("from_level") != "S0"]),
+        "planner_calls": planner_calls,
+        "planner_tokens": planner_tokens,
+        "proposal_total": controller.proposal_total,
+        "proposal_accepted": controller.proposal_accepted,
+        "proposal_rejected": controller.proposal_rejected,
+        "proposal_invalid": controller.proposal_invalid,
+        "proposal_advisory": controller.proposal_advisory,
+        "fast_path_steps": fast_path_steps,
+        "total_steps": total_steps,
+        "fast_path_ratio": round(fast_path_steps / total_steps, 6) if total_steps else 0.0,
+        "decision_sources": dict(decision_sources),
+        "baseline_vs_adaptive": {
+            "baseline_path_id": plan["path_id"],
+            "baseline_path_hash": baseline_path_hash,
+            "verified_impacts": verified_impacts,
+            "steps": total_steps,
+            "adaptive_ops_applied": len(fusion_state.get("operation_journal", [])),
+            "static_fast_path_steps": fast_path_steps,
+            "comparison_basis": "same_ledger_same_scope_same_chain",
+            "first_verified_step": first_verified_step,
+        },
+        "low_overhead": governor.mode_report(),
+        "conflict_adjudications": conflict_log,
+        "hypotheses": list(fusion_state.get("hypotheses", [])),
+        "path_frontier": list(fusion_state.get("path_frontier", [])),
+        "operation_journal": list(fusion_state.get("operation_journal", [])),
+        "isolated_segments": list(fusion_state.get("isolated_segments", [])),
+    }
+    result = {
+        "campaign_id": campaign_id, "path_id": plan["path_id"], "status": status,
+        "reason": reason, "verified_impacts": verified_impacts, "steps": steps_taken,
+        "task_states": task_states,
+        "proof_ids": list(executor.locked_proof_ids) if executor is not None else [],
+        "branch_state": executor.so_far() if executor is not None else None,
+        "plan_status": plan["status"], "compiled_sha256": plan["compiled_sha256"],
+        "stages_terminal": stage_result["terminal"],
+        "ledger_head": ledger.head, "ledger_ok": verify_chain, "verify_chain": verify_chain,
+        "campaign_dir": campaign_dir.as_posix(), "events": events,
+        "mode": "hybrid" if controller.initial_level != "S0" else "static",
+        "mode_level": controller.effective_level,
+        "requested_level": controller.requested_level,
+        "fusion": fusion_report,
+        "overhead": governor.mode_report(),
+        "checkpoints": sorted(p.name for p in (campaign_dir / "checkpoints").glob("*.json")),
+        "deliverables_index": "deliverables/index.json",
+    }
+    (campaign_dir / "events.jsonl").write_text(ledger.dump_text(), encoding="utf-8")
+    (campaign_dir / "campaign.json").write_text(
+        json.dumps(result, ensure_ascii=False, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+    return result
 
 
 
