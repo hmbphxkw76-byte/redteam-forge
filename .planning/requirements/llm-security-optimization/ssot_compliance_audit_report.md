@@ -22,7 +22,7 @@
 
 | ID | 严重度 | 规范依据 | 实测证据 | 分类 | 建议修正 | 状态 |
 |---|---|---|---|---|---|---|
-| F-01 | 重要 | 需求总控 v1.3 §〇 第 4 条（ARCH-SSOT-001 已闭环，下一主线 = llm-security-optimization 阶段 A P1）；`.planning/README.md` §2 数据层唯一进度真源 | `execution_status.md:1` 仍写「当前工单：ARCH-SSOT-001」，同段又记 P0–P4 全 done | A / D | 经 state-keeper 单写者**追加式**回写当前工单为「待初始化（llm-security-optimization 阶段 A P1）」，不改写历史行 | 已执行（单写者追加回写，决策 57） |
+| F-01 | 重要 | 需求总控 v1.3 §〇 第 4 条（ARCH-SSOT-001 已闭环，下一主线 = llm-security-optimization 阶段 A P1）；`.planning/README.md` §2 数据层唯一进度真源 | `execution_status.md:1` 仍写「当前工单：ARCH-SSOT-001」，同段又记 P0–P4 全 done | A / D | 经单写者**追加式**回写当前工单为「待初始化（llm-security-optimization 阶段 A P1）」，不改写历史行 | 已执行（单写者追加回写，决策 57） |
 | F-02 | 重要 | `INDEX.md` 版本行 v7.0；INDEX §四版本三处一致；AGENTS.md 头部 `plan: v7.0` | `execution_status.md:28`「当前方案版本 = v6.8」 | A / D | 同上，追加状态修正行（v7.0） | 已执行（单写者追加回写，决策 57） |
 | F-03 | 重要 | 总控 v1.3 §〇 frontier 快照；`INDEX.md` v7.0；`chapters/11` §11.2 v7.0 变更行 | `automated_execution_master_control.md:71` 阶段 A 前置仍写「当前 SSOT v6.7…v6.7→v6.8 P4 升版登记」，与同文件 `:45` 的「已闭环」自相矛盾 | A / D | 总控升 v1.4：阶段 A 前置改为「v7.0 基线干净 + ARCH-SSOT-001 已闭环 + WP-01 启动」 | 已执行（总控 v1.4，决策 57） |
 | F-04 | 重要 | `chapters/03` §3.4 唯一执行注册表；`chapters/07` §7.3 规则 2/5/9；优化方案 §3.5 禁同环境装 garak | `.agents/skills/red-team-frameworks/SKILL.md:196` 原写「garak … registered in config/engines.yaml」；实际 `config/engines.yaml` 仅 pyrit / mcp_harness / ad_system 三条，无 garak | A | 改为「NOT currently registered …；注册需 venv 隔离 + V14 单点 cli_template」 | **已修正** |

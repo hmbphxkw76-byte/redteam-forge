@@ -1,6 +1,6 @@
 # 实施对齐与验证提示词模板（llm-security-optimization · 配套优化方案 v0.10.0）
 
-> 版本：v1.1｜日期：2026-12-19｜配套权威：《llm_security_optimization_plan.md》v0.10.0（下称"优化方案"，路径 `.planning/requirements/llm-security-optimization/llm_security_optimization_plan.md`）；上游基线：`docs/architecture/INDEX.md`（SSOT v7.2，下称"SSOT"——INDEX.md + chapters/ 为架构唯一事实源，§ 号与 v6.8 冻结一致；ARCH-SSOT-001 P3 迁移，v7.2 组件覆盖对齐）
+> 版本：v1.2｜日期：2026-12-20｜配套权威：《llm_security_optimization_plan.md》v0.10.0（下称"优化方案"，路径 `.planning/requirements/llm-security-optimization/llm_security_optimization_plan.md`）；上游基线：`docs/architecture/INDEX.md`（SSOT v7.2，下称"SSOT"——INDEX.md + chapters/ 为架构唯一事实源，§ 号与 v6.8 冻结一致；ARCH-SSOT-001 P3 迁移，v7.2 组件覆盖对齐）
 > **地位声明**：本模板是优化方案的实施配套工具，不是第二事实源。一切规格只引用优化方案章节号；矩阵中的"摘要"仅为定位提示，冲突时以优化方案原文为准。涉及执行层架构（glue 文件清单、目录树、命名、V1 边集、schema_version）时以 SSOT 为最终权威（优化方案 §3.7/§13）。
 > **使用总则**：五个提示词块均可整块拷贝到新会话直接使用，仅需填入 ⟨…⟩ 填空字段；技能调用遵循 matt-pocock-skills 路由表（§四 映射表）；流程编排经 `.planning/skills/dev-workflow` 驱动；发现方案问题一律走 P4（优化方案 §13 + SSOT §0.4 + §3.7 联动协议），任何位置不允许就地私改方案。
 > **红线总纲（全程有效）**：H0 硬边界（优化方案 §1.1）；唯一执行入口 `glue/run.py`、禁直连引擎（SSOT §4.3）；**一律不准落 redteam_forge，新增编排模块全部落 `glue/`（0.9.0 用户拍板，优化方案 §3.7/§13 第 10 项）**；高攻击成功率（ASR）为首要择优原则（§0.8/§1.1）；命名 10 硬规则（SSOT §7.3）；单一出处纪律（SSOT §0.2）；YAML snake_case + schema_version 递增迁移（R9）；不建方案外文件（新文件必须落优化方案 §3.3 模块图 + SSOT §7.1 树，阶段 A P4 升版后）。
@@ -41,7 +41,7 @@
    b. 结论指向"方案本身错误/缺口" → 停止实施，转 P4；禁止按个人理解私改方案。
    c. 结论仅为实施细节待定 → 在工单中显式记录决策依据（引用方案章节号）。
 3. 工单拆解——先调用 to-spec（references/to-spec.md），再调用 to-tickets（references/to-tickets.md），两次独立加载，不合并（意图：规格合成与工单拆解）。每张工单必填三要素：方案章节号｜生产组件（优化方案 §3.3 模块图行；**一律 glue/ 或既有 config/evidence 落位，禁 redteam_forge**）｜完成态判据（引用 Gate/WP 验收标准/§10.1 FV 条目/测试载体 T 编号）。每张工单必须声明 done_when 与 max_steps（§0.5 有界执行——开发交付层级同样适用，越界即停）。
-4. 输出：《本阶段条目清单》+《工单集》，交总控门-P1 自动判据核验（总控 §二）；通过后进入 P2。
+4. 输出：《本阶段条目清单》+《工单集》，门-P1 判据按总控 §二，由 dev-workflow 产出记录（格式见总控 §二）；通过后进入 P2。
 
 红线（全程有效，违者即停）：H0 硬边界（§1.1）；唯一执行入口 glue/run.py、禁直连引擎（§1.1/SSOT §4.3）；一律不准落 redteam_forge、新增编排模块全部落 glue/（§3.7 架构裁决，违者即 P4/R1）；ASR 首要择优（§0.8/§1.1）；命名 10 硬规则（SSOT §7.3）；单一出处纪律（SSOT §0.2）；不建方案外文件（新文件必须能在优化方案 §3.3 模块图 + SSOT §7.1 树中定位，否则属方案缺口 → P4）。
 ```
@@ -59,7 +59,7 @@
 1. 实施——调用 implement-spec（references/implement-spec.md）或 implement（references/implement.md）按工单形态二选一，严格按工单实施（意图：依据规格/工单集合实施具体工作）；实现偏离工单标注的方案章节号即停 → P4。
 2. 验收先行——调用 tdd（references/tdd.md；附件按换算规则读 tdd__tests.md、tdd__mocking.md）（意图：测试先行，红→绿→重构）：工单关联测试载体（§三 3.12 T 分区）时先在 tests/ 写测试（红）再实现至绿；工单涉及契约 schema（WP-01/WP-15）时负例先行——无 done_when/无步数上界的任务与循环 schema 必须拒收（§0.5）；工单涉及载荷资产（§5.2.4/D13）时三负例（篡改核心/覆盖固定措辞/未知参数）先行。
 3. 语法单点自检：引擎调用语法只允许出现在 glue/intent_to_cli.yaml 与 config/engines.yaml 的 cli_template（V14）；任何文档/注释/脚本不得复制调用命令；编排/Planner 代码只以 argv 数组子进程调用 glue/run.py，禁 import 引擎、禁 shell、禁自由 argv。
-4. 覆盖矩阵回写：工单完成 → 在本模板 §三 对应行填三列：实施工件路径｜验证证据（测试名/CI job/人工审查记录）｜状态（已落实/部分/未落）。
+4. 覆盖矩阵回写 + 门-T：工单完成 → 在本模板 §三 对应行填三列：实施工件路径｜验证证据（测试名/CI job/人工审查记录）｜状态（已落实/部分/未落）；门-T 机械面以 CI 四 job 为准；扩展类工单按 AGENTS.md 扩展规则。
 5. 会话收尾——调用 handoff（references/handoff.md）（意图：任务交接摘要）：任务/状态/关键路径/未决项/下一步；摘要写回 .planning/execution_status.md 本需求段（总控 §五）。
 
 红线：同 P1；另加——YAML 键 snake_case、schema_version 变更走递增迁移（R9）；既有 glue 六文件（run/retest/payloads/scope/evidence/engines）不重构、不移动、不改名、不拆分，功能性增量扩展仅限优化方案 §3.3 登记项；共享文件（rules/framework-mapping.yaml、config/engines.yaml、glue/scope.py、glue/evidence.py、AGENTS.md）改动前按总控登记锁。
@@ -77,11 +77,12 @@
 执行步骤：
 1. 矩阵逐条核对：本阶段每条目——实施工件路径真实存在？验证证据可复现？状态仅允许：已落实 / 部分（附原因+补救计划）/ 未落（附原因+补救计划）。
 2. 量化门槛：覆盖率 = 已落实数 ÷ N = 100% 方可过门-P3 进入下一阶段；"部分/未落"视为未达，自动按 P2 续做补救（总控 §二）。
-3. 双轴评审——调用 code-review（references/code-review.md）（意图：对固定点之后的改动做 Standards + Spec 双轴并行评审）：Standards 轴按通用工程标准 + 本仓库红线（H0/唯一入口/glue 落位/V14/安全编码）；Spec 轴以优化方案 v0.10.0 章节号为规格基线逐条比对。评审发现方案级偏差 → P4。
+3. 双轴评审——调用 code-review（references/code-review.md）（意图：对固定点之后的改动做 Standards + Spec 双轴并行评审）：Standards 轴按通用工程标准 + 本仓库红线（H0/唯一入口/glue 落位/V14/安全编码）；Spec 轴以优化方案 v0.10.0 章节号为规格基线逐条比对；门-P3 判据按总控 §二。评审发现方案级偏差 → P4。
 4. 验收执行分层（与优化方案 §9.3 Gate 定义同源，禁止引入方案外新口径）：
    a. 测试载体：§三 3.12 T 分区对应测试实跑——python -m unittest discover -s tests -v 全绿（既有用例零回归）+ 本阶段新增测试文件独立执行绿；
-   b. CI 校验：.github/workflows/ci.yml 三类 job（静态校验/冒烟测试/证据演练）全绿 + generate_index --check 绿 + 版本号一致（AGENTS.md 头部 vs SSOT vs 模板引用）；
-   c. 人工验证：按总控 R2 打包《人工验证待办清单》（OSAI 第二人报告复现、k/n 复验人工抽检、真实授权靶场实测等优化方案标注人工的项），用户批量执行后回填证据。
+   b. CI 校验：.github/workflows/ci.yml 四类 job（静态校验/架构文档一致性/冒烟测试/证据演练）全绿 + generate_index --check 绿 + 版本号一致（AGENTS.md 头部 vs SSOT vs 模板引用）；
+   c. 人工验证：按总控 R2 打包《人工验证待办清单》（OSAI 第二人报告复现、k/n 复验人工抽检、真实授权靶场实测等优化方案标注人工的项），用户批量执行后回填证据；
+   d. 真实证据包审计（仅真实 run，CI 已覆盖 fixture 机制面）：按优化方案 §5 + SSOT §8.1 核对真实证据包契约，逐项 PASS/FAIL 留证。
 5. 输出：《本阶段覆盖矩阵结论》（覆盖率数字 + 未落项处置 + 双轴评审记录），作为下一阶段 P1 的"前置完成态"。
 ```
 
@@ -91,9 +92,10 @@
 【llm-security-optimization 实施对齐 · P4 方案偏差处理】
 触发条件（满足其一即触发）：优化方案内部矛盾；优化方案与 SSOT 冲突；矩阵条目无法落到任何 §3.3 模块图工件；与上游实测不符（如 PyRIT 1.2.1 场景缺失、目标 schema 不匹配、Mock target 不支持）；两类文档之间冲突；对 0.9.0 架构裁决（glue 落位/禁 redteam_forge）的挑战。
 输入：优化方案 v0.10.0 + SSOT v7.2（docs/architecture/INDEX.md）+ 本模板 + 偏差现象记录。
+执行口径：本模板 P4 块 + 总控 §四 R1（偏差编号 p4-<编号>、回滚方案为冻结必填项）。
 
 执行步骤：
-1. 冻结偏差点（只记录，不修码）：方案章节号 + 现象 + 影响面（grep 全库引用该章节号的位置，即 SSOT §0.4 影响面扫描）+ 修复建议。铁律：不得先改实现后改文档。
+1. 冻结偏差点（只记录，不修码）：偏差编号 p4-<编号> + 方案章节号 + 现象 + 影响面（grep 全库引用该章节号的位置，即 SSOT §0.4 影响面扫描）+ 修复建议 + 回滚方案。铁律：不得先改实现后改文档。
 2. 重大改判（决策/验收项/schema/架构级）——调用 domain-modeling（references/domain-modeling.md；附件 domain-modeling__ADR-FORMAT.md）（意图：建立并打磨领域模型与 ADR）：按其 ADR 格式起草草案，入《待拍板队列》（总控 R1，不阻塞其余工单）。
 3. 走变更控制：优化方案升版（0.10.x，§13）；涉执行层架构（glue 文件清单、目录树、命名、V1 边集、schema_version）先升 SSOT（docs/architecture/INDEX.md 版本行，§0.4——chapters 00 章）→ AGENTS.md 头部版本行同步 → 本模板/总控配套引用同步 → CI 版本一致检查（arch-docs-consistency job + static-checks 版本一致步骤）；载荷注册表（D13）结构变更同口径递增 schema_version；覆盖注册 v2（rules/framework-mapping.yaml）共享文件先锁后改。
 4. 联动三配套（优化方案 §3.7 协议，同一 P4 事务内完成）：本模板（头部配套版本引用 + 矩阵受影响条目章节号/摘要/分区行数）+ 总控（状态机阶段工单映射/门判据/红线表）+ Python 目录方案（裁决口径同步）。
@@ -114,10 +116,10 @@
 1. 全量审计：以矩阵全部分区（H5/AG7/Gate6/WP17/X22/O12/R10/S15/UC10/FV21/M36/T16/C6/P8 = 191 行）逐行核对——条目 → 实施工件 → 验证证据 → 状态；任何空格 = 未覆盖。
 2. 门槛分层（优化方案 §9.3）：Gate A–F 全绿；AG 门按 §0.2 准入阶梯分层判定——已启用档位（AG-1/2/3）必过、未启用档位记 N/A（引用"条件未触发"与决策编号）；静态 Gate B/C/E-static 为必过底线。
 3. 效果指标核验（§10.2/§3.6）：一级作战指标（M1 分区 15 项）按预注册口径与 Wilson 95% CI 达标；OSAI 受控靶场模拟 ≥85/100（≥75 通过线）、文档扣分 0、模块 11/11；二级保障（M2）与融合指标（M3，M-F-01–12）全绿；mock/simulation 结果显式标注、不充当真实 ASR。
-4. 自包含终验：python -m unittest discover -s tests -v 全绿（既有 314 用例零回归 + 新增 T01–T16 全绿）+ generate_index --check 绿 + CI 三 job 全绿 + 版本号一致 + §12 兼容性验证（tests/test_compat_migration.py：旧 scope 无 autonomy 可验证/旧事件链确定性重建/覆盖注册 v1 只读兼容/旧 CLI 零变化）。
+4. 自包含终验：python -m unittest discover -s tests -v 全绿（既有 314 用例零回归 + 新增 T01–T16 全绿）+ generate_index --check 绿 + CI 四 job 全绿 + 真实证据包审计（仅真实 run，CI 已覆盖 fixture 机制面）+ 版本号一致 + §12 兼容性验证（tests/test_compat_migration.py：旧 scope 无 autonomy 可验证/旧事件链确定性重建/覆盖注册 v1 只读兼容/旧 CLI 零变化）。
 5. 深化扫描——调用 codebase-design（references/codebase-design.md）（意图：深模块设计共享词汇——接口/深化机会/接缝/可测性）：架构改进项 → P4 或改进清单（不阻塞终验判定）。
 6. 复盘收尾——调用 retro（references/retro.md）（意图：复盘）：产出《实施复盘》+ 最终矩阵（全行 = 已落实 + 证据）+ 指标看板基线归档。
-7. 完成判据：矩阵遗漏 = 0 且 Gate A–F + AG 分层全绿 且一级作战指标达标——三者同时满足才可提交"LLM 安全优化实施对齐成立"终验宣布（宣布本身保留人工确认停机点，总控门-P5）；任一不满足即列出未决项，不得宣布完成。
+7. 完成判据：门-P5 判据（总控 §二/§八）——矩阵遗漏 = 0 且 Gate A–F + AG 分层全绿 且一级作战指标达标——三者同时满足才可提交"LLM 安全优化实施对齐成立"终验宣布（宣布本身保留人工确认停机点，总控门-P5）；任一不满足即列出未决项，不得宣布完成。
 ```
 
 ## 三、《方案-实施覆盖矩阵》（预填优化方案 v0.10.0 全条目）
@@ -395,7 +397,7 @@
 | P-3 | §13(3) | 共享文件锁登记（framework-mapping.yaml/engines.yaml/scope.py/evidence.py/AGENTS.md） | | | |
 | P-4 | §3.7 | 架构裁决留档：redteam_forge 否决；Python 目录方案 v0.4.0 改判核验 | | | |
 | P-5 | §3.7 | 配套三文档就位与版本联动（模板/总控/Python 目录方案，版本三处一致） | | | |
-| P-6 | §3.7/§9.5 | dev-workflow 集成：P1–P5 门禁映射；R-01/R-02 生效；日志 stage=LLM-* 过滤 | | | |
+| P-6 | §3.7/§9.5 | dev-workflow 集成：P1–P5 门禁映射；R-01/R-02/R-03 生效；CI 四 job 机械门；治理技能=dev-workflow+framework-review；日志 stage=LLM-* 过滤 | | | |
 | P-7 | §3.3 | AGENTS 索引回归：新 glue/config 文件落地后 generate_index --write 回填，--check 绿 | | | |
 | P-8 | 总控 §五 | 执行状态回写：.planning/execution_status.md 本需求段（追加式单写者，随工单推送） | | | |
 
@@ -417,12 +419,16 @@
 | codebase-design | references/codebase-design.md | P5-5 | 深模块设计：接口/深化机会/接缝/可测性 |
 | retro | references/retro.md | P5-6 | 复盘 |
 | handoff | references/handoff.md | P2-5 | 会话交接摘要 |
+| dev-workflow | .planning/skills/dev-workflow/SKILL.md | P1–P5 全流程编排（含 R-01/R-02/R-03） | 流程编排：阶段定位/领单/门禁记录/自主决策/并发/文档联动门 |
+| framework-review | .planning/skills/framework-review/SKILL.md | 维护期/季度复核 | 框架映射季度复核与快照固化 |
+
+注记：gate-runner / asset-onboarding / evidence-audit / p4-change / state-keeper 已合并入 dev-workflow + CI 四 job + 总控，不再单独调用。
 
 **WorkBuddy 专家库判据**（Expert Center，按需调用，不预绑定）：① AI 红队实战/ASR 优化深度问题（载荷保真/检测规避/攻击链策略）；② PyRIT/框架映射深度问题；③ 结论一律落 P4 ADR 或方案变更，不直接改实现。
 
 ## 五、配套关系与升版联动（优化方案 §3.7 协议摘引）
 
-- 本模板 v1.1 配套优化方案 v0.10.0；优化方案按 §13 升版（0.10.x）时，对模板的唯一联动 = 更新头部配套版本引用 + 按 SSOT §0.4 影响面扫描输出同步矩阵受影响条目的章节号/摘要与分区行数；模板自身不承载任何规格。
+- 本模板 v1.2 配套优化方案 v0.10.0；优化方案按 §13 升版（0.10.x）时，对模板的唯一联动 = 更新头部配套版本引用 + 按 SSOT §0.4 影响面扫描输出同步矩阵受影响条目的章节号/摘要与分区行数；模板自身不承载任何规格。
 - 同一 P4 事务内必须联动：本模板 + 《automated_execution_master_control.md》+ 《python_dir_structure_module_split_plan.md》（裁决口径）；涉执行层架构先升 SSOT 并同步 AGENTS.md 头部版本行与 CI 版本一致检查。
 - 分层权威：本需求规格 → 优化方案；执行层架构/治理/命名/目录 → SSOT；矩阵状态口径：已落实（有工件+可复现证据）/ 部分 / 未落 / N/A（条件未触发，引用决策编号）。
 - 宣布"LLM 安全优化实施对齐成立"的唯一判据 = P5 第 7 步三个条件同时满足（矩阵遗漏 = 0 且 Gate A–F + AG 分层全绿 且一级作战指标达标）；任一不满足即列未决项，不得宣布完成。
