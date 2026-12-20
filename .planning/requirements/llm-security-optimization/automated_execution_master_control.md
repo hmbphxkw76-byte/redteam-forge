@@ -1,12 +1,13 @@
-# 自动化执行总控（llm-security-optimization · 配套优化方案 v0.10.0 + 模板 v1.2）
+# 自动化执行总控（llm-security-optimization · 配套优化方案 v0.10.1 + 模板 v1.3）
 
-> 版本：v1.7｜日期：2026-12-20｜v1.7 增补（治理技能去重与接线 · 决策 60）：治理技能删 5 留 2（dev-workflow 唯一编排入口 + framework-review 维护期）；§二 新增门禁记录模板 + 可机械化项由 CI 四 job 承载说明；§四/§五/§六 接线 R1 走模板 P4、R2/R3 清单回写、状态/日志单写者、治理技能口径；模板引用 v1.1→v1.2；SSOT v7.2 引用保留不变；状态机结构、门判据、红线零改动；v1.6 及此前记录保留。
+> 版本：v1.8｜日期：2026-12-20｜v1.8 增补（SSOT 升版 v7.3 + R1-04 矩阵行数口径联动 · 决策 62）：SSOT 活引用同步 v7.3；模板引用 v1.2→v1.3、优化方案 v0.10.0→v0.10.1；覆盖矩阵行数口径 191→190（M 36→M 35，§〇/门-P5/§八 联动）；状态机结构、门判据、红线零改动；v1.7 及此前记录保留。
+> v1.7 增补（治理技能去重与接线 · 决策 60）：治理技能删 5 留 2（dev-workflow 唯一编排入口 + framework-review 维护期）；§二 新增门禁记录模板 + 可机械化项由 CI 四 job 承载说明；§四/§五/§六 接线 R1 走模板 P4、R2/R3 清单回写、状态/日志单写者、治理技能口径；模板引用 v1.1→v1.2；SSOT v7.2 引用保留不变；状态机结构、门判据、红线零改动；v1.6 及此前记录保留。
 > v1.6 增补（SSOT 升版 v7.2 引用同步）：头部/§〇/§一 的 SSOT 引用同步 v7.2（CI 版本一致步骤依赖）；状态机结构、门判据、红线零改动；v1.5 及此前记录保留。
 > v1.5 增补（阶段 A P1 需求段清理 · 决策 58）：头部 frontier 快照、§〇 主线锚点与 §一 阶段 A 前置移除 llm-security-optimization 阶段 A P1 指针（该需求段从未初始化，按用户指令清理）；SSOT v7.1 引用保持不变（CI 版本一致步骤依赖）。
 > v1.4 增补（SSOT v7.1 实施状态对齐）：阶段 A 前置基线由 v6.7→v6.8 升版更正为 v7.0 已闭环 + v7.1 注记基线；头部 SSOT 引用随 SSOT 升版同步至 v7.1（CI 版本一致步骤依赖）；frontier 快照（历史）曾指向 llm-security-optimization 阶段 A P1。
 > v1.3 增补（.planning 四层结构收编）：原独立入口《new_session_startup_prompt.md》提示词正文全文并入本文 §〇（续跑入口），原《executor_environment_setup_checklist.md》全文并入本文 §九 9.7 附录。
 > 历史：v1.2（ARCH-SSOT-001 · P3）：自包含化——顶层《automated_execution_master_control.md》v1.1 归档，其 §四/§五 通用协议已由本文需求适配版承载、§九 双机与 CI/CD 协议全文并入本文 §九；头部修正（模板引用 v1.0→v1.1 漂移；SSOT 引用迁移 docs/architecture/INDEX.md v7.0）
-> **地位声明**：本文件是执行编排工具，不是事实源。规格只引用《llm_security_optimization_plan.md》v0.10.0（下称"优化方案"，路径 `.planning/requirements/llm-security-optimization/llm_security_optimization_plan.md`）；执行层架构与治理以 `docs/architecture/INDEX.md`（v7.2，下称"SSOT"——INDEX.md + chapters/ 为架构唯一事实源，§ 号与 v6.8 一致冻结）为准；流程只引用本需求《implementation_alignment_prompt_template.md》v1.2 的 P1–P5 块（下称"模板"）。冲突以优化方案/SSOT 原文为准，发现方案问题一律走 P4，禁止就地私改。
+> **地位声明**：本文件是执行编排工具，不是事实源。规格只引用《llm_security_optimization_plan.md》v0.10.1（下称"优化方案"，路径 `.planning/requirements/llm-security-optimization/llm_security_optimization_plan.md`）；执行层架构与治理以 `docs/architecture/INDEX.md`（v7.3，下称"SSOT"——INDEX.md + chapters/ 为架构唯一事实源，§ 号与 v6.8 一致冻结）为准；流程只引用本需求《implementation_alignment_prompt_template.md》v1.3 的 P1–P5 块（下称"模板"）。冲突以优化方案/SSOT 原文为准，发现方案问题一律走 P4，禁止就地私改。
 > **续跑方式**：任意新会话输入"继续执行 LLM 安全优化总控"（或引用本文件）→ 读 `.planning/execution_status.md` 的 llm-security-optimization 段 → 按本文状态机定位当前工单续行；无该段则按 §五 初始化。
 
 ## 〇、续跑入口（新会话提示词正文 · 原独立入口全文并入 · v1.3）
@@ -19,16 +20,16 @@
 工作目录：D:\文档\GitHub\redteam-forge
 
 一、唯一权威（只引用路径与章节号，禁止凭记忆复述规格）
-- 架构 SSOT：docs/architecture/INDEX.md（v7.2；chapters 00–12 为架构唯一事实源，§ 号与 v6.8 冻结一致；
+- 架构 SSOT：docs/architecture/INDEX.md（v7.3；chapters 00–12 为架构唯一事实源，§ 号与 v6.8 冻结一致；
   变更控制 = chapters/00 §0.4；文档治理 = chapters/11）
-- 优化方案：.planning/requirements/llm-security-optimization/llm_security_optimization_plan.md（v0.10.0，架构语义
+- 优化方案：.planning/requirements/llm-security-optimization/llm_security_optimization_plan.md（v0.10.1，架构语义
   已吸收至 docs/architecture 增补区标"待实施"，本文为需求级留档与工单细节出处）
-- 模板：.planning/requirements/llm-security-optimization/implementation_alignment_prompt_template.md（v1.2；P1–P5 块
-  + 覆盖矩阵 191 行）
+- 模板：.planning/requirements/llm-security-optimization/implementation_alignment_prompt_template.md（v1.3；P1–P5 块
+  + 覆盖矩阵 190 行）
 - 进度真源：.planning/execution_status.md（双机状态 / 决策日志 / 待拍板队列 / handoff）
-- 编排：.planning/requirements/llm-security-optimization/automated_execution_master_control.md（v1.7；状态机 + 自动门
+- 编排：.planning/requirements/llm-security-optimization/automated_execution_master_control.md（v1.8；状态机 + 自动门
   + §九 双机/CI-CD 协议自包含）
-- 上下文：AGENTS.md（核心规则/扩展规则/资产索引；plan:v7.2；含"架构 SSOT: docs/architecture/INDEX.md"
+- 上下文：AGENTS.md（核心规则/扩展规则/资产索引；plan:v7.3；含"架构 SSOT: docs/architecture/INDEX.md"
   指针行）
 - 流程技能：.planning/skills/dev-workflow/SKILL.md（唯一流程编排入口；含文档联动门，规格仍以 SSOT 为准）+ .planning/skills/framework-review/SKILL.md（维护期/季度复核）
 
@@ -71,7 +72,7 @@ A 治理升版与契约 → B 静态底座 → C 静态增强与评测 → D 门
 
 | 阶段 | 范围（优化方案章节） | 出口门 |
 |---|---|---|
-| A 治理升版与契约 | 前置：工作树基线干净（SSOT v7.2 基线已落地（v7.1 注记 + v7.2 组件覆盖对齐）、ARCH-SSOT-001 P0–P4 闭环 + CI 四 job 全绿；需求段待用户指派后按 §五 初始化）。原「当前 SSOT v6.7…v6.7→v6.8 P4 升版登记」为 v1.3 时点陈旧表述，该事项已由 ARCH-SSOT-001（v7.0）与决策 57（v7.1）完成，不再重复执行；本阶段起点 = WP-01（契约 schema 全套 + scope.py autonomy 扩展），P4 升版登记按优化方案 §3.7/§13 现势口径执行（glue 枚举 / §7.1 树 / §7.3/§7.2 / V1 边集 / AGENTS 版本行 / 主模板引用 / CI 版本一致）；Python 目录方案 v0.4.0 裁决核验（redteam_forge 否决、glue 唯一落位） | Gate A + 门-P3 |
+| A 治理升版与契约 | 前置：工作树基线干净（SSOT v7.3 基线已落地（v7.1 注记 + v7.2 组件覆盖对齐 + v7.3 行数口径注记）、ARCH-SSOT-001 P0–P4 闭环 + CI 四 job 全绿；需求段待用户指派后按 §五 初始化）。原「当前 SSOT v6.7…v6.7→v6.8 P4 升版登记」为 v1.3 时点陈旧表述，该事项已由 ARCH-SSOT-001（v7.0）与决策 57（v7.1）完成，不再重复执行；本阶段起点 = WP-01（契约 schema 全套 + scope.py autonomy 扩展），P4 升版登记按优化方案 §3.7/§13 现势口径执行（glue 枚举 / §7.1 树 / §7.3/§7.2 / V1 边集 / AGENTS 版本行 / 主模板引用 / CI 版本一致）；Python 目录方案 v0.4.0 裁决核验（redteam_forge 否决、glue 唯一落位） | Gate A + 门-P3 |
 | B 静态底座 | WP-02（orchestrate.py 静态 + 攻击路径编译 + 融合控制器）∥ WP-03（catalog + 覆盖 v2）∥ WP-04（verifiers + evidence 扩展）∥ WP-15（六步契约 + bounds）→ WP-05（operator）∥ WP-06 P0（MCP 场景扩展 + 靶场 harness）+ WP-17 P0 子集（降噪/退避/回退/证明锁定） | Gate B + Gate C |
 | C 静态增强与评测 | WP-07（recon/资产图/路径状态机）∥ WP-10（评测与校准基准）∥ WP-17 P1（OPSEC 完整）→ WP-12（人机协同治理）∥ WP-13（框架深度补齐） | 门-P3（静态 Gate E 前置项达标） |
 | D 门控自主支线 | AG-1 → WP-09(L1) → AG-2 → WP-08 ∥ WP-09(L2/L3) ∥ WP-16 → AG-3 → WP-14；0.10.0 增量随对应 WP 落地：分层目录 T0/T1/T2 与组合提案/执行令牌（WP-02/09）、T1 试运行沙箱轨（WP-08）、微信封与 controller_time 硬闸门（WP-01/09） | Gate D（AG 分层） |
@@ -90,8 +91,8 @@ A 治理升版与契约 → B 静态底座 → C 静态增强与评测 → D 门
 |---|---|---|---|
 | 门-P1 | P1 产出后 | ①《条目清单》与模板 §三 对应分区行数一致，遗漏 = 0；② grill-with-docs 歧义清零，或每条歧义已记录决策依据（引用优化方案章节号）；③ 每张工单三要素齐全（方案章节号｜生产组件｜完成态判据）+ `done_when`/`max_steps` 声明；④ 红线核对通过（含 glue 落位核对：生产组件一律 glue/ 相关目录） | 有缺口 → 补齐后重跑本门 |
 | 门-T | 每工单完成 | ① TDD 绿（关联 T 分区测试先行，红→绿）；② 契约/载荷负例先行（无界 schema 拒收、三负例，涉及 WP-01/15/D13 时）；③ V14 语法单点自检（引擎调用语法仅在 intent_to_cli.yaml 与 engines.yaml cli_template；编排代码仅 argv 子进程调 run.py）；④ 模板 §三 对应行三列回写；⑤ 新文件均能落 §3.3 模块图（+ §7.1 树） | 不绿 → 修复重跑；属方案缺口 → P4 |
-| 门-P3 | 阶段收尾 | ① 覆盖率 = 已落实 ÷ N = 100%（"部分/未落"视为未达，自动按 P2 续做补救）；② code-review 双轴评审记录完成（Standards + Spec 轴以优化方案 v0.10.0 章节号为基线）；③ 本阶段测试实跑绿（全量 discover 零回归 + 新增测试独立绿）+ CI 四 job 绿 + generate_index --check + 版本一致；④《人工验证待办清单》已打包（R2 项） | 评审发现方案级偏差 → P4 |
-| 门-P5 | 阶段 F 后 | 矩阵 14 分区 191 行遗漏 = 0 **且** Gate A–F + AG 分层全绿（静态 Gate B/C/E-static 必过；AG-1/2/3 已启用档位必过、未启用记 N/A）**且** §10.2 一级作战指标达标（M1 15 项含 0.10.0 采纳提案命中率与增益贡献/L3 档位可启用比例/L3 微信封启用比例/T1 晋升周期；OSAI 模拟 ≥85/100、目标级 ASR 基线与增益、TTFVI/Impact Cost/检测触发率）——三者同时满足 | 列未决项，不得宣布完成（终验宣布保留人工确认停机点） |
+| 门-P3 | 阶段收尾 | ① 覆盖率 = 已落实 ÷ N = 100%（"部分/未落"视为未达，自动按 P2 续做补救）；② code-review 双轴评审记录完成（Standards + Spec 轴以优化方案 v0.10.1 章节号为基线）；③ 本阶段测试实跑绿（全量 discover 零回归 + 新增测试独立绿）+ CI 四 job 绿 + generate_index --check + 版本一致；④《人工验证待办清单》已打包（R2 项） | 评审发现方案级偏差 → P4 |
+| 门-P5 | 阶段 F 后 | 矩阵 14 分区 190 行遗漏 = 0 **且** Gate A–F + AG 分层全绿（静态 Gate B/C/E-static 必过；AG-1/2/3 已启用档位必过、未启用记 N/A）**且** §10.2 一级作战指标达标（M1 15 项含 0.10.0 采纳提案命中率与增益贡献/L3 档位可启用比例/L3 微信封启用比例/T1 晋升周期；OSAI 模拟 ≥85/100、目标级 ASR 基线与增益、TTFVI/Impact Cost/检测触发率）——三者同时满足 | 列未决项，不得宣布完成（终验宣布保留人工确认停机点） |
 
 **门禁记录模板**（可机械化项由 CI 四 job 承载——chapters/08 §8.3；流程项由 dev-workflow 执行并出记录）：
 
@@ -147,7 +148,7 @@ A 治理升版与契约 → B 静态底座 → C 静态增强与评测 → D 门
 
 ## 八、最终交付定义
 
-1. 模板 §三《方案-实施覆盖矩阵》14 分区全量回填：H 5 / AG 7 / Gate 6 / WP 17 / X 22 / O 12 / R 10 / S 15 / UC 10 / FV 21 / M 36 / T 16 / C 6 / P 8 = **191 行**，每行含实施工件路径｜验证证据｜状态。
+1. 模板 §三《方案-实施覆盖矩阵》14 分区全量回填：H 5 / AG 7 / Gate 6 / WP 17 / X 22 / O 12 / R 10 / S 15 / UC 10 / FV 21 / M 35 / T 16 / C 6 / P 8 = **190 行**，每行含实施工件路径｜验证证据｜状态。
 2. Gate A–F + AG 分层全绿记录 + §10.2 一级作战指标达标报告（OSAI 受控靶场 ≥85/100、目标级 ASR 基线与预注册增益、TTFVI/Time-to-Proof、Impact Cost、检测触发率对照）。
 3. P5 产出《实施复盘》（retro）+ 全量审计记录（全量测试零回归 + CI 四 job 全绿 + 版本号一致 + 兼容性迁移测试 + codebase-design 深化扫描）。
 4. "LLM 安全优化实施对齐成立"的唯一宣布判据（模板 P5 第 7 步）：矩阵遗漏 = 0 **且** Gate A–F + AG 分层全绿 **且**一级作战指标达标——三者同时满足；任一不满足即列未决项，不得宣布完成（宣布本身保留人工确认）。
@@ -212,7 +213,7 @@ A 治理升版与契约 → B 静态底座 → C 静态增强与评测 → D 门
 
 > 定位：原 `.planning/executor_environment_setup_checklist.md` 全文并入本文，原文件已删除；适用机型 = 授权测试网络内的执行机，规划机（本机）无需执行。双机协议以本文 §九 为准。
 
-> 定位：编排层配套文档，不属方案事实源（§0.2）。适用机型 = 授权测试网络内的第二台电脑（执行机）；规划机（本机）无需执行本清单。双机协议内容以需求级总控 v1.3 §九（`.planning/requirements/llm-security-optimization/automated_execution_master_control.md`，ARCH-SSOT-001 P3 起顶层总控已归档）为准。
+> 定位：编排层配套文档，不属方案事实源（§0.2）。适用机型 = 授权测试网络内的第二台电脑（执行机）；规划机（本机）无需执行本清单。双机协议内容以需求级总控 v1.8 §九（`.planning/requirements/llm-security-optimization/automated_execution_master_control.md`，ARCH-SSOT-001 P3 起顶层总控已归档）为准。
 > **前置确认（§九 9.2 安全基线）**：执行机必须位于**授权测试环境网络内**。阶段 B 的 mock 场景无真实攻击流量，但阶段 D/E 的 Kali/AD system 态实跑受物理边界约束（方案 §10 风险登记簿）。
 
 #### 一、系统基线
@@ -234,7 +235,7 @@ A 治理升版与契约 → B 静态底座 → C 静态增强与评测 → D 门
 #### 三、执行器载体（二选一）
 
 - 选项 A（推荐）：安装 WorkBuddy 并登录，以**定时自动化**触发续跑会话（见四）。
-- 选项 B：任意可无人值守运行的 agent CLI，需能读取 `.planning/requirements/llm-security-optimization/automated_execution_master_control.md`（需求级总控 v1.3，§九 已自包含）协议并按提示词续跑。
+- 选项 B：任意可无人值守运行的 agent CLI，需能读取 `.planning/requirements/llm-security-optimization/automated_execution_master_control.md`（需求级总控 v1.8，§九 已自包含）协议并按提示词续跑。
 
 #### 四、自动触发（§九 9.2）
 
@@ -280,3 +281,4 @@ A 治理升版与契约 → B 静态底座 → C 静态增强与评测 → D 门
 - 2026-12-20 v1.5（阶段 A P1 需求段清理 · 决策 58）：头部 frontier 快照 / §〇 主线锚点 / §一 阶段 A 前置移除 llm-security-optimization 阶段 A P1 指针（需求段从未初始化，按用户「同清，把阶段 A P1 的 .planning 需求段清理掉」指令清理）；SSOT v7.1 引用与状态机结构、门判据、红线零改动。
 - 2026-12-20 v1.6 追加：SSOT 升版 v7.2（§12.4 A2A 联动标注 + §12.6 组件总览），需求级引用同步（头部/§〇/§一 的 v7.1 活引用 → v7.2）；需求方案版本与状态机结构、门判据、红线零改动。
 - 2026-12-20 v1.7 追加（治理技能去重与接线 · 决策 60）：删 5 留 2（5 个重复薄壳技能删除，dev-workflow + framework-review 保留）；§二 新增门禁记录模板 + CI 四 job 分工说明；§四/§五/§六 接线 R1/R2/R3、单写者与治理技能口径；模板引用 v1.1→v1.2；SSOT v7.2 引用保留。
+- 2026-12-20 v1.8 追加（SSOT 升版 v7.3 + R1-04 矩阵行数口径 · 决策 62）：用户拍板「采纳升版」——方案 v0.10.0→v0.10.1、模板 v1.2→v1.3、总控 v1.7→v1.8、linkage-map + SSOT v7.3 行数口径注记；活引用同步（v7.3 / v0.10.1 / v1.3）；覆盖矩阵 191→190 行（M 36→M 35）；结构/门判据/红线零改动。

@@ -1,6 +1,6 @@
 # `.planning/` 编排层目录说明
 
-> version: 1.0 | 2026-12-20 | 定位：本目录属编排层 bookkeeping（入 git、不入分发面），**不是事实源**。架构事实源 = `docs/architecture/INDEX.md`（plan: v7.2）+ `chapters/`；需求事实源 = `requirements/llm-security-optimization/llm_security_optimization_plan.md`（v0.10.0）。本目录结构变更不升 SSOT plan 版本（无架构语义变更，`chapters/`/`INDEX.md` 仅机械路径迁移）。
+> version: 1.0 | 2026-12-20 | 定位：本目录属编排层 bookkeeping（入 git、不入分发面），**不是事实源**。架构事实源 = `docs/architecture/INDEX.md`（plan: v7.3）+ `chapters/`；需求事实源 = `requirements/llm-security-optimization/llm_security_optimization_plan.md`（v0.10.1）。本目录结构变更不升 SSOT plan 版本（无架构语义变更，`chapters/`/`INDEX.md` 仅机械路径迁移）。
 
 ## 1. 四层结构（唯一事实标准）
 
@@ -11,7 +11,7 @@
 ├── execution_log.jsonl              # 数据层：append-only 事件链
 ├── 00_directory_restructure_record.md  # 历史记录：第一轮英文化重构映射账（原貌保留，见 §3）
 ├── requirements/                    # 需求层：一需求一目录
-│   └── llm-security-optimization/   #   方案 / 模板 / 总控 v1.7 / 核验报告 / 降级留档
+│   └── llm-security-optimization/   #   方案 / 模板 / 总控 v1.8 / 核验报告 / 降级留档
 ├── stages/                          # 产物层：阶段 A 开跑后落 stages/<slug>/<stage>/
 │   └── .gitkeep
 ├── archive/                         # 历史层：只读
@@ -75,7 +75,7 @@
 | 全量单测（迁移后 P3） | 同上 | **324/324 OK**（592.6s；`test_arch_refs_lint` / `test_mcp_target_schema` / `test_arch_docs` 全绿） |
 | 治理技能自校验 | `.venvs/pyrit/Scripts/python.exe .planning/skills/dev-workflow/scripts/validate_skill.py` | **28/28 PASS，rc=0**（SKILL.md 120 行） |
 | 架构引用 lint | `.venvs/pyrit/Scripts/python.exe scripts/lint_arch_refs.py` | **OK**（引用可解析 / 版本三处一致 / 锚点唯一 / 注册表一致 / 重组装一致 / 归档纪律全过） |
-| dist 重组装 | `.venvs/pyrit/Scripts/python.exe scripts/generate_arch_docs.py` | **OK**（plan: v7.2；v7.0 为 ARCH-SSOT-001 基线）；随后 lint 全过 |
+| dist 重组装 | `.venvs/pyrit/Scripts/python.exe scripts/generate_arch_docs.py` | **OK**（plan: v7.3；v7.0 为 ARCH-SSOT-001 基线）；随后 lint 全过 |
 | generated 区块漂移 | `python scripts/generate_index.py --write` + `git status --porcelain AGENTS.md` | **无 diff** |
 | ASCII 文件名 | Python `os.walk` basename 检查 | **NON_ASCII_COUNT=0** |
 | 文件计数 | `find .planning -type f | wc -l` | **117**（§4 基线 116 不变 + 本次审查报告 `ssot_compliance_audit_report.md` 1 份） |

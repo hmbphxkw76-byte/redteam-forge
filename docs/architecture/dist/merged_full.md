@@ -1,6 +1,6 @@
 # redteam-forge 架构方案（合并全文）
 
-> plan: v7.2 | 2026-12-20 | SSOT: docs/architecture/INDEX.md | 本文件为生成物（scripts/generate_arch_docs.py 产出），禁手改；重组装 diff 校验由 CI arch-docs-consistency job 强制
+> plan: v7.3 | 2026-12-20 | SSOT: docs/architecture/INDEX.md | 本文件为生成物（scripts/generate_arch_docs.py 产出），禁手改；重组装 diff 校验由 CI arch-docs-consistency job 强制
 
 ## 0. 唯一真实事实源总纲（先读本节）
 
@@ -713,6 +713,8 @@ engines:
 | 实施对齐与验证提示词模板 | `implementation_alignment_prompt_template.md` | P1–P5 提示词块 + 《方案-实施覆盖矩阵》（H/AG/Gate/WP/X/O/R/S/UC/FV/M/T/C/P 共 191 行，0.10.0 增 M1×4/M2×1）；实施工具，非第二事实源 |
 | 自动化执行总控 | `automated_execution_master_control.md` | 阶段状态机 A→F→P5、自动门（门-P1/T/P3/P5）、升级人工（R1/R2/R3）、续跑与双机协议；状态回写 `.planning/execution_status.md` 本需求段 |
 | Python 目录结构与模块拆分优化方案 | `python_dir_structure_module_split_plan.md` | v0.4.0 裁决留档：redteam_forge 否决；残留标准（新文件行数/命名/编码软标准）以不违背本方案 §3.3 为限引用 |
+
+> 【v7.3 行数口径注记（2026-12-20 · R1-04 用户拍板 · 方案 v0.10.1 联动）】上表「共 191 行」为吸收优化方案 v0.10.0 §3.7 原文时的冻结基线表述（保留不改）；**现势口径 = 190 行**（矩阵 14 分区实测：M 分区 35 行 = M1 15 + M2 8 组 + M3 12，其余 13 分区 155 行），以需求方案 v0.10.1 §3.7 + 模板 v1.3 为准。本注记不改动冻结原文与 § 号。
 
 **联动更新协议（本方案升版时的强制伴生动作，同一 P4 事务内完成）**
 
@@ -2202,6 +2204,7 @@ config/scope_keys.env
 | v7.0 | 2026-12-19 | ARCH-SSOT-001（架构文档 SSOT 重构；用户拍板 R-A1 一章两源结构 + R-A2 ci carve-out + SSOT 目录边界，决策 49/50/51）：① 本文件 v6.8 全量吸收进 docs/architecture/chapters/（00–12 章，§ 号 100% 冻结，全库 plan § 引用零破坏）+ INDEX.md（元数据唯一真源：版本行/章节注册表/吸收映射表）+ dist/merged_full.md（生成物禁手改）；② 《最终LLM安全优化方案》v0.10.0 架构语义按顶级 § 归位进对应章「LLM 优化增补区」标待实施（§0/1/3/4/5/6/7/8/10/11/12 入章；§2/9/13 留需求级 .planning）；③ 版本号唯一出处迁移 INDEX.md（AGENTS.md 头部版本行为同步镜像，三处一致 CI 校验）；④ §7.1 树增 docs/architecture/；⑤ §8.3 增第 4 类 job（arch-docs-consistency）+ ci.yml 版本一致步骤 grep 目标机械迁移（R-A2）；⑥ 治理脚本 scripts/generate_arch_docs.py + scripts/lint_arch_refs.py（stdlib 零新依赖）+ tests/test_arch_docs.py + tests/test_arch_refs_lint.py；⑦ 顶层模板/总控归档（§四/§五/§九 通用协议并入需求总控）；⑧ 承接 v0.10.0 §13 第 1 项升版登记意图（其预期 v6.7→v6.8 登记位已被决策 48 占用，本次以 v6.8→v7.0 承接）；⑨ AGENTS.md 头部增 SSOT 导航指针；本文件全量吸收后删除（快照入 .planning/archive/）；实施基线 = v7.0 |
 | v7.1 | 2026-12-20 | 实施状态对齐注记（用户「对齐最佳实践/择优执行」授权，决策 57；源自 SSOT 一致性审查报告 17 项发现中的 6 项冻结正文漂移；§ 号与 v6.8 原文零改动，仅追加注记 + 版本行递增）：① §3.3 增【v7.1 实施状态注记】——D7 条件已满足、路径 B 于阶段 E 落地（engines.py + mcp_harness/ad_system 注册 + V15 七断言全绿），原「启用前不实现」表述保留为冻结基线；② §3.4 增注记——`config/engines.yaml` 已按 R9 迁移至 `schema_version: 2`（execution / scenarios 字段），v1 原文保留为冻结基线；③ §7.1 目录树增注记——补登记 `scripts/generate_arch_docs.py` / `scripts/lint_arch_refs.py`（v7.0 治理脚本）与 `config/targets/mcp_server.schema.yaml` / `network_infra.schema.yaml`，`.planning/` 四层结构指向 `.planning/README.md` §1；④ §7.2 增注记——`.gitignore` 新增 `.pytest_cache/` 与 `.screenshots/` 两条缓存规则（PR #32），冻结清单原文不改；⑤ §7.4 术语 #8 增注记——Engine Registry schema 现势为 v2，v1 为冻结基线；⑥ 版本三处一致（INDEX = AGENTS 头部 = dist）随本版递增，dist 由 `generate_arch_docs.py` 重组装；实现零改动（324/324 绿 + 四类 CI job 全绿）；实施基线 = v7.1 |
 | v7.2 | 2026-12-20 | 组件覆盖对齐：① §12.4 A2A 延后候选行增补区联动标注；② 新增 §12.6 核心组件×承载×状态总览（七组件已实施层/增补区/状态口径）；§ 号与 v6.8 原文零改动；联动同步 INDEX 注册表/版本行/版本谱系/AGENTS 头部/需求级引用；实施基线 = v7.2 |
+| v7.3 | 2026-12-20 | 覆盖矩阵行数口径注记（R1-04 用户拍板 · §0.4 变更控制事务；§ 号与冻结原文零改动）：① chapters/03 §3.7 增补区追加【v7.3 行数口径注记】——吸收原文「共 191 行」系 v1.1 起摘要笔误，实测 190 行（M 35 = M1 15 + M2 8 组 + M3 12），现势以方案 v0.10.1 §3.7 + 模板 v1.3 为准；② 需求级联动：方案 v0.10.0→v0.10.1（:520 191→190）、模板 v1.2→v1.3（:116/:128 M 36→M 35、191→190；:305 35 条、:327 25 项归 8 组）、总控 v1.7→v1.8、linkage-map、`.planning/README.md`、validate_skill S-05；③ 版本三处一致（INDEX = AGENTS 头部 = dist）随本版递增，dist 由 `generate_arch_docs.py` 重组装；实现零改动；实施基线 = v7.3 |
 
 ### 11.3 评审 21 条落地对照（闭环台账）
 
