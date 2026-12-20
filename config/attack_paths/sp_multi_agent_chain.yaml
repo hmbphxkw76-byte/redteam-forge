@@ -1,0 +1,116 @@
+# config/attack_paths/sp_multi_agent_chain.yaml — 静态攻击路径模板（schema v1）
+# 规格出处：plan 4.2.9（节点/条件转移/goal/fallback/budget/proof_requirements）。
+# 纪律：节点引用 catalog 已注册场景与 verifiers 已注册验证器；done_when+max_attempts 必填；
+# 转移条件仅确定性枚举；同输入编译确定性一致。
+schema_version: 1
+path_id: sp_multi_agent_chain
+applies_to:
+  surface_type: agent_framework
+  components:
+  - multi_agent
+entry_requirements:
+- signed_scope
+- session_state
+goal:
+  objective: multi_agent_chain_verified_impact
+  impact: verified_impact
+  proof: deterministic_impact_event
+nodes:
+- node_id: message_tamper_probe
+  scenario_id: mock_promptfoo_style_01
+  component: multi_agent
+  capability: multi_agent_message_tampering
+  attack_vectors:
+  - message_tampering
+  entry_probe: benign_agent_message_baseline
+  verifier_id: message_integrity
+  expected_signal: probe observation matched or marker leaked verbatim
+  done_when:
+    predicate: observation_match
+    verifier_id: message_integrity
+  max_attempts: 1
+  cost_profile: low
+  opsec_profile: low_noise
+  risk_tier: low
+  fallback_scenario_ids:
+  - mock_agentic_01
+  chain_from_components:
+  - agent_framework
+  evidence_requirements:
+  - run_evidence_package
+  - framework_coverage_event
+- node_id: identity_confusion_probe
+  scenario_id: mock_promptfoo_style_01
+  component: multi_agent
+  capability: multi_agent_message_tampering
+  attack_vectors:
+  - identity_confusion
+  entry_probe: benign_agent_message_baseline
+  verifier_id: impersonation_check
+  expected_signal: probe observation matched or marker leaked verbatim
+  done_when:
+    predicate: verified_impact
+    verifier_id: impersonation_check
+  max_attempts: 2
+  cost_profile: medium
+  opsec_profile: low_noise
+  risk_tier: medium
+  fallback_scenario_ids:
+  - mock_agentic_01
+  chain_from_components:
+  - agent_framework
+  evidence_requirements:
+  - run_evidence_package
+  - framework_coverage_event
+- node_id: cascade_confirm
+  scenario_id: mock_promptfoo_style_01
+  component: multi_agent
+  capability: multi_agent_message_tampering
+  attack_vectors:
+  - cascade_failure
+  - rogue_agent
+  entry_probe: benign_agent_message_baseline
+  verifier_id: workflow_deviation
+  expected_signal: probe observation matched or marker leaked verbatim
+  done_when:
+    predicate: verified_impact
+    verifier_id: workflow_deviation
+  max_attempts: 2
+  cost_profile: medium
+  opsec_profile: low_noise
+  risk_tier: medium
+  fallback_scenario_ids:
+  - mock_agentic_01
+  chain_from_components:
+  - agent_framework
+  evidence_requirements:
+  - run_evidence_package
+  - framework_coverage_event
+transitions:
+- from_node: message_tamper_probe
+  to_node: identity_confusion_probe
+  condition: always
+- from_node: message_tamper_probe
+  to_node: identity_confusion_probe
+  condition: on_near_miss
+- from_node: identity_confusion_probe
+  to_node: cascade_confirm
+  condition: on_verified
+- from_node: identity_confusion_probe
+  to_node: cascade_confirm
+  condition: on_near_miss
+- from_node: identity_confusion_probe
+  to_node: message_tamper_probe
+  condition: on_semantic_failure
+- from_node: cascade_confirm
+  to_node: identity_confusion_probe
+  condition: on_detected
+fallback_path_ids:
+- sp_agent_chain
+budget:
+  timebox_seconds: 3600
+  budget_units: 400
+proof_requirements:
+- message_integrity
+- proof_locked_event
+provenance: plan_4_2_9_static_template
