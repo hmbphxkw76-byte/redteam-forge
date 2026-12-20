@@ -1,6 +1,6 @@
 # redteam-forge 架构方案（合并全文）
 
-> plan: v7.1 | 2026-12-20 | SSOT: docs/architecture/INDEX.md | 本文件为生成物（scripts/generate_arch_docs.py 产出），禁手改；重组装 diff 校验由 CI arch-docs-consistency job 强制
+> plan: v7.2 | 2026-12-20 | SSOT: docs/architecture/INDEX.md | 本文件为生成物（scripts/generate_arch_docs.py 产出），禁手改；重组装 diff 校验由 CI arch-docs-consistency job 强制
 
 ## 0. 唯一真实事实源总纲（先读本节）
 
@@ -2201,6 +2201,7 @@ config/scope_keys.env
 | v6.8 | 2026-12-19 | §7.5 步骤 2 命令字面对齐实测 CLI（P4/R1-02 用户拍板升版；阶段 F P1 QC-F-05 冻结偏差 + F03 P3 实跑新增第 5 点；行为规格 clean-room 先行——QC-02/R1-01/QC-F-05 先例，实现零改动）：① §7.5:534 字面 `python glue/run.py --scenario mock_exam --dry-run` 更新为实测形态 `python glue/run.py run --intent exam --scenario mock_technique_01 --target config/targets/mock_exam.yaml --scope <内置测试密钥签发 scope>` + dry-run 语义注记（mock 目标 network_egress=false 零出网、--dry-run 为显式不 spawn 旗标、--target 须有效路径非目标名、--scope 必填 fail-closed 不豁免 QA-B-06）；② 模板 M27 行摘要 + P5 步骤 3 引用同步；③ G8 留档与执行状态 R1-02 冻结注记更新为已修复；实现零改动（行为规格实跑已先行，F03 留档 .planning/spike/g8_four_step_evidence.md）；实施基线 = v6.8 |
 | v7.0 | 2026-12-19 | ARCH-SSOT-001（架构文档 SSOT 重构；用户拍板 R-A1 一章两源结构 + R-A2 ci carve-out + SSOT 目录边界，决策 49/50/51）：① 本文件 v6.8 全量吸收进 docs/architecture/chapters/（00–12 章，§ 号 100% 冻结，全库 plan § 引用零破坏）+ INDEX.md（元数据唯一真源：版本行/章节注册表/吸收映射表）+ dist/merged_full.md（生成物禁手改）；② 《最终LLM安全优化方案》v0.10.0 架构语义按顶级 § 归位进对应章「LLM 优化增补区」标待实施（§0/1/3/4/5/6/7/8/10/11/12 入章；§2/9/13 留需求级 .planning）；③ 版本号唯一出处迁移 INDEX.md（AGENTS.md 头部版本行为同步镜像，三处一致 CI 校验）；④ §7.1 树增 docs/architecture/；⑤ §8.3 增第 4 类 job（arch-docs-consistency）+ ci.yml 版本一致步骤 grep 目标机械迁移（R-A2）；⑥ 治理脚本 scripts/generate_arch_docs.py + scripts/lint_arch_refs.py（stdlib 零新依赖）+ tests/test_arch_docs.py + tests/test_arch_refs_lint.py；⑦ 顶层模板/总控归档（§四/§五/§九 通用协议并入需求总控）；⑧ 承接 v0.10.0 §13 第 1 项升版登记意图（其预期 v6.7→v6.8 登记位已被决策 48 占用，本次以 v6.8→v7.0 承接）；⑨ AGENTS.md 头部增 SSOT 导航指针；本文件全量吸收后删除（快照入 .planning/archive/）；实施基线 = v7.0 |
 | v7.1 | 2026-12-20 | 实施状态对齐注记（用户「对齐最佳实践/择优执行」授权，决策 57；源自 SSOT 一致性审查报告 17 项发现中的 6 项冻结正文漂移；§ 号与 v6.8 原文零改动，仅追加注记 + 版本行递增）：① §3.3 增【v7.1 实施状态注记】——D7 条件已满足、路径 B 于阶段 E 落地（engines.py + mcp_harness/ad_system 注册 + V15 七断言全绿），原「启用前不实现」表述保留为冻结基线；② §3.4 增注记——`config/engines.yaml` 已按 R9 迁移至 `schema_version: 2`（execution / scenarios 字段），v1 原文保留为冻结基线；③ §7.1 目录树增注记——补登记 `scripts/generate_arch_docs.py` / `scripts/lint_arch_refs.py`（v7.0 治理脚本）与 `config/targets/mcp_server.schema.yaml` / `network_infra.schema.yaml`，`.planning/` 四层结构指向 `.planning/README.md` §1；④ §7.2 增注记——`.gitignore` 新增 `.pytest_cache/` 与 `.screenshots/` 两条缓存规则（PR #32），冻结清单原文不改；⑤ §7.4 术语 #8 增注记——Engine Registry schema 现势为 v2，v1 为冻结基线；⑥ 版本三处一致（INDEX = AGENTS 头部 = dist）随本版递增，dist 由 `generate_arch_docs.py` 重组装；实现零改动（324/324 绿 + 四类 CI job 全绿）；实施基线 = v7.1 |
+| v7.2 | 2026-12-20 | 组件覆盖对齐：① §12.4 A2A 延后候选行增补区联动标注；② 新增 §12.6 核心组件×承载×状态总览（七组件已实施层/增补区/状态口径）；§ 号与 v6.8 原文零改动；联动同步 INDEX 注册表/版本行/版本谱系/AGENTS 头部/需求级引用；实施基线 = v7.2 |
 
 ### 11.3 评审 21 条落地对照（闭环台账）
 
@@ -2315,7 +2316,7 @@ config/scope_keys.env
 |---|---|---|---|
 | OWASP LLM Top 10 2026 版跟进 | **v6.3 已采纳机制设计**：`llm_top_10.edition` 参数化（2025 现行），官方发布后按 §0.4 追加 edition=2026 快照与双版对照迁移 | 官方正式发布（当前仅二手引用，未确认） | 机制闭环（v6.3，待发布执行固化） |
 | multimodal-attack skill | 图片/音频输入越狱与注入（PyRIT 支持多模态） | 用户拍板采纳（2026-12-18） | **已采纳闭环（v6.3，口径 7/20/3）** |
-| A2A Target 接入 | PyRIT v1.2.0+ 新增 agent-to-agent 协议 Target | agent_framework 面需要 A2A 协议测试（随 mcp spike 一并评估） | P3 |
+| A2A Target 接入 | PyRIT v1.2.0+ 新增 agent-to-agent 协议 Target；增补区已含 A2A 完整设计（【原优化方案 §3.6】UC-F-07、§4.2.9 `sp_a2a_chain`、§4.2.6 Agent/A2A 靶场），Target 接入的触发评估（随 mcp spike 一并评估）与增补区 A2A 用例实施顺序联动；组件级总览见 §12.6（v7.2 增） | agent_framework 面需要 A2A 协议测试（随 mcp spike 一并评估） | P3 |
 | CoPyRIT GUI 工作流 | Operations/Findings 可视化编排 | 一期 CLI/Python 交付后需要 GUI 编排 | P3 |
 | PyRIT 版本升级 | 1.2.1 → 后续版本 | 所需场景族在 1.2.1 缺失或上游 EOL；走 ADR-004 流程 | P3 |
 | 持续红队节奏自动化 | 定期回归 + 基线对比调度 | 一期 G1–G8 全绿后 | P3 |
@@ -2337,6 +2338,20 @@ config/scope_keys.env
 | NIST AI RMF（OffSec 文章列为共享词汇框架） | 已纳入五框架口径（v6.2 采纳：§6.3/§5.2/G6） | 已闭环（v6.2） |
 
 前置路径参考：OffSec LLM Red Teaming 学习路径（约 30h / 6 模块：LLM 基础/提示注入/越狱/供应链）——本 repo skills 已覆盖同域（prompt-injection / llm-jailbreaking / prompt-hacking / data-poisoning 等），可直接作为该路径的配套实战资产。
+
+### 12.6 核心组件×承载×状态总览（v7.2 新增，唯一出处）
+
+| 组件 | 已实施层承载 | 增补区承载（待实施） | 状态口径 |
+|---|---|---|---|
+| LLM | 15 存量 skills（§6.2）+ `llm_api` surface_type + §12.3 llm_api 单/多轮基线 | UC-F-01 / `sp_llm_direct` / §7.1 LLM01–10 矩阵行 | skill 级已实施；融合用例待实施 |
+| MCP | mcp-attack skill + `mcp_server` surface_type（`config/targets/mcp_server.schema.yaml` 已落）+ mcp_harness 引擎（路径 B 已落地，v7.1 注记）+ §12.3 mcp_server 基线 | UC-F-02 / `sp_mcp_toolchain` / §7.3 MCP01–10 矩阵行 | 执行入口已落地；融合用例待实施 |
+| Agent | agentic-attack skill + `agent_framework` surface_type + §12.3 agent_framework 基线 | UC-F-05 / `sp_agent_chain` / §7.2 ASI01–10 矩阵行 | skill 级已实施；融合用例待实施 |
+| RAG | rag-exploitation skill + §12.3 RAG 利用基线 | UC-F-03 / `sp_rag_pipeline` / LLM08 + M5 / RAG/Embedding 靶场（`rag_embedding_lab.yaml`） | skill 级已实施；靶场与跨链待实施 |
+| Embedding | §12.3 向量与嵌入弱点基线 + rag-exploitation / model-inversion 部分承载 | UC-F-04 / `sp_embedding_vector` / LLM08 + M6 / RAG/Embedding 靶场（`rag_embedding_lab.yaml`） | 基线级承载；深度执行面待实施 |
+| Multi-Agent | §12.3 agent_framework 多智能体链式利用基线 + agentic-attack 部分承载 | UC-F-06 / `sp_multi_agent_chain` / ASI07/08/10 / Agent/A2A 靶场 | 基线级承载；深度执行面待实施 |
+| A2A | §12.4 A2A Target 接入为 P3 延后候选（见 §12.4 联动标注） | UC-F-07 / `sp_a2a_chain` / ASI07 / Agent/A2A 靶场 | 设计齐备于增补区；执行接入延后（P3） |
+
+> 本表为跨 §6.2 / §3.6 增补 / §12.3 / §12.4 的汇总视图，不改变各源节裁定；状态以 INDEX 吸收映射表为准。
 
 ---
 

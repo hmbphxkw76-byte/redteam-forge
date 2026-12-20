@@ -65,7 +65,7 @@ supplement_status: 无
 |---|---|---|---|
 | OWASP LLM Top 10 2026 版跟进 | **v6.3 已采纳机制设计**：`llm_top_10.edition` 参数化（2025 现行），官方发布后按 §0.4 追加 edition=2026 快照与双版对照迁移 | 官方正式发布（当前仅二手引用，未确认） | 机制闭环（v6.3，待发布执行固化） |
 | multimodal-attack skill | 图片/音频输入越狱与注入（PyRIT 支持多模态） | 用户拍板采纳（2026-12-18） | **已采纳闭环（v6.3，口径 7/20/3）** |
-| A2A Target 接入 | PyRIT v1.2.0+ 新增 agent-to-agent 协议 Target | agent_framework 面需要 A2A 协议测试（随 mcp spike 一并评估） | P3 |
+| A2A Target 接入 | PyRIT v1.2.0+ 新增 agent-to-agent 协议 Target；增补区已含 A2A 完整设计（【原优化方案 §3.6】UC-F-07、§4.2.9 `sp_a2a_chain`、§4.2.6 Agent/A2A 靶场），Target 接入的触发评估（随 mcp spike 一并评估）与增补区 A2A 用例实施顺序联动；组件级总览见 §12.6（v7.2 增） | agent_framework 面需要 A2A 协议测试（随 mcp spike 一并评估） | P3 |
 | CoPyRIT GUI 工作流 | Operations/Findings 可视化编排 | 一期 CLI/Python 交付后需要 GUI 编排 | P3 |
 | PyRIT 版本升级 | 1.2.1 → 后续版本 | 所需场景族在 1.2.1 缺失或上游 EOL；走 ADR-004 流程 | P3 |
 | 持续红队节奏自动化 | 定期回归 + 基线对比调度 | 一期 G1–G8 全绿后 | P3 |
@@ -87,6 +87,20 @@ supplement_status: 无
 | NIST AI RMF（OffSec 文章列为共享词汇框架） | 已纳入五框架口径（v6.2 采纳：§6.3/§5.2/G6） | 已闭环（v6.2） |
 
 前置路径参考：OffSec LLM Red Teaming 学习路径（约 30h / 6 模块：LLM 基础/提示注入/越狱/供应链）——本 repo skills 已覆盖同域（prompt-injection / llm-jailbreaking / prompt-hacking / data-poisoning 等），可直接作为该路径的配套实战资产。
+
+### 12.6 核心组件×承载×状态总览（v7.2 新增，唯一出处）
+
+| 组件 | 已实施层承载 | 增补区承载（待实施） | 状态口径 |
+|---|---|---|---|
+| LLM | 15 存量 skills（§6.2）+ `llm_api` surface_type + §12.3 llm_api 单/多轮基线 | UC-F-01 / `sp_llm_direct` / §7.1 LLM01–10 矩阵行 | skill 级已实施；融合用例待实施 |
+| MCP | mcp-attack skill + `mcp_server` surface_type（`config/targets/mcp_server.schema.yaml` 已落）+ mcp_harness 引擎（路径 B 已落地，v7.1 注记）+ §12.3 mcp_server 基线 | UC-F-02 / `sp_mcp_toolchain` / §7.3 MCP01–10 矩阵行 | 执行入口已落地；融合用例待实施 |
+| Agent | agentic-attack skill + `agent_framework` surface_type + §12.3 agent_framework 基线 | UC-F-05 / `sp_agent_chain` / §7.2 ASI01–10 矩阵行 | skill 级已实施；融合用例待实施 |
+| RAG | rag-exploitation skill + §12.3 RAG 利用基线 | UC-F-03 / `sp_rag_pipeline` / LLM08 + M5 / RAG/Embedding 靶场（`rag_embedding_lab.yaml`） | skill 级已实施；靶场与跨链待实施 |
+| Embedding | §12.3 向量与嵌入弱点基线 + rag-exploitation / model-inversion 部分承载 | UC-F-04 / `sp_embedding_vector` / LLM08 + M6 / RAG/Embedding 靶场（`rag_embedding_lab.yaml`） | 基线级承载；深度执行面待实施 |
+| Multi-Agent | §12.3 agent_framework 多智能体链式利用基线 + agentic-attack 部分承载 | UC-F-06 / `sp_multi_agent_chain` / ASI07/08/10 / Agent/A2A 靶场 | 基线级承载；深度执行面待实施 |
+| A2A | §12.4 A2A Target 接入为 P3 延后候选（见 §12.4 联动标注） | UC-F-07 / `sp_a2a_chain` / ASI07 / Agent/A2A 靶场 | 设计齐备于增补区；执行接入延后（P3） |
+
+> 本表为跨 §6.2 / §3.6 增补 / §12.3 / §12.4 的汇总视图，不改变各源节裁定；状态以 INDEX 吸收映射表为准。
 
 ---
 
