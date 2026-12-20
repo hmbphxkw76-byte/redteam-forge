@@ -1,6 +1,6 @@
 # 实施对齐与验证提示词模板（llm-security-optimization · 配套优化方案 v0.10.0）
 
-> 版本：v1.1｜日期：2026-12-19｜配套权威：《llm_security_optimization_plan.md》v0.10.0（下称"优化方案"，路径 `.planning/requirements/llm-security-optimization/llm_security_optimization_plan.md`）；上游基线：`docs/architecture/INDEX.md`（SSOT v7.1，下称"SSOT"——INDEX.md + chapters/ 为架构唯一事实源，§ 号与 v6.8 冻结一致；ARCH-SSOT-001 P3 迁移，v7.1 实施状态注记）
+> 版本：v1.1｜日期：2026-12-19｜配套权威：《llm_security_optimization_plan.md》v0.10.0（下称"优化方案"，路径 `.planning/requirements/llm-security-optimization/llm_security_optimization_plan.md`）；上游基线：`docs/architecture/INDEX.md`（SSOT v7.2，下称"SSOT"——INDEX.md + chapters/ 为架构唯一事实源，§ 号与 v6.8 冻结一致；ARCH-SSOT-001 P3 迁移，v7.2 组件覆盖对齐）
 > **地位声明**：本模板是优化方案的实施配套工具，不是第二事实源。一切规格只引用优化方案章节号；矩阵中的"摘要"仅为定位提示，冲突时以优化方案原文为准。涉及执行层架构（glue 文件清单、目录树、命名、V1 边集、schema_version）时以 SSOT 为最终权威（优化方案 §3.7/§13）。
 > **使用总则**：五个提示词块均可整块拷贝到新会话直接使用，仅需填入 ⟨…⟩ 填空字段；技能调用遵循 matt-pocock-skills 路由表（§四 映射表）；流程编排经 `.planning/skills/dev-workflow` 驱动；发现方案问题一律走 P4（优化方案 §13 + SSOT §0.4 + §3.7 联动协议），任何位置不允许就地私改方案。
 > **红线总纲（全程有效）**：H0 硬边界（优化方案 §1.1）；唯一执行入口 `glue/run.py`、禁直连引擎（SSOT §4.3）；**一律不准落 redteam_forge，新增编排模块全部落 `glue/`（0.9.0 用户拍板，优化方案 §3.7/§13 第 10 项）**；高攻击成功率（ASR）为首要择优原则（§0.8/§1.1）；命名 10 硬规则（SSOT §7.3）；单一出处纪律（SSOT §0.2）；YAML snake_case + schema_version 递增迁移（R9）；不建方案外文件（新文件必须落优化方案 §3.3 模块图 + SSOT §7.1 树，阶段 A P4 升版后）。
@@ -27,7 +27,7 @@
 角色：本阶段实施负责人。
 输入（唯一权威，只引用章节号）：
 - 优化方案：.planning/requirements/llm-security-optimization/llm_security_optimization_plan.md（v0.10.0）
-- SSOT（执行层架构与治理权威）：docs/architecture/INDEX.md（v7.1；§ 号与 v6.8 冻结一致，ARCH-SSOT-001 P3 迁移 + 决策 57 实施状态注记）
+- SSOT（执行层架构与治理权威）：docs/architecture/INDEX.md（v7.2；§ 号与 v6.8 冻结一致，ARCH-SSOT-001 P3 迁移 + v7.2 组件覆盖对齐）
 - 本模板（覆盖矩阵与技能映射所在）：.planning/requirements/llm-security-optimization/implementation_alignment_prompt_template.md
 - 总控（状态机与自动门）：.planning/requirements/llm-security-optimization/automated_execution_master_control.md
 填空：
@@ -90,7 +90,7 @@
 ```text
 【llm-security-optimization 实施对齐 · P4 方案偏差处理】
 触发条件（满足其一即触发）：优化方案内部矛盾；优化方案与 SSOT 冲突；矩阵条目无法落到任何 §3.3 模块图工件；与上游实测不符（如 PyRIT 1.2.1 场景缺失、目标 schema 不匹配、Mock target 不支持）；两类文档之间冲突；对 0.9.0 架构裁决（glue 落位/禁 redteam_forge）的挑战。
-输入：优化方案 v0.10.0 + SSOT v7.1（docs/architecture/INDEX.md）+ 本模板 + 偏差现象记录。
+输入：优化方案 v0.10.0 + SSOT v7.2（docs/architecture/INDEX.md）+ 本模板 + 偏差现象记录。
 
 执行步骤：
 1. 冻结偏差点（只记录，不修码）：方案章节号 + 现象 + 影响面（grep 全库引用该章节号的位置，即 SSOT §0.4 影响面扫描）+ 修复建议。铁律：不得先改实现后改文档。
@@ -426,3 +426,4 @@
 - 同一 P4 事务内必须联动：本模板 + 《automated_execution_master_control.md》+ 《python_dir_structure_module_split_plan.md》（裁决口径）；涉执行层架构先升 SSOT 并同步 AGENTS.md 头部版本行与 CI 版本一致检查。
 - 分层权威：本需求规格 → 优化方案；执行层架构/治理/命名/目录 → SSOT；矩阵状态口径：已落实（有工件+可复现证据）/ 部分 / 未落 / N/A（条件未触发，引用决策编号）。
 - 宣布"LLM 安全优化实施对齐成立"的唯一判据 = P5 第 7 步三个条件同时满足（矩阵遗漏 = 0 且 Gate A–F + AG 分层全绿 且一级作战指标达标）；任一不满足即列未决项，不得宣布完成。
+- 排期注记（v7.2 联动）：增补区实施首批前置 = WP-06 中 RAG/Embedding 靶场、Agent/A2A 靶场、供应链 fixture 三类靶场 harness；WP-07 `recon.py` 资产图随静态编排 WP 早期。
