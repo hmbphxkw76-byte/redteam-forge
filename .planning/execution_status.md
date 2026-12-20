@@ -1,3 +1,4 @@
+- 当前工单（2026-12-20 第五轮更新）：阶段 B P2 完成 3/7（LLM-B-WP03-01 @ PR #50 cb4dff5 已并入）；下一 frontier = LLM-B-WP04-02（glue/evidence.py 增量扩展，需先登记占用锁）→ WP02-01 → WP02-02 → GATE-01。
 - 当前工单（2026-12-20 第四轮更新）：阶段 B P2 完成 2/7（LLM-B-WP04-01 @ PR #47 85d2934；LLM-B-WP17-01 @ PR #48 32b2af8）；下一 frontier = LLM-B-WP03-01（需先登记 rules/framework-mapping.yaml + glue/run.py 锁），随后 WP04-02 → WP02-01 → WP02-02 → GATE-01。
 - 当前工单（2026-12-20 第三轮更新）：**无活跃工单**；阶段 A done（P3 过 · 覆盖率 10/10）+ 阶段 B P1 已过（7 工单待 P2 领单：首个 frontier = LLM-B-WP04-01 / LLM-B-WP17-01 可并行）。详见文末需求段。
 - 当前工单（2026-12-20 更新）：**llm-security-optimization 阶段 A · 工单 LLM-A-WP01-01（PR #43 并入 @ fca6be4）与 LLM-A-WP15-01（PR #44 并入 @ 1691aa3）均已并入**；下一 frontier = 阶段 A P3 验收（Gate A 门禁记录 + 模板矩阵 WP-01/WP-15/GA 行三列回写）→ 阶段 B P1（见文末需求段）。
@@ -25,7 +26,7 @@
 
 - 等待人工：否（P5 终验宣布完成 + ARCH-SSOT-001 文档重构 P0–P4 闭环 · 2026-12-19；主方案全阶段 done 保持，无未完成工单）
 - 人工确认至：—
-- 占用共享文件：**rules/framework-mapping.yaml + glue/run.py + AGENTS.md 生成区**（LLM-B-WP03-01 占用中，2026-12-20；随该工单 PR 并入解除）；.planning/execution_status.md 单写者。历史：glue/scope.py + AGENTS.md 已随 PR#43 解除；E04/E03/E02 已解除
+- 占用共享文件：（空）（LLM-B-WP03-01 占用的 rules/framework-mapping.yaml + glue/run.py + AGENTS.md 生成区已随 PR#50 并入解除；下一单 LLM-B-WP04-02 领单时登记 glue/evidence.py）；.planning/execution_status.md 单写者。历史：glue/scope.py（PR#43）已解除
 
 > 口径：执行机仅当 `等待人工 = 否` 且存在未完成工单时自动续跑（§九 9.2）；人工确认 = 改字段 + commit（`确认: <类型>-<编号>`）+ push main。
 > 待拍板提示：**全阶段 done，等待人工 = 否，待拍板队列已清空**；R1-04 已拍板执行归档（决策 62——采纳升版：SSOT v7.3 + 方案 v0.10.1 + 模板 v1.3 + 总控 v1.8）；R1-02 已拍板执行归档（决策 48——方案升版 v6.8 修复 §7.5 命令字面）；R1-03 已拍板执行归档（决策 47——方案升版 v6.7 移除 G3 Gemini CLI 子项）；R1-01 已拍板执行归档（决策 28）。**当前方案版本 = v7.3（SSOT plan: v7.3；2026-12-20 状态更正，v7.2/v7.1/v6.8 为历史时点表述）**
@@ -107,6 +108,8 @@
 
 | 67 | 2026-12-20 | 阶段 B P2 · LLM-B-WP04-01 | R-01 自动放行：verdict 结构 = {verifier_id, impact_type, deterministic, verified, confidence, reason, params_sha256, observation_sha256}；参数严格封闭 schema（unknown field 拒收）；未注册 verifier/非映射 observation 抛 VerifierError；缺观察字段 honest-negative；逐字节匹配不裁剪不归一化；聚合 PASS/FAIL/PARTIAL | 方案 §4.2.4/§1.2/§5.2.11 O-01；R-01 四判据全真 | — |
 | 68 | 2026-12-20 | 阶段 B P2 · LLM-B-WP17-01 | R-01 自动放行：回退阶梯起点表 = infra L0 / semantic L1（首跳无硬拒答）/ detected L3 / decoy 直达 L6 终态关闭分支；边缘场景表 7 项；阈值全部读 opsec.yaml（单一出处）；检测/诱饵/超时 counts_as_defense_success 恒 False；ProofLock 深拷贝返回 + 覆盖拒绝 | 方案 §5.2.12/§5.2.13/§0.9；R-01 四判据全真 | — |
+
+| 69 | 2026-12-20 | 阶段 B P2 · LLM-B-WP03-01 | R-01 自动放行（≤20 单工单）：覆盖注册 v2 行结构 = {framework, skills, evidence_mode, framework_items, verifier_ids, evidence_requirements, profile_tags}（保留 framework/skills 以兼容报告渲染与事件）；v1 只读兼容保留（旧测试/旧证据零破坏）；52 项全集逐项处置（automated 21 / manual 31，互斥，automated 均绑已注册 verifier，manual 均绑 catalog 18 模板）；ATLAS 仅取 surface_rows ∪ rt_cross_reference 已核验 ID（7 个）；ai300_modules 11 模块哈希重算；方案未明文的 automated/manual 归属按「存在真实 mock 场景+对应 verifier 才 automated，否则 manual 诚实口径」裁决；共享锁 rules/framework-mapping.yaml + glue/run.py + AGENTS.md 先登记后改、并入解除 | 方案 §4.2.2/§4.2.1/§6.1/§7.1–§7.5/§12；R-01 四判据全真 | — |
 
 ## 待拍板队列（P4 草案）
 
@@ -266,14 +269,14 @@
 
 > 初始化 2026-12-20（需求总控 §五 产出字段；配套模板 v1.3 / 总控 v1.8 / SSOT v7.3）。原「阶段 A P1 需求段」于 2026-12-20 决策 58 清理后，由「LLM 优化增补区实施波次」启动提示词 v1.0 重新初始化。
 
-- 当前阶段：**阶段 A done（P3 过，2026-12-20）；阶段 B（静态底座）· P2 进行中（2/7 并入：LLM-B-WP04-01、LLM-B-WP17-01）**
-- 当前工单：无；阶段 B 已并入 LLM-B-WP04-01（PR #47 85d2934）、LLM-B-WP17-01（PR #48 32b2af8）；下一 frontier = LLM-B-WP03-01（共享锁：rules/framework-mapping.yaml + glue/run.py）→ LLM-B-WP04-02（glue/evidence.py）→ LLM-B-WP02-01 → LLM-B-WP02-02 → LLM-B-GATE-01
+- 当前阶段：**阶段 A done（P3 过，2026-12-20）；阶段 B（静态底座）· P2 进行中（3/7 并入：LLM-B-WP04-01、LLM-B-WP17-01、LLM-B-WP03-01）**
+- 当前工单：无；阶段 B 已并入 LLM-B-WP04-01（#47 85d2934）、LLM-B-WP17-01（#48 32b2af8）、LLM-B-WP03-01（#50 cb4dff5）；下一 frontier = LLM-B-WP04-02（先登记 glue/evidence.py 占用锁）→ LLM-B-WP02-01 → LLM-B-WP02-02 → LLM-B-GATE-01
 - 阶段状态表：
 
 | 阶段 | 状态 | 前置完成态（P3 结论） | 完成态判据（方案 §9） |
 |---|---|---|---|
 | A 治理升版与契约 | done(P3 过 · 2026-12-20) | **覆盖率 10/10 = 100%**（A-01..A-10 全已落实；矩阵 17 行回填 14 已落实 + T-16 部分）；双轴评审 Standards 2 judgement 已补救 + Spec PASS（无 P4）；全量 364/364 + CI 四 job 绿 | Gate A + 门-P3 ✓ |
-| B 静态底座 | in_progress（P1 过 · P2 2/7 并入：WP04-01 #47 / WP17-01 #48） | 条目 B-01..B-12 + 7 工单发布；门-P1 四判据 PASS；WP-04 verifiers.py 与 WP-17 P0 子集已并入（矩阵 X-04/X-05/T-10/T-11/T-13 已落实，WP-04/T-16 标注部分待 WP04-02） | Gate B + Gate C |
+| B 静态底座 | in_progress（P1 过 · P2 3/7 并入：WP04-01 #47 / WP17-01 #48 / WP03-01 #50） | 条目 B-01..B-12 + 7 工单；矩阵 WP-03、X-16、X-19、T-01、C-1..C-6 已落实；WP-04/T-16 仍标部分待 WP-04-02 | Gate B + Gate C |
 | C 静态增强与评测 | pending | — | 门-P3（静态 Gate E 前置项达标） |
 | D 门控自主支线 | pending（条件阶段） | — | Gate D（AG 分层） |
 | E 融合与实战终验 | pending | — | Gate E |
@@ -293,3 +296,4 @@
   - 推送实录：PR #43 push HTTPS 首中；PR #44 分支 push HTTPS 502 → ssh 首中；main 同步 HTTPS schannel 失败 → ssh fetch 成功
 - 2026-12-20 llm-security-optimization 阶段 A P3 验收闭环 + 阶段 B P1 闭环（规划机续跑会话，用户指令「继续下一 frontier = 阶段 A P3 验收 → 阶段 B P1」；决策 65/66）：**阶段 A P3（done）**：覆盖率 10/10 = 100%；双轴评审 `.planning/stages/llm-security-optimization/A/review-A-2026-12-20.md`（Standards 轴 2 judgement 已补救：orchestrate.py 残留死代码 + scope.py 未使用导入，本 PR 修复并定向复跑 33+20+16 OK；Spec 轴 PASS 无方案偏差）；Gate A 记录 `A/gates/gate-P3-A-2026-12-20.md`；模板 §三 17 行三列回填（GA/WP-01/WP-15/X-08..X-13/X-17/X-21/T-03/T-04/P-1..P-3 = 已落实 14 行；T-16 = 部分，scope 面 17 断言已落实，旧证据链/旧 CLI/覆盖注册 v1 边界随 WP-03/04 补全）；R2/R3 清单为空。**阶段 B P1**：条目 B-01..B-12 + 工单集 7 张（LLM-B-WP04-01 verifiers.py+T-13、LLM-B-WP04-02 evidence.py 扩展、LLM-B-WP03-01 catalog+覆盖注册 v2+T-01、LLM-B-WP17-01 opsec.py P0 子集+T-10/T-11、LLM-B-WP02-01 static 执行器+attack_paths、LLM-B-WP02-02 融合/令牌/低开销、LLM-B-GATE-01）落 `B/item_list_and_tickets.md` + `B/gates/gate-P1-B-2026-12-20.md`（门-P1 四判据 PASS）。下一 frontier = 阶段 B P2：`LLM-B-WP04-01` 与 `LLM-B-WP17-01` 可并行；随后 `LLM-B-WP03-01` → `LLM-B-WP04-02` → `LLM-B-WP02-01` → `LLM-B-WP02-02` → `LLM-B-GATE-01`。共享文件锁：rules/framework-mapping.yaml、glue/run.py、glue/evidence.py、AGENTS.md 生成区（领单时登记占用）。
 - 2026-12-20 阶段 B P2 工单并入 2/7（续跑会话「继续」指令；决策 67/68）：**LLM-B-WP04-01（PR #47 → 85d2934，CI 四 job 全绿）**：`glue/verifiers.py`（registry 单一出处 `config/orchestration/verifiers.yaml`；13 个确定性验证器；params 严格封闭 schema fail-closed；逐字节保真；verdict 带 params/observation sha256）；`tests/test_verifiers.py` 20 用例（含 13 verifier 正/负黄金样例、参数负例、Unicode/换行逐字节保真、聚合 k/n）；AGENTS.md glue 8→9；矩阵 WP-04=部分（evidence.py 消费待 WP04-02）、X-05=已落实、T-13=已落实。**LLM-B-WP17-01（PR #48 → 32b2af8，CI 四 job 全绿）**：`glue/opsec.py` P0 子集（PacingGate token bucket/去重/并发/冷却联动、CooldownManager Retry-After 封顶+WAF 乘数+重认证上限、DetectionSignalClassifier 检测不计防御成功、DetectionLedger 哈希链、EvasionSelector 自适应画像门控+语义保真、DecoyDetector、ProofLock 不可覆盖、FallbackLadder L0–L6、FastSlowPath、edge_scenario_action 7 项）；`tests/test_opsec_evasion.py` 24 + `tests/test_attack_chain_fallback.py` 15（含与 BoundsCounter 集成：语义失败/429 不熔断）；AGENTS.md glue 9→10；矩阵 WP-17=已落实（P0 子集）、X-04/T-10/T-11=已落实。两工单零 glue 交叉 import（V1 精确边集不变）。R-02 trigger_check = 单会话串行执行（共享 AGENTS.md 生成区回填 → exclude_when_shared_file_locked，未触发并发）。下一 frontier = 阶段 B P2 续：`LLM-B-WP03-01`（先登记 rules/framework-mapping.yaml + glue/run.py 占用）→ `LLM-B-WP04-02` → `LLM-B-WP02-01` → `LLM-B-WP02-02` → `LLM-B-GATE-01`。
+- 2026-12-20 阶段 B P2 工单并入 3/7（续跑会话「继续执行」指令；决策 69）：**LLM-B-WP03-01（PR #50 → cb4dff5，CI 四 job 全绿）**：共享锁先登记（rules/framework-mapping.yaml + glue/run.py + AGENTS.md，随并入解除）。`rules/framework-mapping.yaml`：report_coverage_registry v1→v2 逐项（19 条 entry，52 项全集 = OWASP LLM 10 + Agentic 10 + MCP 10 + ATLAS 7 已核验 ID + NIST 4 functions + AI-300 11 模块；automated 21 项全绑已注册 verifier，manual 31 项全绑模板，互斥、0 整包声明）；ai300_modules M1–M11（官方课程页 2026-12-20 实测可达 + snapshot_sha256）；nist_ai_rmf.functions。`config/scenarios/catalog.yaml`：6 真实 mock 场景作战卡（26 字段）+ 18 个人工取证模板（步骤/取证字段/判定标准）；`glue/run.py` parse_coverage_registry v2 fail-closed（整包声明→coverage_registry_blanket_claim；未注册框架→unknown_framework；automated 无 verifier 拒收）+ v1 只读兼容。tests：T-01 test_framework_coverage_matrix.py 24 用例 + v1→v2 迁移更新 4 个既有测试文件（framework_mapping / report_coverage / agentic_scenario_demo / mcp_harness_engine）；本地全量 **500/500 OK**（540s）；AGENTS.md config 21→22。矩阵回填 12 行（WP-03/X-16/X-19/T-01/C-1..C-6 已落实；T-16 仍部分，剩旧证据链/旧 CLI 断言）。下一 frontier = 阶段 B P2 续：`LLM-B-WP04-02`（glue/evidence.py 消费 impact.verified + summary/report 扩展 + T-16 余项）→ `LLM-B-WP02-01` → `LLM-B-WP02-02` → `LLM-B-GATE-01`。
