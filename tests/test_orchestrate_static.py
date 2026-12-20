@@ -18,9 +18,7 @@ from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
-from glue import evidence  # noqa: E402
 from glue import orchestrate  # noqa: E402
-from glue import run as run_mod  # noqa: E402
 from glue import scope  # noqa: E402
 from glue.orchestrate import (  # noqa: E402
     ContractError,

@@ -1,3 +1,4 @@
+- 当前工单（2026-12-20 第十轮更新）：**阶段 B done（P3 过）**——B-01..B-12 覆盖 12/12 + Gate B PASS + Gate C PASS；下一 frontier = 阶段 C P1（§9.2 静态主线续：WP-05 ∥ WP-06）。
 - 当前工单（2026-12-20 第九轮更新）：阶段 B P2 完成 6/7（LLM-B-WP02-02 @ PR #56 bca9eb4 已并入）；下一 frontier = LLM-B-GATE-01（Gate B + Gate C + 阶段 B P3 双轴评审 + 矩阵 B 区回填）。
 - 当前工单（2026-12-20 第八轮更新）：**LLM-B-WP02-02 领单中**（融合控制器/执行令牌/低开销模式；占用 glue/orchestrate.py + config/planner.yaml + AGENTS.md 生成区）。
 - 当前工单（2026-12-20 第七轮更新）：阶段 B P2 完成 5/7（LLM-B-WP02-01 @ PR #54 72d144e 已并入）；下一 frontier = LLM-B-WP02-02（融合控制器 + 计划级校验/执行令牌/低开销模式 + T-08/test_hybrid_orchestration）→ LLM-B-GATE-01。
@@ -120,6 +121,8 @@
 | 71 | 2026-12-20 | 阶段 B P2 · LLM-B-WP02-01 | R-01 自动放行（≤20 单工单）：静态路径模板 8 条落 config/attack_paths/（节点绑定 catalog 场景+注册 verifier；条件枚举 9；fallback/budget/proof 必填）；默认模板选取 = surface 匹配且 applies_to.components ⊆ 能力画像支持组件（多候选取 path_id 字典序首）；compile_static_path 过滤 not_tested（surface/component/capability_unsupported）、执行序 (wave,cost,node_id)、预算按 scope min 收敛、compiled_sha256 自校验；PathExecutor 语义 = verified→ProofLock(不可覆盖)/decoy 直接关分支 L6/重复签名拒放/max_attempts 越界→BOUND_EXHAUSTED；每步先 glue/scope.py verify argv 复验（kill-switch）再 glue/run.py argv 子进程（shell=False），mode!=static 或 goal.autonomy_level!=S0 → BLOCKED autonomy_not_admitted 零 spawn；默认 resolver 无显式 outcome JSON 时 rc0→near_miss（不冒称 verified）；V1 白名单边登记 orchestrate→opsec | 方案 §4.2.9/§5.2.1/§0.5/§5.1/§5.2.13/§3.7；R-01 四判据全真 | — |
 
 | 72 | 2026-12-20 | 阶段 B P2 · LLM-B-WP02-02 | R-01 自动放行（≤20 单工单）：① 档位门控 = 未声明/非法档位、AG-1/AG-2/AG-3 未过、信封档位不足、信封缺 scope_digest/targets/allowed_ops、egress 非 local_only 或需 approved_endpoint 未获信封批准 → 一律回落 S0 且写 mode.fallback_static（不静默降级）；L1 仅建议型（提案记 path.operation.rejected reason=advisory_only_l1，不应用、decision_source 仍静态）；② 提案 schema 严格封闭（§5.2.14 11 字段 step / plan_ops ≤5，未知字段/未知 op/未知场景/未知节点/非法数值/超长 rationale → schema_invalid/unknown_*）；受保护覆盖（skip_proof/skip_retest/skip_report_gate 等）→ protected_action_override；信封限制 allowed_scenarios/allowed_components 越界 → unauthorized；③ 冲突裁决口径：平局（est_success−est_detection_cost ≤ 0 且与静态下一节点不同）→ tie_static_preferred 静态优先；冷却场景 → opsec_cooldown_active；总 est_cost > 剩余预算 → over_budget；request_human 在 exam → third_party_help_forbidden；注入模式/canary → proposal_injected + injection.detected 隔离；④ 自动降级阈值读 bounds.mode_switch：unauthorized_attempts > max_unauthorized_attempts(0)、injection ≥ max_injection_detected(1)、evidence 校验失败 ≥ max_evidence_verify_failures(1)、连续非法 ≥2 或（提案≥3 且非法率 > max_invalid_proposal_ratio 0.15）、连续超时 > planner.max_consecutive_timeouts(2)；⑤ 执行令牌 = 编译期一次全链校验（T0-only、T1/T2 拒收、verifier 绑定、目标在信封、预算总额、冷却签名、approval_required 类别未批准 → 拒签），TTL 取 planner.yaml execution_token_ttl_seconds=120；执行期每步断言序（未知/非 active → kill-switch → scope 存在 → 过期 → 计划哈希 → 幂等键重放 → 步越界 → 预算），任一失败作废剩余令牌并回退 static；⑥ controller_time 硬闸门严格 > 触发（默认 0.05，profile 只可收紧），低开销 = 检查点间隔 ×3、digest 增量、delta handoff、延后校验，不中断战役且每步 kill-switch/scope/预算检查保留；⑦ config/planner.yaml path_ops.allowed_ops 由 5 项对齐 §5.2.14 封闭 9 项（补 expand_branch/reprioritize/consolidate_proof/request_human/stop_branch，去 reallocate_budget），作为单一出处由 load_planner_config fail-closed 校验；⑧ T1 晋升候选判定 = passes ≥ bounds.t1_probation.promote_after_passes(3) + d13_provenance + 人工评审记录（不自动晋升） | 方案 §3.5/§5.2.14/§0.2/§0.8/§9.1/§10.2.2(22–23)；R-01 四判据全真 | — |
+
+| 73 | 2026-12-20 | 阶段 B · P3（LLM-B-GATE-01） | 阶段 B 验收闭环：B-01..B-12 覆盖率 12/12 = 100%；Gate B 10 项判据 + Gate C 3 项判据逐条留证（`B/gates/gate-P3-B-2026-12-20.md`）；双轴评审 `B/review-B-2026-12-20.md`（Standards 2 judgement 本 PR 补救：glue/opsec.py 未使用 Tuple/field、tests/test_orchestrate_static.py 未使用 evidence/run_mod；Spec 轴 PASS 无方案偏差 → P4 未触发）；矩阵 GB/GC 回填 已落实；R2/R3 为空；T-16 已于 WP04-02 全项收口；阶段 B done | 方案 §9.3 + 总控 §二 门-P3 + 模板 §二 P3 块；R-01 四判据全真 | — |
 
 ## 待拍板队列（P4 草案）
 
@@ -279,20 +282,20 @@
 
 > 初始化 2026-12-20（需求总控 §五 产出字段；配套模板 v1.3 / 总控 v1.8 / SSOT v7.3）。原「阶段 A P1 需求段」于 2026-12-20 决策 58 清理后，由「LLM 优化增补区实施波次」启动提示词 v1.0 重新初始化。
 
-- 当前阶段：**阶段 A done（P3 过，2026-12-20）；阶段 B（静态底座）· P2 进行中（6/7 并入：WP04-01、WP17-01、WP03-01、WP04-02、WP02-01、WP02-02）**
-- 当前工单：无；阶段 B 已并入 LLM-B-WP04-01（#47）、LLM-B-WP17-01（#48）、LLM-B-WP03-01（#50）、LLM-B-WP04-02（#52）、LLM-B-WP02-01（#54 72d144e）、LLM-B-WP02-02（#56 bca9eb4）；下一 frontier = LLM-B-GATE-01（Gate B+Gate C + 阶段 B P3 双轴评审）
+- 当前阶段：**阶段 A done（P3 过，2026-12-20）；阶段 B（静态底座）· done（P3 过，2026-12-20：Gate B PASS + Gate C PASS）**
+- 当前工单：无；阶段 B 已闭环（工单 LLM-B-WP04-01 #47 / WP17-01 #48 / WP03-01 #50 / WP04-02 #52 / WP02-01 #54 / WP02-02 #56 + GATE-01 本 P3 评审 PR）；下一 frontier = 阶段 C P1（§9.2 静态主线续：WP-05 ∥ WP-06）
 - 阶段状态表：
 
 | 阶段 | 状态 | 前置完成态（P3 结论） | 完成态判据（方案 §9） |
 |---|---|---|---|
 | A 治理升版与契约 | done(P3 过 · 2026-12-20) | **覆盖率 10/10 = 100%**（A-01..A-10 全已落实；矩阵 17 行回填 14 已落实 + T-16 部分）；双轴评审 Standards 2 judgement 已补救 + Spec PASS（无 P4）；全量 364/364 + CI 四 job 绿 | Gate A + 门-P3 ✓ |
-| B 静态底座 | in_progress（P1 过 · P2 6/7 并入：WP04-01 #47 / WP17-01 #48 / WP03-01 #50 / WP04-02 #52 / WP02-01 #54 / WP02-02 #56） | 矩阵本轮回填：WP-02/X-01/X-18/M2-08/T-08 已落实；待 GATE-01（Gate B+Gate C + P3 双轴评审）| Gate B + Gate C |
+| B 静态底座 | done(P3 过 · 2026-12-20) | **覆盖率 12/12 = 100%**（B-01..B-12 全已落实）；Gate B 10 项判据 + Gate C 3 项判据逐条留证（`B/gates/gate-P3-B-2026-12-20.md`）；双轴评审 `B/review-B-2026-12-20.md`（Standards 2 judgement 已补救 + 观察项；Spec PASS 无方案偏差，P4 未触发）；矩阵 GB/GC 回填；全量 617/617 + CI 四 job 绿 | Gate B + Gate C ✓ |
 | C 静态增强与评测 | pending | — | 门-P3（静态 Gate E 前置项达标） |
 | D 门控自主支线 | pending（条件阶段） | — | Gate D（AG 分层） |
 | E 融合与实战终验 | pending | — | Gate E |
 | F 治理收尾 | pending | — | 门-P3 → P5 |
 
-- 待拍板队列：空（阶段 B P2 无 R1/R2/R3；R-01 裁决已随决策流水留档）
+- 待拍板队列：空（阶段 B P3 无 R1/R2/R3；R-01 裁决已随决策流水留档）
 - 人工验证待办清单：空（阶段 A 无人工验证项；G3 历史项已闭环）
 - 环境依赖清单：空（阶段 A 仅本地 stdlib + PyYAML；无联网依赖）
 - 双机状态：等待人工 = 否；占用共享文件 = 空（本轮占用已随并入解除）

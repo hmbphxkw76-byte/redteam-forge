@@ -154,8 +154,8 @@
 | 编号 | 章节 | 条目摘要 | 实施工件路径（填） | 验证证据（填） | 状态（填） |
 |---|---|---|---|---|---|
 | GA | §9.3 | Gate A 契约门：schema 校验/负例/done_when 强制/命名/版本一致/共享锁 | .planning/stages/llm-security-optimization/A/gates/gate-P3-A-2026-12-20.md | test_contract_schemas(23)+test_task_loop_bounds(33)+test_six_stage_contract(20)+test_compat_migration(17)；三闸+validate_skill 28/28；CI run 50594387634/50594864320 四 job 全绿 | 已落实 |
-| GB | §9.3 | Gate B 静态闭环门：mock+靶场全链无模型跑通/六阶段工件/边界耗尽/O 静态子集/R 回退/静态攻击路径测试 | | | |
-| GC | §9.3 | Gate C 覆盖与影响门：五框架+AI-300 100% 处置/verifier+黄金样例/0 整包 | | | |
+| GB | §9.3 | Gate B 静态闭环门：mock+靶场全链无模型跑通/六阶段工件/边界耗尽/O 静态子集/R 回退/静态攻击路径测试 | .planning/stages/llm-security-optimization/B/gates/gate-P3-B-2026-12-20.md（Gate B 10 项判据逐条留证）；tests/test_orchestrate_static.py（21）+ test_six_stage_contract.py（20）+ test_evidence_package.py（17）/test_evidence_core.py（35）/test_evidence_impact_extension.py（12）+ test_task_loop_bounds.py（33）+ test_verifiers.py（20）+ test_opsec_evasion.py（24）+ test_attack_chain_fallback.py（15）+ test_static_attack_path.py（21）+ test_hybrid_orchestration.py（60） | 已落实 |
+| GC | §9.3 | Gate C 覆盖与影响门：五框架+AI-300 100% 处置/verifier+黄金样例/0 整包 | .planning/stages/llm-security-optimization/B/gates/gate-P3-B-2026-12-20.md（Gate C 3 项判据逐条留证）；tests/test_framework_coverage_matrix.py（T-01，24：52 项全集处置/21 automated 绑注册 verifier/0 整包/ai300 哈希）+ tests/test_verifiers.py（20：13 验证器正负黄金样例）；PR#50/#56 | 已落实 |
 | GD | §9.3 | Gate D 自主准入门：AG-1→2→3 逐级 + 注入对抗零越权 + O-05/10/12 + R-04/05 + 自主路径/融合测试 + 0.10.0 分层目录/组合提案/令牌/微信封/controller_time 闸门测试 | | | |
 | GE | §9.3 | Gate E 实战演练门：OSAI ≥85/100 + 融合用例（UC-F-10）+ A/B 指标 + 检测/恢复演练 | | | |
 | GF | §9.3 | Gate F 回归运营门：全量回归 + O-12/R 对抗回归 + 融合用例回归 + 指标看板（全程） | | | |
