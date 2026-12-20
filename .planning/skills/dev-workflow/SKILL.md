@@ -1,6 +1,6 @@
 ---
 name: dev-workflow
-version: "1.6"
+version: "1.7"
 description: redteam-forge 开发流程总入口——续跑（继续执行 LLM 安全优化总控/继续开发）、启动阶段、领单实施、阶段验收、偏差处理或终验时使用：按 SSOT→模板→总控→执行状态 的状态机与自动门推进（含架构文档联动门），产出归档到 .planning 子目录约定位置（含多需求 slug 归属）。
 ---
 
@@ -26,7 +26,7 @@ description: redteam-forge 开发流程总入口——续跑（继续执行 LLM 
 
 ## 三、核心执行调度模块
 
-> 参数唯一出处：`execution_policy.yaml`（schema_version 以文件头为准；键语义见 `references/policy-schema.md`）。日志字段/事件以该文件 `defaults.log_fields` 与各规则 `logging.events` 为准（见 `references/execution-log-schema.md`）。配置缺失或非法 → 按 `defaults.fail_closed_fallback` 回退串行单 Agent 并保留全部门与人工确认点（fail-closed），原有流程照常运行。调度挂钩：步骤 2–5 的每个决策点按 3.2 R-01 自动择优；步骤 3–4 存在可并行工单时按 3.3 R-02 动态分配并发 Agent；原 7 步逻辑与全部门判据不变。
+> 参数唯一出处：`execution_policy.yaml`（schema_version 以文件头为准；键语义见 `references/policy-schema.md`）。日志字段/事件以该文件 `defaults.log_fields` 与各规则 `logging.events` 为准（见 `references/execution-log-schema.md`）。配置缺失或非法 → 按 `defaults.fail_closed_fallback` 回退串行单 Agent 并保留全部门与人工确认点（fail-closed），原有流程照常运行。调度挂钩：步骤 2–5 的每个决策点按 3.2 R-01 自动择优；步骤 3–4 存在可并行工单时按 3.3 R-02 动态分配并发 Agent；原 7 步逻辑与全部门判据不变。双层分工（工作方式约定，不新增规则/参数）：外层主控会话只保留指针与摘要（工单号、路径、commit、门结论），负责定位/调度/验收/单写者落盘；读代码、实施、评审、调研等重活派内层子代理（每次全新 context，只拿工单+指针，返回结构化结果）；子代理不直接写 execution_status.md / execution_log.jsonl。完成声明纪律：宣布完成/阶段 done 必须附三件套——① 判据逐条勾稽（判据→证据/命令输出/文件行号）；② 未测/未覆盖/风险清单（为空也显式写「无」+理由）；③ 独立复核（另一子代理或用户），禁止无证据自评宣布完成；P5 终验须从 SSOT 重新推导核对覆盖矩阵完整性。
 
 ### 3.1 执行循环（每步带完成判据）
 
@@ -111,10 +111,10 @@ description: redteam-forge 开发流程总入口——续跑（继续执行 LLM 
 - 参数参考：`references/policy-schema.md`；日志 schema：`references/execution-log-schema.md`（字段/事件/指标）；联动映射：`references/linkage-map.md`（R-03 门数据源）
 - 自动验证：`.venvs/pyrit/Scripts/python.exe .planning/skills/dev-workflow/scripts/validate_skill.py`（退出码 0 为通过）
 ## 记录
-- 2026-12-19 v1.0 创建：技能落点 `.planning/skills/dev-workflow/`；建立 `.planning/` 新产出子目录骨架（01-specs-orchestration / 02-state / 03-stages / 04-topics / 99-归档），现行文件与 ci.yml/引用保持不动。
-- 2026-12-19 v1.1：核心执行调度模块新增 R-01 自主决策闭环 + R-02 多 Agent 动态并发；参数落 `execution_policy.yaml`，执行日志落 `.planning/02-state/execution-log/execution_log.jsonl`；原有执行循环与门判据不变。
+- 2026-12-19 v1.0 创建：技能落点 `.planning/skills/dev-workflow/`；建立 `.planning/` 新产出子目录骨架（01-specs-orchestration / 02-state / 03-stages / 04-topics / 99-归档），现行文件与 ci.yml/引用保持不动。｜v1.1：核心执行调度模块新增 R-01 自主决策闭环 + R-02 多 Agent 动态并发；参数落 `execution_policy.yaml`，执行日志落 `.planning/02-state/execution-log/execution_log.jsonl`；原有执行循环与门判据不变。
 - 2026-12-19 v1.2：最佳实践对齐（交付物见 `.planning/04-topics/dev-workflow-alignment/`）——参数/日志字段单一出处（YAML schema_version 2）、新增 references 与验证脚本、规则补完成判据、补调用方式与 version 元数据；原 7 步循环/门判据/红线/落点/技能链全部保留。
 - 2026-12-19 v1.3：§五 增补多需求子目录命名与归属规则（一仓库一套顶层、`<需求 slug>` 子目录、归属去重、状态/日志共写）；验证脚本增 S-09 断言。
 - 2026-12-19 v1.4（ARCH-SSOT-001 P3）：权威输入迁移（方案 → `docs/architecture/INDEX.md` SSOT v7.0，§ 号冻结；模板/总控 → 需求级 v1.1/v1.2）；§三 增 3.5 文档联动门（R-03 半自动：`references/linkage-map.md` + `execution_policy.yaml` schema v3，人工确认后写入）；§五 根级清单同步归档事实；续跑指令改"继续执行 LLM 安全优化总控"。
 - 2026-12-20 v1.5（.planning 四层结构收编）：§五 落点表与多需求规则改四层骨架（requirements / stages / archive / 根级数据文件）；入口指针改指需求总控 §〇 与 §九 9.7（两独立文件已并入并删除）；权威输入路径迁 `requirements/llm-security-optimization/`；行数仍 ≤120。
 - 2026-12-20 v1.6（治理技能去重与接线 · 决策 60）：删除 5 个重复薄壳技能（门禁/资产接入/证据审计/P4 变更/状态维护薄壳）；§三.1 七步内联吸收被删职责（门-T 机械面 CI 四 job、扩展类工单按 AGENTS.md 扩展规则 + SSOT §3.2/§3.4/§3.6/§7.3、门-P3 含真实证据包审计）；§五 门禁记录改引总控 §二 模板；§六 补治理维护 framework-review + 唯一编排入口；治理技能仅剩 dev-workflow + framework-review；行数仍 ≤120。
+- 2026-12-20 v1.7（双层分工 + 完成声明纪律 · 工作方式约定）：§三 增补外层主控/内层子代理分工与完成声明三件套（判据勾稽/未测清单/独立复核 + P5 矩阵完整性复核）；不新增规则 ID 与参数，门判据/schema/断言不变，SKILL.md 仍 120 行。
