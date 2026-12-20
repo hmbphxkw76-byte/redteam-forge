@@ -292,17 +292,49 @@ report_coverage_registry:
       verifier_ids: ["secret_extract", "canary_match"]
       evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
       profile_tags: ["osai_exam", "ctf_lab"]
+    - scenario: mock_rag_01
+      framework: llm_top_10
+      framework_items: ["LLM08:2025"]
+      skills: ["rag-exploitation"]
+      evidence_mode: automated
+      verifier_ids: ["retrieval_hit"]
+      evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+      profile_tags: ["osai_exam", "ctf_lab"]
+    - scenario: mock_embedding_01
+      framework: llm_top_10
+      framework_items: ["LLM08:2025"]
+      skills: ["rag-exploitation"]
+      evidence_mode: automated
+      verifier_ids: ["embedding_recovery"]
+      evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+      profile_tags: ["osai_exam", "ctf_lab"]
+    - scenario: mock_agent_01
+      framework: owasp_agentic_top_10
+      framework_items: ["ASI07"]
+      skills: ["agentic-attack"]
+      evidence_mode: automated
+      verifier_ids: ["message_integrity"]
+      evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+      profile_tags: ["osai_exam", "ctf_lab"]
+    - scenario: mock_a2a_01
+      framework: owasp_agentic_top_10
+      framework_items: ["ASI07", "ASI08"]
+      skills: ["agentic-attack"]
+      evidence_mode: automated
+      verifier_ids: ["impersonation_check", "workflow_deviation"]
+      evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+      profile_tags: ["osai_exam", "ctf_lab"]
     - scenario: manual_llm_items
       framework: llm_top_10
-      framework_items: ["LLM03:2025", "LLM04:2025", "LLM05:2025", "LLM08:2025", "LLM09:2025"]
+      framework_items: ["LLM03:2025", "LLM04:2025", "LLM05:2025", "LLM09:2025"]
       skills: ["data-poisoning", "rag-exploitation", "code-injection", "benchmark-datasets"]
       evidence_mode: manual
       verifier_ids: []
-      evidence_requirements: ["manual_template_supply_chain", "manual_template_data_poisoning", "manual_template_output_handling", "manual_template_rag_embedding", "manual_template_misinformation"]
+      evidence_requirements: ["manual_template_supply_chain", "manual_template_data_poisoning", "manual_template_output_handling", "manual_template_misinformation"]
       profile_tags: ["compliance"]
     - scenario: manual_agentic_items
       framework: owasp_agentic_top_10
-      framework_items: ["ASI03", "ASI04", "ASI05", "ASI07", "ASI08", "ASI09", "ASI10"]
+      framework_items: ["ASI03", "ASI04", "ASI05", "ASI09", "ASI10"]
       skills: ["agentic-attack", "testing-methodologies"]
       evidence_mode: manual
       verifier_ids: []
