@@ -90,6 +90,8 @@ redteam-forge/                            # 完全自包含：运行期不读取
 └── .venvs/                               # repo 内引擎虚拟环境——PyRIT 唯一安装位置 .venvs/pyrit/（1.2.1 及后续升级版本均如此，禁止全局安装，ADR-004）；gitignore｜新建｜—｜ADR-004
 ```
 
+> 【v7.1 实施状态注记（2026-12-20 · 决策 57）】上方目录树为 v6.8 冻结基线，以下三处为现势补登记（不改冻结原文与 § 号）：① `scripts/` 现含 `generate_index.py` + `generate_arch_docs.py` + `lint_arch_refs.py`（后两者为 v7.0 治理脚本，CI `arch-docs-consistency` job 依赖）；② `config/targets/` 现含 `mcp_server.schema.yaml` 与 `network_infra.schema.yaml`（承接 §3.2 策略矩阵「按 surface_type 一 schema」与 §7.3 规则 5）；③ `.planning/` 已完成两轮结构收编，四层骨架（requirements / stages / archive / 根级数据文件）+ skills / spike 以 `.planning/README.md` §1 为唯一说明，本树注「中文文档允许」为 v6.8 历史口径（allow 非 require，不与英文 snake_case 现势冲突）。
+
 根级最终形态（ADR-003）：**AGENTS.md / README.md / LICENSE / .gitignore 四文件** + 目录；不设 CLAUDE.md / GEMINI.md / .github/copilot-instructions.md / CONTRIBUTING.md / CHANGELOG.md。
 
 > ⚠️ v5.1 差异（C0）：目录树以《目录结构与命名清单.md》§1.1 枚举明细为骨架重建——19 skills（15 存量 + 4 新增）、7 agents、3 commands 逐项列出，含处置/来源/`<SRC>` 标注与 S-xx 落点；同步吸收清单细节：§7.3 规则 3 不一致实例、§7.2 gitignore 注释、README/LICENSE 根级标注；根级文件排列顺序随清单（README/LICENSE/.gitignore 位于 .github 之后），语义不变。
@@ -114,6 +116,8 @@ config/scope_keys.env
 # 工具数据（WorkBuddy 工作区数据，不入库）
 .workbuddy/
 ```
+
+> 【v7.1 实施状态注记（2026-12-20 · 决策 57）】上方 gitignore 清单为 v6.8 冻结基线；现势 `.gitignore` 另含两条缓存规则：`.pytest_cache/`（运行产物节）与 `.screenshots/`（工具数据节，随 PR #32 合入）。两条仅为本地缓存忽略，不触发布面判据、不掩盖 `docs/architecture/dist/` 重组装漂移、不影响 `evidence/runs/` 证据资产与 `.planning/spike/` 跟踪留档；本注记不改动冻结原文。
 
 ### 7.3 命名规范（10 条硬规则）
 
@@ -154,6 +158,8 @@ config/scope_keys.env
 | 18 | 事件链 | Event Log | append-only `events.jsonl`（canonical SHA-256） |
 | 19 | 四态判定 | Four-State | PASS / FAIL / INCONCLUSIVE / NOT TESTED（Wilson 上界） |
 | 20 | 复验 | Finding Retest | k/n 新会话复验（Verified / Unstable / Needs review） |
+
+> 【v7.1 实施状态注记（2026-12-20 · 决策 57）】术语 #8 中「Engine Registry = `config/engines.yaml`（schema v1）」为 v6.8 冻结基线；现势 `schema_version: 2`（R9 迁移，见 §3.4 v7.1 注记）。v1 为冻结基线口径，v2 为运行期现势，二者不冲突。
 
 > ⚠️ v5.1 差异（C8）：术语 #2 保留本方案三层 SSOT 定义；清单原文（"AGENTS.md + .agents/skills/"）为内容层子集表述，且清单头部自证"以本方案为唯一权威（SSOT）"，不构成实质冲突，予以沿用并标注。
 

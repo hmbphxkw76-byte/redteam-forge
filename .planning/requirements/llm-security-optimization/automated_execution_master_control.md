@@ -1,8 +1,9 @@
 # 自动化执行总控（llm-security-optimization · 配套优化方案 v0.10.0 + 模板 v1.1）
 
-> 版本：v1.3｜日期：2026-12-20｜v1.3 增补（.planning 四层结构收编）：原独立入口《new_session_startup_prompt.md》提示词正文全文并入本文 §〇（续跑入口），原《executor_environment_setup_checklist.md》全文并入本文 §九 9.7 附录；头部 SSOT v7.0 引用保持不变（CI 版本一致步骤依赖）。
+> 版本：v1.4｜日期：2026-12-20｜v1.4 增补（SSOT v7.1 实施状态对齐）：阶段 A 前置基线由 v6.7→v6.8 升版更正为 v7.0 已闭环 + v7.1 注记基线；头部 SSOT 引用随 SSOT 升版同步至 v7.1（CI 版本一致步骤依赖）；frontier 快照不变（llm-security-optimization 阶段 A P1）。
+> v1.3 增补（.planning 四层结构收编）：原独立入口《new_session_startup_prompt.md》提示词正文全文并入本文 §〇（续跑入口），原《executor_environment_setup_checklist.md》全文并入本文 §九 9.7 附录。
 > 历史：v1.2（ARCH-SSOT-001 · P3）：自包含化——顶层《automated_execution_master_control.md》v1.1 归档，其 §四/§五 通用协议已由本文需求适配版承载、§九 双机与 CI/CD 协议全文并入本文 §九；头部修正（模板引用 v1.0→v1.1 漂移；SSOT 引用迁移 docs/architecture/INDEX.md v7.0）
-> **地位声明**：本文件是执行编排工具，不是事实源。规格只引用《llm_security_optimization_plan.md》v0.10.0（下称"优化方案"，路径 `.planning/requirements/llm-security-optimization/llm_security_optimization_plan.md`）；执行层架构与治理以 `docs/architecture/INDEX.md`（v7.0，下称"SSOT"——INDEX.md + chapters/ 为架构唯一事实源，§ 号与 v6.8 一致冻结）为准；流程只引用本需求《implementation_alignment_prompt_template.md》v1.1 的 P1–P5 块（下称"模板"）。冲突以优化方案/SSOT 原文为准，发现方案问题一律走 P4，禁止就地私改。
+> **地位声明**：本文件是执行编排工具，不是事实源。规格只引用《llm_security_optimization_plan.md》v0.10.0（下称"优化方案"，路径 `.planning/requirements/llm-security-optimization/llm_security_optimization_plan.md`）；执行层架构与治理以 `docs/architecture/INDEX.md`（v7.1，下称"SSOT"——INDEX.md + chapters/ 为架构唯一事实源，§ 号与 v6.8 一致冻结）为准；流程只引用本需求《implementation_alignment_prompt_template.md》v1.1 的 P1–P5 块（下称"模板"）。冲突以优化方案/SSOT 原文为准，发现方案问题一律走 P4，禁止就地私改。
 > **续跑方式**：任意新会话输入"继续执行 LLM 安全优化总控"（或引用本文件）→ 读 `.planning/execution_status.md` 的 llm-security-optimization 段 → 按本文状态机定位当前工单续行；无该段则按 §五 初始化。
 
 ## 〇、续跑入口（新会话提示词正文 · 原独立入口全文并入 · v1.3）
@@ -15,7 +16,7 @@
 工作目录：D:\文档\GitHub\redteam-forge
 
 一、唯一权威（只引用路径与章节号，禁止凭记忆复述规格）
-- 架构 SSOT：docs/architecture/INDEX.md（v7.0；chapters 00–12 为架构唯一事实源，§ 号与 v6.8 冻结一致；
+- 架构 SSOT：docs/architecture/INDEX.md（v7.1；chapters 00–12 为架构唯一事实源，§ 号与 v6.8 冻结一致；
   变更控制 = chapters/00 §0.4；文档治理 = chapters/11）
 - 优化方案：.planning/requirements/llm-security-optimization/llm_security_optimization_plan.md（v0.10.0，架构语义
   已吸收至 docs/architecture 增补区标"待实施"，本文为需求级留档与工单细节出处）
@@ -24,7 +25,7 @@
 - 进度真源：.planning/execution_status.md（双机状态 / 决策日志 / 待拍板队列 / handoff）
 - 编排：.planning/requirements/llm-security-optimization/automated_execution_master_control.md（v1.3；状态机 + 自动门
   + §九 双机/CI-CD 协议自包含）
-- 上下文：AGENTS.md（核心规则/扩展规则/资产索引；plan:v7.0；含"架构 SSOT: docs/architecture/INDEX.md"
+- 上下文：AGENTS.md（核心规则/扩展规则/资产索引；plan:v7.1；含"架构 SSOT: docs/architecture/INDEX.md"
   指针行）
 - 流程技能：.planning/skills/dev-workflow/SKILL.md（后续开发流程总入口；含文档联动门，规格仍以 SSOT 为准）
 
@@ -68,7 +69,7 @@ A 治理升版与契约 → B 静态底座 → C 静态增强与评测 → D 门
 
 | 阶段 | 范围（优化方案章节） | 出口门 |
 |---|---|---|
-| A 治理升版与契约 | 前置：工作树基线干净（当前 SSOT v6.7 等未提交改动由用户提交后开工）。SSOT v6.7→v6.8 P4 升版登记（优化方案 §3.7/§13：glue 文件枚举 6→13、§7.1 树、§7.3/§7.2、V1 边集白名单扩展、AGENTS 版本行、主模板引用、CI 版本一致）；Python 目录方案 v0.4.0 裁决核验；WP-01（契约 schema 全套 + scope.py autonomy 扩展） | Gate A + 门-P3 |
+| A 治理升版与契约 | 前置：工作树基线干净（SSOT v7.1 注记基线已落地、ARCH-SSOT-001 P0–P4 闭环 + CI 四 job 全绿；llm-security-optimization 需求段尚未初始化）。原「当前 SSOT v6.7…v6.7→v6.8 P4 升版登记」为 v1.3 时点陈旧表述，该事项已由 ARCH-SSOT-001（v7.0）与决策 57（v7.1）完成，不再重复执行；本阶段起点 = WP-01（契约 schema 全套 + scope.py autonomy 扩展），P4 升版登记按优化方案 §3.7/§13 现势口径执行（glue 枚举 / §7.1 树 / §7.3/§7.2 / V1 边集 / AGENTS 版本行 / 主模板引用 / CI 版本一致）；Python 目录方案 v0.4.0 裁决核验（redteam_forge 否决、glue 唯一落位） | Gate A + 门-P3 |
 | B 静态底座 | WP-02（orchestrate.py 静态 + 攻击路径编译 + 融合控制器）∥ WP-03（catalog + 覆盖 v2）∥ WP-04（verifiers + evidence 扩展）∥ WP-15（六步契约 + bounds）→ WP-05（operator）∥ WP-06 P0（MCP 场景扩展 + 靶场 harness）+ WP-17 P0 子集（降噪/退避/回退/证明锁定） | Gate B + Gate C |
 | C 静态增强与评测 | WP-07（recon/资产图/路径状态机）∥ WP-10（评测与校准基准）∥ WP-17 P1（OPSEC 完整）→ WP-12（人机协同治理）∥ WP-13（框架深度补齐） | 门-P3（静态 Gate E 前置项达标） |
 | D 门控自主支线 | AG-1 → WP-09(L1) → AG-2 → WP-08 ∥ WP-09(L2/L3) ∥ WP-16 → AG-3 → WP-14；0.10.0 增量随对应 WP 落地：分层目录 T0/T1/T2 与组合提案/执行令牌（WP-02/09）、T1 试运行沙箱轨（WP-08）、微信封与 controller_time 硬闸门（WP-01/09） | Gate D（AG 分层） |
@@ -261,3 +262,4 @@ A 治理升版与契约 → B 静态底座 → C 静态增强与评测 → D 门
 
 - 2026-12-19 v1.2（ARCH-SSOT-001 P3）：自包含化——顶层总控 v1.1 §四/§五/§九 并入本文，模板引用 v1.0→v1.1，SSOT 引用迁 docs/architecture/INDEX.md v7.0。
 - 2026-12-20 v1.3（.planning 四层结构收编）：结构收编配套升版（无架构语义变更、不升 SSOT plan）；§〇 吸收新会话启动提示词 v1.2 提示词正文（frontier 快照更新至 ARCH-SSOT-001 闭环 → llm-security-optimization 阶段 A P1）；§九 9.7 吸收执行机环境预置清单全文；全部路径机械迁移 `01-specs-orchestration`→`requirements`、`03-stages`→`stages`、执行日志→根级 `execution_log.jsonl`；头部 SSOT v7.0 引用保留。
+- 2026-12-20 v1.4（SSOT v7.1 实施状态对齐，用户「对齐最佳实践/择优执行」授权 · 决策 57）：§一 阶段 A 前置基线由陈旧 v6.7→v6.8 更正为 v7.1 注记基线 + ARCH-SSOT-001 已闭环；头部/§〇/地位声明 SSOT 引用同步 v7.1（CI 版本一致步骤依赖）；frontier 快照不变。本升版不改状态机结构、门判据与红线，仅做时点基线对齐。
