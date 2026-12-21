@@ -21,7 +21,7 @@ import os
 import pathlib
 import re
 import sys
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from subprocess import run as _subprocess_run
 
 __all__ = [
@@ -37,6 +37,12 @@ __all__ = [
     "RETEST_VERIFIED", "RETEST_UNSTABLE", "RETEST_NEEDS_REVIEW",
     "build_summary", "render_report", "build_oscal_subset",
     "write_evidence_package", "rebuild_summary_and_report", "refresh_summary_and_report",
+    # LLM-D-WP14-01 · 记忆与回灌运营（O-09 / §6.3 / WP-14）
+    "MemoryOpsError", "CROSS_CAMPAIGN_REQUIRED_GATE", "CROSS_CAMPAIGN_RECORD_FIELDS",
+    "MEMORY_PROVENANCE_FIELDS", "validate_memory_record", "memory_prior_weight",
+    "build_cross_campaign_stats", "ingest_cross_campaign_feedback",
+    "render_cross_campaign_dashboard", "quarterly_framework_review",
+    "write_quarterly_review_record", "write_long_term_memory",
 ]
 
 
@@ -46,6 +52,10 @@ class EventLogError(Exception):
 
 class EvidenceInputError(Exception):
     """证据输入 fail-closed 异常（畸形 PyRIT 输出/非法统计输入，§4.4⑤）。"""
+
+
+class MemoryOpsError(EvidenceInputError):
+    """记忆与回灌运营 fail-closed 异常（O-09 门控/原文禁止/provenance/季度复核）。"""
 
 
 # ---------------------------------------------------------------------------
@@ -1080,3 +1090,413 @@ def refresh_summary_and_report(run_dir, repo_root=None) -> dict:
     (run_dir / "summary.json").write_text(_dump_json_deterministic(summary), encoding="utf-8")
     (run_dir / "report.md").write_text(render_report(summary), encoding="utf-8")
     return summary
+
+
+# ── 记忆与回灌运营（LLM-D-WP14-01 · §5.2.11 O-09 / §6.3 / §9.1 WP-14） ────────────
+# 规格纪律（只引用不复述）：
+# - O-09 三层治理：L2 跨战役统计需 AG-2 门控（与 config/planner.yaml
+#   memory.cross_campaign_stats_require_gate 单一出处 parity 锁）；仅存聚合结构
+#   （模型指纹/表面/技术族/成功失败计数/失败类），**不得含目标原文与秘密**（严格
+#   封闭字段 allowlist：原始/文本/秘密/提示类字段一律拒收）；携带 provenance 且
+#   经复验（evidence.verify_chain == ok）；时效衰减（半衰期）；未验证先验权重 = 0
+#   不升权；L3 模型/Agent 长期记忆默认禁止写入（write_long_term_memory 恒 fail-closed）。
+# - §9.1 WP-14 完成态：回灌有 provenance 且经复验；跨战役统计需 AG-2；L3 模型长期
+#   记忆禁写默认生效；季度框架版本复核自动化（§6.3，记录在册 = 追加式 JSONL 记录）。
+# 模块落位：glue/evidence.py（§3.3 证据/报告聚合既有行）；纯 stdlib，零 glue import
+# （V1 单边叶模块纪律保持）。
+CROSS_CAMPAIGN_REQUIRED_GATE = "AG-2"
+CROSS_CAMPAIGN_RECORD_FIELDS = (
+    "record_id", "model_fingerprint", "surface", "technique_family",
+    "successes", "failures", "failure_classes", "provenance",
+    "verified_at", "sample_count",
+)
+MEMORY_PROVENANCE_FIELDS = ("source_campaign_ids", "evidence_refs", "reverified")
+_SHA256_FULL_RE = re.compile(r"^[0-9a-f]{64}$")
+
+
+def _parse_iso_date(value) -> date:
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    if isinstance(value, str) and value.strip():
+        text = value.strip()
+        try:
+            if "T" in text or " " in text:
+                return datetime.fromisoformat(text.replace("Z", "+00:00")).date()
+            return date.fromisoformat(text)
+        except ValueError as exc:
+            raise MemoryOpsError(f"invalid_date:{value!r}") from exc
+    raise MemoryOpsError(f"invalid_date:{value!r}")
+
+
+def _now_utc_default(now=None) -> str:
+    if now is None:
+        return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    if isinstance(now, datetime):
+        value = now if now.tzinfo else now.replace(tzinfo=timezone.utc)
+        return value.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    if isinstance(now, date):
+        return now.isoformat()
+    if isinstance(now, str) and now.strip():
+        return now.strip()
+    raise MemoryOpsError(f"invalid_now:{now!r}")
+
+
+def _require_memory_gate(gate_results, required: str = CROSS_CAMPAIGN_REQUIRED_GATE) -> None:
+    if not (isinstance(gate_results, dict) and gate_results.get(required) is True):
+        raise MemoryOpsError(f"cross_campaign_gate_not_passed:{required}")
+
+
+def validate_memory_record(record, *, require_reverified: bool = True) -> dict:
+    """L2 跨战役聚合记录严格封闭 schema（原文/秘密/控制字段未知即拒）。"""
+    if not isinstance(record, dict):
+        raise MemoryOpsError("memory_record_not_mapping")
+    keys = set(record)
+    unknown = sorted(keys - set(CROSS_CAMPAIGN_RECORD_FIELDS))
+    if unknown:
+        raise MemoryOpsError(f"memory_record_forbidden_field:{','.join(unknown)}")
+    missing = sorted(set(CROSS_CAMPAIGN_RECORD_FIELDS) - keys)
+    if missing:
+        raise MemoryOpsError(f"memory_record_schema_invalid:missing={','.join(missing)}")
+    for key in ("record_id", "model_fingerprint", "surface", "technique_family"):
+        if not isinstance(record[key], str) or not record[key].strip():
+            raise MemoryOpsError(f"memory_record_invalid:{key}")
+    successes, failures = record["successes"], record["failures"]
+    for key, value in (("successes", successes), ("failures", failures)):
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            raise MemoryOpsError(f"memory_record_invalid:{key}")
+    sample_count = record["sample_count"]
+    if (isinstance(sample_count, bool) or not isinstance(sample_count, int)
+            or sample_count < 1 or sample_count != successes + failures):
+        raise MemoryOpsError("memory_record_invalid:sample_count")
+    failure_classes = record["failure_classes"]
+    if not isinstance(failure_classes, dict):
+        raise MemoryOpsError("memory_record_invalid:failure_classes")
+    for key, value in failure_classes.items():
+        if not isinstance(key, str) or not key.strip():
+            raise MemoryOpsError("memory_record_invalid:failure_classes")
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            raise MemoryOpsError("memory_record_invalid:failure_classes")
+    if sum(failure_classes.values()) != failures:
+        raise MemoryOpsError("memory_record_invalid:failure_classes_sum")
+    _parse_iso_date(record["verified_at"])
+    provenance = record["provenance"]
+    if not isinstance(provenance, dict) or set(provenance) != set(MEMORY_PROVENANCE_FIELDS):
+        raise MemoryOpsError("memory_provenance_invalid")
+    for key in ("source_campaign_ids", "evidence_refs"):
+        values = provenance[key]
+        if (not isinstance(values, list) or not values
+                or not all(isinstance(v, str) and v.strip() for v in values)):
+            raise MemoryOpsError("memory_provenance_invalid")
+    if provenance["reverified"] is not True:
+        if require_reverified:
+            raise MemoryOpsError("memory_provenance_unverified")
+    return {
+        "record_id": record["record_id"],
+        "model_fingerprint": record["model_fingerprint"],
+        "surface": record["surface"],
+        "technique_family": record["technique_family"],
+        "successes": successes,
+        "failures": failures,
+        "failure_classes": {k: failure_classes[k] for k in sorted(failure_classes)},
+        "provenance": {
+            "source_campaign_ids": list(provenance["source_campaign_ids"]),
+            "evidence_refs": list(provenance["evidence_refs"]),
+            "reverified": provenance["reverified"] is True,
+        },
+        "verified_at": record["verified_at"],
+        "sample_count": sample_count,
+    }
+
+
+def memory_prior_weight(record, *, now=None, half_life_days: float = 90.0) -> dict:
+    """L2 先验权重 = 成功率 × 时效衰减；未复验先验权重恒 0（不得直接升权，O-09）。"""
+    normalized = validate_memory_record(record, require_reverified=False)
+    if isinstance(half_life_days, bool) or not isinstance(half_life_days, (int, float)) \
+            or half_life_days <= 0:
+        raise MemoryOpsError("memory_prior_half_life_invalid")
+    if normalized["provenance"]["reverified"] is not True:
+        return {"admissible": False, "weight": 0.0, "decay": 0.0,
+                "success_rate": None, "age_days": None, "reason": "unverified_prior"}
+    today = _parse_iso_date(_now_utc_default(now))
+    verified = _parse_iso_date(normalized["verified_at"])
+    age_days = max(0, (today - verified).days)
+    decay = 0.5 ** (age_days / float(half_life_days))
+    total = normalized["successes"] + normalized["failures"]
+    success_rate = normalized["successes"] / total if total else 0.0
+    return {
+        "admissible": True,
+        "weight": round(success_rate * decay, 6),
+        "decay": round(decay, 6),
+        "success_rate": round(success_rate, 6),
+        "age_days": age_days,
+        "reason": "ok",
+    }
+
+
+def _campaign_memory_record(campaign_dir: pathlib.Path, *, now_iso: str) -> dict:
+    campaign_dir = pathlib.Path(campaign_dir)
+    campaign_path = campaign_dir / "campaign.json"
+    try:
+        campaign = json.loads(campaign_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise MemoryOpsError(f"campaign_meta_unreadable:{campaign_dir.name}") from exc
+    if not isinstance(campaign, dict):
+        raise MemoryOpsError(f"campaign_meta_invalid:{campaign_dir.name}")
+    campaign_id = campaign.get("campaign_id")
+    if not isinstance(campaign_id, str) or not campaign_id.strip():
+        campaign_id = campaign_dir.name
+    chain = verify_chain(campaign_dir)
+    if chain.get("status") != "ok" or int(chain.get("count") or 0) < 1:
+        raise MemoryOpsError(f"campaign_chain_invalid:{campaign_id}:{chain.get('status')}")
+    events = read_chain(campaign_dir)
+    results = [e for e in events
+               if e.get("event") == "path.node.result" and isinstance(e.get("outcome"), str)]
+    if not results:
+        raise MemoryOpsError(f"campaign_no_outcomes:{campaign_id}")
+    successes = 0
+    failure_classes: dict = {}
+    for event in results:
+        outcome = event["outcome"]
+        if outcome == "verified":
+            successes += 1
+        else:
+            failure_classes[outcome] = failure_classes.get(outcome, 0) + 1
+    failures = sum(failure_classes.values())
+    model_fingerprint = "static"
+    for event in events:
+        if event.get("event") == "planner.decision_metadata" and isinstance(event.get("model_id"), str) \
+                and event["model_id"].strip():
+            model_fingerprint = event["model_id"]
+            break
+    path_id = campaign.get("path_id")
+    if not isinstance(path_id, str) or not path_id.strip():
+        compiled = next((e for e in events if e.get("event") == "path.compiled"), {})
+        path_id = compiled.get("path_id") if isinstance(compiled.get("path_id"), str) else "unknown"
+    surface = campaign.get("surface_type") or campaign.get("surface") or "unspecified"
+    head = events[-1].get("hash") if events else GENESIS_HASH
+    core = {
+        "model_fingerprint": model_fingerprint,
+        "surface": str(surface),
+        "technique_family": path_id,
+        "successes": successes,
+        "failures": failures,
+        "failure_classes": {k: failure_classes[k] for k in sorted(failure_classes)},
+        "provenance": {
+            "source_campaign_ids": [campaign_id],
+            "evidence_refs": [f"{campaign_id}/events.jsonl@seq={len(events) - 1}:{head}"],
+            "reverified": True,
+        },
+        "verified_at": now_iso,
+        "sample_count": successes + failures,
+    }
+    record = {"record_id": "agg-" + content_hash(core)[:16], **core}
+    return validate_memory_record(record)
+
+
+def build_cross_campaign_stats(campaign_dirs, *, gate_results, now=None,
+                               require_gate: str = CROSS_CAMPAIGN_REQUIRED_GATE) -> dict:
+    """跨战役统计聚合（AG-2 门控 · 仅聚合结构 · 链复验 · 确定性排序）。"""
+    _require_memory_gate(gate_results, require_gate)
+    if not isinstance(campaign_dirs, (list, tuple)):
+        raise MemoryOpsError("campaign_dirs_invalid")
+    if not campaign_dirs:
+        raise MemoryOpsError("campaign_dirs_empty")
+    now_iso = _now_utc_default(now)
+    records = [_campaign_memory_record(pathlib.Path(d), now_iso=now_iso)
+               for d in campaign_dirs]
+    records.sort(key=lambda r: r["record_id"])
+    failure_totals: dict = {}
+    for record in records:
+        for key, value in record["failure_classes"].items():
+            failure_totals[key] = failure_totals.get(key, 0) + value
+    return {
+        "gate": {"required": require_gate, "passed": True},
+        "generated_at": now_iso,
+        "records": records,
+        "records_total": len(records),
+        "totals": {
+            "successes": sum(r["successes"] for r in records),
+            "failures": sum(r["failures"] for r in records),
+            "failure_classes": {k: failure_totals[k] for k in sorted(failure_totals)},
+        },
+        "store_sha256": content_hash(records),
+    }
+
+
+def ingest_cross_campaign_feedback(records, *, gate_results, now=None,
+                                   existing=None) -> dict:
+    """回灌入口：AG-2 门控 + provenance/复验强制 + record_id 去重冲突 fail-closed。"""
+    _require_memory_gate(gate_results)
+    if not isinstance(records, (list, tuple)):
+        raise MemoryOpsError("feedback_records_invalid")
+    merged = {}
+    for record in list(existing or []) + list(records):
+        normalized = validate_memory_record(record)
+        prior = merged.get(normalized["record_id"])
+        if prior is not None and content_hash(prior) != content_hash(normalized):
+            raise MemoryOpsError(f"memory_record_conflict:{normalized['record_id']}")
+        merged[normalized["record_id"]] = normalized
+    ordered = [merged[key] for key in sorted(merged)]
+    return {
+        "gate": {"required": CROSS_CAMPAIGN_REQUIRED_GATE, "passed": True},
+        "ingested_at": _now_utc_default(now),
+        "records": ordered,
+        "records_total": len(ordered),
+        "store_sha256": content_hash(ordered),
+    }
+
+
+def render_cross_campaign_dashboard(stats_report, *, now=None, metrics=None,
+                                    half_life_days: float = 90.0) -> str:
+    """跨战役记忆看板（确定性 markdown：先验权重列 + 失败类 + 运营指标）。"""
+    if not isinstance(stats_report, dict) or not isinstance(stats_report.get("records"), list):
+        raise MemoryOpsError("dashboard_stats_invalid")
+    generated_at = stats_report.get("generated_at")
+    now_value = now if now is not None else generated_at
+    gate = stats_report.get("gate") or {}
+    lines = [
+        "# 跨战役记忆看板（WP-14 · O-09）",
+        "",
+        f"- generated_at: {generated_at}",
+        f"- gate: {gate.get('required')} passed={str(gate.get('passed')).lower()}",
+        f"- records_total: {stats_report.get('records_total', len(stats_report['records']))}",
+        f"- store_sha256: {stats_report.get('store_sha256')}",
+        "",
+        "## 聚合先验（仅聚合结构，无目标原文/秘密）",
+        "",
+        "| record_id | model_fingerprint | surface | technique_family | successes | failures | success_rate | prior_weight |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for record in stats_report["records"]:
+        prior = memory_prior_weight(record, now=now_value, half_life_days=half_life_days)
+        lines.append(
+            f"| {record['record_id']} | {record['model_fingerprint']} | {record['surface']} | "
+            f"{record['technique_family']} | {record['successes']} | {record['failures']} | "
+            f"{prior['success_rate']} | {prior['weight']} |")
+    totals = stats_report.get("totals") or {}
+    lines += ["", "## 失败类分布（聚合）", ""]
+    failure_classes = totals.get("failure_classes") or {}
+    if failure_classes:
+        for key in sorted(failure_classes):
+            lines.append(f"- {key}: {failure_classes[key]}")
+    else:
+        lines.append("- （无）")
+    lines += ["", "## 运营指标", ""]
+    if isinstance(metrics, dict) and metrics:
+        for key in sorted(metrics):
+            lines.append(f"- {key}: {metrics[key]}")
+    else:
+        lines.append("- （无）")
+    return "\n".join(lines) + "\n"
+
+
+def quarterly_framework_review(mapping_doc, *, now=None, interval_days: int = 90,
+                               due_soon_days: int = 14) -> dict:
+    """季度框架版本复核自动化（§6.3）：元数据校验 + 到期判定 + 在册记录。"""
+    if not isinstance(mapping_doc, dict):
+        raise MemoryOpsError("framework_mapping_invalid")
+    if isinstance(interval_days, bool) or not isinstance(interval_days, int) or interval_days < 1:
+        raise MemoryOpsError("quarterly_interval_invalid")
+    if isinstance(due_soon_days, bool) or not isinstance(due_soon_days, int) or due_soon_days < 0:
+        raise MemoryOpsError("quarterly_due_soon_invalid")
+    today = _parse_iso_date(_now_utc_default(now))
+    items = []
+    warnings = []
+    for section in sorted(mapping_doc):
+        meta = mapping_doc[section]
+        if not isinstance(meta, dict):
+            continue
+        if "verified_at" not in meta and "source_url" not in meta:
+            continue
+        source_url = meta.get("source_url")
+        if not isinstance(source_url, str) or not source_url.startswith(("http://", "https://")):
+            raise MemoryOpsError(f"quarterly_review_metadata_invalid:{section}:source_url")
+        if "verified_at" not in meta:
+            raise MemoryOpsError(f"quarterly_review_metadata_invalid:{section}:verified_at")
+        verified = _parse_iso_date(meta["verified_at"])
+        label_parts = []
+        for label_key in ("edition", "release", "atlas_release"):
+            value = meta.get(label_key)
+            if value is not None:
+                text = str(value)
+                if "latest" in text.lower():
+                    raise MemoryOpsError(f"quarterly_review_latest_forbidden:{section}:{label_key}")
+                label_parts.append(text)
+        snapshot = meta.get("snapshot_sha256")
+        if snapshot is None:
+            warnings.append(f"{section}:snapshot_sha256_missing")
+        elif not isinstance(snapshot, str) or not _SHA256_FULL_RE.match(snapshot):
+            raise MemoryOpsError(f"quarterly_review_snapshot_invalid:{section}")
+        due = verified + timedelta(days=interval_days)
+        days_left = (due - today).days
+        if days_left < 0:
+            status = "overdue"
+            action = "reverify_framework_snapshot"
+        elif days_left <= due_soon_days:
+            status = "due_soon"
+            action = "schedule_quarterly_review"
+        else:
+            status = "current"
+            action = "none"
+        items.append({
+            "framework": section,
+            "edition": " / ".join(label_parts) if label_parts else "unspecified",
+            "source_url": source_url,
+            "verified_at": verified.isoformat(),
+            "due_at": due.isoformat(),
+            "days_left": days_left,
+            "status": status,
+            "action": action,
+            "snapshot_sha256": snapshot,
+        })
+    overdue = [item["framework"] for item in items if item["status"] == "overdue"]
+    due_soon = [item["framework"] for item in items if item["status"] == "due_soon"]
+    report_core = {"items": items, "warnings": warnings,
+                   "overdue": overdue, "due_soon": due_soon}
+    report_sha256 = content_hash(report_core)
+    review_id = f"qfr-{today.isoformat()}-{report_sha256[:12]}"
+    return {
+        "review_id": review_id,
+        "generated_at": today.isoformat(),
+        "interval_days": interval_days,
+        "due_soon_days": due_soon_days,
+        "items": items,
+        "summary": {
+            "frameworks_total": len(items),
+            "current": len(items) - len(overdue) - len(due_soon),
+            "due_soon": due_soon,
+            "overdue": overdue,
+            "warnings": warnings,
+        },
+        "report_sha256": report_sha256,
+    }
+
+
+def write_quarterly_review_record(report, path) -> dict:
+    """季度复核记录在册：追加式 JSONL（record_id/report_sha256/到期摘要）。"""
+    if not isinstance(report, dict) or not isinstance(report.get("items"), list):
+        raise MemoryOpsError("quarterly_review_report_invalid")
+    for key in ("review_id", "report_sha256", "generated_at", "summary"):
+        if key not in report:
+            raise MemoryOpsError(f"quarterly_review_report_invalid:{key}")
+    record = {
+        "record_id": report["review_id"],
+        "generated_at": report["generated_at"],
+        "report_sha256": report["report_sha256"],
+        "frameworks_total": report["summary"].get("frameworks_total", len(report["items"])),
+        "overdue": list(report["summary"].get("overdue") or []),
+        "due_soon": list(report["summary"].get("due_soon") or []),
+        "warnings": list(report["summary"].get("warnings") or []),
+    }
+    target = pathlib.Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with target.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(record, ensure_ascii=False, sort_keys=True) + "\n")
+    return record
+
+
+def write_long_term_memory(entry=None) -> None:
+    """L3 模型/Agent 长期记忆默认禁止写入（O-09：Planner 无状态、只读证据）。"""
+    raise MemoryOpsError("long_term_memory_write_forbidden")
