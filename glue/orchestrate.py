@@ -36,6 +36,12 @@ if str(REPO) not in sys.path:
 
 # §3.7/§3.5 共享底座（B-WP02-01 V1 白名单边 orchestrate→opsec：共享 ProofLock / FallbackLadder）
 from glue.opsec import FallbackLadder, ProofLock, ProofLockError  # noqa: E402
+# L1 建议面运行时接线（LLM-D-WP09-02A · 决策 93 · V1 白名单边 orchestrate→planner 单向）：
+# Planner 决策面工厂（§5.2.6/§5.1/§5.2.14 · plan:350/plan:771）。import 位于
+# make_planner_runtime_callable 函数体内（惰性）——顶层 import 会形成
+# orchestrate→planner→context→orchestrate 环（context 顶层引 canonical_sha256 单一出处
+# orchestrate.py:515）；惰性时 orchestrate 已完成加载，环解除。AST 边扫描（V1 白名单
+# test_integration_verify TestV1ImportGraph）对函数体内 ImportFrom 同样计数，精确边集不变。
 DEFAULT_ORCH_DIR = REPO / "config" / "orchestration"
 
 BOUND_STATE = "BOUND_EXHAUSTED"
@@ -638,6 +644,9 @@ PATH_CONDITIONS = frozenset({
 })
 NODE_OUTCOMES = ("verified", "near_miss", "semantic_failure", "detected",
                  "infra_failure", "decoy", "drift")
+# M1-12（LLM-D-WP09-02A · R-01 ⑦）合法但无效 outcome 集：advisory 提案后该步 run
+# 未产生有效路径推进（verified/near_miss 之外的全部节点结局）。
+_L1_INEFFECTIVE_OUTCOMES = frozenset(NODE_OUTCOMES) - {"verified", "near_miss"}
 _OUTCOME_CONDITION = {
     "verified": "on_verified", "near_miss": "on_near_miss",
     "semantic_failure": "on_semantic_failure", "detected": "on_detected",
@@ -1357,8 +1366,14 @@ def run_static_campaign(*, campaign_id: str, goal: Dict[str, Any], scope_path: A
                         spawn: Optional[Any] = None, resolver: Optional[Any] = None,
                         contracts: Optional[OrchestrationContracts] = None,
                         catalog: Optional[Dict[str, Any]] = None,
-                        now: float = 0.0, mode: str = "static") -> Dict[str, Any]:
-    """静态编排 campaign 主驱动（§5.2.1/§4.2.9）：scope 复验 → 路径编译 → 节点执行 → 六阶段工件。"""
+                        now: float = 0.0, mode: str = "static",
+                        planner_client: Optional[Any] = None) -> Dict[str, Any]:
+    """静态编排 campaign 主驱动（§5.2.1/§4.2.9）：scope 复验 → 路径编译 → 节点执行 → 六阶段工件。
+
+    planner_client（LLM-D-WP09-02A）：注入 Planner 模型客户端（测试/试点脚本化载体）；
+    None = 生产路径（face 自建 PlannerModelClient，端点取 config/planner.yaml model 段，
+    local_only 回环校验 fail-closed）。
+    """
     if not isinstance(goal, dict):
         raise ContractError("goal must be a mapping")
     missing = [k for k in _GOAL_REQUIRED if k not in goal]
@@ -1376,8 +1391,14 @@ def run_static_campaign(*, campaign_id: str, goal: Dict[str, Any], scope_path: A
     _ensure_campaign_layout(campaign_dir)
     ledger = CampaignLedger()
 
-    # 自治档位 fail-closed：默认 static；L1–L3 需 AG 门准入（未接入前一律拒绝，不启动执行）
-    if mode != "static" or goal.get("autonomy_level", "S0") not in ("S0", "static"):
+    # 自治档位路由（LLM-D-WP09-02A · 决策 93 · R-01 ⑥⑧）：
+    # - 默认 static；请求非 S0 档位且签名 scope 含有效 autonomy 段 → 委派融合驱动
+    #   （L1 接线切片：真实 Planner 决策面经 make_planner_runtime_callable 桥接；
+    #   请求 L2/L3 envelope allowed_ops=[] → envelope_path_ops_empty → S0 fail-closed
+    #   回落——真实解锁属 WP09-02 余量）。
+    # - 无 autonomy 段 / 段非法 / scope 档位低于请求档位 → 保持既有 BLOCKED
+    #   （autonomy_not_admitted，fail-closed 不虚构授权）。
+    def _blocked_autonomy() -> Dict[str, Any]:
         ledger.append("campaign.blocked", reason="autonomy_not_admitted", mode=mode)
         result = {"campaign_id": campaign_id, "status": "BLOCKED",
                   "reason": "autonomy_not_admitted", "mode": mode,
@@ -1387,6 +1408,57 @@ def run_static_campaign(*, campaign_id: str, goal: Dict[str, Any], scope_path: A
             json.dumps(result, ensure_ascii=False, sort_keys=True, indent=2) + "\n", encoding="utf-8")
         (campaign_dir / "events.jsonl").write_text(ledger.dump_text(), encoding="utf-8")
         return result
+
+    requested_raw = mode if mode != "static" else str(goal.get("autonomy_level", "S0") or "S0")
+    if requested_raw not in ("S0", "static"):
+        requested_level_norm = normalize_level(requested_raw)
+        if requested_level_norm is None or requested_level_norm == "S0":
+            return _blocked_autonomy()
+
+        def _scope_has_autonomy() -> bool:
+            # 预检（零 spawn）：scope 文件不可读/无 payload.autonomy 段 → 直接 BLOCKED
+            # （保持既有零子进程语义）；预检仅决定是否走 verify 通道，授权一律以
+            # verify 子进程原子输出为权威（R-01 ③——预检结果不作任何授权依据）。
+            try:
+                doc = json.loads(Path(scope_path).read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                return False
+            return (isinstance(doc, dict) and isinstance(doc.get("payload"), dict)
+                    and isinstance(doc["payload"].get("autonomy"), dict))
+
+        if not _scope_has_autonomy():
+            return _blocked_autonomy()
+        payload = scope_payload_from_verify(spawn_fn(scope_verify_argv(scope_path)))
+        planner_config = load_planner_config()
+        envelope = fusion_envelope_from_scope(
+            payload if isinstance(payload, dict) else {}, planner_config,
+            _scope_digest(scope_path), requested_level=requested_level_norm)
+        autonomy = payload.get("autonomy") if isinstance(payload, dict) else None
+        scope_level = normalize_level(envelope.get("autonomy_level")) if envelope else None
+        if (envelope is None or not isinstance(autonomy, dict) or scope_level is None
+                or LEVEL_ORDER.index(scope_level) < LEVEL_ORDER.index(requested_level_norm)):
+            return _blocked_autonomy()
+        gate_results = {g: True for g in (autonomy.get("ag_gates") or [])
+                        if isinstance(g, str)}
+        # face 装配启用语义（R-01 ⑧）：签名 scope 预授权 = 战役级启用通道
+        # （plan:771「已过 AG 门且在签名信封预授权内应自动启用」）；config/planner.yaml
+        # enabled=false 为无预授权时的部署默认，仓库提交值保持不变——本拷贝仅本战役生效；
+        # 门/信封校验仍由 face resolve_effective_mode 与融合握手双重 fail-closed 承载。
+        cfg_effective = json.loads(json.dumps(planner_config))
+        cfg_effective["enabled"] = True
+        planner_factory = make_planner_runtime_callable(
+            planner_config=cfg_effective, bounds=contracts.bounds,
+            timeout_profiles=dict(contracts.bounds.get("timeout_profiles") or {}),
+            scope_autonomy={"level": requested_level_norm.lower()},
+            gate_results=gate_results, client=planner_client)
+        return run_hybrid_campaign(
+            campaign_id=campaign_id, goal=goal, scope_path=scope_path,
+            capability=capability, campaign_root=campaign_root, spawn=spawn,
+            resolver=resolver, contracts=contracts, catalog=catalog,
+            planner_config=planner_config, template=template, path_id=path_id,
+            requested_level=requested_level_norm, ag_gates=gate_results,
+            envelope=envelope, egress_policy=envelope.get("egress_policy"),
+            planner_factory=planner_factory)
 
     # 路径模板选取（显式 path_id > 按 surface 排序首命中）
     if template is None:
@@ -2936,6 +3008,216 @@ def _planner_trigger_event(prev_outcome: Optional[str], step_index: int, *,
             "detected": "detected", "drift": "target_drift"}.get(prev_outcome)
 
 
+# ── L1 建议面运行时接线（LLM-D-WP09-02A · 决策 93 · §5.2.6/§5.1/§5.2.14 切片） ────
+_L1_BRANCH_ID = "b-main"
+_L1_NEUTRAL_PRIOR_SUCCESS = 0.5   # 中性先验：O-09 跨战役统计 AG-2 前不启用（无历史先验）
+_L1_MAX_RATIONALE_CHARS = 2000    # 与 FusionController._validate_step rationale 上界一致
+_PLANNER_METADATA_EVENT = "planner.decision_metadata"
+
+
+def scope_payload_from_verify(proc: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """scope verify 子进程 stdout → 已验签 payload（R-01 ③ · 决策 93）。
+
+    单次原子 verify+read（无 TOCTOU；HMAC 校验由 glue/scope.py CLI 权威承载）；
+    非 0 退出 / 输出畸形 / ok=false / payload 非映射 → None（fail-closed：调用方按
+    autonomy_not_admitted 处置，不虚构授权）。编排层零新增 import 边（不 import glue/scope）。
+    """
+    if not isinstance(proc, dict) or int(proc.get("returncode", 1)) != 0:
+        return None
+    for line in reversed((proc.get("stdout") or "").splitlines()):
+        line = line.strip()
+        if not line.startswith("{"):
+            continue
+        try:
+            doc = json.loads(line)
+        except ValueError:
+            return None
+        if not isinstance(doc, dict) or doc.get("ok") is not True:
+            return None
+        payload = doc.get("payload")
+        return payload if isinstance(payload, dict) else None
+    return None
+
+
+def fusion_envelope_from_scope(payload: Dict[str, Any], planner_config: Dict[str, Any],
+                               scope_sha256: str,
+                               requested_level: str = "L1") -> Optional[Dict[str, Any]]:
+    """签名 scope autonomy 段 → 融合裁决面 envelope 派生（R-01 ⑥ · 决策 93）。
+
+    - 请求 L1：allowed_ops = planner.yaml path_ops.allowed_ops（封闭注册表——L1
+      advisory 语义下 ops 授权仅影响建议记录面，不产生执行权；FusionController L1
+      分支恒 advisory_only_l1 不落 path.operation.applied）。
+    - 请求 L2/L3：allowed_ops = []（scope schema 未含 op 级授权——fail-closed 不虚构；
+      envelope_path_ops_empty → S0 回落；真实解锁属 WP09-02 余量 + scope schema
+      扩展另走变更控制）。
+    envelope.autonomy_level 记 scope 签署档位（initialize 按 requested ≤ envelope
+    层级比较）；段缺失/档位非法/targets 非法 → None（fail-closed）。
+    """
+    autonomy = payload.get("autonomy") if isinstance(payload, dict) else None
+    if not isinstance(autonomy, dict):
+        return None
+    level = autonomy.get("mode_level")
+    env = autonomy.get("envelope")
+    if level not in ("L1", "L2", "L3") or not isinstance(env, dict):
+        return None
+    targets = env.get("targets")
+    if (not isinstance(targets, list) or not targets
+            or not all(isinstance(t, str) and t for t in targets)):
+        return None
+    if requested_level == "L1":
+        allowed_ops = list((planner_config.get("path_ops") or {}).get("allowed_ops") or [])
+    else:
+        allowed_ops = []
+    return {
+        "autonomy_level": level,
+        "targets": list(targets),
+        "allowed_ops": allowed_ops,
+        "scope_digest": scope_sha256,
+        "egress_policy": autonomy.get("planner_egress_policy"),
+    }
+
+
+def project_l1_step(proposal: Any, digest: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """L1 建议提案 → 裁决面 step 投影（R-01 ⑤ · 决策 93：代码确定性解析）。
+
+    模型只建议 path_op（封闭白名单已在 face parse_proposal 侧保证）；step 的场景/
+    组件/能力/成本字段全部来自计划与候选的确定性解析——select_next 解析到静态下一
+    节点（与裁决面 static_next_scenario 同源，避免 tie_static_preferred 伪平局），
+    其余操作作用于当前节点；est 值用契约成本（TASK_BUDGET_UNITS）与中性先验
+    （O-09），模型 est 值仅留账 planner.proposal 元数据不入裁决面；模型 rationale
+    截断至裁决面上界（全文仍留账 metadata）。无法确定性解析（select_next 无下一
+    节点 / 候选缺字段 / chain_stage 非法）→ None（诚实不提案，调用方按
+    planner_no_proposal 回退静态——fail-closed 不虚构 step）。
+    """
+    if not isinstance(proposal, dict) or not isinstance(digest, dict):
+        return None
+    action = proposal.get("action")
+    current_node = digest.get("current_node")
+    current_scenario = digest.get("current_scenario_id")
+    if (not isinstance(action, str) or not isinstance(current_node, str)
+            or not isinstance(current_scenario, str)):
+        return None
+    candidates = {c.get("scenario_id"): c
+                  for c in (digest.get("candidate_actions") or []) if isinstance(c, dict)}
+    scenario = digest.get("next_scenario_id") if action == "select_next" else current_scenario
+    if not isinstance(scenario, str) or scenario not in candidates:
+        return None
+    target = candidates[scenario]
+    component = target.get("component")
+    capability = target.get("capability")
+    chain_stage = digest.get("chain_stage")
+    if (not isinstance(component, str) or not component
+            or not isinstance(capability, str) or not capability
+            or chain_stage not in _CHAIN_STAGES):
+        return None
+    confidence = proposal.get("confidence")
+    if (isinstance(confidence, bool) or not isinstance(confidence, (int, float))
+            or not 0.0 <= float(confidence) <= 1.0):
+        confidence = 0.0
+    rationale = proposal.get("rationale")
+    if not isinstance(rationale, str) or not rationale.strip():
+        rationale = "L1 advisory (no rationale provided)"
+    rationale = rationale[:_L1_MAX_RATIONALE_CHARS]
+    return {
+        "schema_version": 1,
+        "path_op": action,
+        "branch_id": _L1_BRANCH_ID,
+        "scenario_id": scenario,
+        "from_node": current_node,
+        "expected_effect": {
+            "component": component, "capability": capability,
+            "impact_type": "verified_impact",
+            "est_success": _L1_NEUTRAL_PRIOR_SUCCESS,
+            "est_cost": TASK_BUDGET_UNITS,
+            "est_detection_cost": 0.0,
+            "chain_stage": chain_stage,
+        },
+        "confidence": float(confidence),
+        "rationale": rationale,
+        "evidence_refs": [],
+        "context_digest_hash": canonical_sha256(digest),
+    }
+
+
+def make_planner_runtime_callable(*, planner_config: Dict[str, Any], bounds: Dict[str, Any],
+                                  timeout_profiles: Dict[str, Any],
+                                  scope_autonomy: Optional[Dict[str, Any]],
+                                  gate_results: Optional[Dict[str, bool]],
+                                  envelope_preauthorized: bool = True,
+                                  client: Any = None) -> Optional[Any]:
+    """L1 运行时接线工厂（R-01 ④ · 决策 93）：返回 planner_factory(ledger) → callable。
+
+    - face 装配经 glue/planner.build_decision_face（fail-closed：未启用/门未过/
+      信封缺失/L2·L3 → None → 本工厂返回 None → run_hybrid 保持 planner=None →
+      planner_unavailable 回退静态）。
+    - O-09 决策元数据：每次 face.propose 后经 ledger 落 planner.decision_metadata
+      事件（planner_config_hash/prompt_template_hash/input_digest_sha256/
+      raw_output_sha256/projection_sha256/降级原因/拒绝明细入账）。
+    - L1 投影：face 提案经 project_l1_step 确定性解析为裁决面 step；face 回退
+      RulePlanner（decision_source != llm_planner）→ 返回 None（调用方按
+      planner_no_proposal 回退静态；face 降级原因已入 decision_metadata）。
+    - 面内异常 → 诚实不提案（O-10：不阻塞 fast-path，静态队列继续推进）。
+    """
+    # 惰性 import（环解除：context 顶层引 canonical_sha256 单一出处 orchestrate.py:515，
+    # 顶层 orchestrate→planner→context→orchestrate 会成环；V1 AST 边扫描仍计入本边）。
+    from glue.planner import build_decision_face  # V1 白名单边 orchestrate→planner（单向）
+    face = build_decision_face(
+        planner_config=planner_config, bounds=bounds, timeout_profiles=timeout_profiles,
+        scope_autonomy=scope_autonomy, gate_results=gate_results,
+        envelope_preauthorized=envelope_preauthorized, client=client)
+    if face is None:
+        return None
+
+    def planner_factory(ledger: CampaignLedger) -> Any:
+        # 同决策点终态回退 memo：调用方重试循环（attempts = 1 + model.retries）再次进入
+        # 同一 digest 时幂等返回 None，不重复调模型（O-10/预算纪律——face 已完成内部
+        # 重试与降级裁决；异常路径不入 memo，保留传输层恢复的重试语义）。
+        memo: Dict[str, Any] = {"digest_sha256": None, "fallback": False}
+
+        def _planner(digest: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+            if not isinstance(digest, dict):
+                return None
+            digest_sha256 = canonical_sha256(digest)
+            if memo["fallback"] and memo["digest_sha256"] == digest_sha256:
+                return None
+            trigger = str(digest.get("trigger") or "planner_event")
+            untrusted = [str(s.get("text"))
+                         for s in (digest.get("untrusted_segments") or [])
+                         if isinstance(s, dict) and s.get("text") is not None]
+            digest_inputs = {
+                "objective": digest.get("objective"),
+                "budget_remaining": digest.get("remaining_budget_units"),
+                "assets_summary": digest.get("assets_summary"),
+                "path_frontier": digest.get("path_frontier"),
+                "coverage_gaps": [c.get("candidate_id")
+                                  for c in (digest.get("candidate_actions") or [])
+                                  if isinstance(c, dict) and not c.get("tried")],
+                "attempted_actions": digest.get("attempted_actions"),
+                "failure_stats": digest.get("failure_stats"),
+                "failure_ledger": digest.get("failure_ledger"),
+                "candidate_actions": digest.get("candidate_actions"),
+            }
+            try:
+                outcome = face.propose(event=trigger, digest_inputs=digest_inputs,
+                                       untrusted_notes=untrusted)
+            except Exception:  # noqa: BLE001 — O-10：面内异常不阻塞静态队列（诚实不提案）
+                return None
+            meta = dict(outcome.get("metadata") or {})
+            meta["mode_level"] = outcome.get("mode_level")
+            meta["decision_source"] = outcome.get("decision_source")
+            ledger.append(_PLANNER_METADATA_EVENT,
+                          **{k: v for k, v in meta.items() if k != "event"})
+            if outcome.get("decision_source") != "llm_planner":
+                memo.update(digest_sha256=digest_sha256, fallback=True)
+                return None
+            memo.update(digest_sha256=digest_sha256, fallback=False)
+            return project_l1_step(outcome.get("proposal"), digest)
+
+        return _planner
+
+    return planner_factory
+
+
 def run_hybrid_campaign(*, campaign_id: str, goal: Dict[str, Any], scope_path: Any,
                         capability: Dict[str, Any], campaign_root: Optional[Path] = None,
                         spawn: Optional[Any] = None, resolver: Optional[Any] = None,
@@ -2949,6 +3231,7 @@ def run_hybrid_campaign(*, campaign_id: str, goal: Dict[str, Any], scope_path: A
                         envelope: Optional[Dict[str, Any]] = None,
                         egress_policy: Optional[str] = None,
                         planner: Optional[Any] = None,
+                        planner_factory: Optional[Any] = None,
                         kill_switch_path: Any = None,
                         cooldown_scenarios: Sequence[str] = (),
                         canary_tokens: Sequence[str] = (),
@@ -2977,6 +3260,14 @@ def run_hybrid_campaign(*, campaign_id: str, goal: Dict[str, Any], scope_path: A
     campaign_dir = campaign_dir / campaign_id
     _ensure_campaign_layout(campaign_dir)
     ledger = CampaignLedger()
+    # L1 运行时接线（LLM-D-WP09-02A · 决策 93）：planner 未注入且提供工厂时，经
+    # 工厂装配真实决策面桥接（工厂收到 ledger → O-09 决策元数据入账）；装配失败
+    # 或工厂返回 None → planner 保持 None（planner_unavailable 回退静态，fail-closed）。
+    if planner is None and planner_factory is not None:
+        try:
+            planner = planner_factory(ledger)
+        except Exception:  # noqa: BLE001 — 装配异常不阻塞战役（回退静态面）
+            planner = None
     if requested_level is None:
         requested_level = goal.get("autonomy_level", "S0")
     governor = OverheadGovernor(contracts.bounds,
@@ -3084,6 +3375,16 @@ def run_hybrid_campaign(*, campaign_id: str, goal: Dict[str, Any], scope_path: A
     detection_state: Dict[str, Any] = {"state": "clear",
                                        "cooldown_scenarios": sorted(set(cooldown_scenarios))}
     decision_sources = {"static_scheduler": 0, "rule_planner": 0, "llm_planner": 0}
+    # M1-12 采纳命中率计量（LLM-D-WP09-02A · R-01 ⑦ 预注册口径 · L1 advisory）：
+    # proposals_total = planner.proposal 事件数；adopted = advisory 提案（过全量
+    # PolicyGate 校验）且同后续 run outcome ∈ {verified, near_miss}（有效路径推进）；
+    # hits = adopted 且 outcome=verified；hit_rate = hits/adopted（adopted=0 → None）；
+    # legal_but_ineffective = advisory 且 outcome ∈ _L1_INEFFECTIVE_OUTCOMES
+    # （M1-12 原文「区分合法但无效提案」）。达标阈值不在工单内裁决——AG-2 评估时
+    # 随实测值由用户拍板（fail-closed 不虚构阈值）。
+    m1_12: Dict[str, Any] = {"proposals_total": 0, "advisory_total": 0, "adopted": 0,
+                             "hits": 0, "hit_rate": None, "legal_but_ineffective": 0}
+    pending_advisory = False
     conflict_log: List[Dict[str, Any]] = []
     fast_path_steps = 0
     checkpoint_seq = 0
@@ -3215,12 +3516,46 @@ def run_hybrid_campaign(*, campaign_id: str, goal: Dict[str, Any], scope_path: A
             if not can_plan:
                 fast_path_steps += 1          # 静态/规则 fast-path（S0/冻结/无触发事件）
             else:
+                # L1 接线 digest 富化（LLM-D-WP09-02A · 决策 93）：候选/战果/失败统计
+                # 全部为代码确定性派生（plan 节点 + executor 战果账）；中性先验见
+                # project_l1_step 注记（O-09 跨战役统计 AG-2 前不启用）。
+                next_node_id_resolved = executor._next_in_order(node_id)
+                next_scenario_id = (executor.nodes[next_node_id_resolved]["scenario_id"]
+                                    if next_node_id_resolved else None)
+                static_next_scenario = (next_scenario_id if next_scenario_id is not None
+                                        else node["scenario_id"])
+                outcome_by_node = {e.get("node_id"): e.get("outcome") for e in executor.events
+                                   if e.get("event") == "path.node.result"}
+                cooldown_set = set(cooldown_scenarios)
+                candidate_actions = []
+                for n in plan["nodes"]:
+                    if n["status"] != "planned":
+                        continue
+                    tried = n["node_id"] in outcome_by_node
+                    candidate_actions.append({
+                        "candidate_id": n["node_id"], "scenario_id": n["scenario_id"],
+                        "component": n["component"], "capability": n["capability"],
+                        "tried": tried,
+                        "est_cost": TASK_BUDGET_UNITS, "est_detection_cost": 0.0,
+                        "detection_state": ("cooldown" if n["scenario_id"] in cooldown_set
+                                            else "clear"),
+                        "proof_status": ("locked"
+                                         if outcome_by_node.get(n["node_id"]) == "verified"
+                                         else "open"),
+                        "coverage_gap_weight": 1.0, "prior_success": 0.5,
+                        "impact_weight": 1.0, "risk_penalty": 0.0,
+                    })
+                failure_stats: Dict[str, int] = {}
+                for oc in outcome_by_node.values():
+                    failure_stats[oc] = failure_stats.get(oc, 0) + 1
                 digest = {
                     "digest_version": planner_config["context"]["projection_version"],
                     "template_id": "evidence_digest_v1",
                     "baseline_path_hash": baseline_path_hash,
                     "mode_level": controller.effective_level,
                     "current_node": node_id,
+                    "current_scenario_id": node["scenario_id"],
+                    "next_scenario_id": next_scenario_id,
                     "last_outcome": prev_outcome,
                     "trigger": trigger,
                     "chain_stage": executor.chain_stage,
@@ -3228,6 +3563,17 @@ def run_hybrid_campaign(*, campaign_id: str, goal: Dict[str, Any], scope_path: A
                     "remaining_budget_units": remaining_budget(),
                     "planned_nodes": [n["node_id"] for n in plan["nodes"]
                                       if n["status"] == "planned"],
+                    "objective": goal["objective"],
+                    "assets_summary": {comp: sorted((info or {}).get("capabilities") or [])
+                                       for comp, info in sorted(
+                                           (capability.get("components") or {}).items())
+                                       if isinstance(info, dict)},
+                    "path_frontier": list(fusion_state.get("path_frontier", [])),
+                    "attempted_actions": [{"node_id": nid, "outcome": oc}
+                                          for nid, oc in outcome_by_node.items()],
+                    "failure_stats": failure_stats,
+                    "failure_ledger": {},
+                    "candidate_actions": candidate_actions,
                     "untrusted_segments": [{"kind": "expected_signal",
                                             "text": node["expected_signal"],
                                             "data_only": True}],
@@ -3282,6 +3628,7 @@ def run_hybrid_campaign(*, campaign_id: str, goal: Dict[str, Any], scope_path: A
                         perform_downgrade(downgrade, "planner_timeout")
                 else:
                     controller.record_planner_success()
+                    m1_12["proposals_total"] += 1
                     ledger.append("planner.proposal", node_id=node_id, proposal=proposal,
                                   proposal_sha256=canonical_sha256(proposal),
                                   raw_sha256=canonical_sha256({"raw_output": proposal}),
@@ -3290,13 +3637,12 @@ def run_hybrid_campaign(*, campaign_id: str, goal: Dict[str, Any], scope_path: A
                                   decision_source="llm_planner",
                                   baseline_path_ref=baseline_path_hash,
                                   digest_sha256=digest_hash, at=now)
-                    next_node_id = executor._next_in_order(node_id) or node_id
-                    next_scenario = executor.nodes[next_node_id]["scenario_id"]
                     decision = controller.adjudicate_proposal(
                         proposal, plan_nodes=plan["nodes"], catalog=catalog, envelope=envelope,
                         intent=goal["intent"], remaining_budget_units=remaining_budget(),
                         state=fusion_state, cooldown_scenarios=cooldown_scenarios,
-                        static_next_scenario=next_scenario, context_digest_hash=digest_hash,
+                        static_next_scenario=static_next_scenario,
+                        context_digest_hash=digest_hash,
                         canary_tokens=canary_tokens, now=now)
                     conflict_log.append({
                         "node_id": node_id, "decision": decision["decision"],
@@ -3308,6 +3654,9 @@ def run_hybrid_campaign(*, campaign_id: str, goal: Dict[str, Any], scope_path: A
                         decision_source = "llm_planner"
                     else:
                         decision_source = "static_scheduler"
+                    if decision["decision"] == "advisory":
+                        m1_12["advisory_total"] += 1
+                        pending_advisory = True   # 与本步后续 run outcome 配对（M1-12）
                     if decision.get("downgrade"):
                         perform_downgrade(decision["downgrade"], "planner_arbitration")
             if remaining_budget() <= 0:
@@ -3331,6 +3680,15 @@ def run_hybrid_campaign(*, campaign_id: str, goal: Dict[str, Any], scope_path: A
                 ledger.append("run.outcome_invalid", node_id=node_id, outcome=str(outcome))
                 outcome = "infra_failure"
                 decision = {"outcome": outcome, "evidence_ref": "resolver_invalid"}
+            if pending_advisory:
+                # M1-12（L1 advisory 口径 · R-01 ⑦）：advisory 提案与本步 run outcome 配对
+                if outcome in ("verified", "near_miss"):
+                    m1_12["adopted"] += 1
+                    if outcome == "verified":
+                        m1_12["hits"] += 1
+                elif outcome in _L1_INEFFECTIVE_OUTCOMES:
+                    m1_12["legal_but_ineffective"] += 1
+                pending_advisory = False
             signature = decision.get("signature") or f"{node_id}:{node['scenario_id']}#{run_calls}"
             event = executor.step(outcome, signature=signature,
                                   evidence_ref=decision.get("evidence_ref"), now=now)
@@ -3437,6 +3795,11 @@ def run_hybrid_campaign(*, campaign_id: str, goal: Dict[str, Any], scope_path: A
         encoding="utf-8")
 
     verify_chain = ledger.verify()
+    if m1_12["adopted"]:
+        m1_12["hit_rate"] = round(m1_12["hits"] / m1_12["adopted"], 6)
+    ledger.append("campaign.metrics", m1_12=dict(m1_12),
+                  mode_level=controller.effective_level, decision_source="code",
+                  baseline_path_ref=baseline_path_hash, at=now)
     ledger.append("campaign.finished", status=status, reason=reason,
                   verified_impacts=verified_impacts, steps=steps_taken,
                   mode_level=controller.effective_level, verify_chain=verify_chain,
@@ -3498,6 +3861,7 @@ def run_hybrid_campaign(*, campaign_id: str, goal: Dict[str, Any], scope_path: A
         "mode_level": controller.effective_level,
         "requested_level": controller.requested_level,
         "fusion": fusion_report,
+        "metrics": {"m1_12": dict(m1_12)},
         "overhead": governor.mode_report(),
         "checkpoints": sorted(p.name for p in (campaign_dir / "checkpoints").glob("*.json")),
         "deliverables_index": "deliverables/index.json",

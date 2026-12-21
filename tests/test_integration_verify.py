@@ -298,7 +298,7 @@ class TestV1ImportGraph(_IntegrationBase):
         self.assertEqual(edges, {("run", "scope"), ("run", "payloads"), ("run", "evidence"),
                                  ("retest", "evidence"), ("orchestrate", "opsec"),
                                  ("operator", "orchestrate"), ("context", "orchestrate"),
-                                 ("planner", "context")},
+                                 ("planner", "context"), ("orchestrate", "planner")},
                          f"V1：glue import 面必须为单向无反向（run→scope/payloads/evidence"
                          f" + retest→evidence + orchestrate→opsec〔B-WP02-01 白名单：共享"
                          f" ProofLock/FallbackLadder 底座，§3.7/§3.5/§4.2.9〕"
@@ -308,7 +308,13 @@ class TestV1ImportGraph(_IntegrationBase):
                          f" 单一出处（orchestrate.py:515），§5.2.10/§0.2，无反向边——"
                          f" WP-09 接线走 planner.py，orchestrate 不导入 context〕"
                          f" + planner→context〔D-WP09-01 白名单：接入 ContextManager"
-                         f" 规格原文（§3.3 X-02），§5.2.6/§5.1，无反向边〕）；"
+                         f" 规格原文（§3.3 X-02），§5.2.6/§5.1，无反向边〕"
+                         f" + orchestrate→planner〔D-WP09-02A 白名单（决策 93）：L1 建议面"
+                         f" 运行时接线经 build_decision_face 工厂（§5.2.6/§5.1/§5.2.14 切片 ·"
+                         f" plan:350/plan:771），单向无反向——ContextWindowManager 由 planner"
+                         f" 自建（planner→context 单边），orchestrate 不导入 context，"
+                         f" 亦不导入 scope（scope payload 经 verify CLI 子进程 stdout 原子"
+                         f" 通道，R-01 ③）〕）；"
                          f"实际 {sorted(edges)}")
         self.assertEqual(glue_imports.get("engines"), set(),
                          "E01/QC-E-06：engines.py 自含实现——零 glue import（子进程边界，"
