@@ -10,6 +10,9 @@ QC-E-11（引擎 id ad_system）+ QC-E-16（env_locks system 态采集 C4 收口
 诚实口径：非 Kali 执行机 = 工具不可用诚实降级（fail-closed 拒绝 + reason 记录，V9 口径）；
 真实 Kali 工具链实跑越界（R2/R3 授权测试环境层）；真实工具旗标随实跑需求走变更控制
 （本单只落白名单路由骨架——cli_template {tool} ∈ ad_system.lock 白名单）。
+WP06-04 核验（2026-12-21）：env_locks system 态采集正/负例补强（正向 measured_version
+工具版本快照 + lock 缺失诚实降级；§4.2.6/D12 ③/ADR-005）——无新增生产代码，如实记
+「已落实（核验）」。
 测试环境基线：PYTHONPATH= 清空 + .venvs/pyrit 解释器（D01 教训）。
 V14 纪律：本文件不得含引擎 CLI 字面量（pyrit 模板动态构造，B05/B06 先例）。
 运行：PYTHONPATH= .venvs/pyrit/Scripts/python.exe -m unittest discover -s tests
@@ -217,6 +220,50 @@ class TestEnginesSystemBranch(PathBTestBase):
         records = [json.loads(ln) for ln in output.splitlines() if ln.strip()]
         self.assertEqual(len(records), 2, "stub 工具产出 2 条非证据记录（E01 stub 先例）")
 
+    def test_env_locks_system_collects_tool_version_snapshot(self):
+        """WP06-04 核验：env_locks system 态工具版本快照采集正向通路（§4.2.6/D12 ③）。
+
+        lock 登记 measured_version（Kali 实采后回填形态）→ collect_env_locks 原样入包
+        tool_versions 且不写诚实未采集 note；lock/registry 快照哈希确定；无 venv 面字段。
+        """
+        tmpdir = self.tmpdir()
+        entry, lock_path = self.make_system_entry(tmpdir)
+        lock = yaml.safe_load(lock_path.read_text(encoding="utf-8"))
+        lock["tools"][0]["measured_version"] = "1.2.3"
+        lock["tools"][0]["measured_at"] = "2026-12-21T00:00:00Z"
+        lock_path.write_text(yaml.safe_dump(lock, allow_unicode=True, sort_keys=False),
+                             encoding="utf-8")
+        reg = self.write_registry(tmpdir, [entry])
+        locks = engines_mod.collect_env_locks(entry, reg)
+        self.assertEqual(locks["engine"], "ad_system")
+        self.assertEqual(locks["runtime"], "system")
+        self.assertEqual(locks["tool_versions"], {STUB_TOOL_ID: "1.2.3"},
+                         "工具版本快照采集 = lock measured_version 原样入包（D12 ③）")
+        self.assertNotIn("note", locks, "已采集工具版本 → 不写诚实未采集 note")
+        self.assertEqual(locks["lock_file_sha256"],
+                         hashlib.sha256(lock_path.read_bytes()).hexdigest(),
+                         "install_spec 快照哈希 = lock 文件字节哈希（确定性）")
+        self.assertEqual(locks["registry_snapshot_sha256"],
+                         hashlib.sha256(reg.read_bytes()).hexdigest(),
+                         "registry 快照哈希 = 注册表文件字节哈希")
+        self.assertIsNone(locks["python_version"])
+        self.assertIsNone(locks["venv_path"])
+        self.assertNotIn("pip_freeze_sha256", locks, "system 态无 pip freeze 字段")
+
+    def test_env_locks_system_missing_lock_honest_degradation(self):
+        """WP06-04 核验：install_spec lock 缺失 → env_locks system 态诚实降级（不造数据）。"""
+        tmpdir = self.tmpdir()
+        entry, _ = self.make_system_entry(tmpdir)
+        entry["install_spec"] = str(tmpdir / "missing.lock")
+        reg = self.write_registry(tmpdir, [entry])
+        locks = engines_mod.collect_env_locks(entry, reg)
+        self.assertEqual(locks["runtime"], "system")
+        self.assertEqual(locks["tool_versions"], {}, "lock 缺失不造工具版本数据（QC-11）")
+        self.assertIsNone(locks["lock_file_sha256"])
+        self.assertEqual(locks["registry_snapshot_sha256"],
+                         hashlib.sha256(reg.read_bytes()).hexdigest())
+        self.assertTrue(locks.get("note"), "诚实未采集说明在册")
+
     def test_system_tool_whitelist_fail_closed(self):
         """工具白名单 fail-closed：白名单外工具拒绝（不执行）。"""
         tmpdir = self.tmpdir()
@@ -339,6 +386,11 @@ class TestSystemFullChainV15_7(PathBTestBase):
         self.assertEqual(engine_locks["engine"], "ad_system")
         self.assertEqual(engine_locks["runtime"], "system")
         self.assertIn("tool_versions", engine_locks)
+        self.assertEqual(engine_locks["tool_versions"], {STUB_TOOL_ID: None},
+                         "system 态工具版本快照位（非 Kali 诚实未采集 = null）")
+        self.assertEqual(engine_locks["registry_snapshot_sha256"],
+                         hashlib.sha256(reg.read_bytes()).hexdigest(),
+                         "registry 快照哈希 = 注册表文件字节哈希（env_locks 完整）")
         # V15① flavor（隔离）：engine 侧 = system 态结构承载（runtime:system +
         # tool_versions + 引擎 install_spec 哈希），无 pip freeze（诚实）；宿主侧
         # （pyrit.env_locks）runtime 随环境诚实变化——venv 在位 = venv + freeze（本地），
