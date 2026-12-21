@@ -1161,7 +1161,11 @@ class CampaignLedger:
         path = Path(campaign_dir) / "events.jsonl"
         if not path.is_file():
             return ledger
-        for line in path.read_text(encoding="utf-8").splitlines():
+        try:
+            raw_text = path.read_text(encoding="utf-8")
+        except (OSError, ValueError) as exc:
+            raise ContractError(f"campaign ledger unreadable: {exc}") from None
+        for line in raw_text.splitlines():
             if not line.strip():
                 continue
             try:

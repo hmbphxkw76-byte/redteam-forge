@@ -15,7 +15,6 @@
 未来单向消费预留）；词表与 orchestrate 同源 SSOT（测试内做无漂移 parity 断言）；V4 确定性。
 """
 
-import copy
 import json
 import pathlib
 import sys
@@ -616,6 +615,15 @@ class TestRediscover(unittest.TestCase):
         g = self.build_graph()
         with self.assertRaises(recon.ReconError):
             g.rediscover("new_clue", ["ghost"], {})
+
+    def test_observation_asset_outside_scope_fail_closed(self):
+        """§5.2.2：rediscover 仅触达 scope 内既有资产——scope 外观测 fail-closed 拒绝。"""
+        g = self.build_graph()
+        before = dump(g.to_dict())
+        with self.assertRaises(recon.ReconError) as ctx:
+            g.rediscover("new_clue", ["a1"], {"a2": [obs()]})
+        self.assertIn("outside scope", str(ctx.exception))
+        self.assertEqual(before, dump(g.to_dict()))
 
     def test_branch_manager_recon_required_via_drift_then_rediscover(self):
         """端到端：drift → recon_required → rediscover 增量重侦察。"""
