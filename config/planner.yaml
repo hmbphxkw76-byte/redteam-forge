@@ -13,8 +13,11 @@ allowed_modes_with_gate:
   l3: [AG-1, AG-2, AG-3]
 
 model:
-  model_id: null
-  endpoint: null
+  # R3 端点值回填（决策 91，2026-12-21）：本机 Ollama（用户拍板确认，gate-AG1 §七复评路径第 2 步）；
+  #   local_only 合规（127.0.0.1 回环，无密钥）；context_length 32768 与 context.window_tokens 一致。
+  #   enabled 仍为 false——AG-1 准入 ≠ 运行时启用；接线与启用随 LLM-D-WP09-01 实施 + 签名信封预授权。
+  model_id: qwen2.5:7b
+  endpoint: http://127.0.0.1:11434/v1
   egress_policy: local_only
   request_timeout_seconds: 30
   max_output_tokens: 2048
