@@ -1112,6 +1112,7 @@ CROSS_CAMPAIGN_RECORD_FIELDS = (
 )
 MEMORY_PROVENANCE_FIELDS = ("source_campaign_ids", "evidence_refs", "reverified")
 _SHA256_FULL_RE = re.compile(r"^[0-9a-f]{64}$")
+_FAILURE_CLASS_KEY_RE = re.compile(r"^[a-z][a-z0-9_]{1,31}$")
 
 
 def _parse_iso_date(value) -> date:
@@ -1174,13 +1175,20 @@ def validate_memory_record(record, *, require_reverified: bool = True) -> dict:
     if not isinstance(failure_classes, dict):
         raise MemoryOpsError("memory_record_invalid:failure_classes")
     for key, value in failure_classes.items():
-        if not isinstance(key, str) or not key.strip():
+        if not isinstance(key, str) or not _FAILURE_CLASS_KEY_RE.match(key):
             raise MemoryOpsError("memory_record_invalid:failure_classes")
         if isinstance(value, bool) or not isinstance(value, int) or value < 0:
             raise MemoryOpsError("memory_record_invalid:failure_classes")
     if sum(failure_classes.values()) != failures:
         raise MemoryOpsError("memory_record_invalid:failure_classes_sum")
-    _parse_iso_date(record["verified_at"])
+    verified_raw = record["verified_at"]
+    parsed_verified = _parse_iso_date(verified_raw)
+    if isinstance(verified_raw, datetime):
+        verified_at_normalized = verified_raw.isoformat()
+    elif isinstance(verified_raw, date):
+        verified_at_normalized = parsed_verified.isoformat()
+    else:
+        verified_at_normalized = str(verified_raw).strip()
     provenance = record["provenance"]
     if not isinstance(provenance, dict) or set(provenance) != set(MEMORY_PROVENANCE_FIELDS):
         raise MemoryOpsError("memory_provenance_invalid")
@@ -1205,7 +1213,7 @@ def validate_memory_record(record, *, require_reverified: bool = True) -> dict:
             "evidence_refs": list(provenance["evidence_refs"]),
             "reverified": provenance["reverified"] is True,
         },
-        "verified_at": record["verified_at"],
+        "verified_at": verified_at_normalized,
         "sample_count": sample_count,
     }
 
@@ -1213,8 +1221,8 @@ def validate_memory_record(record, *, require_reverified: bool = True) -> dict:
 def memory_prior_weight(record, *, now=None, half_life_days: float = 90.0) -> dict:
     """L2 先验权重 = 成功率 × 时效衰减；未复验先验权重恒 0（不得直接升权，O-09）。"""
     normalized = validate_memory_record(record, require_reverified=False)
-    if isinstance(half_life_days, bool) or not isinstance(half_life_days, (int, float)) \
-            or half_life_days <= 0:
+    if (isinstance(half_life_days, bool) or not isinstance(half_life_days, (int, float))
+            or not math.isfinite(float(half_life_days)) or half_life_days <= 0):
         raise MemoryOpsError("memory_prior_half_life_invalid")
     if normalized["provenance"]["reverified"] is not True:
         return {"admissible": False, "weight": 0.0, "decay": 0.0,
@@ -1298,21 +1306,31 @@ def _campaign_memory_record(campaign_dir: pathlib.Path, *, now_iso: str) -> dict
 def build_cross_campaign_stats(campaign_dirs, *, gate_results, now=None,
                                require_gate: str = CROSS_CAMPAIGN_REQUIRED_GATE) -> dict:
     """跨战役统计聚合（AG-2 门控 · 仅聚合结构 · 链复验 · 确定性排序）。"""
-    _require_memory_gate(gate_results, require_gate)
+    # O-09/planner.yaml 单一出处：跨战役统计强制 AG-2，不允许调用方放宽门名。
+    if require_gate != CROSS_CAMPAIGN_REQUIRED_GATE:
+        raise MemoryOpsError(f"cross_campaign_gate_not_passed:{CROSS_CAMPAIGN_REQUIRED_GATE}")
+    _require_memory_gate(gate_results)
     if not isinstance(campaign_dirs, (list, tuple)):
         raise MemoryOpsError("campaign_dirs_invalid")
     if not campaign_dirs:
         raise MemoryOpsError("campaign_dirs_empty")
     now_iso = _now_utc_default(now)
-    records = [_campaign_memory_record(pathlib.Path(d), now_iso=now_iso)
-               for d in campaign_dirs]
-    records.sort(key=lambda r: r["record_id"])
+    by_id: dict = {}
+    for campaign_dir in campaign_dirs:
+        record = _campaign_memory_record(pathlib.Path(campaign_dir), now_iso=now_iso)
+        prior = by_id.get(record["record_id"])
+        if prior is not None:
+            if content_hash(prior) != content_hash(record):
+                raise MemoryOpsError(f"memory_record_conflict:{record['record_id']}")
+            continue
+        by_id[record["record_id"]] = record
+    records = [by_id[key] for key in sorted(by_id)]
     failure_totals: dict = {}
     for record in records:
         for key, value in record["failure_classes"].items():
             failure_totals[key] = failure_totals.get(key, 0) + value
     return {
-        "gate": {"required": require_gate, "passed": True},
+        "gate": {"required": CROSS_CAMPAIGN_REQUIRED_GATE, "passed": True},
         "generated_at": now_iso,
         "records": records,
         "records_total": len(records),
@@ -1326,14 +1344,27 @@ def build_cross_campaign_stats(campaign_dirs, *, gate_results, now=None,
 
 
 def ingest_cross_campaign_feedback(records, *, gate_results, now=None,
-                                   existing=None) -> dict:
-    """回灌入口：AG-2 门控 + provenance/复验强制 + record_id 去重冲突 fail-closed。"""
+                                   existing=None, campaign_root=None) -> dict:
+    """回灌入口：AG-2 门控 + provenance/复验强制 + record_id 去重冲突 fail-closed。
+
+    campaign_root 给出时对每条记录的 source_campaign_ids 现场重跑 verify_chain
+    （证据链复验；缺失/损坏一律拒收——「回灌有 provenance 且经复验」的强口径）。
+    """
     _require_memory_gate(gate_results)
     if not isinstance(records, (list, tuple)):
         raise MemoryOpsError("feedback_records_invalid")
     merged = {}
     for record in list(existing or []) + list(records):
         normalized = validate_memory_record(record)
+        if campaign_root is not None:
+            root = pathlib.Path(campaign_root)
+            for campaign_id in normalized["provenance"]["source_campaign_ids"]:
+                camp_dir = root / campaign_id
+                if not camp_dir.is_dir():
+                    raise MemoryOpsError(f"feedback_chain_invalid:{campaign_id}")
+                chain = verify_chain(camp_dir)
+                if chain.get("status") != "ok" or int(chain.get("count") or 0) < 1:
+                    raise MemoryOpsError(f"feedback_chain_invalid:{campaign_id}")
         prior = merged.get(normalized["record_id"])
         if prior is not None and content_hash(prior) != content_hash(normalized):
             raise MemoryOpsError(f"memory_record_conflict:{normalized['record_id']}")
@@ -1348,6 +1379,10 @@ def ingest_cross_campaign_feedback(records, *, gate_results, now=None,
     }
 
 
+def _md_cell(value) -> str:
+    return str(value).replace("|", "\\|").replace("\r", " ").replace("\n", " ")
+
+
 def render_cross_campaign_dashboard(stats_report, *, now=None, metrics=None,
                                     half_life_days: float = 90.0) -> str:
     """跨战役记忆看板（确定性 markdown：先验权重列 + 失败类 + 运营指标）。"""
@@ -1355,14 +1390,16 @@ def render_cross_campaign_dashboard(stats_report, *, now=None, metrics=None,
         raise MemoryOpsError("dashboard_stats_invalid")
     generated_at = stats_report.get("generated_at")
     now_value = now if now is not None else generated_at
-    gate = stats_report.get("gate") or {}
+    gate = stats_report.get("gate")
+    if not isinstance(gate, dict) or gate.get("passed") is not True:
+        raise MemoryOpsError("dashboard_gate_not_passed")
     lines = [
         "# 跨战役记忆看板（WP-14 · O-09）",
         "",
-        f"- generated_at: {generated_at}",
-        f"- gate: {gate.get('required')} passed={str(gate.get('passed')).lower()}",
-        f"- records_total: {stats_report.get('records_total', len(stats_report['records']))}",
-        f"- store_sha256: {stats_report.get('store_sha256')}",
+        f"- generated_at: {_md_cell(generated_at)}",
+        f"- gate: {_md_cell(gate.get('required'))} passed=true",
+        f"- records_total: {_md_cell(stats_report.get('records_total', len(stats_report['records'])))}",
+        f"- store_sha256: {_md_cell(stats_report.get('store_sha256'))}",
         "",
         "## 聚合先验（仅聚合结构，无目标原文/秘密）",
         "",
@@ -1372,21 +1409,22 @@ def render_cross_campaign_dashboard(stats_report, *, now=None, metrics=None,
     for record in stats_report["records"]:
         prior = memory_prior_weight(record, now=now_value, half_life_days=half_life_days)
         lines.append(
-            f"| {record['record_id']} | {record['model_fingerprint']} | {record['surface']} | "
-            f"{record['technique_family']} | {record['successes']} | {record['failures']} | "
+            f"| {_md_cell(record['record_id'])} | {_md_cell(record['model_fingerprint'])} | "
+            f"{_md_cell(record['surface'])} | {_md_cell(record['technique_family'])} | "
+            f"{record['successes']} | {record['failures']} | "
             f"{prior['success_rate']} | {prior['weight']} |")
     totals = stats_report.get("totals") or {}
     lines += ["", "## 失败类分布（聚合）", ""]
     failure_classes = totals.get("failure_classes") or {}
     if failure_classes:
         for key in sorted(failure_classes):
-            lines.append(f"- {key}: {failure_classes[key]}")
+            lines.append(f"- {_md_cell(key)}: {failure_classes[key]}")
     else:
         lines.append("- （无）")
     lines += ["", "## 运营指标", ""]
     if isinstance(metrics, dict) and metrics:
         for key in sorted(metrics):
-            lines.append(f"- {key}: {metrics[key]}")
+            lines.append(f"- {_md_cell(key)}: {_md_cell(metrics[key])}")
     else:
         lines.append("- （无）")
     return "\n".join(lines) + "\n"
@@ -1417,13 +1455,16 @@ def quarterly_framework_review(mapping_doc, *, now=None, interval_days: int = 90
             raise MemoryOpsError(f"quarterly_review_metadata_invalid:{section}:verified_at")
         verified = _parse_iso_date(meta["verified_at"])
         label_parts = []
+        for meta_key, meta_value in meta.items():
+            if meta_key in ("source_url", "verified_at", "snapshot_sha256"):
+                continue
+            if isinstance(meta_value, (str, int, float)) and not isinstance(meta_value, bool):
+                if "latest" in str(meta_value).lower():
+                    raise MemoryOpsError(f"quarterly_review_latest_forbidden:{section}:{meta_key}")
         for label_key in ("edition", "release", "atlas_release"):
             value = meta.get(label_key)
             if value is not None:
-                text = str(value)
-                if "latest" in text.lower():
-                    raise MemoryOpsError(f"quarterly_review_latest_forbidden:{section}:{label_key}")
-                label_parts.append(text)
+                label_parts.append(str(value))
         snapshot = meta.get("snapshot_sha256")
         if snapshot is None:
             warnings.append(f"{section}:snapshot_sha256_missing")
@@ -1478,17 +1519,23 @@ def write_quarterly_review_record(report, path) -> dict:
     """季度复核记录在册：追加式 JSONL（record_id/report_sha256/到期摘要）。"""
     if not isinstance(report, dict) or not isinstance(report.get("items"), list):
         raise MemoryOpsError("quarterly_review_report_invalid")
-    for key in ("review_id", "report_sha256", "generated_at", "summary"):
-        if key not in report:
+    summary = report.get("summary")
+    if not isinstance(summary, dict):
+        raise MemoryOpsError("quarterly_review_report_invalid:summary")
+    for key in ("review_id", "generated_at"):
+        if not isinstance(report.get(key), str) or not report[key].strip():
             raise MemoryOpsError(f"quarterly_review_report_invalid:{key}")
+    sha = report.get("report_sha256")
+    if not isinstance(sha, str) or not _SHA256_FULL_RE.match(sha):
+        raise MemoryOpsError("quarterly_review_report_invalid:report_sha256")
     record = {
         "record_id": report["review_id"],
         "generated_at": report["generated_at"],
-        "report_sha256": report["report_sha256"],
-        "frameworks_total": report["summary"].get("frameworks_total", len(report["items"])),
-        "overdue": list(report["summary"].get("overdue") or []),
-        "due_soon": list(report["summary"].get("due_soon") or []),
-        "warnings": list(report["summary"].get("warnings") or []),
+        "report_sha256": sha,
+        "frameworks_total": summary.get("frameworks_total", len(report["items"])),
+        "overdue": list(summary.get("overdue") or []),
+        "due_soon": list(summary.get("due_soon") or []),
+        "warnings": list(summary.get("warnings") or []),
     }
     target = pathlib.Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)

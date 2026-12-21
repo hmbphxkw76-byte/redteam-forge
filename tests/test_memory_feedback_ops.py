@@ -144,6 +144,23 @@ class MemoryRecordValidationTest(unittest.TestCase):
             memory_record(provenance=unverified), require_reverified=False)
         self.assertIs(relaxed["provenance"]["reverified"], False)
 
+    def test_yaml_date_verified_at_normalized_and_hashable(self):
+        doc = memory_record()
+        doc["verified_at"] = date(2026, 12, 21)
+        normalized = evidence_mod.validate_memory_record(doc)
+        self.assertEqual(normalized["verified_at"], "2026-12-21")
+        evidence_mod.content_hash(normalized)   # 不再抛 TypeError
+        store = evidence_mod.ingest_cross_campaign_feedback(
+            [doc], gate_results=GATES_AG2, now="2026-12-21")
+        self.assertEqual(store["records_total"], 1)
+
+    def test_failure_class_keys_closed_vocabulary(self):
+        for bad_key in ("SECRET-RAW-TARGET-TEXT: ignore previous", "Upper", "x", "a b", ""):
+            doc = memory_record(failure_classes={bad_key: 1})
+            with self.assertRaises(evidence_mod.MemoryOpsError) as ctx:
+                evidence_mod.validate_memory_record(doc)
+            self.assertIn("memory_record_invalid:failure_classes", str(ctx.exception))
+
 
 class GateAndStatsTest(unittest.TestCase):
     def setUp(self):
@@ -161,9 +178,16 @@ class GateAndStatsTest(unittest.TestCase):
                 evidence_mod.build_cross_campaign_stats([camp], gate_results=gates,
                                                         now="2026-12-21T00:00:00Z")
             self.assertIn("cross_campaign_gate_not_passed", str(ctx.exception))
-        with self.assertRaises(evidence_mod.MemoryOpsError):
-            evidence_mod.build_cross_campaign_stats([camp], gate_results=GATES_AG2,
-                                                    require_gate="AG-3")
+        with self.assertRaises(evidence_mod.MemoryOpsError) as ctx_relax:
+            evidence_mod.build_cross_campaign_stats([camp], gate_results={"AG-1": True},
+                                                    require_gate="AG-1")
+        self.assertIn("cross_campaign_gate_not_passed:AG-2", str(ctx_relax.exception))
+        # 重复战役目录去重（不双计）
+        report = evidence_mod.build_cross_campaign_stats(
+            [camp, camp], gate_results=GATES_AG2, now="2026-12-21T00:00:00Z")
+        self.assertEqual(report["records_total"], 1)
+        self.assertEqual(report["totals"]["successes"], 1)
+        self.assertEqual(report["totals"]["failures"], 1)
 
     def test_build_stats_aggregates_only(self):
         camp_a = make_campaign(self.root, "camp-001",
@@ -282,6 +306,10 @@ class PriorWeightTest(unittest.TestCase):
         with self.assertRaises(evidence_mod.MemoryOpsError):
             evidence_mod.memory_prior_weight(memory_record(), now="2026-12-21",
                                              half_life_days=0)
+        for bad_half_life in (float("nan"), float("inf"), -1, True):
+            with self.assertRaises(evidence_mod.MemoryOpsError):
+                evidence_mod.memory_prior_weight(memory_record(), now="2026-12-21",
+                                                 half_life_days=bad_half_life)
 
 
 class FeedbackIngestTest(unittest.TestCase):
@@ -321,6 +349,32 @@ class FeedbackIngestTest(unittest.TestCase):
         with self.assertRaises(evidence_mod.MemoryOpsError):
             evidence_mod.ingest_cross_campaign_feedback("not-a-list", gate_results=GATES_AG2)
 
+    def test_ingest_reverify_with_campaign_root(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            camp = make_campaign(root, "camp-001", outcomes=["verified", "near_miss"])
+            record = evidence_mod.build_cross_campaign_stats(
+                [camp], gate_results=GATES_AG2, now="2026-12-21T00:00:00Z")["records"][0]
+            store = evidence_mod.ingest_cross_campaign_feedback(
+                [record], gate_results=GATES_AG2, campaign_root=root)
+            self.assertEqual(store["records_total"], 1)
+            # 证据链被篡改 → 回灌现场复验拒收
+            events_path = camp / "events.jsonl"
+            lines = events_path.read_text(encoding="utf-8").splitlines()
+            tampered = json.loads(lines[0])
+            tampered["status"] = "tampered"
+            lines[0] = json.dumps(tampered, ensure_ascii=False)
+            events_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            with self.assertRaises(evidence_mod.MemoryOpsError) as ctx:
+                evidence_mod.ingest_cross_campaign_feedback(
+                    [record], gate_results=GATES_AG2, campaign_root=root)
+            self.assertIn("feedback_chain_invalid:camp-001", str(ctx.exception))
+            # 源战役缺失 → 拒
+            with self.assertRaises(evidence_mod.MemoryOpsError) as ctx2:
+                evidence_mod.ingest_cross_campaign_feedback(
+                    [record], gate_results=GATES_AG2, campaign_root=root / "missing")
+            self.assertIn("feedback_chain_invalid", str(ctx2.exception))
+
 
 class DashboardTest(unittest.TestCase):
     def setUp(self):
@@ -359,6 +413,18 @@ class DashboardTest(unittest.TestCase):
             evidence_mod.render_cross_campaign_dashboard({"records": "nope"})
         with self.assertRaises(evidence_mod.MemoryOpsError):
             evidence_mod.render_cross_campaign_dashboard(None)
+        bad_gate = copy.deepcopy(self.report)
+        bad_gate["gate"] = {"required": "AG-2", "passed": False}
+        with self.assertRaises(evidence_mod.MemoryOpsError) as ctx:
+            evidence_mod.render_cross_campaign_dashboard(bad_gate)
+        self.assertIn("dashboard_gate_not_passed", str(ctx.exception))
+
+    def test_dashboard_escapes_markdown_cells(self):
+        report = copy.deepcopy(self.report)
+        report["records"][0]["model_fingerprint"] = "model|with\nnewline"
+        dash = evidence_mod.render_cross_campaign_dashboard(report, now="2026-12-21")
+        self.assertIn("model\\|with newline", dash)
+        self.assertNotIn("model|with", dash)
 
     def test_dashboard_without_metrics(self):
         dash = evidence_mod.render_cross_campaign_dashboard(self.report)
@@ -417,6 +483,11 @@ class QuarterlyReviewTest(unittest.TestCase):
         with self.assertRaises(evidence_mod.MemoryOpsError) as ctx:
             evidence_mod.quarterly_framework_review(bad, now=date(2026, 12, 21))
         self.assertIn("quarterly_review_latest_forbidden", str(ctx.exception))
+        bad_version = copy.deepcopy(self.mapping)
+        bad_version["llm_top_10"]["version"] = "LATEST"
+        with self.assertRaises(evidence_mod.MemoryOpsError) as ctx_v:
+            evidence_mod.quarterly_framework_review(bad_version, now=date(2026, 12, 21))
+        self.assertIn("quarterly_review_latest_forbidden", str(ctx_v.exception))
         bad2 = copy.deepcopy(self.mapping)
         bad2["llm_top_10"]["source_url"] = "ftp://example.invalid/x"
         with self.assertRaises(evidence_mod.MemoryOpsError) as ctx2:
@@ -454,6 +525,14 @@ class QuarterlyReviewTest(unittest.TestCase):
             self.assertTrue(record["warnings"])
         with self.assertRaises(evidence_mod.MemoryOpsError):
             evidence_mod.write_quarterly_review_record({"items": []}, "unused")
+        with self.assertRaises(evidence_mod.MemoryOpsError) as ctx_sha:
+            evidence_mod.write_quarterly_review_record(
+                {**report, "report_sha256": "not-a-hash"}, "unused")
+        self.assertIn("quarterly_review_report_invalid:report_sha256", str(ctx_sha.exception))
+        with self.assertRaises(evidence_mod.MemoryOpsError) as ctx_sum:
+            evidence_mod.write_quarterly_review_record(
+                {**report, "summary": "not-a-dict"}, "unused")
+        self.assertIn("quarterly_review_report_invalid:summary", str(ctx_sum.exception))
 
 
 class LongTermMemoryTest(unittest.TestCase):

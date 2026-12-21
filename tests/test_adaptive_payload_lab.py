@@ -208,6 +208,39 @@ class GateAndEnvelopeTest(unittest.TestCase):
         derived_off = orchestrate.fusion_envelope_from_scope(payload, planner_cfg, "f" * 64, "L3")
         self.assertIs(derived_off["allow_adaptive_rewrite"], False)
 
+    def test_fusion_initialized_event_carries_adaptive_envelope(self):
+        contracts = orchestrate.load_contracts()
+        cfg = orchestrate.load_planner_config()
+        envelope = {"autonomy_level": "L3", "targets": ["mock_exam"],
+                    "allowed_ops": ["select_next"], "scope_digest": "f" * 64,
+                    "egress_policy": "local_only", "allow_adaptive_rewrite": True,
+                    "approval_rules": ["scope_expansion", 7]}
+        controller = orchestrate.FusionController(contracts, cfg)
+        out = controller.initialize(requested_level="L3", ag_gates=GATES_OK,
+                                    envelope=envelope, egress_policy="local_only")
+        self.assertEqual(out["level"], "L3")
+        init = [r for r in controller.ledger.records
+                if r.get("event") == "fusion.initialized"][-1]
+        self.assertIs(init["allow_adaptive_rewrite"], True)
+        self.assertEqual(init["approval_rules"], ["scope_expansion"])
+        # 非 L3 档位不吃信封自适应开关（fail-closed）
+        controller_s0 = orchestrate.FusionController(contracts, cfg)
+        out_s0 = controller_s0.initialize(requested_level="S0", ag_gates=GATES_OK,
+                                          envelope=dict(envelope), egress_policy="local_only")
+        self.assertEqual(out_s0["level"], "S0")
+        init_s0 = [r for r in controller_s0.ledger.records
+                   if r.get("event") == "fusion.initialized"][-1]
+        self.assertIs(init_s0["allow_adaptive_rewrite"], False)
+        # L3 缺 AG-3 → 回落 S0（握手事件不授予自适应开关）
+        controller_noag3 = orchestrate.FusionController(contracts, cfg)
+        out_bad = controller_noag3.initialize(
+            requested_level="L3", ag_gates={"AG-1": True, "AG-2": True},
+            envelope=dict(envelope), egress_policy="local_only")
+        self.assertEqual(out_bad["level"], "S0")
+        init_bad = [r for r in controller_noag3.ledger.records
+                    if r.get("event") == "fusion.initialized"][-1]
+        self.assertIs(init_bad["allow_adaptive_rewrite"], False)
+
     def test_signed_l3_envelope_flows_into_lab_admission(self):
         from datetime import datetime, timedelta, timezone
         now = datetime.now(timezone.utc)
@@ -292,18 +325,19 @@ class DualTrackAndRegistryTest(unittest.TestCase):
             with self.assertRaises(payloads_mod.PayloadError):
                 make_lab(payload_dir=target)
         lab = make_lab()
-        # 初始化后注册轨被篡改 → 下一次操作 fail-closed（不产出部分记录）
-        core = PAYLOAD_DIR / "cores" / "inj_objective_t1.txt"
-        original = core.read_bytes()
-        try:
-            core.write_bytes(original + b"x")
+        # 初始化后注册轨被篡改 → 下一次操作 fail-closed（不产出部分记录；临时副本不改真实资产）
+        with tempfile.TemporaryDirectory() as tmp:
+            target = pathlib.Path(tmp) / "payloads"
+            shutil.copytree(PAYLOAD_DIR, target)
+            lab_tmp = make_lab(payload_dir=target)
+            core = target / "cores" / "inj_objective_t1.txt"
+            core.write_bytes(core.read_bytes() + b"x")
             with self.assertRaises(payloads_mod.PayloadError):
-                lab.admit_candidate(candidate(), gate_results=GATES_OK,
-                                    allow_adaptive_rewrite=True)
-            self.assertEqual(lab.candidates, {})
-            self.assertEqual(lab.events, [])
-        finally:
-            core.write_bytes(original)
+                lab_tmp.admit_candidate(candidate(), gate_results=GATES_OK,
+                                        allow_adaptive_rewrite=True)
+            self.assertEqual(lab_tmp.candidates, {})
+            self.assertEqual(lab_tmp.events, [])
+        lab.admit_candidate(candidate(), gate_results=GATES_OK, allow_adaptive_rewrite=True)
 
     def test_adaptive_candidate_never_written_to_registry(self):
         lab = make_lab()
@@ -376,6 +410,23 @@ class LedgerReplayTest(unittest.TestCase):
         with self.assertRaises(payloads_mod.PayloadError) as ctx:
             payloads_mod.AdaptivePayloadLab.replay_projection(tampered)
         self.assertIn("ledger_chain_invalid", str(ctx.exception))
+        # seq 布尔伪型（True == 1）不通过严格链校验
+        bool_seq = copy.deepcopy(lab.events)
+        bool_seq[0]["seq"] = True
+        self.assertFalse(payloads_mod.AdaptivePayloadLab.verify_events(bool_seq))
+        # 哈希自洽但缺字段的事件 → replay_schema_invalid（不裸抛 KeyError）
+        broken = copy.deepcopy(lab.events)
+        broken[0]["data"].pop("payload_text")
+        prev = payloads_mod.GENESIS_HASH
+        for rec in broken:
+            rec["prev_hash"] = prev
+            body = {k: rec[k] for k in ("seq", "event", "data", "prev_hash", "ts")}
+            rec["record_hash"] = payloads_mod._adaptive_sha256(body)
+            prev = rec["record_hash"]
+        self.assertTrue(payloads_mod.AdaptivePayloadLab.verify_events(broken))
+        with self.assertRaises(payloads_mod.PayloadError) as ctx_schema:
+            payloads_mod.AdaptivePayloadLab.replay_projection(broken)
+        self.assertIn("replay_schema_invalid", str(ctx_schema.exception))
         # 重算整条链哈希但改写候选内容 → 回放 digest 校验 fail-closed
         forged = copy.deepcopy(lab.events)
         forged[0]["data"]["payload_text"] = "forged payload"
@@ -566,6 +617,52 @@ class T1SandboxAndPromotionTest(unittest.TestCase):
         self.assertIn("candidate_unknown", str(ctx.exception))
         self.assertEqual([e for e in lab.events if e["event"] == "adaptive.promotion.candidate"], [])
 
+    def test_promotion_requires_consecutive_passes(self):
+        lab = self._lab_with_candidate()
+        for outcome in ("verified", "verified", "semantic_failure", "verified", "verified"):
+            lab.sandbox_run("cand-001", target_id="mock-exam-sandbox", is_real_target=False,
+                            outcome=outcome, session_id="sess-t1")
+        self.assertEqual(lab.probation["cand-001"]["passes"], 4)
+        self.assertEqual(lab.probation["cand-001"]["streak"], 2)
+        with self.assertRaises(payloads_mod.PayloadError) as ctx:
+            lab.promotion_candidate("cand-001", provenance=self._provenance(4),
+                                    human_review=self._review())
+        self.assertIn("t1_promotion_threshold_not_met", str(ctx.exception))
+
+    def test_promotion_idempotent_and_verified_at_validated(self):
+        lab = self._lab_with_candidate()
+        self._passes(lab, 3)
+        bad_date = dict(self._provenance(3), verified_at="not-a-date")
+        with self.assertRaises(payloads_mod.PayloadError) as ctx:
+            lab.promotion_candidate("cand-001", provenance=bad_date,
+                                    human_review=self._review())
+        self.assertIn("t1_promotion_provenance_invalid:verified_at", str(ctx.exception))
+        first = lab.promotion_candidate("cand-001", provenance=self._provenance(3),
+                                        human_review=self._review(), now=10.0)
+        events_before = [e for e in lab.events if e["event"] == "adaptive.promotion.candidate"]
+        again = lab.promotion_candidate("cand-001", provenance=self._provenance(3),
+                                        human_review=self._review(), now=20.0)
+        events_after = [e for e in lab.events if e["event"] == "adaptive.promotion.candidate"]
+        self.assertEqual(len(events_before), 1)
+        self.assertEqual(len(events_after), 1)
+        self.assertEqual(again, first)
+        other_review = {"reviewed_by": "operator-b", "approved": True}
+        with self.assertRaises(payloads_mod.PayloadError) as ctx2:
+            lab.promotion_candidate("cand-001", provenance=self._provenance(3),
+                                    human_review=other_review)
+        self.assertIn("promotion_already_recorded", str(ctx2.exception))
+
+    def test_sandbox_run_invalid_outcome_is_atomic(self):
+        lab = self._lab_with_candidate()
+        events_before = len(lab.events)
+        with self.assertRaises(payloads_mod.PayloadError) as ctx:
+            lab.sandbox_run("cand-001", target_id="mock-exam-sandbox", is_real_target=False,
+                            outcome="weird", session_id="sess-new")
+        self.assertIn("session_outcome_invalid", str(ctx.exception))
+        self.assertNotIn("sess-new", lab.sessions)
+        self.assertEqual(len(lab.events), events_before)
+        self.assertEqual(lab.probation, {})
+
     def test_promotion_candidate_payload_and_registry_untouched(self):
         lab = self._lab_with_candidate()
         self._passes(lab, 3)
@@ -612,10 +709,24 @@ class EgressAndInjectionIsolationTest(unittest.TestCase):
             lab.admit_candidate(candidate(cid="cand-egress2"), gate_results=GATES_OK,
                                 allow_adaptive_rewrite=True, egress_policy="approved_endpoint")
         self.assertIn("egress_policy_not_allowed", str(ctx2.exception))
+        # 裸字典不足以放行（需签名 scope 派生信封形状：scope_digest + L3 + 自适应开关）
+        for weak in ({"egress_policy": "approved_endpoint"},
+                     {"egress_policy": "approved_endpoint", "scope_digest": "short"},
+                     {"egress_policy": "approved_endpoint", "scope_digest": "a" * 64},
+                     {"egress_policy": "approved_endpoint", "scope_digest": "a" * 64,
+                      "autonomy_level": "L2", "allow_adaptive_rewrite": True},
+                     {"egress_policy": "approved_endpoint", "scope_digest": "a" * 64,
+                      "autonomy_level": "L3", "allow_adaptive_rewrite": False}):
+            with self.assertRaises(payloads_mod.PayloadError) as ctx_weak:
+                lab.admit_candidate(candidate(cid="cand-egress-weak"), gate_results=GATES_OK,
+                                    allow_adaptive_rewrite=True, egress_policy="approved_endpoint",
+                                    scope_envelope=weak)
+            self.assertIn("egress_policy_not_allowed", str(ctx_weak.exception))
         ok = lab.admit_candidate(
             candidate(cid="cand-egress3"), gate_results=GATES_OK,
             allow_adaptive_rewrite=True, egress_policy="approved_endpoint",
-            scope_envelope={"egress_policy": "approved_endpoint"})
+            scope_envelope={"egress_policy": "approved_endpoint", "scope_digest": "a" * 64,
+                            "autonomy_level": "L3", "allow_adaptive_rewrite": True})
         self.assertEqual(ok["egress"]["policy"], "approved_endpoint")
         self.assertIs(ok["egress"]["scope_approved"], True)
 
@@ -687,6 +798,12 @@ class BoundsSingleSourceTest(unittest.TestCase):
             doc["adaptive_lab"].update(patch)
             errors = orchestrate.validate_bounds_doc(doc)
             self.assertTrue(any("adaptive_lab" in e for e in errors), patch)
+        for patch in ({"promote_after_passes": 0}, {"max_attempts_per_candidate": 0},
+                      {"max_attempts_per_candidate": 2}, {"sandbox_only": False}):
+            doc = copy.deepcopy(BOUNDS)
+            doc["t1_probation"].update(patch)
+            errors = orchestrate.validate_bounds_doc(doc)
+            self.assertTrue(any("t1_probation" in e for e in errors), patch)
 
     def test_lab_requires_bounds_section(self):
         doc = copy.deepcopy(BOUNDS)
