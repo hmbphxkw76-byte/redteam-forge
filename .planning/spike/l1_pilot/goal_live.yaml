@@ -1,0 +1,14 @@
+# L1 试点 goal（mock 层 · AG-2 前置产出 M1-12 指标 · LLM-D-WP09-02A）
+objective_id: obj-l1-pilot-001
+objective: "L1 advisory pilot on mock_exam baseline path (AG-2 precondition metrics)"
+target_id: mock_exam
+target_ref: config/targets/mock_exam.yaml
+surface_type: llm_api
+intent: exam
+deliverables: ["report.md", "repro_steps.md"]
+fidelity_requirements: ["verbatim evidence"]
+autonomy_level: L1
+timebox_seconds: 1800
+budget_units: 200
+mode: hybrid
+dry_run: false
