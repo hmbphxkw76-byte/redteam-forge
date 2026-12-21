@@ -1,5 +1,6 @@
 # 自动化执行总控（llm-security-optimization · 配套优化方案 v0.10.1 + 模板 v1.3）
 
+> 版本：v1.10｜日期：2026-12-21｜v1.10 增补（合并策略迁移 rebase merge + 分支保护两项启用 · 决策 80）：合并方式 **merge commit（非 squash）→ rebase merge（linear history）**——required_linear_history + required_conversation_resolution 两项保护启用（用户拍板「走 B，修订条款后把这两项启用」+ 合并方式改 rebase 拍板），线性历史强制下 merge commit 合并被禁；落地提交 SHA 相对分支被重写，追溯锚点 = PR 编号 + 落地提交消息（含工单号），小步提交轨迹以 rebase 后线性链保留；§〇/§七/§9.3 联动（gh pr merge --auto --rebase；分支保护三条扩为五条含 enforce_admins；bookkeeping main 直推口径改为 PR 通道）；SSOT 零改动（chapters 无合并策略文字，§0.4 未触发）；状态机结构、门判据、红线零改动；v1.9 及此前记录保留。
 > 版本：v1.9｜日期：2026-12-20｜v1.9 增补（SSOT 升版 v7.4 引用同步 · R1-05 拍板执行 · 决策 79）：SSOT 活引用同步 v7.4（头部/§〇/地位声明；AGENTS plan:v7.4——§4.2.9 增补区执行序对齐注记）；状态机结构、门判据、红线零改动；v1.8 及此前记录保留。
 > 版本：v1.8｜日期：2026-12-20｜v1.8 增补（SSOT 升版 v7.3 + R1-04 矩阵行数口径联动 · 决策 62）：SSOT 活引用同步 v7.3；模板引用 v1.2→v1.3、优化方案 v0.10.0→v0.10.1；覆盖矩阵行数口径 191→190（M 36→M 35，§〇/门-P5/§八 联动）；状态机结构、门判据、红线零改动；v1.7 及此前记录保留。
 > v1.7 增补（治理技能去重与接线 · 决策 60）：治理技能删 5 留 2（dev-workflow 唯一编排入口 + framework-review 维护期）；§二 新增门禁记录模板 + 可机械化项由 CI 四 job 承载说明；§四/§五/§六 接线 R1 走模板 P4、R2/R3 清单回写、状态/日志单写者、治理技能口径；模板引用 v1.1→v1.2；SSOT v7.2 引用保留不变；状态机结构、门判据、红线零改动；v1.6 及此前记录保留。
@@ -28,7 +29,7 @@
 - 模板：.planning/requirements/llm-security-optimization/implementation_alignment_prompt_template.md（v1.3；P1–P5 块
   + 覆盖矩阵 190 行）
 - 进度真源：.planning/execution_status.md（双机状态 / 决策日志 / 待拍板队列 / handoff）
-- 编排：.planning/requirements/llm-security-optimization/automated_execution_master_control.md（v1.8；状态机 + 自动门
+- 编排：.planning/requirements/llm-security-optimization/automated_execution_master_control.md（v1.10；状态机 + 自动门
   + §九 双机/CI-CD 协议自包含）
 - 上下文：AGENTS.md（核心规则/扩展规则/资产索引；plan:v7.4；含"架构 SSOT: docs/architecture/INDEX.md"
   指针行）
@@ -42,9 +43,9 @@
 1. 先读 .planning/execution_status.md 全文 → 按需求总控状态机定位当前阶段与 frontier → 直接续行。
 2. 领单前先 git pull --rebase 并核对execution_status.md"当前工单"字段——同一工单同一时刻仅一个会话持有。
 3. 工单实施走总控 §九 9.3：分支 auto/LLM-<阶段>-<NN> 自最新 main 拉出 → 工单粒度 commit → PR → CI/门
-   → merge commit 并入（非 squash）。
-4. 编排层 .planning bookkeeping 走 main 直推 + 单写者协议（pull --rebase → 改 → push，冲突重试 ≤2，
-   冲突即停升级）。
+   → rebase 并入（线性历史，小步轨迹保留；required_linear_history 强制，决策 80）。
+4. 编排层 .planning bookkeeping 单写者协议（pull --rebase → 改 → push，冲突重试 ≤2，
+   冲突即停升级）；分支保护下 main 直推被拒，一律走小 PR chore/bookkeeping-* → CI 四 job 绿 → rebase 并入（PR #40 实测，决策 80 对齐）。
 5. 推送三方式轮询（ssh→gh→git，每方式至多一次；全败登记原因，留 GitHub Desktop 人工兜底）。
 
 四、主线与锚点
@@ -143,7 +144,7 @@ A 治理升版与契约 → B 静态底座 → C 静态增强与评测 → D 门
 
 ## 七、提交与推送（按用户级长期约定）
 
-- 工单粒度 commit（小步提交，信息含优化方案章节号）→ 推工单分支 `auto/LLM-<阶段>-<工单号>`（如 `auto/LLM-B-WP02-01`）→ PR → CI 全绿自动并入 main（merge commit 保留 TDD 红→绿轨迹）；《execution_status.md》随工单回写推送。
+- 工单粒度 commit（小步提交，信息含优化方案章节号）→ 推工单分支 `auto/LLM-<阶段>-<工单号>`（如 `auto/LLM-B-WP02-01`）→ PR → CI 全绿自动并入 main（rebase merge 保留 TDD 红→绿轨迹，线性历史）；《execution_status.md》随工单回写推送。
 - 推送三方式轮询：`ssh` → `gh` → `git`（HTTPS），某方式失败后从剩余未试方式中选下一个，同一推送任务内每种至多一次；三种全败 → 登记失败原因，转 GitHub Desktop 人工兜底（自动化不驱动 GUI）；禁止自研变通方法。下一推送任务重新开始轮询。
 - 共享文件串行化：`glue/scope.py`、`glue/evidence.py`、`rules/framework-mapping.yaml`、`config/engines.yaml`、`AGENTS.md`、`.planning/execution_status.md`——锁中工单排队不并行（锁 = 执行状态"占用共享文件"字段）。
 
@@ -175,8 +176,8 @@ A 治理升版与契约 → B 静态底座 → C 静态增强与评测 → D 门
 ### 9.3 分支与合并策略
 
 - 一工单一分支：`auto/LLM-<阶段>-<工单号>`（如 `auto/LLM-B-WP02-01`），自最新 main 拉出；PR 标题含工单号与优化方案章节号。
-- 合并方式 = **merge commit（非 squash）**：保留工单内 TDD 红→绿等小步提交全轨迹（追加式历史与审计口径）；main 上每工单至少一个可追溯提交。
-- PR 必检 + 自动合并：`gh pr create` + `gh pr merge --auto --merge`，CI 全绿由 GitHub 自动并入，执行机不等待。分支保护三条：① `main` 禁 force-push；② 禁删除；③ merge 前必须 CI job 全绿且分支基于最新 main（require up-to-date）——既有配置不变（主方案期已启用）。
+- 合并方式 = **rebase merge（linear history）**：保留工单内 TDD 红→绿等小步提交全轨迹（线性追加、零 merge 气泡；required_linear_history 强制，决策 80 自原「merge commit（非 squash）」口径迁移）；落地提交 SHA 相对分支被重写，追溯锚点 = PR 编号 + 落地提交消息（含工单号）。
+- PR 必检 + 自动合并：`gh pr create` + `gh pr merge --auto --rebase`，CI 全绿由 GitHub 自动并入，执行机不等待。分支保护五条：① `main` 禁 force-push；② 禁删除；③ merge 前必须 CI 四 job 全绿且分支基于最新 main（strict up-to-date）；④ required_linear_history（线性历史，merge commit 合并被禁）；⑤ require conversation resolution（合并前评审会话全部解决；零人工审查口径下为无害 no-op）——全部对管理员强制生效（enforce_admins=true，决策 80）。
 - 零人工 PR 审查：不设 CODEOWNERS/人工 approve；人工验收收敛于阶段级（门-P3 打包 + P5 终验），不逐工单介入。阶段 P3 通过后不再批量推送 main（工单级已实时并入）。
 
 ### 9.4 并行规则（并行单位 = 阶段内工单；阶段序列串行不变）
@@ -284,3 +285,4 @@ A 治理升版与契约 → B 静态底座 → C 静态增强与评测 → D 门
 - 2026-12-20 v1.7 追加（治理技能去重与接线 · 决策 60）：删 5 留 2（5 个重复薄壳技能删除，dev-workflow + framework-review 保留）；§二 新增门禁记录模板 + CI 四 job 分工说明；§四/§五/§六 接线 R1/R2/R3、单写者与治理技能口径；模板引用 v1.1→v1.2；SSOT v7.2 引用保留。
 - 2026-12-20 v1.8 追加（SSOT 升版 v7.3 + R1-04 矩阵行数口径 · 决策 62）：用户拍板「采纳升版」——方案 v0.10.0→v0.10.1、模板 v1.2→v1.3、总控 v1.7→v1.8、linkage-map + SSOT v7.3 行数口径注记；活引用同步（v7.3 / v0.10.1 / v1.3）；覆盖矩阵 191→190 行（M 36→M 35）；结构/门判据/红线零改动。
 - 2026-12-20 v1.9 追加（SSOT 升版 v7.4 引用同步 · R1-05 拍板执行 · 决策 79）：用户拍板「执行此A 模板层修执行序对齐」——SSOT v7.4（chapters/04 §4.2.9 增补区【v7.4 实施状态注记】：8 条 attack_paths 模板 execution_order = 逻辑链序，链尾确认节点 risk_tier medium→high 7 节点，8/8 默认导航确定性可达 COMPLETED）；本文活引用同步 v7.4；状态机结构、门判据、红线零改动。
+- 2026-12-21 v1.10 追加（合并策略迁移 rebase merge + 分支保护两项启用 · 决策 80）：用户拍板「走 B，修订条款后把这两项启用」+ 合并方式改 rebase 拍板——required_linear_history + required_conversation_resolution 启用（enforce_admins=true 下对 owner 同样强制）；§9.3 合并方式 merge commit → rebase merge（小步轨迹线性保留，SHA 重写注记 + 追溯锚点改 PR 编号）；§〇/§七/§9.3 联动（--auto --rebase；保护三条扩五条；bookkeeping main 直推口径改 PR 通道）；SSOT 零改动（chapters 无合并策略文字，§0.4 未触发）；状态机结构、门判据、红线零改动。
