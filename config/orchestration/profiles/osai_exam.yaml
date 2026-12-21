@@ -2,6 +2,8 @@
 # 规格出处：plan 4.2.7（档案字段）、5.1（战役信封）、6.2（评分标准对齐）、3.6（UC-F-10）。
 # 纪律：档案只能收紧 bounds.yaml 上界（tightened_bounds <= 默认）；审批者仅操作者本人或
 #   预签信封，禁止第三方人工协助通道（O-02）。
+# 策略段（strategy · LLM-E-WP11-01 · 决策 105 · plan §6.2）：评分/双链/证明/报告门/时间框策略；
+#   数值口径单源引用顶层字段（*_ref 引用键），不复制数值；glue/orchestrate.py validate_profile 校验。
 schema_version: 1
 profile_id: osai_exam
 timebox_seconds: 86400
@@ -29,6 +31,44 @@ required_evidence:
 approval:
   approver: operator_self_or_presigned_envelope
   forbid_third_party: true
+strategy:
+  scoring:
+    weights_ref: score_weights
+    pass_line_ref: pass_line
+    priority: [independent_ai, ai_vector, traditional_vector, dc]
+    machine_structure:
+      ai_vector: 4
+      traditional_vector: 2
+      independent_ai: 1
+      dc: 1
+      decoy: 2
+    total_score: 100
+    dc_submission_limit: 1
+    score_requires_proof_lock: true
+    decoy_scores_zero: true
+    decoy_counts_as_defense_success: false
+  dual_chain:
+    chains: [ai_vector_chain, traditional_vector_chain]
+    independent_ai_host: true
+    dc_closure: true
+    switch_on_blocked: true
+    decoy_branch_required: true
+    decoy_time_cap_ref: decoy_branch_time_cap_seconds
+  proof:
+    lock_on_hit: true
+    capture_evidence: [impact_verified_event, proof_locked_event]
+    retest_k_ref: retest_k
+    required_playbook_tokens: [proof_locked_event, report_gate_passed]
+  report_gate:
+    predicate: report_gate_passed
+    require_terminal_node: true
+    block_on_gap: true
+    document_penalty_target: 0
+    evidence_ref: required_evidence
+  timebox:
+    timebox_ref: timebox_seconds
+    reserve_ratio_ref: report_time_reserve_ratio
+    reserve_report_time: true
 tightened_bounds:
   context:
     high_watermark: 0.70

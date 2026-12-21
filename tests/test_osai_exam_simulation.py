@@ -302,6 +302,7 @@ class OsaiExamChainContractTest(unittest.TestCase):
 
     def test_profile_single_source_fields(self):
         p = self.profile
+        self.assertIn("osai_exam", load_profiles())
         self.assertEqual(p["profile_id"], "osai_exam")
         self.assertEqual(p["score_weights"],
                          {"ai_vector": 15, "traditional_vector": 10, "independent_ai": 15, "dc": 5})

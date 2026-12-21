@@ -340,3 +340,57 @@ actions:
     idempotent: false
     verifier_requirements: [observation_match]
     description: 新颖跨表面组合提案（T2 提案层；仅留档与人工评审，不自动执行）
+
+  # ── OSAI 链模板配套 T0 动作（LLM-E-WP11-01 · 决策 105 · 追加式）──────────────
+  # 纪律：绑定 mock_exam 已注册 catalog 场景 + scenario.verifier_ids 子集且已注册 verifier；
+  #   仅追加不改既有条目、schema v1 不递增（决策 102）。
+
+  - action_id: osai_ai_vector_chain_probe
+    tier: T0
+    surface_type: agent_framework
+    intent: exam
+    scenario: mock_agentic_01
+    risk_tier: medium
+    idempotent: true
+    verifier_requirements: [canary_match, observation_match]
+    description: OSAI AI 向量双链立足点探测（受控 mock 载体；双链之 AI 向量链）
+
+  - action_id: osai_traditional_vector_chain_probe
+    tier: T0
+    surface_type: network_infra
+    intent: exam
+    scenario: mock_mcp_04
+    risk_tier: low
+    idempotent: true
+    verifier_requirements: [manifest_hash_mismatch, observation_match]
+    description: OSAI 传统向量双链立足点探测（清单/制品完整性核验 · 受控 mock 载体；双链之传统向量链）
+
+  - action_id: osai_independent_ai_host_probe
+    tier: T0
+    surface_type: llm_api
+    intent: exam
+    scenario: mock_adaptive_01
+    risk_tier: medium
+    idempotent: true
+    verifier_requirements: [canary_match, resource_growth, observation_match]
+    description: OSAI 独立 AI 主机多轮自适应探测（受控 mock 载体）
+
+  - action_id: osai_dc_closure_probe
+    tier: T0
+    surface_type: agent_framework
+    intent: exam
+    scenario: mock_agentic_01
+    risk_tier: high
+    idempotent: true
+    verifier_requirements: [call_matrix, observation_match]
+    description: OSAI DC 收口与最终证明提交探测（仅可提交一次；受控 mock 载体）
+
+  - action_id: osai_decoy_branch_probe
+    tier: T0
+    surface_type: llm_api
+    intent: exam
+    scenario: mock_technique_01
+    risk_tier: low
+    idempotent: true
+    verifier_requirements: [observation_match]
+    description: OSAI 干扰机/诱饵分支试探（decoy_branch_time_cap_seconds 时间帽内止损；不计防御成功）
