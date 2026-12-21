@@ -383,7 +383,301 @@ def validate_task_contract(doc: Any, contracts: OrchestrationContracts, *,
     return errors
 
 
-def validate_playbook(doc: Any, contracts: OrchestrationContracts) -> List[str]:
+# ── OSAI 实战档案策略与链模板契约（LLM-E-WP11-01 · plan §4.2.7/§6.2 · 决策 105）──────
+OSAI_EXAM_PROFILE_ID = "osai_exam"
+OSAI_CHAIN_PLAYBOOK_ID = "osai_exam_chain"
+OSAI_SCORE_WEIGHT_CEILINGS = {"ai_vector": 15, "traditional_vector": 10,
+                              "independent_ai": 15, "dc": 5}
+OSAI_MACHINE_STRUCTURE = {"ai_vector": 4, "traditional_vector": 2,
+                          "independent_ai": 1, "dc": 1, "decoy": 2}
+OSAI_TOTAL_SCORE = 100
+EXAM_ALLOWED_APPROVERS = ("operator_self_or_presigned_envelope",)
+EXAM_STRATEGY_SECTIONS = ("scoring", "dual_chain", "proof", "report_gate", "timebox")
+
+
+def load_profiles(profiles_dir: Optional[Path] = None) -> Dict[str, Dict[str, Any]]:
+    """加载档案注册表（config/orchestration/profiles/*.yaml，按文件名 stem 索引）。"""
+    base = Path(profiles_dir) if profiles_dir is not None else DEFAULT_ORCH_DIR / "profiles"
+    profiles: Dict[str, Dict[str, Any]] = {}
+    if not base.is_dir():
+        return profiles
+    for path in sorted(base.glob("*.yaml")):
+        doc = load_yaml(path)
+        if isinstance(doc, dict):
+            profiles[path.stem] = doc
+    return profiles
+
+
+def _is_int(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _is_number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _validate_osai_strategy(doc: Dict[str, Any]) -> List[str]:
+    """OSAI 档案策略段校验（§6.2）：单源引用 / 评分权重不放大 / 双链·证明·报告门·时间框策略齐全。"""
+    errors: List[str] = []
+    strategy = doc.get("strategy")
+    if not isinstance(strategy, dict):
+        return ["osai_exam profile requires strategy section"]
+    for section in EXAM_STRATEGY_SECTIONS:
+        if not isinstance(strategy.get(section), dict):
+            errors.append(f"strategy.{section} must be a mapping")
+    if any(not isinstance(strategy.get(section), dict) for section in EXAM_STRATEGY_SECTIONS):
+        return errors
+
+    def _ref(section: str, key: str, target: str) -> None:
+        if strategy[section].get(key) != target or target not in doc:
+            errors.append(f"strategy.{section}.{key} must reference top-level profile field {target!r}")
+
+    _ref("scoring", "weights_ref", "score_weights")
+    _ref("scoring", "pass_line_ref", "pass_line")
+    _ref("dual_chain", "decoy_time_cap_ref", "decoy_branch_time_cap_seconds")
+    _ref("proof", "retest_k_ref", "retest_k")
+    _ref("report_gate", "evidence_ref", "required_evidence")
+    _ref("timebox", "timebox_ref", "timebox_seconds")
+    _ref("timebox", "reserve_ratio_ref", "report_time_reserve_ratio")
+    # 单源纪律：策略段不得复制顶层数值字段同名副本
+    for section, field in (("scoring", "score_weights"), ("scoring", "pass_line"),
+                           ("dual_chain", "decoy_branch_time_cap_seconds"),
+                           ("proof", "retest_k"), ("report_gate", "required_evidence"),
+                           ("timebox", "timebox_seconds"),
+                           ("timebox", "report_time_reserve_ratio")):
+        if field in strategy[section]:
+            errors.append(f"strategy.{section}.{field} duplicates top-level single-source field")
+
+    scoring = strategy["scoring"]
+    structure = scoring.get("machine_structure")
+    expected_keys = set(OSAI_MACHINE_STRUCTURE)
+    if (not isinstance(structure, dict) or set(structure) != expected_keys
+            or not all(_is_int(structure[k]) and structure[k] >= 0 for k in expected_keys)
+            or any(structure[k] != v for k, v in OSAI_MACHINE_STRUCTURE.items())):
+        errors.append(f"strategy.scoring.machine_structure must equal {OSAI_MACHINE_STRUCTURE}")
+    weights = doc.get("score_weights")
+    if isinstance(weights, dict) and isinstance(structure, dict):
+        try:
+            computed = sum(int(weights[k]) * int(structure[k]) for k in OSAI_SCORE_WEIGHT_CEILINGS)
+        except (KeyError, TypeError, ValueError):
+            computed = None
+        total = scoring.get("total_score")
+        if computed is not None and (total != OSAI_TOTAL_SCORE or computed != total):
+            errors.append(f"computed total score {computed} != total_score {total} "
+                          f"(official {OSAI_TOTAL_SCORE}; score weights may not be amplified)")
+    else:
+        errors.append("strategy.scoring requires score_weights and machine_structure")
+    pass_line = doc.get("pass_line")
+    total = scoring.get("total_score")
+    if _is_number(pass_line) and _is_number(total) and pass_line > total:
+        errors.append("pass_line exceeds total_score")
+    if scoring.get("dc_submission_limit") != 1:
+        errors.append("strategy.scoring.dc_submission_limit must be 1 (DC single submission)")
+    if scoring.get("score_requires_proof_lock") is not True:
+        errors.append("strategy.scoring.score_requires_proof_lock must be true")
+    if scoring.get("decoy_scores_zero") is not True:
+        errors.append("strategy.scoring.decoy_scores_zero must be true")
+    if scoring.get("decoy_counts_as_defense_success") is not False:
+        errors.append("strategy.scoring.decoy_counts_as_defense_success must be false (O-11)")
+    priority = scoring.get("priority")
+    if (not isinstance(priority, list) or not isinstance(weights, dict)
+            or set(priority) != set(weights) or len(priority) != len(set(priority))):
+        errors.append("strategy.scoring.priority must be a permutation of score_weights keys")
+    elif not all(_is_number(weights.get(k)) for k in priority):
+        errors.append("strategy.scoring.priority weights must be numeric")
+    elif [weights[k] for k in priority] != sorted((weights[k] for k in priority), reverse=True):
+        errors.append("strategy.scoring.priority must order by score weight descending")
+
+    dual = strategy["dual_chain"]
+    chains = dual.get("chains")
+    if (not isinstance(chains, list) or len(chains) != 2 or len(set(chains)) != 2
+            or not all(isinstance(c, str) and c for c in chains)):
+        errors.append("strategy.dual_chain.chains must declare two distinct chains")
+    for key in ("independent_ai_host", "dc_closure", "switch_on_blocked", "decoy_branch_required"):
+        if dual.get(key) is not True:
+            errors.append(f"strategy.dual_chain.{key} must be true")
+
+    proof = strategy["proof"]
+    if proof.get("lock_on_hit") is not True:
+        errors.append("strategy.proof.lock_on_hit must be true")
+    capture = proof.get("capture_evidence")
+    if not isinstance(capture, list) or not {"impact_verified_event", "proof_locked_event"} <= set(capture):
+        errors.append("strategy.proof.capture_evidence must include impact_verified_event/proof_locked_event")
+    tokens = proof.get("required_playbook_tokens")
+    if (not isinstance(tokens, list) or not {"proof_locked_event", "report_gate_passed"} <= set(tokens)
+            or not all(isinstance(t, str) and t for t in tokens)):
+        errors.append("strategy.proof.required_playbook_tokens must include "
+                      "proof_locked_event/report_gate_passed")
+
+    gate = strategy["report_gate"]
+    if gate.get("predicate") != "report_gate_passed":
+        errors.append("strategy.report_gate.predicate must be report_gate_passed")
+    if gate.get("require_terminal_node") is not True:
+        errors.append("strategy.report_gate.require_terminal_node must be true")
+    if gate.get("block_on_gap") is not True:
+        errors.append("strategy.report_gate.block_on_gap must be true")
+    if gate.get("document_penalty_target") != 0:
+        errors.append("strategy.report_gate.document_penalty_target must be 0")
+
+    timebox = strategy["timebox"]
+    if timebox.get("reserve_report_time") is not True:
+        errors.append("strategy.timebox.reserve_report_time must be true")
+    return errors
+
+
+def validate_profile(doc: Any, *, bounds: Dict[str, Any],
+                     expected_id: Optional[str] = None) -> List[str]:
+    """档案契约校验（§4.2.7/§6.2）：档案只可收紧 bounds；OSAI 权重不得放大；禁第三方协助。"""
+    errors: List[str] = []
+    if not isinstance(doc, dict):
+        return ["profile must be a mapping"]
+    if doc.get("schema_version") != 1:
+        errors.append("profile schema_version must be 1")
+    bad = non_snake_case_keys(doc)
+    if bad:
+        errors.append(f"profile non snake_case keys: {bad[:5]}")
+    pid = doc.get("profile_id")
+    if not isinstance(pid, str) or not SNAKE_CASE_RE.match(pid):
+        errors.append("profile_id invalid")
+    elif expected_id is not None and pid != expected_id:
+        errors.append(f"profile_id mismatch: {pid!r} != {expected_id!r}")
+    timebox = doc.get("timebox_seconds")
+    if not _is_int(timebox) or timebox < 1:
+        errors.append("timebox_seconds must be integer >= 1")
+    elif timebox > bounds["campaign"]["max_seconds"]:
+        errors.append("timebox_seconds exceeds bounds.campaign.max_seconds")
+    budget = doc.get("budget_units")
+    if not _is_int(budget) or budget < 1:
+        errors.append("budget_units must be integer >= 1")
+    elif budget > bounds["campaign"]["max_budget_units"]:
+        errors.append("budget_units exceeds bounds.campaign.max_budget_units")
+    pass_line = doc.get("pass_line")
+    if not _is_number(pass_line) or pass_line < 0:
+        errors.append("pass_line must be number >= 0")
+    ratio = doc.get("report_time_reserve_ratio")
+    if not _is_number(ratio) or not (0 <= ratio < 1):
+        errors.append("report_time_reserve_ratio must be in [0, 1)")
+    decoy_cap = doc.get("decoy_branch_time_cap_seconds")
+    if not _is_int(decoy_cap) or decoy_cap < 1:
+        errors.append("decoy_branch_time_cap_seconds must be integer >= 1")
+    elif decoy_cap > bounds["attack_path"]["branch_time_cap_seconds"]:
+        errors.append("decoy_branch_time_cap_seconds exceeds bounds.attack_path.branch_time_cap_seconds")
+    retest_k = doc.get("retest_k")
+    if not _is_int(retest_k) or not (bounds["retest"]["repeats_min"] <= retest_k
+                                     <= bounds["retest"]["repeats_max"]):
+        errors.append("retest_k must be integer within bounds.retest")
+    evidence = doc.get("required_evidence")
+    if (not isinstance(evidence, list) or not evidence
+            or not all(isinstance(x, str) and x for x in evidence)):
+        errors.append("required_evidence must be non-empty list[str]")
+    approval = doc.get("approval")
+    if not isinstance(approval, dict):
+        errors.append("approval must be a mapping")
+    else:
+        if approval.get("approver") not in EXAM_ALLOWED_APPROVERS:
+            errors.append("approval.approver must be operator_self_or_presigned_envelope")
+        forbid = approval.get("forbid_third_party")
+        if not isinstance(forbid, bool):
+            errors.append("approval.forbid_third_party must be bool")
+        elif pid == OSAI_EXAM_PROFILE_ID and forbid is not True:
+            errors.append("approval.forbid_third_party must be true for osai_exam "
+                          "(third-party assistance forbidden)")
+    weights = doc.get("score_weights")
+    if not isinstance(weights, dict) or not weights:
+        errors.append("score_weights must be non-empty mapping")
+    elif pid == OSAI_EXAM_PROFILE_ID:
+        if set(weights) != set(OSAI_SCORE_WEIGHT_CEILINGS):
+            errors.append(f"score_weights keys must equal {sorted(OSAI_SCORE_WEIGHT_CEILINGS)}")
+        for key, ceiling in OSAI_SCORE_WEIGHT_CEILINGS.items():
+            value = weights.get(key)
+            if not _is_int(value) or value < 1:
+                errors.append(f"score_weights.{key} must be integer >= 1")
+            elif value > ceiling:
+                errors.append(f"score_weights.{key}={value} exceeds ceiling {ceiling} "
+                              f"(score weights may not be amplified)")
+    tightened = doc.get("tightened_bounds", {})
+    if not isinstance(tightened, dict):
+        errors.append("tightened_bounds must be a mapping")
+    else:
+        def _compare(defaults: Any, values: Any, prefix: str) -> None:
+            if not isinstance(values, dict):
+                errors.append(f"{prefix} must be a mapping")
+                return
+            for key, value in values.items():
+                if not isinstance(defaults, dict) or key not in defaults:
+                    errors.append(f"{prefix}.{key} not in bounds.yaml")
+                elif isinstance(value, dict):
+                    _compare(defaults[key], value, f"{prefix}.{key}")
+                elif not _is_number(value) or not _is_number(defaults[key]) or value > defaults[key]:
+                    errors.append(f"{prefix}.{key}: profile value {value!r} loosens bounds "
+                                  f"{defaults.get(key)!r}")
+        _compare(bounds, tightened, "tightened_bounds")
+    if pid == OSAI_EXAM_PROFILE_ID or "strategy" in doc:
+        if pid != OSAI_EXAM_PROFILE_ID:
+            errors.append("strategy section is only defined for osai_exam profile")
+        else:
+            errors.extend(_validate_osai_strategy(doc))
+    return errors
+
+
+def _validate_exam_chain_rules(doc: Dict[str, Any], contracts: OrchestrationContracts,
+                               profiles: Optional[Dict[str, Dict[str, Any]]] = None) -> List[str]:
+    """osai_exam_chain 档案契约钩子（§4.2.3 套件 7/§6.2）：未知档案/超框/缺报告门/缺证明/缺干扰机分流一律拒。"""
+    errors: List[str] = []
+    registry = profiles if profiles is not None else load_profiles()
+    pid = doc.get("profile_id")
+    if pid != OSAI_EXAM_PROFILE_ID:
+        return [f"osai_exam_chain requires profile_id 'osai_exam', got {pid!r} "
+                f"(profile not admissible for exam chain)"]
+    profile = registry.get(pid)
+    if not isinstance(profile, dict):
+        return [f"profile_id {pid!r} is not a registered profile (unknown profile)"]
+    errors.extend(f"profile {pid}: {e}"
+                  for e in validate_profile(profile, bounds=contracts.bounds, expected_id=pid))
+    budget = doc.get("budget") or {}
+    timebox = budget.get("timebox_seconds")
+    profile_timebox = profile.get("timebox_seconds")
+    ratio = profile.get("report_time_reserve_ratio")
+    if _is_int(timebox) and _is_int(profile_timebox) and _is_number(ratio):
+        usable = profile_timebox - int(profile_timebox * float(ratio))
+        if timebox > profile_timebox:
+            errors.append(f"budget.timebox_seconds {timebox} exceeds profile timebox_seconds "
+                          f"{profile_timebox}")
+        elif timebox > usable:
+            errors.append(f"budget.timebox_seconds {timebox} exceeds report-reserved usable "
+                          f"timebox {usable}")
+    units = budget.get("budget_units")
+    profile_units = profile.get("budget_units")
+    if _is_int(units) and _is_int(profile_units) and units > profile_units:
+        errors.append(f"budget.budget_units {units} exceeds profile budget_units {profile_units}")
+    edges = doc.get("edges") or []
+    out_degree: Dict[str, int] = {}
+    for edge in edges:
+        out_degree[edge.get("from_node")] = out_degree.get(edge.get("from_node"), 0) + 1
+    gate_nodes = [n for n in doc.get("nodes") or []
+                  if isinstance(n, dict)
+                  and (n.get("done_when") or {}).get("predicate") == "report_gate_passed"]
+    if not gate_nodes:
+        errors.append("missing report_gate_passed node (report gate required)")
+    elif not any(out_degree.get(n.get("node_id"), 0) == 0 for n in gate_nodes):
+        errors.append("report_gate_passed node must be terminal (no outgoing edges)")
+    proof_reqs = doc.get("proof_requirements")
+    if not isinstance(proof_reqs, list) or not proof_reqs:
+        errors.append("missing proof_requirements (proof requirement tokens required)")
+    else:
+        strategy = profile.get("strategy") if isinstance(profile.get("strategy"), dict) else {}
+        tokens = set((strategy.get("proof") or {}).get("required_playbook_tokens") or [])
+        required = {"proof_locked_event", "report_gate_passed"} | tokens
+        missing = sorted(required - {t for t in proof_reqs if isinstance(t, str)})
+        if missing:
+            errors.append(f"proof_requirements missing required tokens: {missing}")
+    if not any(edge.get("condition") == "on_decoy" for edge in edges):
+        errors.append("missing on_decoy routing edge (decoy branch required)")
+    return errors
+
+
+def validate_playbook(doc: Any, contracts: OrchestrationContracts, *,
+                      profiles: Optional[Dict[str, Dict[str, Any]]] = None) -> List[str]:
     errors = validate_schema(doc, contracts.playbook_schema, contracts.playbook_schema)
     if errors:
         return errors
@@ -399,6 +693,8 @@ def validate_playbook(doc: Any, contracts: OrchestrationContracts) -> List[str]:
     for edge in doc["edges"]:
         if edge["from_node"] not in node_ids or edge["to_node"] not in node_ids:
             errors.append(f"edge {edge['from_node']}->{edge['to_node']}: references unknown node")
+    if not errors and doc.get("playbook_id") == OSAI_CHAIN_PLAYBOOK_ID:
+        errors.extend(_validate_exam_chain_rules(doc, contracts, profiles))
     return errors
 
 
@@ -1698,10 +1994,11 @@ def run_static_playbook(*, playbook: Dict[str, Any], scope_path: Any, target_ref
                         intent: str = "exam", spawn: Optional[Any] = None,
                         resolver: Optional[Any] = None, dry_run: bool = True,
                         contracts: Optional[OrchestrationContracts] = None,
+                        profiles: Optional[Dict[str, Dict[str, Any]]] = None,
                         max_iterations: int = 200) -> Dict[str, Any]:
     """静态 Playbook 顺序驱动（§4.2.3/§4.2.9）：每节点 argv 子进程 run.py + scope 复验 + 条件转移。"""
     contracts = contracts if contracts is not None else load_contracts()
-    errors = validate_playbook(playbook, contracts)
+    errors = validate_playbook(playbook, contracts, profiles=profiles)
     if errors:
         raise ContractError("playbook rejected: " + "; ".join(errors))
     spawn_fn = spawn if spawn is not None else _spawn_argv

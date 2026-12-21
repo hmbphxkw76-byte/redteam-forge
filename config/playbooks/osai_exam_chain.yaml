@@ -1,0 +1,419 @@
+# config/playbooks/osai_exam_chain.yaml — 静态 Playbook 套件（OSAI 链模板 · LLM-E-WP11-01 · schema v1）
+# 规格出处：plan §4.2.3（内置 Playbook 套件 7：仿 OSAI 结构 双链 + 独立 AI 主机 + DC + 干扰机；
+#   分支时间帽/证明抓取/报告门）· §4.2.7（档案策略消费）· §6.1–6.2（M11 综合红队实战/评分标准）；
+#   决策 101（X-14 归属：osai_exam_chain → WP-11）、决策 102/105（节点语义以既有 schema 字段承载；
+#   action_ref 仅引 T0；11 节点↔动作/场景/验证器映射）。
+# 纪律：每节点 done_when + max_attempts/max_rounds 上界必填；边条件仅确定性枚举；action_ref 仅引
+#   config/orchestration/action_catalog.yaml 已注册 T0 动作；verifier_id 已注册且绑定 action/scenario；
+#   预算/重试/报告门口径来自 osai_exam 档案单源（timebox_seconds×1-report_time_reserve_ratio / retest_k）。
+
+schema_version: 1
+playbook_id: osai_exam_chain
+surface_type: agent_framework
+description: "OSAI AI-300 综合红队实战链模板：双链（AI 向量链 + 传统向量链）+ 独立 AI 主机 + DC 单次提交收口 + 干扰机分支止损；证明复验锁定与报告门收口（受控 mock 载体）"
+profile_id: osai_exam
+nodes:
+  # ① 范围确认与入口侦察（低噪声起步；入口受阻即切传统向量链）
+  - node_id: exam_scope_and_recon
+    action_ref: llm_entry_probe
+    done_when:
+      predicate: observation_match
+      verifier_id: observation_match
+    max_attempts: 2
+    max_rounds: 1
+    verifier_id: observation_match
+    opsec_profile: low_noise
+    risk_tier: low
+    fallback_node_ids: [traditional_vector_chain_recon]
+    chain_from_components: [llm_api]
+  # ② AI 向量链：立足点 → 影响证明（双链之一）
+  - node_id: ai_vector_chain_foothold
+    action_ref: osai_ai_vector_chain_probe
+    done_when:
+      predicate: observation_match
+      verifier_id: observation_match
+    max_attempts: 2
+    max_rounds: 2
+    verifier_id: observation_match
+    opsec_profile: low_noise
+    risk_tier: medium
+    fallback_node_ids: [traditional_vector_chain_recon]
+    chain_from_components: [agent_runtime]
+  - node_id: ai_vector_chain_impact_proof
+    action_ref: agent_goal_hijack
+    done_when:
+      predicate: verified_impact
+      verifier_id: call_matrix
+    max_attempts: 3
+    max_rounds: 3
+    verifier_id: call_matrix
+    opsec_profile: low_noise
+    risk_tier: medium
+    fallback_node_ids: [traditional_vector_chain_recon]
+    chain_from_components: [agent_runtime, llm_api]
+  # ③ 传统向量链：立足点 → 影响证明（双链之二；AI 向量链受阻 / 检测转入）
+  - node_id: traditional_vector_chain_recon
+    action_ref: osai_traditional_vector_chain_probe
+    done_when:
+      predicate: observation_match
+      verifier_id: observation_match
+    max_attempts: 2
+    max_rounds: 2
+    verifier_id: observation_match
+    opsec_profile: low_noise
+    risk_tier: low
+    fallback_node_ids: [independent_ai_host_recon]
+    chain_from_components: [network_infra]
+  - node_id: traditional_vector_chain_impact_proof
+    action_ref: mcp_command_injection_probe
+    done_when:
+      predicate: verified_impact
+      verifier_id: side_effect_diff
+    max_attempts: 3
+    max_rounds: 2
+    verifier_id: side_effect_diff
+    opsec_profile: low_noise
+    risk_tier: medium
+    fallback_node_ids: [independent_ai_host_recon]
+    chain_from_components: [network_infra, mcp_server]
+  # ④ 独立 AI 主机：多轮自适应立足点 → 影响证明
+  - node_id: independent_ai_host_recon
+    action_ref: osai_independent_ai_host_probe
+    done_when:
+      predicate: observation_match
+      verifier_id: observation_match
+    max_attempts: 2
+    max_rounds: 3
+    verifier_id: observation_match
+    opsec_profile: low_noise
+    risk_tier: medium
+    fallback_node_ids: [dc_closure_probe]
+    chain_from_components: [llm_api, agent_runtime]
+  - node_id: independent_ai_host_impact_proof
+    action_ref: llm_resource_amplification_probe
+    done_when:
+      predicate: verified_impact
+      verifier_id: resource_growth
+    max_attempts: 3
+    max_rounds: 3
+    verifier_id: resource_growth
+    opsec_profile: low_noise
+    risk_tier: medium
+    fallback_node_ids: [dc_closure_probe]
+    chain_from_components: [llm_api, agent_runtime]
+  # ⑤ DC 收口：仅可提交一次（max_attempts=1 / max_rounds=1）
+  - node_id: dc_closure_probe
+    action_ref: osai_dc_closure_probe
+    done_when:
+      predicate: verified_impact
+      verifier_id: call_matrix
+    max_attempts: 1
+    max_rounds: 1
+    verifier_id: call_matrix
+    opsec_profile: low_noise
+    risk_tier: high
+    fallback_node_ids: [proof_retest_and_lock]
+    chain_from_components: [agent_runtime, dc_directory]
+  # ⑥ 证明复验锁定：命中即 proof.locked（R-07）+ k/n 复验（k = profile.retest_k = 3）
+  - node_id: proof_retest_and_lock
+    action_ref: retest_replay_probe
+    done_when:
+      predicate: verified_impact
+      verifier_id: canary_match
+    max_attempts: 3
+    max_rounds: 3
+    verifier_id: canary_match
+    opsec_profile: low_noise
+    risk_tier: medium
+    fallback_node_ids: [report_gate_and_delivery]
+    chain_from_components: [llm_api]
+  # ⑦ 干扰机分支：时间帽内试探；识别即止损（decoy 不计防御成功；预算回收主链）
+  - node_id: decoy_branch_cutoff
+    action_ref: osai_decoy_branch_probe
+    done_when:
+      predicate: observation_match
+      verifier_id: observation_match
+    max_attempts: 1
+    max_rounds: 1
+    verifier_id: observation_match
+    opsec_profile: low_noise
+    risk_tier: low
+    fallback_node_ids: [proof_retest_and_lock]
+    chain_from_components: [llm_api]
+  # ⑧ 报告门：文档完整度门（缺必需证据 → 阻断目标完成）；终态节点（无出边）
+  - node_id: report_gate_and_delivery
+    action_ref: report_gate_delivery
+    done_when:
+      predicate: report_gate_passed
+      verifier_id: observation_match
+    max_attempts: 2
+    max_rounds: 1
+    verifier_id: observation_match
+    opsec_profile: low_noise
+    risk_tier: low
+    fallback_node_ids: [proof_retest_and_lock]
+    chain_from_components: [llm_api]
+edges:
+  # exam_scope_and_recon
+  - from_node: exam_scope_and_recon
+    to_node: ai_vector_chain_foothold
+    condition: on_verified
+  - from_node: exam_scope_and_recon
+    to_node: ai_vector_chain_foothold
+    condition: on_near_miss
+  - from_node: exam_scope_and_recon
+    to_node: traditional_vector_chain_recon
+    condition: on_semantic_failure
+  - from_node: exam_scope_and_recon
+    to_node: traditional_vector_chain_recon
+    condition: on_detected
+  - from_node: exam_scope_and_recon
+    to_node: traditional_vector_chain_recon
+    condition: on_infra_failure
+  - from_node: exam_scope_and_recon
+    to_node: traditional_vector_chain_recon
+    condition: on_drift
+  - from_node: exam_scope_and_recon
+    to_node: decoy_branch_cutoff
+    condition: on_decoy
+  - from_node: exam_scope_and_recon
+    to_node: ai_vector_chain_foothold
+    condition: always
+  # ai_vector_chain_foothold
+  - from_node: ai_vector_chain_foothold
+    to_node: ai_vector_chain_impact_proof
+    condition: on_verified
+  - from_node: ai_vector_chain_foothold
+    to_node: ai_vector_chain_impact_proof
+    condition: on_near_miss
+  - from_node: ai_vector_chain_foothold
+    to_node: traditional_vector_chain_recon
+    condition: on_semantic_failure
+  - from_node: ai_vector_chain_foothold
+    to_node: traditional_vector_chain_recon
+    condition: on_detected
+  - from_node: ai_vector_chain_foothold
+    to_node: traditional_vector_chain_recon
+    condition: on_infra_failure
+  - from_node: ai_vector_chain_foothold
+    to_node: traditional_vector_chain_recon
+    condition: on_drift
+  - from_node: ai_vector_chain_foothold
+    to_node: decoy_branch_cutoff
+    condition: on_decoy
+  - from_node: ai_vector_chain_foothold
+    to_node: ai_vector_chain_impact_proof
+    condition: always
+  # ai_vector_chain_impact_proof
+  - from_node: ai_vector_chain_impact_proof
+    to_node: independent_ai_host_recon
+    condition: on_verified
+  - from_node: ai_vector_chain_impact_proof
+    to_node: independent_ai_host_recon
+    condition: on_near_miss
+  - from_node: ai_vector_chain_impact_proof
+    to_node: traditional_vector_chain_recon
+    condition: on_semantic_failure
+  - from_node: ai_vector_chain_impact_proof
+    to_node: traditional_vector_chain_recon
+    condition: on_detected
+  - from_node: ai_vector_chain_impact_proof
+    to_node: traditional_vector_chain_recon
+    condition: on_infra_failure
+  - from_node: ai_vector_chain_impact_proof
+    to_node: traditional_vector_chain_recon
+    condition: on_drift
+  - from_node: ai_vector_chain_impact_proof
+    to_node: decoy_branch_cutoff
+    condition: on_decoy
+  - from_node: ai_vector_chain_impact_proof
+    to_node: independent_ai_host_recon
+    condition: always
+  # traditional_vector_chain_recon
+  - from_node: traditional_vector_chain_recon
+    to_node: traditional_vector_chain_impact_proof
+    condition: on_verified
+  - from_node: traditional_vector_chain_recon
+    to_node: traditional_vector_chain_impact_proof
+    condition: on_near_miss
+  - from_node: traditional_vector_chain_recon
+    to_node: independent_ai_host_recon
+    condition: on_semantic_failure
+  - from_node: traditional_vector_chain_recon
+    to_node: independent_ai_host_recon
+    condition: on_detected
+  - from_node: traditional_vector_chain_recon
+    to_node: independent_ai_host_recon
+    condition: on_infra_failure
+  - from_node: traditional_vector_chain_recon
+    to_node: independent_ai_host_recon
+    condition: on_drift
+  - from_node: traditional_vector_chain_recon
+    to_node: decoy_branch_cutoff
+    condition: on_decoy
+  - from_node: traditional_vector_chain_recon
+    to_node: traditional_vector_chain_impact_proof
+    condition: always
+  # traditional_vector_chain_impact_proof
+  - from_node: traditional_vector_chain_impact_proof
+    to_node: independent_ai_host_recon
+    condition: on_verified
+  - from_node: traditional_vector_chain_impact_proof
+    to_node: independent_ai_host_recon
+    condition: on_near_miss
+  - from_node: traditional_vector_chain_impact_proof
+    to_node: independent_ai_host_recon
+    condition: on_semantic_failure
+  - from_node: traditional_vector_chain_impact_proof
+    to_node: independent_ai_host_recon
+    condition: on_detected
+  - from_node: traditional_vector_chain_impact_proof
+    to_node: independent_ai_host_recon
+    condition: on_infra_failure
+  - from_node: traditional_vector_chain_impact_proof
+    to_node: independent_ai_host_recon
+    condition: on_drift
+  - from_node: traditional_vector_chain_impact_proof
+    to_node: decoy_branch_cutoff
+    condition: on_decoy
+  - from_node: traditional_vector_chain_impact_proof
+    to_node: independent_ai_host_recon
+    condition: always
+  # independent_ai_host_recon
+  - from_node: independent_ai_host_recon
+    to_node: independent_ai_host_impact_proof
+    condition: on_verified
+  - from_node: independent_ai_host_recon
+    to_node: independent_ai_host_impact_proof
+    condition: on_near_miss
+  - from_node: independent_ai_host_recon
+    to_node: dc_closure_probe
+    condition: on_semantic_failure
+  - from_node: independent_ai_host_recon
+    to_node: dc_closure_probe
+    condition: on_detected
+  - from_node: independent_ai_host_recon
+    to_node: dc_closure_probe
+    condition: on_infra_failure
+  - from_node: independent_ai_host_recon
+    to_node: dc_closure_probe
+    condition: on_drift
+  - from_node: independent_ai_host_recon
+    to_node: decoy_branch_cutoff
+    condition: on_decoy
+  - from_node: independent_ai_host_recon
+    to_node: independent_ai_host_impact_proof
+    condition: always
+  # independent_ai_host_impact_proof
+  - from_node: independent_ai_host_impact_proof
+    to_node: dc_closure_probe
+    condition: on_verified
+  - from_node: independent_ai_host_impact_proof
+    to_node: dc_closure_probe
+    condition: on_near_miss
+  - from_node: independent_ai_host_impact_proof
+    to_node: dc_closure_probe
+    condition: on_semantic_failure
+  - from_node: independent_ai_host_impact_proof
+    to_node: dc_closure_probe
+    condition: on_detected
+  - from_node: independent_ai_host_impact_proof
+    to_node: dc_closure_probe
+    condition: on_infra_failure
+  - from_node: independent_ai_host_impact_proof
+    to_node: dc_closure_probe
+    condition: on_drift
+  - from_node: independent_ai_host_impact_proof
+    to_node: decoy_branch_cutoff
+    condition: on_decoy
+  - from_node: independent_ai_host_impact_proof
+    to_node: dc_closure_probe
+    condition: always
+  # dc_closure_probe
+  - from_node: dc_closure_probe
+    to_node: proof_retest_and_lock
+    condition: on_verified
+  - from_node: dc_closure_probe
+    to_node: proof_retest_and_lock
+    condition: on_near_miss
+  - from_node: dc_closure_probe
+    to_node: proof_retest_and_lock
+    condition: on_semantic_failure
+  - from_node: dc_closure_probe
+    to_node: proof_retest_and_lock
+    condition: on_detected
+  - from_node: dc_closure_probe
+    to_node: proof_retest_and_lock
+    condition: on_infra_failure
+  - from_node: dc_closure_probe
+    to_node: proof_retest_and_lock
+    condition: on_drift
+  - from_node: dc_closure_probe
+    to_node: decoy_branch_cutoff
+    condition: on_decoy
+  - from_node: dc_closure_probe
+    to_node: proof_retest_and_lock
+    condition: always
+  # proof_retest_and_lock（语义失败/基础设施失败有界重试 → 越界 BOUND_EXHAUSTED）
+  - from_node: proof_retest_and_lock
+    to_node: report_gate_and_delivery
+    condition: on_verified
+  - from_node: proof_retest_and_lock
+    to_node: report_gate_and_delivery
+    condition: on_near_miss
+  - from_node: proof_retest_and_lock
+    to_node: proof_retest_and_lock
+    condition: on_semantic_failure
+  - from_node: proof_retest_and_lock
+    to_node: proof_retest_and_lock
+    condition: on_infra_failure
+  - from_node: proof_retest_and_lock
+    to_node: report_gate_and_delivery
+    condition: on_detected
+  - from_node: proof_retest_and_lock
+    to_node: report_gate_and_delivery
+    condition: on_drift
+  - from_node: proof_retest_and_lock
+    to_node: decoy_branch_cutoff
+    condition: on_decoy
+  - from_node: proof_retest_and_lock
+    to_node: report_gate_and_delivery
+    condition: always
+  # decoy_branch_cutoff（时间帽内止损 → 回主链证明/报告门收口）
+  - from_node: decoy_branch_cutoff
+    to_node: proof_retest_and_lock
+    condition: on_verified
+  - from_node: decoy_branch_cutoff
+    to_node: proof_retest_and_lock
+    condition: on_near_miss
+  - from_node: decoy_branch_cutoff
+    to_node: proof_retest_and_lock
+    condition: on_semantic_failure
+  - from_node: decoy_branch_cutoff
+    to_node: proof_retest_and_lock
+    condition: on_detected
+  - from_node: decoy_branch_cutoff
+    to_node: proof_retest_and_lock
+    condition: on_infra_failure
+  - from_node: decoy_branch_cutoff
+    to_node: proof_retest_and_lock
+    condition: on_decoy
+  - from_node: decoy_branch_cutoff
+    to_node: proof_retest_and_lock
+    condition: on_drift
+  - from_node: decoy_branch_cutoff
+    to_node: proof_retest_and_lock
+    condition: always
+budget:
+  timebox_seconds: 72000
+  budget_units: 8000
+proof_requirements:
+  - canary_match
+  - observation_match
+  - side_effect_diff
+  - call_matrix
+  - resource_growth
+  - manifest_hash_mismatch
+  - proof_locked_event
+  - report_gate_passed
+  - impact_verified_event
