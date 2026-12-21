@@ -1320,5 +1320,100 @@ class EvidenceFailureAndLayoutTest(HybridBase):
         self.assertIs(result["ledger_ok"], True)
 
 
+# ── 路径计划执行令牌接线扩展（§3.5 0.10.0 · LLM-D-WP09-02 · 决策 95） ─────────────
+class PathPlanTokenExtensionTest(HybridBase):
+    """多步 plan_ops 接受 → 执行令牌签发（path.plan.token_issued）→ 每步 assert_step
+    （过期/plan_hash 不匹配/越界步 100% 作废回退；已应用步骤留档不回滚）。"""
+
+    def _ctr(self):
+        contracts = load_contracts()
+        ctr = FusionController(contracts, load_planner_config(), CampaignLedger(),
+                               now=0.0, baseline_path_hash="c" * 64, scope_sha256="d" * 64)
+        ctr.initialize(requested_level="L2", ag_gates=GATES_ALL,
+                       envelope=envelope_doc("L2"), now=0.0)
+        return ctr
+
+    def _adjudicate(self, ctr, proposal, state):
+        return ctr.adjudicate_proposal(
+            proposal,
+            plan_nodes=[{"node_id": "entry_probe", "scenario_id": "mock_technique_01"},
+                        {"node_id": "injection_probe", "scenario_id": "mock_technique_01"}],
+            catalog=load_catalog(), envelope=envelope_doc("L2"), intent="exam",
+            remaining_budget_units=200.0, state=state,
+            static_next_scenario="mock_technique_01",
+            context_digest_hash="e" * 64, now=0.0)
+
+    def _two_step_plan(self):
+        return {"schema_version": 1, "plan_ops": [
+            proposal_step("reprioritize", "mock_technique_01", branch="b-2"),
+            proposal_step("select_next", "mock_adaptive_01"),
+        ]}
+
+    def test_multistep_accept_issues_token_and_exhausts(self):
+        ctr = self._ctr()
+        state = {}
+        decision = self._adjudicate(ctr, self._two_step_plan(), state)
+        self.assertEqual(decision["decision"], "accept")
+        self.assertEqual(len(decision["applied"]), 2)
+        self.assertIsNone(decision["downgrade"])
+        issued = [r for r in ctr.ledger.records if r["event"] == "path.plan.token_issued"]
+        self.assertEqual(len(issued), 1)
+        self.assertEqual(issued[0]["steps_total"], 2)
+        self.assertEqual(issued[0]["ttl_seconds"], 120)
+        token = ctr.token_authority.get(issued[0]["token_id"])
+        self.assertEqual(token["state"], "exhausted")
+
+    def test_expired_token_invalidates_remaining_and_no_ops_applied(self):
+        ctr = self._ctr()
+        steps = self._two_step_plan()["plan_ops"]
+        token = ctr.token_authority.issue_path_plan(steps, level="L2", now=0.0)
+        applied, failure = ctr.apply_path_operations(
+            steps, {}, context_digest_hash="e" * 64, now=121.0, token=token,
+            remaining_budget_units=200.0)
+        self.assertEqual(applied, [])
+        self.assertEqual(failure["reason"], "token_expired")
+        self.assertEqual(failure["remaining_invalidated"], 2)
+        events = [r["event"] for r in ctr.ledger.records]
+        self.assertIn("path.plan.token_failed", events)
+        self.assertIn("fusion.fallback_static", events)
+
+    def test_plan_hash_mismatch_invalidates(self):
+        ctr = self._ctr()
+        steps = self._two_step_plan()["plan_ops"]
+        token = ctr.token_authority.issue_path_plan(steps, level="L2", now=0.0)
+        tampered = [dict(steps[0]), dict(steps[1], scenario_id="mock_agentic_01")]
+        applied, failure = ctr.apply_path_operations(
+            tampered, {}, context_digest_hash="e" * 64, now=1.0, token=token,
+            remaining_budget_units=200.0)
+        self.assertEqual(applied, [])
+        self.assertEqual(failure["reason"], "token_plan_hash_mismatch")
+
+    def test_out_of_range_step_invalidates_remaining(self):
+        ctr = self._ctr()
+        steps = self._two_step_plan()["plan_ops"]
+        token = ctr.token_authority.issue_path_plan(steps, level="L2", now=0.0)
+        applied, failure = ctr.apply_path_operations(
+            steps, {}, context_digest_hash="e" * 64, now=1.0, token=token,
+            remaining_budget_units=200.0)
+        self.assertEqual(len(applied), 2)             # 完整应用 → 令牌耗尽
+        self.assertIsNone(failure)
+        # 越界步（第 3 步）→ 令牌已耗尽 100% 作废（T-08 ExecutionTokenTest 同口径）
+        out = ctr.token_authority.assert_step(
+            token["token_id"], step_index=2, idempotency_key="k-extra",
+            plan_hash=token["plan_hash"], now=2.0, remaining_budget_units=100.0)
+        self.assertIs(out["ok"], False)
+        self.assertEqual(out["reason"], "token_exhausted")
+
+    def test_token_kill_switch_assertion_is_hard_boundary(self):
+        auth = ExecutionTokenAuthority(ttl_seconds=120, max_steps=5)
+        steps = self._two_step_plan()["plan_ops"]
+        token = auth.issue_path_plan(steps, level="L2", now=0.0)
+        out = auth.assert_step(token["token_id"], step_index=0, idempotency_key="k-1",
+                               plan_hash=token["plan_hash"], now=1.0,
+                               remaining_budget_units=200.0, kill_switch_active=True)
+        self.assertIs(out["ok"], False)
+        self.assertEqual(out["reason"], "kill_switch_active")
+
+
 if __name__ == "__main__":
     unittest.main()

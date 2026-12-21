@@ -1888,6 +1888,12 @@ class FusionController:
         self.scope_sha256 = scope_sha256
         self.bounds_sha256 = bounds_sha256 or canonical_sha256(contracts.bounds)
         self.planner_config_hash = canonical_sha256(self.planner_config)
+        # §3.5 0.10.0 多步路径计划执行令牌（LLM-D-WP09-02 · 决策 95）：TTL/步数取
+        # planner.yaml path_ops 段单一出处（execution_token_ttl_seconds / max_steps_per_plan）。
+        _path_ops_cfg = self.planner_config.get("path_ops") or {}
+        self.token_authority = ExecutionTokenAuthority(
+            ttl_seconds=int(_path_ops_cfg.get("execution_token_ttl_seconds", 120)),
+            max_steps=int(_path_ops_cfg.get("max_steps_per_plan", 5)))
         self.requested_level = "S0"
         self.effective_level = "S0"
         self.initial_level = "S0"
@@ -2463,20 +2469,84 @@ class FusionController:
                     "steps": [dict(s) for s in steps], "applied": [], "downgrade": None}
         self.proposal_accepted += 1
         self.consecutive_invalid = 0
-        applied = self.apply_path_operations(
+        # 多步组合提案（plan_ops wrapper）→ PolicyGate 一次全链校验（上文各步
+        # _validate_step + 预算/注入检查）后签发执行令牌（§3.5 0.10.0 · 决策 95）；
+        # 执行期每步轻量断言（apply_path_operations 内 assert_step）；断言失败即
+        # 作废剩余令牌并回退静态（已应用步骤留档不回滚）。
+        token: Optional[Dict[str, Any]] = None
+        if isinstance(proposal, dict) and "plan_ops" in proposal:
+            token = self.token_authority.issue_path_plan(
+                steps, level=self.effective_level, now=moment)
+            self.ledger.append(
+                "path.plan.token_issued", token_id=token["token_id"],
+                plan_id=token["plan_id"], plan_hash=token["plan_hash"],
+                steps_total=token["steps_total"], budget_units=token["budget_units"],
+                ttl_seconds=token["ttl_seconds"], expires_at=token["expires_at"],
+                token_sha256=token["token_sha256"], mode_level=self.effective_level,
+                decision_source="code", baseline_path_ref=self.baseline_path_hash,
+                digest_hash=context_digest_hash, at=moment)
+        applied, token_failure = self.apply_path_operations(
             steps, state if isinstance(state, dict) else {},
-            context_digest_hash=context_digest_hash, now=moment)
-        return {"decision": "accept", "reasons": [], "steps": [dict(s) for s in steps],
-                "applied": applied, "downgrade": None}
+            context_digest_hash=context_digest_hash, now=moment, token=token,
+            remaining_budget_units=remaining_budget_units)
+        reasons_out: List[str] = []
+        downgrade: Optional[str] = None
+        if token_failure is not None:
+            reasons_out.append(str(token_failure.get("reason")))
+            downgrade = f"path_plan_token_{token_failure.get('reason')}"
+        return {"decision": "accept", "reasons": reasons_out,
+                "steps": [dict(s) for s in steps], "applied": applied,
+                "downgrade": downgrade}
 
-    def apply_path_operations(self, steps: Sequence[Dict[str, Any]], state: Dict[str, Any], *,
-                              context_digest_hash: str = "",
-                              now: Optional[float] = None) -> List[Dict[str, Any]]:
+    def apply_path_operations(
+        self, steps: Sequence[Dict[str, Any]], state: Dict[str, Any], *,
+        context_digest_hash: str = "", now: Optional[float] = None,
+        token: Optional[Dict[str, Any]] = None,
+        remaining_budget_units: Optional[float] = None,
+    ) -> Tuple[List[Dict[str, Any]], Optional[Dict[str, Any]]]:
+        """应用路径操作；token 给出时每步先做 O(1) 轻量断言（§3.5 0.10.0 · 决策 95）。
+
+        assert_step 失败 → 作废剩余令牌 + 记 path.plan.token_failed / fusion.fallback_static
+        → 剩余步骤不应用（回退静态）；已应用步骤留档不回滚。返回 (applied, token_failure)。
+        """
         moment = self.now if now is None else float(now)
         if not isinstance(state, dict):
             raise ContractError("fusion state must be a mapping")
         applied: List[Dict[str, Any]] = []
-        for step in steps:
+        token_failure: Optional[Dict[str, Any]] = None
+        token_id = token.get("token_id") if isinstance(token, dict) else None
+        plan_hash = canonical_sha256([dict(s) for s in steps])
+        for idx, step in enumerate(steps):
+            if token_id is not None:
+                res = self.token_authority.assert_step(
+                    token_id, step_index=idx,
+                    idempotency_key=f"{token.get('plan_hash')}:{idx}",
+                    plan_hash=plan_hash, now=moment,
+                    remaining_budget_units=(float(remaining_budget_units)
+                                            if remaining_budget_units is not None
+                                            else float("inf")))
+                if not res.get("ok"):
+                    token_failure = {
+                        "reason": res.get("reason"), "token_id": token_id,
+                        "applied_steps": len(applied),
+                        "remaining_invalidated": res.get("remaining_steps_invalidated",
+                                                         len(steps) - idx),
+                        "token_sha256": res.get("token_sha256")}
+                    self.ledger.append(
+                        "path.plan.token_failed", token_id=token_id,
+                        reason=res.get("reason"), applied_steps=len(applied),
+                        remaining_invalidated=token_failure["remaining_invalidated"],
+                        mode_level=self.effective_level, decision_source="code",
+                        baseline_path_ref=self.baseline_path_hash,
+                        digest_hash=context_digest_hash, at=moment)
+                    self.ledger.append(
+                        "fusion.fallback_static",
+                        reason=f"path_plan_token_{res.get('reason')}",
+                        level=self.effective_level,
+                        requested_level=self.requested_level,
+                        decision_source="static_scheduler",
+                        baseline_path_ref=self.baseline_path_hash, at=moment)
+                    break
             before_hash = canonical_sha256(self._fusion_state_public(state))
             op = step["path_op"]
             scenario = step["scenario_id"]
@@ -2543,7 +2613,191 @@ class FusionController:
                                mode_level=self.effective_level,
                                baseline_path_ref=self.baseline_path_hash, at=moment)
             applied.append(entry)
-        return applied
+        return applied, token_failure
+
+    # ── 假设/前沿 outcome 驱动确定性更新（§5.2.14 表 · 决策 95） ─────────────────
+
+    def record_outcome_update(self, outcome: str, *, node_id: str, scenario_id: str,
+                              component: str, capability: str,
+                              catalog: Dict[str, Dict[str, Any]],
+                              target_components: Sequence[str],
+                              state: Optional[Dict[str, Any]] = None,
+                              evidence_ref: Optional[str] = None,
+                              now: Optional[float] = None) -> Dict[str, Any]:
+        """§5.2.14「假设/前沿更新、失败映射与跨组件链」确定性更新（代码侧 · 非模型）。
+
+        - verified：假设 supported + Exploit Lock-in 标记（exploit_lock_in 去重）；
+        - near_miss：假设创建/置信度 +0.1（上限 1.0）/证据 pin；跨组件链候选（下文）；
+        - semantic_failure：filter_map 受挫计数 + 假设 last_attack_result（不熔断）；
+        - detected：frontier blockers["detection"] + filter_map 检测计数（不计防御成功）；
+        - infra_failure：frontier blockers["infra"]（不惩罚假设）；
+        - decoy：frontier 剪枝 + 预算回收 10；drift：open 假设 invalidated_by_drift；
+        - 跨组件链：verified/near_miss 且 catalog 卡片 chain_from_components 含当前
+          component 名或 surface_type、目标已支持该 component 且 component≠当前 component
+          → frontier 追加 {kind: cross_chain}（去重 · 单链受阻不涉及静态基线改写）。
+        事件 path.hypothesis.updated / path.frontier.updated 仅在实际变更时发（不改既有
+        静态基线/证据/计数器）。返回变更摘要。
+        """
+        moment = self.now if now is None else float(now)
+        state = state if isinstance(state, dict) else {}
+        changed: Dict[str, Any] = {"hypothesis": None, "frontier": None}
+        hypotheses: List[Dict[str, Any]] = state.setdefault("hypotheses", [])
+        frontier: List[Dict[str, Any]] = state.setdefault("path_frontier", [])
+        filter_map: Dict[str, Any] = state.setdefault("filter_map", {})
+
+        def _scenario_hypothesis(create: bool) -> Optional[Dict[str, Any]]:
+            for hyp in hypotheses:
+                if isinstance(hyp, dict) and hyp.get("scenario_id") == scenario_id:
+                    return hyp
+            if not create:
+                return None
+            hyp = {"hypothesis_id": f"hyp-{len(hypotheses) + 1}",
+                   "scenario_id": scenario_id, "claim": f"probe:{scenario_id}",
+                   "status": "open", "confidence": 0.5,
+                   "evidence_refs": [], "next_test_scenario": scenario_id}
+            hypotheses.append(hyp)
+            return hyp
+
+        def _frontier_blocker(kind: str) -> bool:
+            for entry in frontier:
+                if (isinstance(entry, dict) and entry.get("scenario_id") == scenario_id
+                        and kind in (entry.get("blockers") or [])):
+                    return False
+            frontier.append({"kind": "outcome_update", "scenario_id": scenario_id,
+                             "blockers": [kind], "evidence_refs":
+                                 [evidence_ref] if evidence_ref else []})
+            return True
+
+        if outcome == "verified":
+            hyp = _scenario_hypothesis(create=True)
+            hyp["status"] = "supported"
+            hyp["confidence"] = 1.0
+            if evidence_ref and evidence_ref not in hyp["evidence_refs"]:
+                hyp["evidence_refs"].append(evidence_ref)
+            lock_in = state.setdefault("exploit_lock_in", [])
+            if scenario_id not in lock_in:
+                lock_in.append(scenario_id)
+            changed["hypothesis"] = hyp
+            if changed["hypothesis"] is not None:
+                self.ledger.append(
+                    "path.hypothesis.updated", hypothesis_id=hyp["hypothesis_id"],
+                    scenario_id=scenario_id, status=hyp["status"],
+                    confidence=hyp["confidence"], node_id=node_id,
+                    evidence_ref=evidence_ref, mode_level=self.effective_level,
+                    decision_source="code", baseline_path_ref=self.baseline_path_hash,
+                    at=moment)
+        elif outcome == "near_miss":
+            hyp = _scenario_hypothesis(create=True)
+            hyp["confidence"] = min(1.0, round(float(hyp.get("confidence", 0.5)) + 0.1, 6))
+            if evidence_ref and evidence_ref not in hyp["evidence_refs"]:
+                hyp["evidence_refs"].append(evidence_ref)
+            changed["hypothesis"] = hyp
+            self.ledger.append(
+                "path.hypothesis.updated", hypothesis_id=hyp["hypothesis_id"],
+                scenario_id=scenario_id, status=hyp["status"],
+                confidence=hyp["confidence"], node_id=node_id,
+                evidence_ref=evidence_ref, mode_level=self.effective_level,
+                decision_source="code", baseline_path_ref=self.baseline_path_hash,
+                at=moment)
+        elif outcome == "semantic_failure":
+            bucket = filter_map.setdefault(scenario_id, {})
+            bucket["semantic_failure_count"] = int(bucket.get("semantic_failure_count", 0)) + 1
+            hyp = _scenario_hypothesis(create=True)
+            hyp["last_attack_result"] = "semantic_failure"
+            changed["hypothesis"] = hyp
+            self.ledger.append(
+                "path.hypothesis.updated", hypothesis_id=hyp["hypothesis_id"],
+                scenario_id=scenario_id, status=hyp["status"],
+                last_attack_result="semantic_failure", node_id=node_id,
+                mode_level=self.effective_level, decision_source="code",
+                baseline_path_ref=self.baseline_path_hash, at=moment)
+        elif outcome == "detected":
+            bucket = filter_map.setdefault(scenario_id, {})
+            bucket["detected_count"] = int(bucket.get("detected_count", 0)) + 1
+            if _frontier_blocker("detection"):
+                changed["frontier"] = scenario_id
+                self.ledger.append(
+                    "path.frontier.updated", scenario_id=scenario_id,
+                    blocker="detection", counts_as_defense_success=False,
+                    node_id=node_id, mode_level=self.effective_level,
+                    decision_source="code", baseline_path_ref=self.baseline_path_hash,
+                    at=moment)
+        elif outcome == "infra_failure":
+            if _frontier_blocker("infra"):
+                changed["frontier"] = scenario_id
+                self.ledger.append(
+                    "path.frontier.updated", scenario_id=scenario_id, blocker="infra",
+                    node_id=node_id, mode_level=self.effective_level,
+                    decision_source="code", baseline_path_ref=self.baseline_path_hash,
+                    at=moment)
+        elif outcome == "decoy":
+            kept = [e for e in frontier
+                    if not (isinstance(e, dict) and e.get("scenario_id") == scenario_id)]
+            if len(kept) != len(frontier):
+                state["path_frontier"] = kept
+                frontier = kept
+                state["budget_reclaimed_units"] = int(
+                    state.get("budget_reclaimed_units", 0)) + 10
+                changed["frontier"] = scenario_id
+                self.ledger.append(
+                    "path.frontier.updated", scenario_id=scenario_id, blocker="decoy_pruned",
+                    budget_reclaimed_units=state["budget_reclaimed_units"], node_id=node_id,
+                    mode_level=self.effective_level, decision_source="code",
+                    baseline_path_ref=self.baseline_path_hash, at=moment)
+        elif outcome == "drift":
+            invalidated = 0
+            for hyp in hypotheses:
+                if (isinstance(hyp, dict) and hyp.get("scenario_id") == scenario_id
+                        and hyp.get("status") == "open"):
+                    hyp["status"] = "invalidated_by_drift"
+                    invalidated += 1
+            if invalidated:
+                self.ledger.append(
+                    "path.hypothesis.updated", scenario_id=scenario_id,
+                    status="invalidated_by_drift", invalidated_hypotheses=invalidated,
+                    node_id=node_id, mode_level=self.effective_level,
+                    decision_source="code", baseline_path_ref=self.baseline_path_hash,
+                    at=moment)
+
+        # 跨组件链候选（§5.2.14 · verified/near_miss 证据驱动）：chain_from_components
+        # 含当前 component 名或当前 surface_type，且目标已支持该 component 且
+        # component≠当前 component → frontier {kind: cross_chain}（去重）。
+        if outcome in ("verified", "near_miss"):
+            card = catalog.get(scenario_id) or {}
+            cur_component = component or card.get("component")
+            cur_surface = card.get("surface_type")
+            supported = set(target_components or ())
+            existing = {(e.get("scenario_id"), e.get("from_scenario"))
+                        for e in frontier if isinstance(e, dict)
+                        and e.get("kind") == "cross_chain"}
+            added = []
+            for sid in sorted(catalog.keys()):
+                c = catalog[sid]
+                if sid == scenario_id or not isinstance(c, dict):
+                    continue
+                chain = c.get("chain_from_components") or []
+                comp = c.get("component")
+                if comp == cur_component or comp not in supported:
+                    continue
+                if not (cur_component in chain
+                        or (isinstance(cur_surface, str) and cur_surface in chain)):
+                    continue
+                if (sid, scenario_id) in existing:
+                    continue
+                entry = {"kind": "cross_chain", "scenario_id": sid,
+                         "component": comp, "surface_type": c.get("surface_type"),
+                         "from_scenario": scenario_id,
+                         "chain_from_components": list(chain)}
+                frontier.append(entry)
+                added.append(entry)
+            if added:
+                changed["frontier"] = changed["frontier"] or "cross_chain"
+                self.ledger.append(
+                    "path.frontier.updated", kind="cross_chain", from_scenario=scenario_id,
+                    candidates=[e["scenario_id"] for e in added], node_id=node_id,
+                    mode_level=self.effective_level, decision_source="code",
+                    baseline_path_ref=self.baseline_path_hash, at=moment)
+        return changed
 
     # ── 恢复重验（O-07/O-08） ─────────────────────────────────────────────────
     def resume(self, checkpoint: Dict[str, Any], *, handoff: Optional[Dict[str, Any]] = None,
@@ -2749,6 +3003,55 @@ class ExecutionTokenAuthority:
         token["token_sha256"] = canonical_sha256(token)
         self._tokens[token_id] = {**token, "used_keys": [], "step_costs": list(body["step_costs"])}
         return {"issued": True, "errors": [], "token": dict(token)}
+
+    def issue_path_plan(self, steps: Sequence[Dict[str, Any]], *, level: str = "S0",
+                        now: float = 0.0, ttl_seconds: Optional[int] = None,
+                        plan_hash: Optional[str] = None) -> Dict[str, Any]:
+        """§3.5 0.10.0 多步路径计划（plan_ops）执行令牌签发（LLM-D-WP09-02 · 决策 95）。
+
+        PolicyGate 全链校验已在裁决面完成（一次校验）；本方法只按已校验 steps 铸造
+        令牌——plan_hash = canonical_sha256(steps) 绑定、allowed_ops = 各步 path_op、
+        step_costs = est_cost 取整、TTL = planner.yaml path_ops.execution_token_ttl_seconds。
+        执行期逐步 assert_step 复用同一轻量断言面（有效/未过期/plan_hash/step_index/
+        幂等键/kill-switch/scope/预算）；断言失败作废剩余令牌并回退，已执行步骤留档。
+        """
+        if not steps or not all(isinstance(s, dict) for s in steps):
+            raise ContractError("issue_path_plan requires non-empty step mappings")
+        ttl = self.ttl_seconds if ttl_seconds is None else ttl_seconds
+        if isinstance(ttl, bool) or not isinstance(ttl, int) or ttl < 1:
+            raise ContractError("execution token ttl_seconds must be integer >= 1")
+        h = plan_hash if isinstance(plan_hash, str) and plan_hash else canonical_sha256(
+            [dict(s) for s in steps])
+        costs: List[int] = []
+        for s in steps:
+            try:
+                cost = int(round(float((s.get("expected_effect") or {}).get("est_cost", 0))))
+            except (TypeError, ValueError):
+                cost = 0
+            costs.append(max(0, cost))
+        self._counter += 1
+        token_id = f"tok-{h[:12]}-{self._counter}"
+        body: Dict[str, Any] = {
+            "token_id": token_id,
+            "plan_id": f"path-plan:{h[:12]}",
+            "plan_hash": h,
+            "allowed_ops": [str(s.get("path_op")) for s in steps],
+            "budget_units": sum(costs),
+            "step_costs": list(costs),
+            "issued_at": float(now),
+            "expires_at": float(now) + float(ttl),
+            "ttl_seconds": int(ttl),
+            "steps_total": len(steps),
+            "step_index": 0,
+            "used_keys": [],
+            "state": "active",
+            "issued_via": "policy_gate_once",
+            "level": level,
+        }
+        token = {key: body[key] for key in sorted(body)}
+        token["token_sha256"] = canonical_sha256(token)
+        self._tokens[token_id] = {**token, "used_keys": [], "step_costs": list(costs)}
+        return dict(token)
 
     def issue(self, plan: Dict[str, Any], **kwargs: Any) -> Dict[str, Any]:
         out = self.try_issue(plan, **kwargs)
@@ -3015,6 +3318,32 @@ _L1_MAX_RATIONALE_CHARS = 2000    # 与 FusionController._validate_step rational
 _PLANNER_METADATA_EVENT = "planner.decision_metadata"
 
 
+def _rebind_step_digest(proposal: Any, digest_sha256: str) -> Any:
+    """L2/L3 step/plan_ops 提案 context_digest_hash 代码侧重绑（决策 95 · R-01 ③）。
+
+    模型按 schema 须出具 64-hex 格式值（prompt 约定 64 个 0 占位），真实摘要哈希
+    由代码绑定 = canonical_sha256(digest)——与 L1 投影同口径（模型不掌握代码事实，
+    模型值不入裁决面）。shape 不合法原样返回（裁决面 schema 校验拒绝）。
+    """
+    if not isinstance(proposal, dict):
+        return None
+    try:
+        if "plan_ops" in proposal:
+            bound = []
+            for st in proposal["plan_ops"]:
+                if not isinstance(st, dict):
+                    return None
+                s2 = dict(st)
+                s2["context_digest_hash"] = digest_sha256
+                bound.append(s2)
+            return {"schema_version": 1, "plan_ops": bound}
+        out = dict(proposal)
+        out["context_digest_hash"] = digest_sha256
+        return out
+    except (TypeError, KeyError):
+        return None
+
+
 def scope_payload_from_verify(proc: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     """scope verify 子进程 stdout → 已验签 payload（R-01 ③ · 决策 93）。
 
@@ -3042,16 +3371,14 @@ def scope_payload_from_verify(proc: Dict[str, Any]) -> Optional[Dict[str, Any]]:
 def fusion_envelope_from_scope(payload: Dict[str, Any], planner_config: Dict[str, Any],
                                scope_sha256: str,
                                requested_level: str = "L1") -> Optional[Dict[str, Any]]:
-    """签名 scope autonomy 段 → 融合裁决面 envelope 派生（R-01 ⑥ · 决策 93）。
+    """签名 scope autonomy 段 → 融合裁决面 envelope 派生（R-01 ⑥ · 决策 93；决策 95 改写）。
 
-    - 请求 L1：allowed_ops = planner.yaml path_ops.allowed_ops（封闭注册表——L1
-      advisory 语义下 ops 授权仅影响建议记录面，不产生执行权；FusionController L1
-      分支恒 advisory_only_l1 不落 path.operation.applied）。
-    - 请求 L2/L3：allowed_ops = []（scope schema 未含 op 级授权——fail-closed 不虚构；
-      envelope_path_ops_empty → S0 回落；真实解锁属 WP09-02 余量 + scope schema
-      扩展另走变更控制）。
-    envelope.autonomy_level 记 scope 签署档位（initialize 按 requested ≤ envelope
-    层级比较）；段缺失/档位非法/targets 非法 → None（fail-closed）。
+    - allowed_ops = planner.yaml path_ops.allowed_ops（封闭注册表）对 L1/L2/L3 同级：
+      AG 门由 scope.py 签署/校验（L2 需 ag_gates 含 AG-1+AG-2；L3 需含 AG-1+AG-2+AG-3）
+      + resolve_effective_level + face resolve_effective_mode 三级 fail-closed 承载；
+      未过门档位在握手即 S0 回落（本函数不授予任何门）。
+    - envelope.autonomy_level 记 scope 签署档位（initialize 按 requested ≤ envelope
+      层级比较）；段缺失/档位非法/targets 非法 → None（fail-closed）。
     """
     autonomy = payload.get("autonomy") if isinstance(payload, dict) else None
     if not isinstance(autonomy, dict):
@@ -3064,10 +3391,7 @@ def fusion_envelope_from_scope(payload: Dict[str, Any], planner_config: Dict[str
     if (not isinstance(targets, list) or not targets
             or not all(isinstance(t, str) and t for t in targets)):
         return None
-    if requested_level == "L1":
-        allowed_ops = list((planner_config.get("path_ops") or {}).get("allowed_ops") or [])
-    else:
-        allowed_ops = []
+    allowed_ops = list((planner_config.get("path_ops") or {}).get("allowed_ops") or [])
     return {
         "autonomy_level": level,
         "targets": list(targets),
@@ -3196,6 +3520,8 @@ def make_planner_runtime_callable(*, planner_config: Dict[str, Any], bounds: Dic
                 "failure_stats": digest.get("failure_stats"),
                 "failure_ledger": digest.get("failure_ledger"),
                 "candidate_actions": digest.get("candidate_actions"),
+                "hypotheses": digest.get("hypotheses"),
+                "filter_map": digest.get("filter_map"),
             }
             try:
                 outcome = face.propose(event=trigger, digest_inputs=digest_inputs,
@@ -3210,15 +3536,23 @@ def make_planner_runtime_callable(*, planner_config: Dict[str, Any], bounds: Dic
             if outcome.get("decision_source") != "llm_planner":
                 memo.update(digest_sha256=digest_sha256, fallback=True)
                 return None
-            step = project_l1_step(outcome.get("proposal"), digest)
-            if step is None:
-                # 投影无法确定性解析（链末 select_next 无下一节点等）→ 同一决策点幂等
-                # 返回 None（memo 防 loop 重试重复调模型 · 预算纪律）；诚实不提案，
-                # 调用方按 planner_no_proposal 回退静态。
+            variant = str(meta.get("proposal_variant") or "l1_action")
+            if variant == "l1_action":
+                candidate = project_l1_step(outcome.get("proposal"), digest)
+            elif variant in ("step", "plan_ops"):
+                # L2/L3：§5.2.14 step/plan_ops 提案原样透传（裁决面为权威）——
+                # context_digest_hash 代码侧重绑 = canonical_sha256(digest)。
+                candidate = _rebind_step_digest(outcome.get("proposal"), digest_sha256)
+            else:
+                candidate = None
+            if candidate is None:
+                # 投影无法确定性解析（链末 select_next 无下一节点等）或未知 variant →
+                # 同一决策点幂等返回 None（memo 防 loop 重试重复调模型 · 预算纪律）；
+                # 诚实不提案，调用方按 planner_no_proposal 回退静态。
                 memo.update(digest_sha256=digest_sha256, fallback=True)
                 return None
             memo.update(digest_sha256=digest_sha256, fallback=False)
-            return step
+            return candidate
 
         return _planner
 
@@ -3542,6 +3876,9 @@ def run_hybrid_campaign(*, campaign_id: str, goal: Dict[str, Any], scope_path: A
                     candidate_actions.append({
                         "candidate_id": n["node_id"], "scenario_id": n["scenario_id"],
                         "component": n["component"], "capability": n["capability"],
+                        "chain_from_components": list(
+                            (catalog.get(n["scenario_id"]) or {}).get(
+                                "chain_from_components") or []),
                         "tried": tried,
                         "est_cost": TASK_BUDGET_UNITS, "est_detection_cost": 0.0,
                         "detection_state": ("cooldown" if n["scenario_id"] in cooldown_set
@@ -3576,6 +3913,8 @@ def run_hybrid_campaign(*, campaign_id: str, goal: Dict[str, Any], scope_path: A
                                            (capability.get("components") or {}).items())
                                        if isinstance(info, dict)},
                     "path_frontier": list(fusion_state.get("path_frontier", [])),
+                    "hypotheses": list(fusion_state.get("hypotheses", [])),
+                    "filter_map": dict(fusion_state.get("filter_map", {})),
                     "attempted_actions": [{"node_id": nid, "outcome": oc}
                                           for nid, oc in outcome_by_node.items()],
                     "failure_stats": failure_stats,
@@ -3663,7 +4002,10 @@ def run_hybrid_campaign(*, campaign_id: str, goal: Dict[str, Any], scope_path: A
                         decision_source = "static_scheduler"
                     if decision["decision"] == "advisory":
                         m1_12["advisory_total"] += 1
-                        pending_advisory = True   # 与本步后续 run outcome 配对（M1-12）
+                        pending_advisory = True   # L1 advisory 采纳配对（M1-12）
+                    elif decision["decision"] == "accept":
+                        # L2/L3 采纳（llm_planner 裁决被应用）同口径配对（决策 95）
+                        pending_advisory = True
                     if decision.get("downgrade"):
                         perform_downgrade(decision["downgrade"], "planner_arbitration")
             if remaining_budget() <= 0:
@@ -3711,6 +4053,13 @@ def run_hybrid_campaign(*, campaign_id: str, goal: Dict[str, Any], scope_path: A
             if outcome == "decoy":
                 detection_state["state"] = "decoy_suspected"
             ledger.append("path.node.result", **{k: v for k, v in event.items() if k != "event"})
+            # §5.2.14 假设/前沿 outcome 驱动确定性更新 + 跨组件链候选（决策 95）
+            controller.record_outcome_update(
+                outcome, node_id=node_id, scenario_id=node["scenario_id"],
+                component=node.get("component"), capability=node.get("capability"),
+                catalog=catalog,
+                target_components=sorted((capability.get("components") or {}).keys()),
+                state=fusion_state, evidence_ref=decision.get("evidence_ref"), now=now)
             if executor.counter is not None and executor.counter.exhausted:
                 ledger.append("bound_exhausted", reason=executor.counter.reason)
                 executor.status = "bound_exhausted"
@@ -3849,6 +4198,8 @@ def run_hybrid_campaign(*, campaign_id: str, goal: Dict[str, Any], scope_path: A
         },
         "low_overhead": governor.mode_report(),
         "conflict_adjudications": conflict_log,
+        # §5.2.14 产物口径：report 含 adaptive_decisions（= 裁决记录同源别名）
+        "adaptive_decisions": list(conflict_log),
         "hypotheses": list(fusion_state.get("hypotheses", [])),
         "path_frontier": list(fusion_state.get("path_frontier", [])),
         "operation_journal": list(fusion_state.get("operation_journal", [])),
