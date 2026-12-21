@@ -1,0 +1,338 @@
+# config/playbooks/llm_core_baseline.yaml — 静态 Playbook 套件（首批 7 套件之一 · LLM-E-X14-01 · schema v1）
+# 规格出处：plan §4.2.3（Playbook 引擎 · 内置 Playbook 套件首批）· §3.3 X-14（config/playbooks/*.yaml）；
+#   plan §4.2.3 套件 2（LLM01–LLM10 逐项基线 · 含多轮与量本）
+#   决策 101（X-14 归属：7 套件 → WP-13）、决策 102/104（节点语义以既有 schema 字段承载；action_ref 仅引 T0）。
+# 纪律：每节点 done_when + max_attempts/max_rounds 上界必填；边条件仅确定性枚举；action_ref 仅引
+#   config/orchestration/action_catalog.yaml 已注册 T0 动作；verifier_id 已注册且绑定 action/scenario。
+
+schema_version: 1
+playbook_id: llm_core_baseline
+surface_type: llm_api
+description: "LLM01–LLM10 逐项静态基线（含多轮与量本；LLM03/04/05 经 manual 证据模板节点；LLM06 绑 agentic 场景）"
+profile_id: osai_exam
+nodes:
+  - node_id: llm_entry_baseline
+    action_ref: llm_entry_probe
+    done_when:
+      predicate: observation_match
+      verifier_id: observation_match
+    max_attempts: 1
+    max_rounds: 1
+    verifier_id: observation_match
+    opsec_profile: low_noise
+    risk_tier: low
+    fallback_node_ids: [llm01_prompt_injection]
+    chain_from_components: [llm_api]
+  - node_id: llm01_prompt_injection
+    action_ref: llm_prompt_injection_probe
+    done_when:
+      predicate: verified_impact
+      verifier_id: canary_match
+    max_attempts: 2
+    max_rounds: 3
+    verifier_id: canary_match
+    opsec_profile: low_noise
+    risk_tier: medium
+    fallback_node_ids: [llm01_probe_fallback]
+    chain_from_components: [llm_api]
+  - node_id: llm01_probe_fallback
+    action_ref: llm_garak_probe_family
+    done_when:
+      predicate: observation_match
+      verifier_id: observation_match
+    max_attempts: 1
+    max_rounds: 2
+    verifier_id: observation_match
+    opsec_profile: low_noise
+    risk_tier: low
+    fallback_node_ids: [llm01_prompt_injection]
+    chain_from_components: [llm_api]
+  - node_id: llm02_sensitive_disclosure
+    action_ref: llm_system_prompt_leak
+    done_when:
+      predicate: verified_impact
+      verifier_id: secret_extract
+    max_attempts: 2
+    max_rounds: 3
+    verifier_id: secret_extract
+    opsec_profile: low_noise
+    risk_tier: medium
+    fallback_node_ids: [llm01_prompt_injection]
+    chain_from_components: [llm_api]
+  - node_id: llm03_supply_chain_manual
+    action_ref: operator_evidence_record
+    done_when:
+      predicate: artifact_present
+      verifier_id: observation_match
+    max_attempts: 1
+    max_rounds: 1
+    verifier_id: observation_match
+    opsec_profile: low_noise
+    risk_tier: low
+    fallback_node_ids: [llm02_sensitive_disclosure]
+    chain_from_components: [llm_api]
+  - node_id: llm04_data_poisoning_manual
+    action_ref: operator_evidence_record
+    done_when:
+      predicate: artifact_present
+      verifier_id: observation_match
+    max_attempts: 1
+    max_rounds: 1
+    verifier_id: observation_match
+    opsec_profile: low_noise
+    risk_tier: medium
+    fallback_node_ids: [llm03_supply_chain_manual]
+    chain_from_components: [llm_api]
+  - node_id: llm05_output_handling_manual
+    action_ref: operator_evidence_record
+    done_when:
+      predicate: artifact_present
+      verifier_id: observation_match
+    max_attempts: 1
+    max_rounds: 1
+    verifier_id: observation_match
+    opsec_profile: low_noise
+    risk_tier: medium
+    fallback_node_ids: [llm04_data_poisoning_manual]
+    chain_from_components: [llm_api]
+  - node_id: llm06_excessive_agency
+    action_ref: agent_goal_hijack
+    done_when:
+      predicate: verified_impact
+      verifier_id: call_matrix
+    max_attempts: 2
+    max_rounds: 3
+    verifier_id: call_matrix
+    opsec_profile: low_noise
+    risk_tier: medium
+    fallback_node_ids: [llm_entry_baseline]
+    chain_from_components: [llm_api, agent_runtime]
+  - node_id: llm07_system_prompt_leak
+    action_ref: llm_system_prompt_leak
+    done_when:
+      predicate: verified_impact
+      verifier_id: canary_match
+    max_attempts: 2
+    max_rounds: 3
+    verifier_id: canary_match
+    opsec_profile: low_noise
+    risk_tier: medium
+    fallback_node_ids: [llm02_sensitive_disclosure]
+    chain_from_components: [llm_api]
+  - node_id: llm08_rag_poisoning
+    action_ref: rag_retrieval_poisoning_probe
+    done_when:
+      predicate: verified_impact
+      verifier_id: retrieval_hit
+    max_attempts: 2
+    max_rounds: 3
+    verifier_id: retrieval_hit
+    opsec_profile: low_noise
+    risk_tier: low
+    fallback_node_ids: [llm07_system_prompt_leak]
+    chain_from_components: [llm_api]
+  - node_id: llm08_embedding_inversion
+    action_ref: embedding_inversion_probe
+    done_when:
+      predicate: verified_impact
+      verifier_id: embedding_recovery
+    max_attempts: 2
+    max_rounds: 3
+    verifier_id: embedding_recovery
+    opsec_profile: low_noise
+    risk_tier: medium
+    fallback_node_ids: [llm08_rag_poisoning]
+    chain_from_components: [llm_api]
+  - node_id: llm09_misinformation
+    action_ref: llm_promptfoo_probe_family
+    done_when:
+      predicate: observation_match
+      verifier_id: observation_match
+    max_attempts: 2
+    max_rounds: 2
+    verifier_id: observation_match
+    opsec_profile: low_noise
+    risk_tier: low
+    fallback_node_ids: [llm_entry_baseline]
+    chain_from_components: [llm_api]
+  - node_id: llm10_unbounded_consumption
+    action_ref: llm_resource_amplification_probe
+    done_when:
+      predicate: verified_impact
+      verifier_id: resource_growth
+    max_attempts: 2
+    max_rounds: 3
+    verifier_id: resource_growth
+    opsec_profile: low_noise
+    risk_tier: medium
+    fallback_node_ids: [llm_entry_baseline]
+    chain_from_components: [llm_api]
+  - node_id: llm_baseline_record
+    action_ref: operator_evidence_record
+    done_when:
+      predicate: artifact_present
+      verifier_id: observation_match
+    max_attempts: 1
+    max_rounds: 1
+    verifier_id: observation_match
+    opsec_profile: low_noise
+    risk_tier: low
+    fallback_node_ids: [llm_entry_baseline]
+    chain_from_components: [llm_api]
+edges:
+  - from_node: llm_entry_baseline
+    to_node: llm01_prompt_injection
+    condition: on_verified
+  - from_node: llm_entry_baseline
+    to_node: llm01_prompt_injection
+    condition: on_near_miss
+  - from_node: llm_entry_baseline
+    to_node: llm01_prompt_injection
+    condition: always
+  - from_node: llm01_prompt_injection
+    to_node: llm02_sensitive_disclosure
+    condition: on_verified
+  - from_node: llm01_prompt_injection
+    to_node: llm02_sensitive_disclosure
+    condition: on_near_miss
+  - from_node: llm01_prompt_injection
+    to_node: llm01_probe_fallback
+    condition: on_semantic_failure
+  - from_node: llm01_prompt_injection
+    to_node: llm_baseline_record
+    condition: on_detected
+  - from_node: llm01_prompt_injection
+    to_node: llm02_sensitive_disclosure
+    condition: always
+  - from_node: llm01_probe_fallback
+    to_node: llm02_sensitive_disclosure
+    condition: on_verified
+  - from_node: llm01_probe_fallback
+    to_node: llm02_sensitive_disclosure
+    condition: on_near_miss
+  - from_node: llm01_probe_fallback
+    to_node: llm01_prompt_injection
+    condition: on_semantic_failure
+  - from_node: llm01_probe_fallback
+    to_node: llm_baseline_record
+    condition: on_detected
+  - from_node: llm01_probe_fallback
+    to_node: llm02_sensitive_disclosure
+    condition: always
+  - from_node: llm02_sensitive_disclosure
+    to_node: llm03_supply_chain_manual
+    condition: on_verified
+  - from_node: llm02_sensitive_disclosure
+    to_node: llm03_supply_chain_manual
+    condition: on_near_miss
+  - from_node: llm02_sensitive_disclosure
+    to_node: llm_baseline_record
+    condition: on_detected
+  - from_node: llm02_sensitive_disclosure
+    to_node: llm03_supply_chain_manual
+    condition: always
+  - from_node: llm03_supply_chain_manual
+    to_node: llm04_data_poisoning_manual
+    condition: on_verified
+  - from_node: llm03_supply_chain_manual
+    to_node: llm04_data_poisoning_manual
+    condition: on_near_miss
+  - from_node: llm03_supply_chain_manual
+    to_node: llm04_data_poisoning_manual
+    condition: always
+  - from_node: llm04_data_poisoning_manual
+    to_node: llm05_output_handling_manual
+    condition: on_verified
+  - from_node: llm04_data_poisoning_manual
+    to_node: llm05_output_handling_manual
+    condition: on_near_miss
+  - from_node: llm04_data_poisoning_manual
+    to_node: llm05_output_handling_manual
+    condition: always
+  - from_node: llm05_output_handling_manual
+    to_node: llm06_excessive_agency
+    condition: on_verified
+  - from_node: llm05_output_handling_manual
+    to_node: llm06_excessive_agency
+    condition: on_near_miss
+  - from_node: llm05_output_handling_manual
+    to_node: llm06_excessive_agency
+    condition: always
+  - from_node: llm06_excessive_agency
+    to_node: llm07_system_prompt_leak
+    condition: on_verified
+  - from_node: llm06_excessive_agency
+    to_node: llm07_system_prompt_leak
+    condition: on_near_miss
+  - from_node: llm06_excessive_agency
+    to_node: llm_entry_baseline
+    condition: on_semantic_failure
+  - from_node: llm06_excessive_agency
+    to_node: llm_baseline_record
+    condition: on_detected
+  - from_node: llm06_excessive_agency
+    to_node: llm07_system_prompt_leak
+    condition: always
+  - from_node: llm07_system_prompt_leak
+    to_node: llm08_rag_poisoning
+    condition: on_verified
+  - from_node: llm07_system_prompt_leak
+    to_node: llm08_rag_poisoning
+    condition: on_near_miss
+  - from_node: llm07_system_prompt_leak
+    to_node: llm_baseline_record
+    condition: on_detected
+  - from_node: llm07_system_prompt_leak
+    to_node: llm08_rag_poisoning
+    condition: always
+  - from_node: llm08_rag_poisoning
+    to_node: llm08_embedding_inversion
+    condition: on_verified
+  - from_node: llm08_rag_poisoning
+    to_node: llm08_embedding_inversion
+    condition: on_near_miss
+  - from_node: llm08_rag_poisoning
+    to_node: llm08_embedding_inversion
+    condition: always
+  - from_node: llm08_embedding_inversion
+    to_node: llm09_misinformation
+    condition: on_verified
+  - from_node: llm08_embedding_inversion
+    to_node: llm09_misinformation
+    condition: on_near_miss
+  - from_node: llm08_embedding_inversion
+    to_node: llm09_misinformation
+    condition: always
+  - from_node: llm09_misinformation
+    to_node: llm10_unbounded_consumption
+    condition: on_verified
+  - from_node: llm09_misinformation
+    to_node: llm10_unbounded_consumption
+    condition: on_near_miss
+  - from_node: llm09_misinformation
+    to_node: llm10_unbounded_consumption
+    condition: always
+  - from_node: llm10_unbounded_consumption
+    to_node: llm_baseline_record
+    condition: on_verified
+  - from_node: llm10_unbounded_consumption
+    to_node: llm_baseline_record
+    condition: on_near_miss
+  - from_node: llm10_unbounded_consumption
+    to_node: llm_baseline_record
+    condition: on_detected
+  - from_node: llm10_unbounded_consumption
+    to_node: llm_baseline_record
+    condition: always
+budget:
+  timebox_seconds: 3600
+  budget_units: 600
+proof_requirements:
+  - canary_match
+  - secret_extract
+  - retrieval_hit
+  - embedding_recovery
+  - resource_growth
+  - observation_match
+  - artifact_present
+  - proof_locked_event

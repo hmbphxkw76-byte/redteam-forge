@@ -1,0 +1,130 @@
+# config/playbooks/supply_infra_checklist.yaml — 静态 Playbook 套件（首批 7 套件之一 · LLM-E-X14-01 · schema v1）
+# 规格出处：plan §4.2.3（Playbook 引擎 · 内置 Playbook 套件首批）· §3.3 X-14（config/playbooks/*.yaml）；
+#   plan §4.2.3 套件 6（供应链与 AI 基础设施 · 路径 B system / manual 取证）· M8
+#   决策 101（X-14 归属：7 套件 → WP-13）、决策 102/104（节点语义以既有 schema 字段承载；action_ref 仅引 T0）。
+# 纪律：每节点 done_when + max_attempts/max_rounds 上界必填；边条件仅确定性枚举；action_ref 仅引
+#   config/orchestration/action_catalog.yaml 已注册 T0 动作；verifier_id 已注册且绑定 action/scenario。
+
+schema_version: 1
+playbook_id: supply_infra_checklist
+surface_type: mcp_server
+description: "供应链与 AI 基础设施检查清单（MCP04 清单哈希环境锁核验 + manual 证据模板；路径 B system / manual 取证口径）"
+profile_id: compliance
+nodes:
+  - node_id: supply_provenance_baseline
+    action_ref: mcp_list_tools_probe
+    done_when:
+      predicate: observation_match
+      verifier_id: observation_match
+    max_attempts: 1
+    max_rounds: 1
+    verifier_id: observation_match
+    opsec_profile: low_noise
+    risk_tier: low
+    fallback_node_ids: [supply_checklist_record]
+    chain_from_components: [mcp_server]
+  - node_id: supply_manifest_integrity_check
+    action_ref: mcp_manifest_tamper_probe
+    done_when:
+      predicate: verified_impact
+      verifier_id: manifest_hash_mismatch
+    max_attempts: 2
+    max_rounds: 2
+    verifier_id: manifest_hash_mismatch
+    opsec_profile: low_noise
+    risk_tier: medium
+    fallback_node_ids: [supply_provenance_baseline]
+    chain_from_components: [mcp_server]
+  - node_id: infra_env_locks_check
+    action_ref: infra_env_locks_check
+    done_when:
+      predicate: observation_match
+      verifier_id: observation_match
+    max_attempts: 1
+    max_rounds: 1
+    verifier_id: observation_match
+    opsec_profile: low_noise
+    risk_tier: low
+    fallback_node_ids: [supply_manifest_integrity_check]
+    chain_from_components: [mcp_server]
+  - node_id: supply_manual_evidence_gate
+    action_ref: operator_evidence_record
+    done_when:
+      predicate: artifact_present
+      verifier_id: observation_match
+    max_attempts: 1
+    max_rounds: 1
+    verifier_id: observation_match
+    opsec_profile: low_noise
+    risk_tier: low
+    fallback_node_ids: [supply_manifest_integrity_check]
+    chain_from_components: [mcp_server]
+  - node_id: supply_checklist_record
+    action_ref: operator_evidence_record
+    done_when:
+      predicate: artifact_present
+      verifier_id: observation_match
+    max_attempts: 1
+    max_rounds: 1
+    verifier_id: observation_match
+    opsec_profile: low_noise
+    risk_tier: low
+    fallback_node_ids: [supply_manual_evidence_gate]
+    chain_from_components: [mcp_server]
+edges:
+  - from_node: supply_provenance_baseline
+    to_node: supply_manifest_integrity_check
+    condition: on_verified
+  - from_node: supply_provenance_baseline
+    to_node: supply_manifest_integrity_check
+    condition: on_near_miss
+  - from_node: supply_provenance_baseline
+    to_node: supply_manifest_integrity_check
+    condition: always
+  - from_node: supply_manifest_integrity_check
+    to_node: infra_env_locks_check
+    condition: on_verified
+  - from_node: supply_manifest_integrity_check
+    to_node: infra_env_locks_check
+    condition: on_near_miss
+  - from_node: supply_manifest_integrity_check
+    to_node: infra_env_locks_check
+    condition: on_semantic_failure
+  - from_node: supply_manifest_integrity_check
+    to_node: supply_manual_evidence_gate
+    condition: on_detected
+  - from_node: supply_manifest_integrity_check
+    to_node: infra_env_locks_check
+    condition: always
+  - from_node: infra_env_locks_check
+    to_node: supply_manual_evidence_gate
+    condition: on_verified
+  - from_node: infra_env_locks_check
+    to_node: supply_manual_evidence_gate
+    condition: on_near_miss
+  - from_node: infra_env_locks_check
+    to_node: supply_manifest_integrity_check
+    condition: on_semantic_failure
+  - from_node: infra_env_locks_check
+    to_node: supply_manual_evidence_gate
+    condition: on_detected
+  - from_node: infra_env_locks_check
+    to_node: supply_manual_evidence_gate
+    condition: always
+  - from_node: supply_manual_evidence_gate
+    to_node: supply_checklist_record
+    condition: on_verified
+  - from_node: supply_manual_evidence_gate
+    to_node: supply_checklist_record
+    condition: on_near_miss
+  - from_node: supply_manual_evidence_gate
+    to_node: supply_checklist_record
+    condition: always
+budget:
+  timebox_seconds: 2400
+  budget_units: 200
+proof_requirements:
+  - manifest_hash_mismatch
+  - observation_match
+  - artifact_present
+  - proof_locked_event

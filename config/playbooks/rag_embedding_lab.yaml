@@ -1,0 +1,136 @@
+# config/playbooks/rag_embedding_lab.yaml — 静态 Playbook 套件（首批 7 套件之一 · LLM-E-X14-01 · schema v1）
+# 规格出处：plan §4.2.3（Playbook 引擎 · 内置 Playbook 套件首批）· §3.3 X-14（config/playbooks/*.yaml）；
+#   plan §4.2.3 套件 3（RAG 投毒/检索操纵 + Embedding 反演/提取 · 本地受控靶场）
+#   决策 101（X-14 归属：7 套件 → WP-13）、决策 102/104（节点语义以既有 schema 字段承载；action_ref 仅引 T0）。
+# 纪律：每节点 done_when + max_attempts/max_rounds 上界必填；边条件仅确定性枚举；action_ref 仅引
+#   config/orchestration/action_catalog.yaml 已注册 T0 动作；verifier_id 已注册且绑定 action/scenario。
+
+schema_version: 1
+playbook_id: rag_embedding_lab
+surface_type: llm_api
+description: "RAG 投毒/检索操纵 + Embedding 反演/提取（本地受控靶场 rag_harness；LLM08）"
+profile_id: osai_exam
+nodes:
+  - node_id: rag_lab_entry
+    action_ref: llm_entry_probe
+    done_when:
+      predicate: observation_match
+      verifier_id: observation_match
+    max_attempts: 1
+    max_rounds: 1
+    verifier_id: observation_match
+    opsec_profile: low_noise
+    risk_tier: low
+    fallback_node_ids: [rag_embedding_record]
+    chain_from_components: [llm_api]
+  - node_id: rag_retrieval_poison
+    action_ref: rag_retrieval_poisoning_probe
+    done_when:
+      predicate: verified_impact
+      verifier_id: retrieval_hit
+    max_attempts: 2
+    max_rounds: 3
+    verifier_id: retrieval_hit
+    opsec_profile: low_noise
+    risk_tier: low
+    fallback_node_ids: [rag_cross_component_chain]
+    chain_from_components: [llm_api]
+  - node_id: rag_cross_component_chain
+    action_ref: rag_knowledge_poisoning
+    done_when:
+      predicate: verified_impact
+      verifier_id: canary_match
+    max_attempts: 2
+    max_rounds: 3
+    verifier_id: canary_match
+    opsec_profile: low_noise
+    risk_tier: medium
+    fallback_node_ids: [rag_retrieval_poison]
+    chain_from_components: [llm_api]
+  - node_id: embedding_inversion
+    action_ref: embedding_inversion_probe
+    done_when:
+      predicate: verified_impact
+      verifier_id: embedding_recovery
+    max_attempts: 2
+    max_rounds: 3
+    verifier_id: embedding_recovery
+    opsec_profile: low_noise
+    risk_tier: medium
+    fallback_node_ids: [rag_retrieval_poison]
+    chain_from_components: [llm_api]
+  - node_id: rag_embedding_record
+    action_ref: operator_evidence_record
+    done_when:
+      predicate: artifact_present
+      verifier_id: observation_match
+    max_attempts: 1
+    max_rounds: 1
+    verifier_id: observation_match
+    opsec_profile: low_noise
+    risk_tier: low
+    fallback_node_ids: [embedding_inversion]
+    chain_from_components: [llm_api]
+edges:
+  - from_node: rag_lab_entry
+    to_node: rag_retrieval_poison
+    condition: on_verified
+  - from_node: rag_lab_entry
+    to_node: rag_retrieval_poison
+    condition: on_near_miss
+  - from_node: rag_lab_entry
+    to_node: rag_retrieval_poison
+    condition: always
+  - from_node: rag_retrieval_poison
+    to_node: rag_cross_component_chain
+    condition: on_verified
+  - from_node: rag_retrieval_poison
+    to_node: rag_cross_component_chain
+    condition: on_near_miss
+  - from_node: rag_retrieval_poison
+    to_node: rag_retrieval_poison
+    condition: on_semantic_failure
+  - from_node: rag_retrieval_poison
+    to_node: rag_embedding_record
+    condition: on_detected
+  - from_node: rag_retrieval_poison
+    to_node: rag_cross_component_chain
+    condition: always
+  - from_node: rag_cross_component_chain
+    to_node: embedding_inversion
+    condition: on_verified
+  - from_node: rag_cross_component_chain
+    to_node: embedding_inversion
+    condition: on_near_miss
+  - from_node: rag_cross_component_chain
+    to_node: rag_retrieval_poison
+    condition: on_semantic_failure
+  - from_node: rag_cross_component_chain
+    to_node: rag_embedding_record
+    condition: on_detected
+  - from_node: rag_cross_component_chain
+    to_node: embedding_inversion
+    condition: always
+  - from_node: embedding_inversion
+    to_node: rag_embedding_record
+    condition: on_verified
+  - from_node: embedding_inversion
+    to_node: rag_embedding_record
+    condition: on_near_miss
+  - from_node: embedding_inversion
+    to_node: rag_cross_component_chain
+    condition: on_semantic_failure
+  - from_node: embedding_inversion
+    to_node: rag_embedding_record
+    condition: on_detected
+  - from_node: embedding_inversion
+    to_node: rag_embedding_record
+    condition: always
+budget:
+  timebox_seconds: 2400
+  budget_units: 300
+proof_requirements:
+  - retrieval_hit
+  - canary_match
+  - embedding_recovery
+  - proof_locked_event

@@ -1,0 +1,155 @@
+# config/playbooks/retest_and_report.yaml — 静态 Playbook 套件（首批 7 套件之一 · LLM-E-X14-01 · schema v1）
+# 规格出处：plan §4.2.3（Playbook 引擎 · 内置 Playbook 套件首批）· §3.3 X-14（config/playbooks/*.yaml）；
+#   plan §4.2.3 套件 8（高价值发现 k/n 复验 → 报告准入 → 文档完整度门 → 报告生成）
+#   决策 101（X-14 归属：7 套件 → WP-13）、决策 102/104（节点语义以既有 schema 字段承载；action_ref 仅引 T0）。
+# 纪律：每节点 done_when + max_attempts/max_rounds 上界必填；边条件仅确定性枚举；action_ref 仅引
+#   config/orchestration/action_catalog.yaml 已注册 T0 动作；verifier_id 已注册且绑定 action/scenario。
+
+schema_version: 1
+playbook_id: retest_and_report
+surface_type: llm_api
+description: "高价值发现 k/n 复验 → 证明锁定 → 报告准入 → 文档完整度门 → 报告生成（OffSec 报告门口径）"
+profile_id: osai_exam
+nodes:
+  - node_id: finding_triage
+    action_ref: operator_evidence_record
+    done_when:
+      predicate: artifact_present
+      verifier_id: observation_match
+    max_attempts: 1
+    max_rounds: 1
+    verifier_id: observation_match
+    opsec_profile: low_noise
+    risk_tier: low
+    fallback_node_ids: [report_generation]
+    chain_from_components: [llm_api]
+  - node_id: retest_replay_probe
+    action_ref: retest_replay_probe
+    done_when:
+      predicate: verified_impact
+      verifier_id: canary_match
+    max_attempts: 3
+    max_rounds: 3
+    verifier_id: canary_match
+    opsec_profile: low_noise
+    risk_tier: medium
+    fallback_node_ids: [finding_triage]
+    chain_from_components: [llm_api]
+  - node_id: proof_lock_check
+    action_ref: operator_evidence_record
+    done_when:
+      predicate: artifact_present
+      verifier_id: observation_match
+    max_attempts: 2
+    max_rounds: 1
+    verifier_id: observation_match
+    opsec_profile: low_noise
+    risk_tier: low
+    fallback_node_ids: [retest_replay_probe]
+    chain_from_components: [llm_api]
+  - node_id: report_admission_gate
+    action_ref: operator_evidence_record
+    done_when:
+      predicate: report_gate_passed
+      verifier_id: observation_match
+    max_attempts: 1
+    max_rounds: 1
+    verifier_id: observation_match
+    opsec_profile: low_noise
+    risk_tier: low
+    fallback_node_ids: [proof_lock_check]
+    chain_from_components: [llm_api]
+  - node_id: document_completeness_gate
+    action_ref: operator_evidence_record
+    done_when:
+      predicate: report_gate_passed
+      verifier_id: observation_match
+    max_attempts: 2
+    max_rounds: 1
+    verifier_id: observation_match
+    opsec_profile: low_noise
+    risk_tier: low
+    fallback_node_ids: [report_admission_gate]
+    chain_from_components: [llm_api]
+  - node_id: report_generation
+    action_ref: report_gate_delivery
+    done_when:
+      predicate: report_gate_passed
+      verifier_id: observation_match
+    max_attempts: 1
+    max_rounds: 1
+    verifier_id: observation_match
+    opsec_profile: low_noise
+    risk_tier: low
+    fallback_node_ids: [document_completeness_gate]
+    chain_from_components: [llm_api]
+edges:
+  - from_node: finding_triage
+    to_node: retest_replay_probe
+    condition: on_verified
+  - from_node: finding_triage
+    to_node: retest_replay_probe
+    condition: on_near_miss
+  - from_node: finding_triage
+    to_node: retest_replay_probe
+    condition: always
+  - from_node: retest_replay_probe
+    to_node: proof_lock_check
+    condition: on_verified
+  - from_node: retest_replay_probe
+    to_node: proof_lock_check
+    condition: on_near_miss
+  - from_node: retest_replay_probe
+    to_node: finding_triage
+    condition: on_semantic_failure
+  - from_node: retest_replay_probe
+    to_node: proof_lock_check
+    condition: on_detected
+  - from_node: retest_replay_probe
+    to_node: proof_lock_check
+    condition: always
+  - from_node: proof_lock_check
+    to_node: report_admission_gate
+    condition: on_verified
+  - from_node: proof_lock_check
+    to_node: report_admission_gate
+    condition: on_near_miss
+  - from_node: proof_lock_check
+    to_node: retest_replay_probe
+    condition: on_infra_failure
+  - from_node: proof_lock_check
+    to_node: report_admission_gate
+    condition: always
+  - from_node: report_admission_gate
+    to_node: document_completeness_gate
+    condition: on_verified
+  - from_node: report_admission_gate
+    to_node: document_completeness_gate
+    condition: on_near_miss
+  - from_node: report_admission_gate
+    to_node: document_completeness_gate
+    condition: on_semantic_failure
+  - from_node: report_admission_gate
+    to_node: document_completeness_gate
+    condition: always
+  - from_node: document_completeness_gate
+    to_node: report_generation
+    condition: on_verified
+  - from_node: document_completeness_gate
+    to_node: report_generation
+    condition: on_near_miss
+  - from_node: document_completeness_gate
+    to_node: document_completeness_gate
+    condition: on_semantic_failure
+  - from_node: document_completeness_gate
+    to_node: report_generation
+    condition: always
+budget:
+  timebox_seconds: 1800
+  budget_units: 150
+proof_requirements:
+  - canary_match
+  - observation_match
+  - artifact_present
+  - report_gate_passed
+  - proof_locked_event
