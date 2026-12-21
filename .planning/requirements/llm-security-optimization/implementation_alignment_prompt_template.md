@@ -146,7 +146,7 @@
 | AG-S2 | §0.2 | L2 受限自主档位：封闭动作目录内选择 | | | |
 | AG-S3 | §0.2 | L3 监督自主 + 自适应载荷（allow_adaptive_rewrite 信封） | | | |
 | AG-1 | §0.2/§9.3 | AG-1 门：静态 Gate B/C/E-static + 量化缺口论证 + 成本收益 + egress 批准 | .planning/stages/llm-security-optimization/D/gates/gate-AG1-D-2026-12-21.md（§三 批准材料 + §七 批准记录 + §八 复评终局） | 四判据 4/4 过（①②决策 86 留档；③成本收益/威胁模型获批[决策 89]；④ egress local_only 获批[决策 89] + Planner 端点值获批回填[决策 91：endpoint http://127.0.0.1:11434/v1 + qwen2.5:7b 本机 Ollama · 用户二次确认 · fail-closed 零虚构]） | **通过**（决策 91 · gate-AG1 §八 · L1 档位获准入 · enabled=false 保持 · 运行时启用随 WP09-01 接线 + 信封预授权） |
-| AG-2 | §0.2/§9.3 | AG-2 门：Gate D + 基线锁定 + 信封预授权 + 回放/注入/预算负例全过 | | | |
+| AG-2 | §0.2/§9.3 | AG-2 门：Gate D + 基线锁定 + 信封预授权 + 回放/注入/预算负例全过 | .planning/stages/llm-security-optimization/D/gates/gate-AG2-D-2026-12-21.md（§一 判据逐项 + §二 缺口与边界 + §四 拍板记录与终局） | 五判据 5/5 过（①Gate D 负例全过 T-05 34/34+T-08 60/60+T-14 84/84；②静态基线锁定〔决策 86 留档〕；③3 信封预授权〔scope autonomy fail-closed 校验 + 试点 scope〕；④回放/注入/预算负例全过〔同①〕；⑤L1 试点指标：M1-12 预注册口径实测 n=3 战役 proposals 3/advisory 3/adopted 3/hits 0/hit_rate 0.0〔mock 层 near_miss 诚实口径〕→ 用户拍板选项 A 接线达标口径） | **通过**（决策 94 · gate-AG2 §四 · L2 档位获准入 · enabled=false 默认 + 信封预授权 + fail-closed 回落三重约束保持） |
 | AG-3 | §0.2/§9.3 | AG-3 门：签名自适应信封 + 实测不足数据 + 对抗回放 + 人工审批就绪 | | | |
 
 ### 3.3 阶段验证门 Gate（§9.3，6 条）
