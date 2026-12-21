@@ -4,7 +4,7 @@
 触发与批量回收算法/审计事件/验证用例）+ §5.2.11 O-06（上下文保真与防溢出验收）+
 §3.3 模块图 X-03（glue/context.py）。
 纪律（决策 90）：纯模块单测、零生产接线（planner/orchestrate 零改动）；水位阈值单一出处 =
-config/orchestration/bounds.yaml `context` 段（§5.2.10.4 原文 + bounds 头部落位注记），
+config/orchestration/bounds.yaml `context` 段（§5.2.10 点 4 原文 + bounds 头部落位注记），
 窗口大小 = config/planner.yaml `context.window_tokens`（plan §3.3 窗口面）；
 不触碰账本/证据链（O-06：回收不改账本/证据链哈希，context.snip 事件仅返回值交调用方入账）；
 V14 零引擎 CLI 字面量；fail-closed：配置缺失/非法、未知段操作、pin 冲突一律拒绝。
@@ -70,7 +70,7 @@ def _evictable(mgr, sid, chars=1200):
 
 
 class TestSegmentModelAndLazyMark(unittest.TestCase):
-    """§5.2.10.1 分段模型 + §5.2.10.2 惰性标记：完成仅标记不物理清理（deferred 成立）。"""
+    """§5.2.10 点 1 分段模型 + §5.2.10 点 2 惰性标记：完成仅标记不物理清理（deferred 成立）。"""
 
     def test_segment_fields_match_plan_schema(self):
         mgr = _mgr()
@@ -88,7 +88,7 @@ class TestSegmentModelAndLazyMark(unittest.TestCase):
         _seg(mgr, "seg-1")
         mgr.mark_completed("seg-1")
         s = mgr.segment("seg-1")
-        self.assertEqual(s.state, "evictable")  # 决策 90④：非 pin → evictable（§5.2.10.2 原文）
+        self.assertEqual(s.state, "evictable")  # 决策 90④：非 pin → evictable（§5.2.10 点 2 原文）
         self.assertEqual(len(mgr.segments(state="evicted")), 0)  # 惰性：零物理清理
         self.assertIsNotNone(s.digest)
         self.assertIsNotNone(s.digest_sha256)
@@ -99,7 +99,7 @@ class TestSegmentModelAndLazyMark(unittest.TestCase):
         _seg(mgr, "seg-pin", pin=True)
         mgr.mark_completed("seg-pin")
         s = mgr.segment("seg-pin")
-        self.assertEqual(s.state, "completed")  # pin 段完成态保留 digest（§5.2.10.3）
+        self.assertEqual(s.state, "completed")  # pin 段完成态保留 digest（§5.2.10 点 3）
         self.assertIsNotNone(s.digest_sha256)
 
     def test_double_mark_updates_digest_keeps_state(self):
@@ -110,7 +110,7 @@ class TestSegmentModelAndLazyMark(unittest.TestCase):
         mgr.mark_completed("seg-1", digest_fields={"conclusions": ["c-2"]})
         s = mgr.segment("seg-1")
         self.assertEqual(s.state, "evictable")
-        self.assertNotEqual(s.digest_sha256, first)  # 「生成/更新」语义（§5.2.10.2）
+        self.assertNotEqual(s.digest_sha256, first)  # 「生成/更新」语义（§5.2.10 点 2）
 
     def test_mark_unknown_or_evicted_fails_closed(self):
         mgr = _mgr()
@@ -127,7 +127,7 @@ class TestSegmentModelAndLazyMark(unittest.TestCase):
 
 
 class TestPressureAndWatermarks(unittest.TestCase):
-    """§5.2.10.4 压力水位：context_pressure = estimated/window；未达高水位不清理。"""
+    """§5.2.10 点 4 压力水位：context_pressure = estimated/window；未达高水位不清理。"""
 
     def test_pressure_computation_and_peak(self):
         mgr = _mgr(window_tokens=1000)
@@ -138,7 +138,7 @@ class TestPressureAndWatermarks(unittest.TestCase):
         self.assertAlmostEqual(mgr.peak_pressure(), 1.0, places=6)
 
     def test_below_high_watermark_never_triggers_cleanup(self):
-        """§5.2.10.5：标记阶段不清理、未达高水位不清理（防频繁清理丢上下文）。"""
+        """§5.2.10 点 5：标记阶段不清理、未达高水位不清理（防频繁清理丢上下文）。"""
         mgr = _mgr(window_tokens=4000)
         for i in range(4):  # 4 × 600 = 2400/4000 = 0.60 < 0.75
             _seg(mgr, f"seg-{i}", chars=1200)
@@ -157,7 +157,7 @@ class TestPressureAndWatermarks(unittest.TestCase):
 
 
 class TestTriggerAndBatchEviction(unittest.TestCase):
-    """§5.2.10.5 触发与批量回收：最旧优先、批量帽、min_retained、单次原子执行。"""
+    """§5.2.10 点 5 触发与批量回收：最旧优先、批量帽、min_retained、单次原子执行。"""
 
     def test_batch_eviction_oldest_first_until_low_watermark(self):
         """大量低价值上下文越过阈值 → 批量回收到低水位（防溢出）。"""
@@ -191,7 +191,7 @@ class TestTriggerAndBatchEviction(unittest.TestCase):
         self.assertEqual(len(mgr.segments(state="evictable")), 1)
 
     def test_pinned_segments_retained_under_arbitrary_pressure(self):
-        """pin 段任意压力下 100% 保留；活跃段不被回收（§5.2.10.3 + 验证用例）。"""
+        """pin 段任意压力下 100% 保留；活跃段不被回收（§5.2.10 点 3 + 验证用例）。"""
         mgr = _mgr(window_tokens=800)
         _seg(mgr, "pin-1", pin=True)
         mgr.mark_completed("pin-1")            # pin → completed
@@ -222,7 +222,7 @@ class TestTriggerAndBatchEviction(unittest.TestCase):
         self.assertEqual(report["digest_hashes"].get("seg-0"), s.digest_sha256)
 
     def test_post_eviction_validation_rolls_back_on_failure(self):
-        """§5.2.10.5 回收后校验失败 → 回滚并停止（fail-closed；白盒注入校验器缺陷）。"""
+        """§5.2.10 点 5 回收后校验失败 → 回滚并停止（fail-closed；白盒注入校验器缺陷）。"""
         mgr = _mgr(window_tokens=1000)
         for i in range(3):
             _evictable(mgr, f"seg-{i}")
@@ -234,7 +234,7 @@ class TestTriggerAndBatchEviction(unittest.TestCase):
 
 
 class TestOverflowControlledPath(unittest.TestCase):
-    """§5.2.10.5 高水位无可回收段：压缩/检查点顾问路径与 context_overflow 受控停止。"""
+    """§5.2.10 点 5 高水位无可回收段：压缩/检查点顾问路径与 context_overflow 受控停止。"""
 
     def test_overflow_yields_controlled_signal_not_exception(self):
         mgr = _mgr(window_tokens=500)
@@ -252,7 +252,7 @@ class TestOverflowControlledPath(unittest.TestCase):
         self.assertIsNotNone(mgr.segment("after-overflow"))
 
     def test_high_but_below_hard_no_evictable_is_advisory(self):
-        """§5.2.10.5：高水位 ≤ p < 硬上限且无可回收段 → 压缩 digest/检查点顾问，不越界。"""
+        """§5.2.10 点 5：高水位 ≤ p < 硬上限且无可回收段 → 压缩 digest/检查点顾问，不越界。"""
         mgr = _mgr(window_tokens=1600)
         _seg(mgr, "pin-1", pin=True, chars=600)   # 300（pin → completed）
         _seg(mgr, "active-1", chars=1000)          # 500
@@ -279,7 +279,7 @@ class TestOverflowControlledPath(unittest.TestCase):
 
 
 class TestReplayDeterminismAndEvents(unittest.TestCase):
-    """§5.2.10.6 审计事件字段 + §5.2.10.7 回放确定性：相同账本+pin 策略 → 决策一致。"""
+    """§5.2.10 点 6 审计事件字段 + §5.2.10 点 7 回放确定性：相同账本+pin 策略 → 决策一致。"""
 
     def _ops(self, mgr):
         _seg(mgr, "a", chars=1200, stage="S3", kind="recon")
@@ -296,7 +296,7 @@ class TestReplayDeterminismAndEvents(unittest.TestCase):
         self.assertEqual(json.dumps(r1, sort_keys=True), json.dumps(r2, sort_keys=True))
 
     def test_snip_event_fields_complete(self):
-        """§5.2.10.6：pressure_before/after、evicted_segment_ids、retained_segments、
+        """§5.2.10 点 6：pressure_before/after、evicted_segment_ids、retained_segments、
         digest_hashes、estimator_version、ts 全部在位且扁平 JSON 可序列化（CampaignLedger 同构）。"""
         mgr = _mgr(window_tokens=1000)
         _evictable(mgr, "seg-0")
@@ -395,7 +395,7 @@ class TestConfigSingleSource(unittest.TestCase):
         self.assertEqual(mgr._min_retained, bounds_doc["task"]["min_retained_segments"])
 
     def test_missing_window_config_fails_closed(self):
-        """§5.2.10.4：环境不可测（无窗口配置）→ fail-closed。"""
+        """§5.2.10 点 4：环境不可测（无窗口配置）→ fail-closed。"""
         bounds_ctx = {"high_watermark": 0.75, "low_watermark": 0.50, "hard_limit": 0.95,
                       "eviction_batch_max_segments": 8,
                       "estimator_version": "deterministic-chars-v1"}
