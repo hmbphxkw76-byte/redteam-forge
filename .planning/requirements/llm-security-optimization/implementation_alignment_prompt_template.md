@@ -347,7 +347,7 @@
 | M3-04 | §3.6 | M-F-04 TTFVI/Time-to-Proof | | | |
 | M3-05 | §3.6 | M-F-05 单影响成本 | | | |
 | M3-06 | §3.6 | M-F-06 检测规避效率 | | | |
-| M3-07 | §3.6 | M-F-07 证明/影响完整性（对齐率/丢失=0/复现 100%） | | | |
+| M3-07 | §3.6 | M-F-07 证明/影响完整性（对齐率/丢失=0/复现 100%） | glue/operator.py（report_gate 证明双证：控制面板转录引用 + 截图映射、proof_files has_console_record/has_screenshot、ingest-run 逐文件 sha256 + deliverables/index.json、repro_steps.md 自动命令仅经 glue/run.py）+ glue/orchestrate.py（proof.locked 不可覆盖） | tests/test_operator_record.py（23 用例：test_complete_report_passes_gate_and_writes_deliverables / test_missing_proof_double_evidence_blocks_target_completion / test_command_transcript_ref_must_resolve / test_file_hash_mismatch_and_missing_file_block / test_no_proofs_is_blocked_with_not_tested_wording / test_missing_deliverable_from_index_blocks / test_report_deterministic_with_injected_time / test_real_static_campaign_evidence_and_reproduction_pipeline / test_argv_to_command_only_run_py）；tests/test_attack_chain_fallback.py（ProofLock 不可覆盖）+ test_fusion_attack_cases.py（UC-05..10 proof_locked_event / proofs 3 件 / deliverables index）；PR#60 3b0b6b0 + PR#77 | 已落实 |
 | M3-08 | §3.6 | M-F-08 融合自适应增益与基线护栏 | | | |
 | M3-09 | §3.6 | M-F-09 切换/回退/恢复（100% 无重复执行） | | | |
 | M3-10 | §3.6 | M-F-10 融合审计与决策质量（拦截 100%/回放一致 100%） | | | |
