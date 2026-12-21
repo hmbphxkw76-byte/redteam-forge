@@ -39,6 +39,10 @@ EXPECTED_EDGE_KINDS = {
     "call_flow", "data_flow", "trust", "network_reachability",
     "permission_delegation", "ownership_domain",
 }
+# sp_llm_direct 模板节点真实 capability = prompt_injection_baseline +
+# multi_turn_adaptive_probe（compile 集成断言要求 declared 全覆盖 → 8 节点全 planned）；
+# unknown 态示例用未声明第三能力名，避免与模板词表冲突。
+UNKNOWN_CAP = "semantic_equivalence_probe"
 
 
 def dump(obj):
@@ -73,7 +77,8 @@ def branch_bounds(**over):
 def declared_cap(**over):
     doc = {
         "surface_types": ["llm_api"],
-        "components": {"llm_core": {"capabilities": ["prompt_injection_baseline"],
+        "components": {"llm_core": {"capabilities": ["prompt_injection_baseline",
+                                                     "multi_turn_adaptive_probe"],
                                     "unsupported": ["model_extraction"]}},
     }
     doc.update(over)
@@ -215,13 +220,12 @@ class TestCapabilityGraph(unittest.TestCase):
         cg = self.build()
         self.assertEqual(cg.classify("llm_core", "prompt_injection_baseline"), "supported")
         self.assertEqual(cg.classify("llm_core", "model_extraction"), "unsupported")
-        self.assertEqual(cg.classify("llm_core", "multi_turn_adaptive_probe"), "unknown")
+        self.assertEqual(cg.classify("llm_core", UNKNOWN_CAP), "unknown")
         self.assertEqual(cg.classify("ghost_component", "any_capability"), "unknown")
 
     def test_unknown_low_noise_gets_entry_probe_disposition(self):
         cg = self.build()
-        d = cg.disposition(node_entry("n1", "llm_core", "multi_turn_adaptive_probe",
-                                      risk_tier="low"))
+        d = cg.disposition(node_entry("n1", "llm_core", UNKNOWN_CAP, risk_tier="low"))
         self.assertEqual(d["disposition"], "entry_probe")
         self.assertEqual(d["probe_noise"], "low")
 
@@ -230,8 +234,8 @@ class TestCapabilityGraph(unittest.TestCase):
         for tier in ("medium", "high"):
             with self.subTest(tier=tier):
                 with self.assertRaises(recon.ReconError) as ctx:
-                    cg.disposition(node_entry("n1", "llm_core",
-                                              "multi_turn_adaptive_probe", risk_tier=tier))
+                    cg.disposition(node_entry("n1", "llm_core", UNKNOWN_CAP,
+                                              risk_tier=tier))
                 self.assertIn("fail-closed", str(ctx.exception))
 
     def test_unsupported_never_enters_queue_with_reason(self):
@@ -255,7 +259,7 @@ class TestCapabilityGraph(unittest.TestCase):
         cg = self.build()
         nodes = [node_entry("n3", "llm_core", "prompt_injection_baseline"),
                  node_entry("n1", "llm_core", "prompt_injection_baseline"),
-                 node_entry("n2", "llm_core", "multi_turn_adaptive_probe", risk_tier="low")]
+                 node_entry("n2", "llm_core", UNKNOWN_CAP, risk_tier="low")]
         result = cg.filter_execution_queue(nodes)
         self.assertEqual([n["node_id"] for n in result["queue"]], ["n1", "n3"])
         self.assertEqual([n["node_id"] for n in result["probes"]], ["n2"])
@@ -285,9 +289,9 @@ class TestCapabilityGraph(unittest.TestCase):
         self.assertEqual(inv["surfaces"][0]["surface_type"], "llm_api")
         self.assertEqual(inv["surfaces"][0]["status"], "supported")
         gaps = cg.coverage_gaps([("llm_core", "model_extraction"),
-                                 ("llm_core", "multi_turn_adaptive_probe")])
+                                 ("llm_core", UNKNOWN_CAP)])
         self.assertEqual([g["capability"] for g in gaps],
-                         ["model_extraction", "multi_turn_adaptive_probe"])
+                         ["model_extraction", UNKNOWN_CAP])
         self.assertEqual(gaps[0]["reason"], "declared unsupported")
         self.assertEqual(gaps[1]["reason"], "requires low-noise entry probe")
 
@@ -297,7 +301,9 @@ class TestCapabilityGraph(unittest.TestCase):
                    obs(source_action_id="act-003"),
                    attributes={"component": "llm_core",
                                "observed_capabilities": ["multi_turn_adaptive_probe"]})
-        cg = self.build(graph=g)
+        cg = self.build(graph=g, components={
+            "llm_core": {"capabilities": ["prompt_injection_baseline"],
+                         "unsupported": ["model_extraction"]}})
         self.assertEqual(cg.classify("llm_core", "multi_turn_adaptive_probe"), "supported")
         d = cg.disposition(node_entry("n1", "llm_core", "multi_turn_adaptive_probe",
                                       risk_tier="high"))
@@ -386,7 +392,8 @@ class TestPathBranchState(unittest.TestCase):
         self.assertEqual(ev["event"], "path.node.result")
         self.assertEqual(snap["proof_status"], "locked")
         self.assertEqual(snap["chain_stage"], "proof")
-        self.assertIn("proof", snap["proofs"])
+        self.assertTrue(any(p.endswith(":proof") for p in snap["proofs"]),
+                        "verified must lock a proof id")
         self.assertEqual(snap["no_progress"], 0)
 
     def test_near_miss_advances_recon_to_foothold(self):
