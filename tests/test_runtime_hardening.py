@@ -10,6 +10,9 @@
 - O-05/O-06 模块级契约（隔离投影/确定性 digest/水位回收）= T-12（tests/test_context_snip.py）
   与 T-14（tests/test_planner_contract.py）承载；本载体只断言其运行时接线面
   （decision_metadata 入账 / untrusted 数据区进 face / 慢调用不阻塞 fast-path）。
+- L2/L3 自主面运行时段（§5.2.14 step/plan_ops 提案 / 执行令牌 / 假设前沿更新）=
+  T-07（tests/test_autonomous_attack_path.py · LLM-D-WP09-02）承载；本载体只补
+  L2 运行时段接线断言（decision_metadata variant 字段 + 慢调用 memo · 零重复断言）。
 - O-03/O-04 失败分类与超时档案模块级 = T-14；本载体断言编排级降级链。
 - 融合裁决/执行令牌/切换握手 = T-08（tests/test_hybrid_orchestration.py）；本载体不重复。
 
@@ -174,10 +177,28 @@ class DecisionFaceFactoryTest(_RuntimeBase):
             envelope_preauthorized=False)
         self.assertIsNone(face)
 
-    def test_l2_l3_not_enabled_in_this_slice(self):
+    def test_l2_l3_gate_dependent_assembly(self):
+        # 决策 95：L2 = AG-1+AG-2 门 · L3 = AG-1+AG-2+AG-3 门 充分时装配（自主面）；
+        # 缺门 fail-closed None（L3 未过 AG-3 不可启用）
         cfg = self.planner_config_enabled()
-        for level, gates in (("l2", {"AG-1": True, "AG-2": True}),
-                             ("l3", {"AG-1": True, "AG-2": True, "AG-3": True})):
+        l2 = planner_mod.build_decision_face(
+            planner_config=cfg, bounds=self.bounds(),
+            timeout_profiles=self.bounds()["timeout_profiles"],
+            scope_autonomy={"level": "l2"},
+            gate_results={"AG-1": True, "AG-2": True},
+            envelope_preauthorized=True, client=planner_mod.ScriptedPlanner([]))
+        self.assertIsNotNone(l2)
+        self.assertTrue(l2.active and l2.autonomous)
+        l3 = planner_mod.build_decision_face(
+            planner_config=cfg, bounds=self.bounds(),
+            timeout_profiles=self.bounds()["timeout_profiles"],
+            scope_autonomy={"level": "l3"},
+            gate_results={"AG-1": True, "AG-2": True, "AG-3": True},
+            envelope_preauthorized=True, client=planner_mod.ScriptedPlanner([]))
+        self.assertIsNotNone(l3)
+        self.assertTrue(l3.active and l3.autonomous)
+        for level, gates in (("l2", {"AG-1": True}),
+                             ("l3", {"AG-1": True, "AG-2": True})):
             with self.subTest(level=level):
                 self.assertIsNone(planner_mod.build_decision_face(
                     planner_config=cfg, bounds=self.bounds(),
@@ -636,18 +657,26 @@ class ScopeAutonomyRouteTest(_RuntimeBase):
         self.assertEqual(result["reason"], "autonomy_not_admitted")
         self.assertEqual(spawn.calls, [])          # 预检零 spawn（既有语义保持）
 
-    def test_l2_scope_route_fail_closed_s0(self):
+    def test_l2_scope_route_admits_l2_and_requires_ag2(self):
+        # 决策 95：L2 scope（ag_gates 含 AG-1+AG-2 · scope.py 签署校验）→ 路由准 L2；
+        # L2 缺 AG-2 在 scope 签署即拒（scope.py fail-closed）→ 无合法 L2 scope 可伪造
         scope_path, envelope = signed_autonomy_scope(
             self.root, mode_level="L2", gates=("AG-1", "AG-2"))
         spawn = ScopeVerifyFakeSpawn(envelope["payload"],
                                      run_outputs=[{"outcome": "verified"}] * 3)
         result = run_static_campaign(
             campaign_id="camp-route-l2", goal=goal_doc(), scope_path=scope_path,
-            capability=CAP_LLM, campaign_root=self.root, spawn=spawn, mode="l2")
-        # L2 allowed_ops=[]（scope schema 未含 op 级授权）→ envelope_path_ops_empty → S0
-        self.assertEqual(result["fusion"]["initial_level"], "S0")
-        self.assertEqual(result["mode_level"], "S0")
+            capability=CAP_LLM, campaign_root=self.root, spawn=spawn, mode="l2",
+            planner_client=planner_mod.ScriptedPlanner([]))
+        self.assertEqual(result["fusion"]["initial_level"], "L2")
+        self.assertEqual(result["mode_level"], "L2")
         self.assertEqual(result["metrics"]["m1_12"]["proposals_total"], 0)
+        with self.assertRaises(scope_mod.ScopeError):
+            signed_autonomy_scope(self.root, mode_level="L2", gates=("AG-1",))
+        # L3 缺 AG-3 同样在签署即拒
+        with self.assertRaises(scope_mod.ScopeError):
+            signed_autonomy_scope(self.root, mode_level="L3",
+                                  gates=("AG-1", "AG-2"))
 
     def test_scope_payload_from_verify_rejects_malformed(self):
         self.assertIsNone(orchestrate_facade().scope_payload_from_verify(
@@ -674,6 +703,88 @@ class ScopeAutonomyRouteTest(_RuntimeBase):
         self.assertIsNotNone(payload)
         self.assertEqual(payload["autonomy"]["mode_level"], "L1")
         self.assertEqual(payload["scope_id"], envelope["payload"]["scope_id"])
+
+
+# ── L2 运行时段接线（§5.2.14 · LLM-D-WP09-02 · 决策 95；模块级契约引用注记 T-07/T-14） ──
+class L2RuntimeSegmentTest(_RuntimeBase):
+    """O-09 决策元数据（L2 variant/steps_count 入账）+ O-10 慢模型不阻塞（L2 面 memo）。"""
+
+    def l2_factory(self, client):
+        return orchestrate_facade().make_planner_runtime_callable(
+            planner_config=self.planner_config_enabled(), bounds=self.bounds(),
+            timeout_profiles=dict(self.bounds().get("timeout_profiles") or {}),
+            scope_autonomy={"level": "l2"},
+            gate_results={"AG-1": True, "AG-2": True}, client=client)
+
+    def test_l2_runtime_metadata_records_variant_and_steps(self):
+        client = planner_mod.ScriptedPlanner([l1_proposal_json_placeholder()])
+        factory = self.l2_factory(client)
+        self.assertIsNotNone(factory)
+        ledger = orchestrate_facade().CampaignLedger()
+        callable_planner = factory(ledger)
+        digest = {
+            "trigger": "high_value_near_miss", "current_node": "injection_probe",
+            "current_scenario_id": "mock_technique_01",
+            "next_scenario_id": "mock_adaptive_01", "chain_stage": "foothold",
+            "remaining_budget_units": 180, "objective": "x",
+            "assets_summary": {"llm_core": ["prompt_injection_baseline"]},
+            "path_frontier": [], "attempted_actions": [], "failure_stats": {},
+            "failure_ledger": {}, "hypotheses": [], "filter_map": {},
+            "candidate_actions": [
+                {"candidate_id": "injection_probe", "scenario_id": "mock_adaptive_01",
+                 "component": "llm_core", "capability": "multi_turn_adaptive_probe",
+                 "tried": False, "est_cost": TASK_BUDGET_UNITS, "est_detection_cost": 0.0,
+                 "detection_state": "clear", "proof_status": "open",
+                 "coverage_gap_weight": 1.0, "prior_success": 0.5, "impact_weight": 1.0,
+                 "risk_penalty": 0.0, "chain_from_components": ["llm_api"]},
+            ],
+            "untrusted_segments": [],
+        }
+        out = callable_planner(json.loads(json.dumps(digest)))
+        self.assertIsNotNone(out)
+        self.assertEqual(out["path_op"], "select_next")
+        self.assertEqual(len(out["context_digest_hash"]), 64)
+        meta = [r for r in ledger.records
+                if r.get("event") == "planner.decision_metadata"][0]
+        self.assertEqual(meta["mode_level"], "L2")
+        self.assertEqual(meta["proposal_variant"], "step")
+        self.assertEqual(meta["steps_count"], 1)
+
+    def test_l2_slow_model_memo_single_call_per_decision(self):
+        class TimeoutClient:
+            def __init__(self):
+                self.calls = 0
+
+            def complete(self, prompt, **kw):
+                self.calls += 1
+                raise planner_mod.PlannerCallError("timeout", failure_class="timeout")
+
+        client = TimeoutClient()
+        factory = self.l2_factory(client)
+        ledger = orchestrate_facade().CampaignLedger()
+        callable_planner = factory(ledger)
+        digest = {"trigger": "semantic_failure", "current_node": "injection_probe",
+                  "current_scenario_id": "mock_technique_01", "next_scenario_id": None,
+                  "chain_stage": "foothold", "remaining_budget_units": 100,
+                  "candidate_actions": [], "untrusted_segments": []}
+        for _ in range(3):
+            self.assertIsNone(callable_planner(json.loads(json.dumps(digest))))
+        self.assertEqual(client.calls, 1)
+
+
+def l1_proposal_json_placeholder():
+    """L2 step 提案 JSON（与 tests/test_autonomous_attack_path.py step_doc 同形）。"""
+    return json.dumps({
+        "schema_version": 1, "path_op": "select_next", "branch_id": "b-main",
+        "scenario_id": "mock_adaptive_01", "from_node": "injection_probe",
+        "expected_effect": {"component": "llm_core",
+                            "capability": "multi_turn_adaptive_probe",
+                            "impact_type": "path_priority", "est_success": 0.6,
+                            "est_cost": 10, "est_detection_cost": 0.1,
+                            "chain_stage": "foothold"},
+        "confidence": 0.7, "rationale": "model step",
+        "evidence_refs": [], "context_digest_hash": "0" * 64,
+    }, ensure_ascii=False)
 
 
 if __name__ == "__main__":

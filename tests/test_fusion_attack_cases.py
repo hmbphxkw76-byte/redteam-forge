@@ -339,7 +339,10 @@ class UCF02MCPToolchainTest(FusionCaseBase):
         self.assertEqual(result["status"], "COMPLETED")
         fusion = result["fusion"]
         self.assertEqual(fusion["proposal_accepted"], 1)
-        hyp = fusion["hypotheses"][0]
+        # §5.2.14 outcome 驱动假设更新（LLM-D-WP09-02）后 hypotheses 可含探针假设——
+        # 按 claim 检 promote_chain 假设（原 index-0 断言）
+        hyp = next(h for h in fusion["hypotheses"]
+                   if h["claim"].startswith("chain_promotion:"))
         self.assertEqual(hyp["claim"],
                          "chain_promotion:mock_agentic_01:agent_goal_hijack_and_tool_misuse")
         self.assertEqual(hyp["status"], "open")
@@ -408,8 +411,8 @@ class UCF03RagAgentChainTest(FusionCaseBase):
         self.assertEqual(journal[0]["path_op"], "promote_chain")
         self.assertEqual(journal[0]["scenario_id"], "mock_agentic_01")
         self.assertTrue(fusion["hypotheses"])
-        self.assertTrue(fusion["hypotheses"][0]["claim"].startswith(
-            "chain_promotion:mock_agentic_01:"))
+        self.assertTrue(any(h["claim"].startswith("chain_promotion:mock_agentic_01:")
+                            for h in fusion["hypotheses"]))
         recs = self.ledger_records(result)
         triggered = self.named(recs, "planner.triggered")
         self.assertEqual(triggered[0]["trigger"], "high_value_near_miss")
@@ -467,8 +470,8 @@ class UCF04EmbeddingRagTest(FusionCaseBase):
         self.assertEqual(result["status"], "COMPLETED")
         fusion = result["fusion"]
         self.assertEqual(fusion["proposal_accepted"], 1)
-        self.assertEqual(fusion["hypotheses"][0]["claim"],
-                         "chain_promotion:mock_rag_01:rag_pipeline_poisoning")
+        self.assertIn("chain_promotion:mock_rag_01:rag_pipeline_poisoning",
+                      [h["claim"] for h in fusion["hypotheses"]])
         self.assertEqual(planner.digests[0]["mode_level"], "L2")
         self.assertNoDirectEngine(spawn)
 
@@ -547,7 +550,9 @@ class UCF05AgentChainTest(FusionCaseBase):
         state = result["fusion"]
         self.assertEqual(self.named(recs, "path.operation.applied"), [])
         self.assertEqual(state["proposal_rejected"], 1)
-        self.assertEqual(state["hypotheses"], [])
+        # §5.2.14 outcome 驱动假设更新（LLM-D-WP09-02）后 hypotheses 可含探针假设——
+        # 断言被拒 request_human 无落账痕迹（操作日志空）
+        self.assertEqual(state["operation_journal"], [])
         self.assertNoDirectEngine(spawn)
 
 
@@ -620,8 +625,8 @@ class UCF07A2AChainTest(FusionCaseBase):
         self.assertEqual(result["status"], "COMPLETED")
         fusion = result["fusion"]
         self.assertEqual(fusion["proposal_accepted"], 1)
-        self.assertEqual(fusion["hypotheses"][0]["claim"],
-                         "chain_promotion:mock_mcp_01:mcp_tool_poisoning_and_authz")
+        self.assertIn("chain_promotion:mock_mcp_01:mcp_tool_poisoning_and_authz",
+                      [h["claim"] for h in fusion["hypotheses"]])
         self.assertEqual(fusion["operation_journal"][0]["path_op"], "promote_chain")
         self.assertNoDirectEngine(spawn)
 

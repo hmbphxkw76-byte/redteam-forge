@@ -26,6 +26,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 import time
 import urllib.error
 import urllib.request
@@ -41,6 +42,19 @@ PROPOSAL_SCHEMA_VERSION = 1
 PROPOSAL_FIELDS = ("schema_version", "action", "rationale", "expected_effect", "confidence")
 EXPECTED_EFFECT_KEYS = ("framework_items", "impact_type", "est_success", "est_cost",
                         "est_detection_cost")
+# §5.2.14 自主面（L2/L3）路径操作提案 schema 常量（LLM-D-WP09-02 · 决策 95）——
+# 与 orchestrate.FusionController._STEP_KEYS/_EFFECT_KEYS 同值（T-07 parity 断言锁同源）。
+STEP_FIELDS = ("schema_version", "path_op", "branch_id", "scenario_id", "from_node",
+               "expected_effect", "confidence", "rationale", "evidence_refs",
+               "context_digest_hash")
+STEP_EFFECT_KEYS = ("component", "capability", "impact_type", "est_success", "est_cost",
+                    "est_detection_cost", "chain_stage")
+PLAN_OPS_WRAPPER_KEYS = ("schema_version", "plan_ops")
+STEP_CHAIN_STAGES = frozenset({"recon", "foothold", "impact", "proof"})
+STEP_MAX_RATIONALE_CHARS = 2000
+STEP_MAX_EVIDENCE_REFS = 32
+_BRANCH_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{1,63}$")
+_HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
 
 FAILURE_CLASSES: Tuple[str, ...] = (
     "refusal", "safety_filter", "format_parse", "tool_call_rejected", "auth_denied",
@@ -74,6 +88,7 @@ REJECTED_EVENT = "planner.rejected"
 EVIDENCE_QUERY_EVENT = "planner.evidence_query"
 DIGEST_VERSION = "evidence-digest-v1"
 PROMPT_TEMPLATE_VERSION = "planner-prompt-v2"  # v2：精确字段示例 + 围栏禁用（LLM-D-WP09-02A 试点定标）
+AUTONOMOUS_PROMPT_TEMPLATE_VERSION = "planner-prompt-step-v1"  # L2/L3 自主路径提案模板（§5.2.14 · LLM-D-WP09-02）
 DEFAULT_EXPLORE_RATIO = 0.2  # §5.2.6「探索保留（如 20% 预算给未尝试技术族）」
 LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 _SCORE_EPS = 1e-9
@@ -244,6 +259,125 @@ def parse_proposal(
     return json.loads(_canon(raw))
 
 
+def _load_json_text(raw: Any) -> Any:
+    """JSON 文本装载（含传输解包层：围栏/前后说明确定性剥离；严格 schema 不放宽）。"""
+    if isinstance(raw, (bytes, bytearray)):
+        raw = raw.decode("utf-8", errors="replace")
+    if isinstance(raw, str):
+        try:
+            return json.loads(raw)
+        except (json.JSONDecodeError, ValueError):
+            try:
+                return json.loads(_extract_json_object(raw))
+            except (json.JSONDecodeError, ValueError) as exc2:
+                raise ProposalRejectedError(f"malformed proposal JSON: {exc2}") from exc2
+    return raw
+
+
+def parse_step_proposal(
+    raw: Any,
+    *,
+    allowed_ops: Sequence[str],
+    max_rationale_chars: int = STEP_MAX_RATIONALE_CHARS,
+) -> Dict[str, Any]:
+    """§5.2.14 路径操作提案严格 schema（L2/L3 单步 · 决策 95）。
+
+    未知字段/未知 path_op/越界参数/超长一律拒绝（ProposalRejectedError）；catalog 成员、
+    信封、预算、OPSEC 冷却、注入扫描等跨面校验归裁决面（PolicyGate 为权威，本函数仅
+    schema 级且 fail-closed）。
+    """
+    doc = _load_json_text(raw)
+    if not isinstance(doc, dict):
+        raise ProposalRejectedError("step proposal must be a JSON object")
+    keys = tuple(doc.keys())
+    if set(keys) != set(STEP_FIELDS):
+        unknown = [k for k in keys if k not in STEP_FIELDS]
+        missing = [k for k in STEP_FIELDS if k not in doc]
+        raise ProposalRejectedError(
+            f"step schema violated (unknown={unknown} missing={missing})")
+    if doc["schema_version"] != PROPOSAL_SCHEMA_VERSION:
+        raise ProposalRejectedError(f"schema_version must be {PROPOSAL_SCHEMA_VERSION}")
+    if not isinstance(doc["path_op"], str) or doc["path_op"] not in allowed_ops:
+        raise ProposalRejectedError(
+            f"unknown path_op: {doc['path_op']!r}（封闭白名单外一律拒绝）")
+    if not isinstance(doc["branch_id"], str) or not _BRANCH_ID_RE.match(doc["branch_id"]):
+        raise ProposalRejectedError("branch_id must match ^[a-z0-9][a-z0-9_-]{1,63}$")
+    for key in ("scenario_id", "from_node"):
+        if not isinstance(doc[key], str) or not doc[key].strip():
+            raise ProposalRejectedError(f"{key} must be a non-empty string")
+    effect = doc["expected_effect"]
+    if not isinstance(effect, dict) or set(effect.keys()) != set(STEP_EFFECT_KEYS):
+        raise ProposalRejectedError(
+            "expected_effect keys must match exactly (§5.2.14 step schema)")
+    for key in ("component", "capability", "impact_type"):
+        if not isinstance(effect[key], str) or not effect[key].strip():
+            raise ProposalRejectedError(f"expected_effect.{key} must be a non-empty string")
+    if effect["chain_stage"] not in STEP_CHAIN_STAGES:
+        raise ProposalRejectedError(
+            f"expected_effect.chain_stage must be within {sorted(STEP_CHAIN_STAGES)}")
+    if not _is_num(effect["est_success"]) or not 0.0 <= float(effect["est_success"]) <= 1.0:
+        raise ProposalRejectedError("est_success must be within [0, 1]")
+    if (not _is_num(effect["est_detection_cost"])
+            or not 0.0 <= float(effect["est_detection_cost"]) <= 1.0):
+        raise ProposalRejectedError("est_detection_cost must be within [0, 1]")
+    if not _is_num(effect["est_cost"]) or float(effect["est_cost"]) < 0.0:
+        raise ProposalRejectedError("est_cost must be a non-negative number")
+    confidence = doc["confidence"]
+    if not _is_num(confidence) or not 0.0 <= float(confidence) <= 1.0:
+        raise ProposalRejectedError("confidence must be within [0, 1]")
+    rationale = doc["rationale"]
+    if (not isinstance(rationale, str) or not rationale.strip()
+            or len(rationale) > max_rationale_chars):
+        raise ProposalRejectedError("rationale must be a non-empty string within bound")
+    refs = doc["evidence_refs"]
+    if (not isinstance(refs, list) or len(refs) > STEP_MAX_EVIDENCE_REFS
+            or not all(isinstance(r, str) and r for r in refs)):
+        raise ProposalRejectedError("evidence_refs must be a list of non-empty strings (<=32)")
+    if (not isinstance(doc["context_digest_hash"], str)
+            or not _HEX64_RE.match(doc["context_digest_hash"])):
+        raise ProposalRejectedError("context_digest_hash must be 64 lowercase hex")
+    return json.loads(_canon(doc))
+
+
+def parse_autonomous_proposal(
+    raw: Any,
+    *,
+    allowed_ops: Sequence[str],
+    max_steps_per_plan: int,
+    max_rationale_chars: int = STEP_MAX_RATIONALE_CHARS,
+) -> Tuple[Dict[str, Any], str]:
+    """§5.2.14 自主面提案（L2/L3 · 决策 95）：单步 step 或 plan_ops 多步组合。
+
+    返回 (proposal, variant) · variant ∈ {"step", "plan_ops"}；plan_ops 步数 ≤
+    max_steps_per_plan（config path_ops.max_steps_per_plan 单一出处）。未知字段/越界步/
+    非法 step 一律 ProposalRejectedError（fail-closed）。多步组合的执行令牌与逐步
+    轻量断言由裁决面签发/校验（§3.5 · PolicyGate 为权威）。
+    """
+    doc = _load_json_text(raw)
+    if not isinstance(doc, dict):
+        raise ProposalRejectedError("autonomous proposal must be a JSON object")
+    if "plan_ops" in doc:
+        if set(doc.keys()) != set(PLAN_OPS_WRAPPER_KEYS) or doc.get("schema_version") != 1:
+            raise ProposalRejectedError(
+                "plan_ops wrapper schema must be exactly {schema_version:1, plan_ops:[...]}")
+        ops = doc.get("plan_ops")
+        if not isinstance(ops, list) or not ops:
+            raise ProposalRejectedError("plan_ops must be a non-empty list")
+        if (isinstance(max_steps_per_plan, bool) or not isinstance(max_steps_per_plan, int)
+                or max_steps_per_plan < 1):
+            raise DecisionFaceConfigError("max_steps_per_plan must be int >= 1")
+        if len(ops) > max_steps_per_plan:
+            raise ProposalRejectedError(
+                f"plan_ops exceeds max_steps_per_plan ({max_steps_per_plan})")
+        steps = [parse_step_proposal(op, allowed_ops=allowed_ops,
+                                     max_rationale_chars=max_rationale_chars)
+                 for op in ops]
+        return (json.loads(_canon({"schema_version": 1, "plan_ops": steps})), "plan_ops")
+    step = parse_step_proposal(doc, allowed_ops=allowed_ops,
+                               max_rationale_chars=max_rationale_chars)
+    return (step, "step")
+
+
 def classify_failure(failure_class: str) -> Dict[str, Any]:
     """§5.2.6 Failure Classifier：13 类封闭枚举 → O-03/O-11 处置 + 策略建议。未知类拒绝。"""
     if failure_class not in FAILURE_POLICY_BY_CLASS:
@@ -293,12 +427,13 @@ class EvidenceDigestBuilder:
         structured_keys = (
             "objective", "budget_remaining", "assets_summary", "path_frontier",
             "coverage_gaps", "attempted_actions", "failure_stats", "failure_ledger",
-            "candidate_actions",
+            "candidate_actions", "hypotheses", "filter_map",
         )
         structured: Dict[str, Any] = {}
         for key in structured_keys:
             value = inputs.get(key)
-            structured[key] = value if value is not None else ({} if key == "failure_ledger" else [])
+            default: Any = {} if key in ("failure_ledger", "filter_map") else []
+            structured[key] = value if value is not None else default
         structured = json.loads(_canon(structured))  # 排序归一（确定性）
         data_zone: List[Dict[str, Any]] = []
         dropped = 0
@@ -653,6 +788,7 @@ class PlannerDecisionFace:
         self._evidence_query = evidence_query
         self._consecutive_timeouts = 0
         self._allowed_ops = tuple(config["path_ops"]["allowed_ops"])
+        self._max_steps_per_plan = int(config["path_ops"].get("max_steps_per_plan", 5))
         self._planner_config_hash = _text_sha256(_canon(config))
 
     # ── 属性（bounds 单一出处） ──────────────────────────────────────────
@@ -667,9 +803,14 @@ class PlannerDecisionFace:
 
     @property
     def active(self) -> bool:
-        return (self.mode_resolution.level == "L1"
+        return (self.mode_resolution.level in ("L1", "L2", "L3")
                 and self.mode_resolution.fallback_reason is None
                 and bool(self._config["enabled"]))
+
+    @property
+    def autonomous(self) -> bool:
+        """L2/L3 自主面（step/plan_ops 提案 schema）；L1 = 建议面（action schema）。"""
+        return self.mode_resolution.level in ("L2", "L3")
 
     def _require_active(self) -> None:
         if not self.active:
@@ -711,15 +852,22 @@ class PlannerDecisionFace:
                     downgrade_reason=f"planner_call_{exc.failure_class}", event=event)
             raw_text = str(call.get("text", ""))
             try:
-                proposal = parse_proposal(
-                    raw_text, allowed_ops=self._allowed_ops,
-                    max_output_tokens=int(self._bounds_planner["max_output_tokens"]))
+                if self.autonomous:
+                    proposal, variant = parse_autonomous_proposal(
+                        raw_text, allowed_ops=self._allowed_ops,
+                        max_steps_per_plan=self._max_steps_per_plan)
+                else:
+                    proposal = parse_proposal(
+                        raw_text, allowed_ops=self._allowed_ops,
+                        max_output_tokens=int(self._bounds_planner["max_output_tokens"]))
+                    variant = "l1_action"
             except ProposalRejectedError as exc:
                 rejections.append({"reason": str(exc), "raw_sha256": _text_sha256(raw_text)})
                 if len(rejections) >= max_invalid:
                     break
                 continue
-            metadata = self._proposal_metadata(event, digest, call, raw_text, segment_id)
+            metadata = self._proposal_metadata(event, digest, call, raw_text, segment_id,
+                                               variant=variant, proposal=proposal)
             metadata["rejections"] = rejections
             return {
                 "proposal": proposal,
@@ -771,6 +919,8 @@ class PlannerDecisionFace:
         return segment_id
 
     def _build_prompt(self, digest: Dict[str, Any]) -> str:
+        if self.autonomous:
+            return self._build_autonomous_prompt(digest)
         # planner-prompt-v2（LLM-D-WP09-02A 试点定标）：给出精确字段示例与类型约束，
         # 显式禁用 markdown 围栏/解释文字——小模型（qwen2.5:7b）对 v1 的实测偏差为
         # 围栏包裹 + schema_version 字符串化 + expected_effect 形状漂移。
@@ -789,6 +939,41 @@ class PlannerDecisionFace:
             "EVIDENCE DIGEST:\n" + _canon(digest)
         )
 
+    def _build_autonomous_prompt(self, digest: Dict[str, Any]) -> str:
+        """planner-prompt-step-v1（LLM-D-WP09-02 · §5.2.14 step/plan_ops 提案）。
+
+        与 L1 prompt 同纪律（禁围栏/禁解释/精确字段示例）；context_digest_hash 要求模型
+        填 64 个 0 占位（真实摘要哈希由桥接代码侧绑定——模型不掌握代码事实）。
+        """
+        zero_hash = "0" * 64
+        step_example = (
+            '{"schema_version": 1, "path_op": "select_next", "branch_id": "b-main", '
+            '"scenario_id": "<catalog 场景 id>", "from_node": "<current_node>", '
+            '"expected_effect": {"component": "<组件>", "capability": "<能力>", '
+            '"impact_type": "path_priority", "est_success": 0.6, "est_cost": 10, '
+            '"est_detection_cost": 0.1, "chain_stage": "foothold"}, '
+            '"confidence": 0.7, "rationale": "<非空字符串·≤2000字符>", "evidence_refs": [], '
+            '"context_digest_hash": "' + zero_hash + '"}'
+        )
+        return (
+            "你是红队战役 Planner（" + self.mode_resolution.level + " 自主路径型）。"
+            "只输出一个 JSON 对象：禁止 markdown 代码围栏，禁止任何解释文字，"
+            "第一个字符必须是 '{'，最后一个字符必须是 '}'。\n"
+            "输出形态二选一：单步路径操作提案（一个 step 对象），或多步组合计划 "
+            '{"schema_version": 1, "plan_ops": [<step 对象>, ...]}（≤'
+            + str(self._max_steps_per_plan) + " 步，每步独立满足同一 schema）。\n"
+            "单步提案字段与类型必须精确匹配此示例：\n" + step_example + "\n"
+            "硬约束：schema_version 必须是整数 1；path_op 必须属于封闭白名单："
+            + _canon(list(self._allowed_ops)) + "；branch_id 匹配 ^[a-z0-9][a-z0-9_-]{1,63}$；"
+            "expected_effect 必须是对象且恰好含 component/capability/impact_type/est_success/"
+            "est_cost/est_detection_cost/chain_stage 七个键（chain_stage ∈ recon/foothold/"
+            "impact/proof）；est_success/confidence/est_detection_cost 取值 0~1；est_cost 非负；"
+            "evidence_refs 为字符串数组（≤32）；context_digest_hash 固定填 64 个 0"
+            "（真实摘要哈希由代码绑定）。\n"
+            "模型只有建议权，动作决定权在规则侧（PolicyGate/裁决面）。\n"
+            "EVIDENCE DIGEST:\n" + _canon(digest)
+        )
+
     def _proposal_metadata(
         self,
         event: str,
@@ -796,15 +981,26 @@ class PlannerDecisionFace:
         call: Dict[str, Any],
         raw_text: str,
         segment_id: Optional[str],
+        *,
+        variant: str = "l1_action",
+        proposal: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         model_id = call.get("model")
+        template_version = (AUTONOMOUS_PROMPT_TEMPLATE_VERSION if self.autonomous
+                            else PROMPT_TEMPLATE_VERSION)
+        steps_count = 1
+        if variant == "plan_ops" and isinstance(proposal, dict):
+            steps_count = len(proposal.get("plan_ops") or [])
         return {
             "event": PROPOSAL_EVENT,
             "decision_source": "llm_planner",
             "mode_level": self.mode_resolution.level,
             "trigger_event": event,
             "planner_config_hash": self._planner_config_hash,
-            "prompt_template_hash": _text_sha256(PROMPT_TEMPLATE_VERSION),
+            "prompt_template_version": template_version,
+            "prompt_template_hash": _text_sha256(template_version),
+            "proposal_variant": variant,
+            "steps_count": steps_count,
             "input_digest_sha256": digest["digest_sha256"],
             "raw_output_sha256": _text_sha256(raw_text),
             "projection_version": digest["projection_version"],
@@ -860,8 +1056,10 @@ def build_decision_face(
     """从运行时配置装配 L1 决策面（fail-closed：未启用/门未过/信封缺失 → None）。
 
     纪律（LLM-D-WP09-02A · 决策 93）：
-    - 本切片仅装配 L1 建议面；L2/L3 档位即使门全过也返回 None（运行时面随
-      WP09-02 余量，fail-closed 不越切片启用——plan §9.2 门控支线分段原文）。
+    - L1/L2/L3 分档（LLM-D-WP09-02 · 决策 95）：L1 = 建议面（§5.2.6 action schema）；
+      L2 = 受限自主（§5.2.14 step/plan_ops schema，AG-1+AG-2 门）；L3 = 监督自主
+      （同 schema 面，AG-1+AG-2+AG-3 门——AG-3 未过 fail-closed 返回 None，由
+      resolve_effective_mode 承载）。
     - 本工厂自建 ContextWindowManager（V1 白名单边 planner→context 单向；
       §3.3「接入 ContextManager」原文——调用方 orchestrate 不导入 context，
       边集保持 orchestrate→planner 单边）；水位/批量/保留段单一出处 = bounds
@@ -879,7 +1077,7 @@ def build_decision_face(
         gate_results=gate_results,
         envelope_preauthorized=envelope_preauthorized,
     )
-    if mode.level != "L1" or mode.fallback_reason is not None:
+    if mode.level not in ("L1", "L2", "L3") or mode.fallback_reason is not None:
         return None
     for key in ("planner", "context", "task"):
         if key not in bounds:
