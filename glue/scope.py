@@ -348,7 +348,13 @@ def _cli(argv: Optional[list] = None) -> int:
     with open(args.scope, "r", encoding="utf-8") as fh:
         envelope = json.load(fh)
     result = verify_scope(envelope, scope_path=args.scope)
-    print(json.dumps({"ok": result.ok, "reason_code": result.reason_code, "event": result.event}, ensure_ascii=False))
+    # LLM-D-WP09-02A（决策 93 · R-01 ③）：ok 时增列 payload——单次原子 verify+read
+    # （无 TOCTOU；HMAC 校验由本命令权威承载）。编排层经子进程 stdout 消费，
+    # 不 import 本模块（V1 精确边集纪律）；拒绝时 payload = None（fail-closed）。
+    print(json.dumps({"ok": result.ok, "reason_code": result.reason_code,
+                      "event": result.event,
+                      "payload": (result.payload if result.ok else None)},
+                     ensure_ascii=False))
     return 0 if result.ok else 1
 
 

@@ -800,3 +800,76 @@ class PlannerDecisionFace:
         })
         outcome["metadata"] = metadata
         return outcome
+
+
+# ── 运行时工厂（LLM-D-WP09-02A · L1 建议面接线切片） ─────────────────────────
+
+
+def build_decision_face(
+    *,
+    planner_config: Dict[str, Any],
+    bounds: Dict[str, Any],
+    timeout_profiles: Dict[str, Any],
+    scope_autonomy: Optional[Dict[str, Any]] = None,
+    gate_results: Optional[Dict[str, bool]] = None,
+    envelope_preauthorized: bool = False,
+    client: Any = None,
+    context_manager: Optional[ContextWindowManager] = None,
+) -> Optional[PlannerDecisionFace]:
+    """从运行时配置装配 L1 决策面（fail-closed：未启用/门未过/信封缺失 → None）。
+
+    纪律（LLM-D-WP09-02A · 决策 93）：
+    - 本切片仅装配 L1 建议面；L2/L3 档位即使门全过也返回 None（运行时面随
+      WP09-02 余量，fail-closed 不越切片启用——plan §9.2 门控支线分段原文）。
+    - 本工厂自建 ContextWindowManager（V1 白名单边 planner→context 单向；
+      §3.3「接入 ContextManager」原文——调用方 orchestrate 不导入 context，
+      边集保持 orchestrate→planner 单边）；水位/批量/保留段单一出处 = bounds
+      （决策 90①：水位 = bounds.yaml context 段 + task.min_retained_segments；
+      window_tokens = planner.yaml context 段 · 决策 90②）。
+    - 本工厂自建 PlannerModelClient（local_only 回环校验 fail-closed）；调用方
+      可注入 client/context_manager 覆盖（测试/试点脚本化载体）。
+    - 调用方传入的 planner_config["enabled"] 为「有效启用语义」（部署默认 or
+      签名 scope 预授权——plan:771「已过 AG 门且在签名信封预授权内应自动启用」；
+      装配侧策略归调用方，本工厂只按配置值裁决）。
+    """
+    mode = resolve_effective_mode(
+        planner_enabled=bool(planner_config.get("enabled")),
+        scope_autonomy=scope_autonomy,
+        gate_results=gate_results,
+        envelope_preauthorized=envelope_preauthorized,
+    )
+    if mode.level != "L1" or mode.fallback_reason is not None:
+        return None
+    for key in ("planner", "context", "task"):
+        if key not in bounds:
+            raise DecisionFaceConfigError(f"bounds section missing: {key}")
+    ctx_cfg = planner_config.get("context") or {}
+    b_ctx = bounds["context"]
+    if context_manager is None:
+        context_manager = ContextWindowManager(
+            window_tokens=int(ctx_cfg.get("window_tokens", 32768)),
+            high_watermark=float(b_ctx["high_watermark"]),
+            low_watermark=float(b_ctx["low_watermark"]),
+            hard_limit=float(b_ctx["hard_limit"]),
+            eviction_batch_max_segments=int(b_ctx["eviction_batch_max_segments"]),
+            min_retained_segments=int(bounds["task"]["min_retained_segments"]),
+        )
+    if client is None:
+        model_cfg = planner_config.get("model") or {}
+        client = PlannerModelClient(
+            endpoint=str(model_cfg.get("endpoint") or ""),
+            model_id=str(model_cfg.get("model_id") or ""),
+            egress_policy=str(model_cfg.get("egress_policy") or ""),
+            timeout_seconds=int(model_cfg.get("request_timeout_seconds", 30)),
+            max_output_tokens=int(model_cfg.get("max_output_tokens", 2048)),
+            retries=int(model_cfg.get("retries", 2)),
+            temperature=float(model_cfg.get("temperature", 0.0)),
+        )
+    return PlannerDecisionFace(
+        config=planner_config,
+        bounds_planner=bounds["planner"],
+        timeout_profiles=timeout_profiles,
+        context_manager=context_manager,
+        client=client,
+        mode_resolution=mode,
+    )
