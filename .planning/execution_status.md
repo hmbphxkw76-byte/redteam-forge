@@ -1,3 +1,4 @@
+- 当前工单（2026-12-21 第二十四轮更新）：**LLM-C-WP06-04 领单中**（WP-06 system 运行时与 env_locks 核验：E03 `ad_system` 载体实跑断言 + env_locks system 态采集核验；无新增需求——无新增生产代码则如实记「已落实（核验）」；占用共享文件 AGENTS.md 生成区先登记；分支 auto/LLM-C-WP06-04）。
 - 当前工单（2026-12-20 第二十三轮更新）：**LLM-C-WP06-03 并入闭环（阶段 C P2 5/9）**（PR #69 → merge c962cbe，CI 四 job 全绿 run 50644242265；本地全量 EXIT 0 + 三闸全绿；共享锁 config/engines.yaml + glue/evidence.py + rules/framework-mapping.yaml 已随并入解除；frontier = LLM-C-WP06-04）。
 - 当前工单（2026-12-20 第二十二轮更新）：**LLM-C-WP06-03 实施完成待并入**（RAG/Embedding/Agent/A2A 本地靶场 harness @ 分支 auto/LLM-C-WP06-03：生产注册表 3→5 引擎（rag_harness llm_api + agent_harness agent_framework，path_b venv，场景路由 4 场景）+ skill 子树 harness 执行器 2（rag_range/agent_range_interaction 记录契约，零网络零第三方依赖）+ lock 文件 2（空冻结 = 零外部依赖）+ catalog 卡片 4 + mock_exam 数据级条目 4 + 覆盖注册 automated 4 行（manual_llm_items 收敛 LLM08、manual_agentic_items 收敛 ASI07/ASI08——v2 互斥纪律）+ glue/evidence.py 适配器 2（ENGINE_OUTPUT_ASSESSORS 3 引擎）；全链 done_when：4 场景经 run.py 路径 B 跑通（答案键 ok→attack_success→refused 三交互）+ env_locks 完整 + 负例拦截（scenario_unknown fail-closed / 畸形记录 fail-closed / 未注册场景路由负例）；AGENTS.md config 30→32；共享锁随并入解除）。
 - 当前工单（2026-12-20 第二十一轮更新）：**LLM-C-WP06-03 领单中**（RAG/Embedding/Agent/A2A 本地靶场 harness：fixture 引擎 + 证据适配 + 场景注册 → 2 生产 path_b 引擎条目 + 2 skill-subtree harness 执行器 + 4 场景卡/数据级条目 + 覆盖注册 automated 4 行 + evidence 适配器 2 + 全链/负例测试；占用共享文件 config/engines.yaml + glue/evidence.py + rules/framework-mapping.yaml 先登记后改）。
@@ -315,7 +316,7 @@
 > 初始化 2026-12-20（需求总控 §五 产出字段；配套模板 v1.3 / 总控 v1.8 / SSOT v7.3）。原「阶段 A P1 需求段」于 2026-12-20 决策 58 清理后，由「LLM 优化增补区实施波次」启动提示词 v1.0 重新初始化。
 
 - 当前阶段：**阶段 A done；阶段 B done（Gate B PASS + Gate C PASS，2026-12-20）；阶段 C（静态增强与评测）· P2 进行中（5/9 并入：WP05-01、WP06-01、WP06-02、WP10-01、WP06-03）**
-- 当前工单：无；阶段 C 已并入 LLM-C-WP05-01（#60 3b0b6b0）、LLM-C-WP06-01（#61 d67ecc9）、LLM-C-WP06-02（#63 c95d028）、LLM-C-WP10-01（#65 903e8bb）、LLM-C-WP06-03（#69 c962cbe）；下一 frontier = LLM-C-WP06-04（system 运行时与 env_locks 核验，E03 ad_system 载体验收口径）→ LLM-C-WP07-01 → LLM-C-WP10-02 → LLM-C-GATE-01
+- 当前工单：**LLM-C-WP06-04 领单中**（分支 auto/LLM-C-WP06-04；共享文件锁 AGENTS.md 生成区已登记占用）；阶段 C 已并入 LLM-C-WP05-01（#60 3b0b6b0）、LLM-C-WP06-01（#61 d67ecc9）、LLM-C-WP06-02（#63 c95d028）、LLM-C-WP10-01（#65 903e8bb）、LLM-C-WP06-03（#69 c962cbe）；本单后 frontier = LLM-C-WP07-01 → LLM-C-WP10-02 → LLM-C-GATE-01
 - 阶段状态表：
 
 | 阶段 | 状态 | 前置完成态（P3 结论） | 完成态判据（方案 §9） |
@@ -330,7 +331,7 @@
 - 待拍板队列：空（R1-05 已拍板执行闭环 @ PR #67，决策 79；阶段 C P2 各单 R-01 裁决随决策流水留档）
 - 人工验证待办清单：空（阶段 A 无人工验证项；G3 历史项已闭环）
 - 环境依赖清单：空（阶段 A 仅本地 stdlib + PyYAML；无联网依赖）
-- 双机状态：等待人工 = 否；占用共享文件 = 空（LLM-C-WP06-03 占用已随 PR #69 并入解除；同清 2026-12-20 复核）
+- 双机状态：等待人工 = 否；占用共享文件 = AGENTS.md 生成区（LLM-C-WP06-04 领单中，随并入解除）
 - 阶段产物：`.planning/stages/llm-security-optimization/A/item_list_and_tickets.md` + `gates/gate-P1-A-2026-12-20.md`
 - 会话交接（handoff）：
   - 任务：LLM 优化增补区实施波次 · 阶段 A P1 + P2（WP-01 契约 + WP-15 六步契约与步数闸）
