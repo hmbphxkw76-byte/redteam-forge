@@ -55,6 +55,8 @@ SUITE_IDS = (
     "supply_infra_checklist",
     "retest_and_report",
 )
+# LLM-E-WP11-01（阶段 E P2 2/8 · 决策 105）：新增 osai_exam_chain.yaml（仿 OSAI 链模板 · WP-11 归属）
+OSAI_CHAIN_PLAYBOOK_ID = "osai_exam_chain"
 
 # 首批 12 个既有 T0/T1/T2 动作（追加式扩展不得删改既有条目）
 ORIGINAL_ACTION_IDS = {
@@ -222,9 +224,10 @@ class PlaybookSuiteContractTest(unittest.TestCase):
         cls.profiles = {p.stem: load_yaml(p) for p in sorted(PROFILES.glob("*.yaml"))}
         cls.schema = load_yaml(ORCH / "playbook.schema.yaml")
 
-    def test_seven_suite_files_present_schema_v1_snake_case(self):
+    def test_suite_files_present_schema_v1_snake_case(self):
         files = sorted(p.stem for p in PLAYBOOKS.glob("*.yaml"))
-        self.assertEqual(files, sorted(SUITE_IDS))
+        # 首批 7 套件（LLM-E-X14-01）+ osai_exam_chain（LLM-E-WP11-01 · 决策 105）
+        self.assertEqual(files, sorted(set(SUITE_IDS) | {OSAI_CHAIN_PLAYBOOK_ID}))
         for suite in SUITE_IDS:
             doc = self.playbooks[suite]
             with self.subTest(suite=suite):
