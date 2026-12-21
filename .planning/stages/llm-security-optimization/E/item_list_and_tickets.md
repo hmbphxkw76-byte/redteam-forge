@@ -9,8 +9,8 @@
 | 条目 ID | 方案章节号 | 摘要（定位提示） | 矩阵分区 | 状态 |
 |---|---|---|---|---|
 | E-01 | §9.3 / §9.2 · 总控 §一 E 行 | E P1 启动：入口条件核对（A–D done + 静态 Gate E 前置项达标 + AG 分层全过）+ 范围确认（`WP-11 → WP-12 ∥ WP-13`；融合用例 10 例 + A/B 对照；WP-14 完成态收口随 WP-13） | GE / P1 | **done（P1 内完成 · 决策 100）** |
-| E-02 | §4.2.3 / §3.3 X-14 · 审计 §二 C 类 | X-14 playbook 套件归属裁决：`osai_exam_chain.yaml` → WP-11；其余 7 套件 → WP-13（不改方案；独立落位无障碍） | X-14 / S-09 | **done（P1 裁决 · 决策 101）**；实施待 X14-01 / WP11-01 |
-| E-03 | §4.2.3 / §9.1 WP-13 | 首批 7 套件 playbook 文件（ai300_recon / llm_core_baseline / rag_embedding_lab / agentic_baseline / mcp_surface / supply_infra_checklist / retest_and_report）+ `tests/test_playbook_suites.py` | X-14 / S-09 | 待实施（LLM-E-X14-01 · frontier） |
+| E-02 | §4.2.3 / §3.3 X-14 · 审计 §二 C 类 | X-14 playbook 套件归属裁决：`osai_exam_chain.yaml` → WP-11；其余 7 套件 → WP-13（不改方案；独立落位无障碍） | X-14 / S-09 | **done（P1 裁决 · 决策 101）**；实施：7 套件已落（LLM-E-X14-01 · PR #107），osai_exam_chain 待 LLM-E-WP11-01 |
+| E-03 | §4.2.3 / §9.1 WP-13 | 首批 7 套件 playbook 文件（ai300_recon / llm_core_baseline / rag_embedding_lab / agentic_baseline / mcp_surface / supply_infra_checklist / retest_and_report）+ `tests/test_playbook_suites.py` | X-14 / S-09 | **done（LLM-E-X14-01 · PR #107 → merge 8d31537 · 决策 104）**；7 套件 + 追加式 20 T0 动作 + 24 用例全绿 + 全量 1091/1091 EXIT 0 + 三闸绿 |
 | E-04 | §9.1 WP-11 / §4.2.7 / §6.1–6.2 | OSAI 实战档案与链模板：`osai_exam_chain.yaml` + `osai_exam.yaml` 档案（评分/干扰/报告门策略消费）+ 行动作注册 | WP-11 / X-14 | 待实施（LLM-E-WP11-01） |
 | E-05 | §6.2 / §9.3 Gate E / §3.6 / §10.2 | OSAI 模拟演练 + A/B 对照与一级作战指标达成判据（静态优先 ≥85/100、文档扣分 0、模块 11/11；限流/检测冷却/会话失效恢复/目标重置保证明/诱饵识别；M1-01..11 / M3 / R-10） | WP-11 / GE / M1 / M3 / R-10 | 待实施（LLM-E-WP11-02） |
 | E-06 | §5.2.7 O-02 / §9.1 WP-12 | 人机协同：战役信封预授权审批 + ApprovalGate 非阻塞 `awaiting_approval` 队列 + 审批令牌/结果入账 + 第三方协助禁止（D 延后工程项承接：gate-AG3 §五.3） | WP-12 / O-02 | 待实施（LLM-E-WP12-01） |
