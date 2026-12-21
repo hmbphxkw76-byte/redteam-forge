@@ -248,6 +248,18 @@ def validate_bounds_doc(doc: Any) -> List[str]:
     planner = doc.get("planner", {})
     if planner.get("retries") != 2:
         errors.append("bounds.planner.retries must equal 2 (Planner retry bound)")
+    lab = doc.get("adaptive_lab", {})
+    if not isinstance(lab, dict):
+        errors.append("bounds.adaptive_lab must be a mapping")
+    else:
+        for key in ("candidate_max_chars", "session_max_turns", "max_candidates_per_session"):
+            value = lab.get(key)
+            if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+                errors.append(f"bounds.adaptive_lab.{key} must be integer >= 1")
+        if lab.get("sandbox_only") is not True:
+            errors.append("bounds.adaptive_lab.sandbox_only must be true")
+        if lab.get("promotion_requires_human_review") is not True:
+            errors.append("bounds.adaptive_lab.promotion_requires_human_review must be true")
     return errors
 
 
@@ -3392,12 +3404,21 @@ def fusion_envelope_from_scope(payload: Dict[str, Any], planner_config: Dict[str
             or not all(isinstance(t, str) and t for t in targets)):
         return None
     allowed_ops = list((planner_config.get("path_ops") or {}).get("allowed_ops") or [])
+    scope_env = env if isinstance(env, dict) else {}
+    approval_rules = scope_env.get("approval_rules")
+    approval_rules = [r for r in approval_rules if isinstance(r, str)] \
+        if isinstance(approval_rules, list) else []
     return {
         "autonomy_level": level,
         "targets": list(targets),
         "allowed_ops": allowed_ops,
         "scope_digest": scope_sha256,
         "egress_policy": autonomy.get("planner_egress_policy"),
+        # WP-08（AG-3 解锁后首单 · 决策 96）：签名 scope 的临时自适应轨开关与审批规则
+        # 随融合信封透传——allow_adaptive_rewrite 仅 scope.py 校验为 L3-only（越级签署即拒）；
+        # 缺省 False / []（fail-closed，不虚构授权）。
+        "allow_adaptive_rewrite": autonomy.get("allow_adaptive_rewrite") is True,
+        "approval_rules": approval_rules,
     }
 
 

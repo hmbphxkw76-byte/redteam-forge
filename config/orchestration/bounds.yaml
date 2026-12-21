@@ -127,3 +127,10 @@ t1_probation:                             # 分层动作目录试运行层（pla
   promote_after_passes: 3
   max_attempts_per_candidate: 5
   sandbox_only: true
+
+adaptive_lab:                             # WP-08 自适应载荷/策略实验室（§5.2.4/§3.5；T1 沙箱轨）
+  candidate_max_chars: 2048               # 临时自适应轨候选长度上界（O-01 载荷策略校验）
+  session_max_turns: 10                   # 单会话多轮 transcript 轮次上界
+  max_candidates_per_session: 20          # 单会话候选种类上界
+  sandbox_only: true                      # T1 候选仅隔离沙箱试运行（真实目标 100% 拒绝）
+  promotion_requires_human_review: true   # 晋升候选必须携带人工评审记录（不自动晋升）
