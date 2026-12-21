@@ -1,5 +1,6 @@
 # 自动化执行总控（llm-security-optimization · 配套优化方案 v0.10.1 + 模板 v1.3）
 
+> 版本：v1.11｜日期：2026-12-21｜v1.11 增补（§一 阶段归属派生表对齐方案 §9.2 · 决策 83/84）：阶段 C 行移除「→ WP-12（人机协同治理）∥ WP-13（框架深度补齐）」尾段（与阶段 C P1 条目清单 11 项、矩阵 WP-12/13 空行不符）；阶段 E 行 WP-11 之后追加 WP-12 ∥ WP-13（§9.2 静态主线尾段锚注）；阶段 D 行 WP-14 补跨阶段依赖注记（完成态收口依赖 WP-13）。归属审计依据 `.planning/spike/matrix_row_attribution_audit.md`；方案/模板/SSOT 零改动（§0.4 未触发）；状态机结构、门判据、红线零改动；v1.10 及此前记录保留。
 > 版本：v1.10｜日期：2026-12-21｜v1.10 增补（合并策略迁移 rebase merge + 分支保护两项启用 · 决策 80）：合并方式 **merge commit（非 squash）→ rebase merge（linear history）**——required_linear_history + required_conversation_resolution 两项保护启用（用户拍板「走 B，修订条款后把这两项启用」+ 合并方式改 rebase 拍板），线性历史强制下 merge commit 合并被禁；落地提交 SHA 相对分支被重写，追溯锚点 = PR 编号 + 落地提交消息（含工单号），小步提交轨迹以 rebase 后线性链保留；§〇/§七/§9.3 联动（gh pr merge --auto --rebase；分支保护三条扩为五条含 enforce_admins；bookkeeping main 直推口径改为 PR 通道）；SSOT 零改动（chapters 无合并策略文字，§0.4 未触发）；状态机结构、门判据、红线零改动；v1.9 及此前记录保留。
 > 版本：v1.9｜日期：2026-12-20｜v1.9 增补（SSOT 升版 v7.4 引用同步 · R1-05 拍板执行 · 决策 79）：SSOT 活引用同步 v7.4（头部/§〇/地位声明；AGENTS plan:v7.4——§4.2.9 增补区执行序对齐注记）；状态机结构、门判据、红线零改动；v1.8 及此前记录保留。
 > 版本：v1.8｜日期：2026-12-20｜v1.8 增补（SSOT 升版 v7.3 + R1-04 矩阵行数口径联动 · 决策 62）：SSOT 活引用同步 v7.3；模板引用 v1.2→v1.3、优化方案 v0.10.0→v0.10.1；覆盖矩阵行数口径 191→190（M 36→M 35，§〇/门-P5/§八 联动）；状态机结构、门判据、红线零改动；v1.7 及此前记录保留。
@@ -29,7 +30,7 @@
 - 模板：.planning/requirements/llm-security-optimization/implementation_alignment_prompt_template.md（v1.3；P1–P5 块
   + 覆盖矩阵 190 行）
 - 进度真源：.planning/execution_status.md（双机状态 / 决策日志 / 待拍板队列 / handoff）
-- 编排：.planning/requirements/llm-security-optimization/automated_execution_master_control.md（v1.10；状态机 + 自动门
+- 编排：.planning/requirements/llm-security-optimization/automated_execution_master_control.md（v1.11；状态机 + 自动门
   + §九 双机/CI-CD 协议自包含）
 - 上下文：AGENTS.md（核心规则/扩展规则/资产索引；plan:v7.4；含"架构 SSOT: docs/architecture/INDEX.md"
   指针行）
@@ -76,9 +77,9 @@ A 治理升版与契约 → B 静态底座 → C 静态增强与评测 → D 门
 |---|---|---|
 | A 治理升版与契约 | 前置：工作树基线干净（SSOT v7.3 基线已落地（v7.1 注记 + v7.2 组件覆盖对齐 + v7.3 行数口径注记）、ARCH-SSOT-001 P0–P4 闭环 + CI 四 job 全绿；需求段待用户指派后按 §五 初始化）。原「当前 SSOT v6.7…v6.7→v6.8 P4 升版登记」为 v1.3 时点陈旧表述，该事项已由 ARCH-SSOT-001（v7.0）与决策 57（v7.1）完成，不再重复执行；本阶段起点 = WP-01（契约 schema 全套 + scope.py autonomy 扩展），P4 升版登记按优化方案 §3.7/§13 现势口径执行（glue 枚举 / §7.1 树 / §7.3/§7.2 / V1 边集 / AGENTS 版本行 / 主模板引用 / CI 版本一致）；Python 目录方案 v0.4.0 裁决核验（redteam_forge 否决、glue 唯一落位） | Gate A + 门-P3 |
 | B 静态底座 | WP-02（orchestrate.py 静态 + 攻击路径编译 + 融合控制器）∥ WP-03（catalog + 覆盖 v2）∥ WP-04（verifiers + evidence 扩展）∥ WP-15（六步契约 + bounds）→ WP-05（operator）∥ WP-06 P0（MCP 场景扩展 + 靶场 harness）+ WP-17 P0 子集（降噪/退避/回退/证明锁定） | Gate B + Gate C |
-| C 静态增强与评测 | WP-07（recon/资产图/路径状态机）∥ WP-10（评测与校准基准）∥ WP-17 P1（OPSEC 完整）→ WP-12（人机协同治理）∥ WP-13（框架深度补齐） | 门-P3（静态 Gate E 前置项达标） |
-| D 门控自主支线 | AG-1 → WP-09(L1) → AG-2 → WP-08 ∥ WP-09(L2/L3) ∥ WP-16 → AG-3 → WP-14；0.10.0 增量随对应 WP 落地：分层目录 T0/T1/T2 与组合提案/执行令牌（WP-02/09）、T1 试运行沙箱轨（WP-08）、微信封与 controller_time 硬闸门（WP-01/09） | Gate D（AG 分层） |
-| E 融合与实战终验 | §3.5/§3.6 融合用例 10 例 + A/B 对照 + WP-11（OSAI 模拟 ≥85/100，文档扣分 0，模块 11/11） | Gate E |
+| C 静态增强与评测 | WP-07（recon/资产图/路径状态机）∥ WP-10（评测与校准基准）∥ WP-17 P1（OPSEC 完整） | 门-P3（静态 Gate E 前置项达标） |
+| D 门控自主支线 | AG-1 → WP-09(L1) → AG-2 → WP-08 ∥ WP-09(L2/L3) ∥ WP-16 → AG-3 → WP-14（启动于 AG-3 后；完成态收口依赖 WP-13（阶段 E），跨阶段顺延——决策 84）；0.10.0 增量随对应 WP 落地：分层目录 T0/T1/T2 与组合提案/执行令牌（WP-02/09）、T1 试运行沙箱轨（WP-08）、微信封与 controller_time 硬闸门（WP-01/09） | Gate D（AG 分层） |
+| E 融合与实战终验 | §3.5/§3.6 融合用例 10 例 + A/B 对照 + WP-11（OSAI 模拟 ≥85/100，文档扣分 0，模块 11/11）→ WP-12（人机协同治理）∥ WP-13（框架深度补齐）（§9.2 静态主线尾段：WP-11 之后——决策 83） | Gate E |
 | F 治理收尾 | 指标看板归档、季度复核自动化、矩阵全量回填、回归运营 | 门-P3 → P5 |
 
 - 阶段 D 为条件阶段：AG 门未通过时对应工单挂起（矩阵记 N/A + 决策编号），其余继续；静态 Gate B/C/E-static 是全序列必过底线（§0.2 准入阶梯，未过静态门不得启用任何模型决策）。
