@@ -3210,8 +3210,15 @@ def make_planner_runtime_callable(*, planner_config: Dict[str, Any], bounds: Dic
             if outcome.get("decision_source") != "llm_planner":
                 memo.update(digest_sha256=digest_sha256, fallback=True)
                 return None
+            step = project_l1_step(outcome.get("proposal"), digest)
+            if step is None:
+                # 投影无法确定性解析（链末 select_next 无下一节点等）→ 同一决策点幂等
+                # 返回 None（memo 防 loop 重试重复调模型 · 预算纪律）；诚实不提案，
+                # 调用方按 planner_no_proposal 回退静态。
+                memo.update(digest_sha256=digest_sha256, fallback=True)
+                return None
             memo.update(digest_sha256=digest_sha256, fallback=False)
-            return project_l1_step(outcome.get("proposal"), digest)
+            return step
 
         return _planner
 

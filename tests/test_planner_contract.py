@@ -22,6 +22,7 @@ import math
 import pathlib
 import sys
 import threading
+import time
 import unittest
 import urllib.error
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -237,6 +238,21 @@ class TestProposalParsing(unittest.TestCase):
         proposal = parse_proposal(json.dumps(VALID_PROPOSAL), allowed_ops=_allowed_ops(),
                                   max_output_tokens=2048)
         self.assertEqual(proposal["action"], "select_next")
+
+    def test_markdown_fenced_json_extracted_then_strict(self):
+        # 传输解包层（LLM-D-WP09-02A 试点定标）：```json 围栏确定性剥离 → 严格 schema 全量保持
+        fenced = "```json\n" + json.dumps(VALID_PROPOSAL, ensure_ascii=False) + "\n```"
+        proposal = parse_proposal(fenced, allowed_ops=_allowed_ops(), max_output_tokens=2048)
+        self.assertEqual(proposal["action"], "select_next")
+
+    def test_fenced_but_schema_violating_still_rejected(self):
+        # 解包不放宽严格 schema：围栏内 schema_version 字符串化仍拒绝
+        # （试点实测模型偏差：qwen2.5:7b 输出 "1.0" 字符串）
+        bad = json.dumps(VALID_PROPOSAL, ensure_ascii=False).replace(
+            '"schema_version": 1', '"schema_version": "1.0"')
+        fenced = "```json\n" + bad + "\n```"
+        with self.assertRaises(ProposalRejectedError):
+            parse_proposal(fenced, allowed_ops=_allowed_ops(), max_output_tokens=2048)
 
     def test_malformed_json_rejected(self):
         with self.assertRaises(ProposalRejectedError):
@@ -611,7 +627,10 @@ class TestModelClient(unittest.TestCase):
         try:
             with self.assertRaises(PlannerCallError) as ctx:
                 client.complete("x")
-            self.assertEqual(ctx.exception.failure_class, "transport_error")
+            # O-04 对齐修正（LLM-D-WP09-02A）：socket 级超时 → timeout 类
+            # （blocked/not_evaluable · plan §5.2.6）——原 transport_error 使
+            # classify_planner_call_error 的 timeout 分支成死代码
+            self.assertEqual(ctx.exception.failure_class, "timeout")
         finally:
             with _FakeOpenAIHandler.lock:
                 _FakeOpenAIHandler.mode = "ok"

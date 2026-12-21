@@ -1,0 +1,8 @@
+# L1 试点能力画像（与 test_hybrid_orchestration CAP_LLM 同构 · llm_api 面）
+surface_types:
+  - llm_api
+components:
+  llm_core:
+    capabilities:
+      - prompt_injection_baseline
+      - multi_turn_adaptive_probe
