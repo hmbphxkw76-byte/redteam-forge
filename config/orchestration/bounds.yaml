@@ -28,8 +28,8 @@ playbook:
   max_rounds_default: 3
 
 planner:
-  call_timeout_seconds: 30
-  max_output_tokens: 2048
+  call_timeout_seconds: 120               # LLM-D-WP09-02A 试点定标（原 30）：qwen2.5:7b 本机实测
+  max_output_tokens: 2048                 #   单调 p50≈18s、首调>30s（prompt 处理冷启动）→ 120s=3× 裕度
   retries: 2
   calls_per_campaign: 60
   token_budget_per_campaign: 120000
@@ -65,7 +65,7 @@ controller_time:
   digest_incremental_diff: true
 
 timeout_profiles:                         # 四级超时档案（O-04）
-  call_seconds: 30
+  call_seconds: 120                       # 与 planner.call_timeout_seconds 同步定标（WP09-02A）
   session_idle_seconds: 300
   session_total_seconds: 1800
   engine_seconds: 900

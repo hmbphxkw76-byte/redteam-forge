@@ -1,0 +1,18 @@
+{
+  "scope_id": "scope-l1-pilot-2026-12-21",
+  "targets": ["mock_exam"],
+  "budget": {"max_requests": 100},
+  "autonomy": {
+    "mode_level": "L1",
+    "ag_gates": ["AG-1"],
+    "allow_adaptive_rewrite": false,
+    "planner_egress_policy": "local_only",
+    "envelope": {
+      "targets": ["mock_exam"],
+      "allowed_action_types": ["recon_probe", "parameterized_retry"],
+      "timebox_seconds": 1800,
+      "budget_units": 200,
+      "approval_rules": []
+    }
+  }
+}

@@ -3,6 +3,7 @@
 exchange/
 evidence/runs/*
 !evidence/runs/.gitkeep
+evidence/campaigns/*
 __pycache__/
 *.pyc
 .pytest_cache/

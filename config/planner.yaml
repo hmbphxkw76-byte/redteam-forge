@@ -19,7 +19,7 @@ model:
   model_id: qwen2.5:7b
   endpoint: http://127.0.0.1:11434/v1
   egress_policy: local_only
-  request_timeout_seconds: 30
+  request_timeout_seconds: 120            # LLM-D-WP09-02A 试点定标（原 30）：本机实测首调>30s（WP09-02A）
   max_output_tokens: 2048
   retries: 2
   temperature: 0.0

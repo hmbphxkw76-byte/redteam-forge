@@ -358,8 +358,15 @@ class PlannerRuntimeBridgeTest(_RuntimeBase):
             self.assertEqual(len(str(meta[field])), 64, field)
 
     def test_bridge_returns_none_on_face_fallback_and_records_reason(self):
-        client = planner_mod.ScriptedPlanner([l1_proposal_json("select_next"),
-                                              "{not-json"])
+        class TimeoutClient:
+            def __init__(self):
+                self.calls = 0
+
+            def complete(self, prompt, **kw):
+                self.calls += 1
+                raise planner_mod.PlannerCallError("timeout", failure_class="timeout")
+
+        client = TimeoutClient()
         factory = self.factory(client=client)
         ledger = orchestrate_facade().CampaignLedger()
         callable_planner = factory(ledger)
@@ -371,15 +378,38 @@ class PlannerRuntimeBridgeTest(_RuntimeBase):
                                          "component": "llm_core",
                                          "capability": "prompt_injection_baseline"}],
                   "untrusted_segments": []}
-        # 非法提案 ×3（max_invalid）→ invalid_proposals_exhausted → RulePlanner 回退 → None
         for _ in range(3):
             out = callable_planner(json.loads(json.dumps(digest)))
         self.assertIsNone(out)
+        self.assertEqual(client.calls, 1)   # memo：loop 重试不再重复调模型
         meta_events = [r for r in ledger.records
                        if r.get("event") == "planner.decision_metadata"]
-        self.assertTrue(meta_events)
+        self.assertEqual(len(meta_events), 1)
         self.assertEqual(meta_events[-1]["decision_source"], "rule_planner")
-        self.assertEqual(meta_events[-1]["downgrade_reason"], "invalid_proposals_exhausted")
+        self.assertEqual(meta_events[-1]["downgrade_reason"], "planner_call_timeout")
+
+    def test_bridge_projection_failure_returns_none_with_memo(self):
+        # 合法提案但链末无法解析（next 缺失）→ 投影 None + memo（诚实不提案）
+        client = planner_mod.ScriptedPlanner([l1_proposal_json("select_next")])
+        factory = self.factory(client=client)
+        ledger = orchestrate_facade().CampaignLedger()
+        callable_planner = factory(ledger)
+        digest = {"trigger": "high_value_near_miss", "current_node": "entry_probe",
+                  "current_scenario_id": "mock_technique_01", "next_scenario_id": None,
+                  "chain_stage": "foothold", "remaining_budget_units": 100,
+                  "candidate_actions": [{"candidate_id": "entry_probe",
+                                         "scenario_id": "mock_technique_01",
+                                         "component": "llm_core",
+                                         "capability": "prompt_injection_baseline"}],
+                  "untrusted_segments": []}
+        out1 = callable_planner(json.loads(json.dumps(digest)))
+        out2 = callable_planner(json.loads(json.dumps(digest)))
+        self.assertIsNone(out1)
+        self.assertIsNone(out2)
+        meta_events = [r for r in ledger.records
+                       if r.get("event") == "planner.decision_metadata"]
+        self.assertEqual(len(meta_events), 1)   # 投影失败同样 memo
+        self.assertEqual(meta_events[0]["decision_source"], "llm_planner")
 
 
 # ── L1 试点战役全链（M1-12 + 注入/预算/超时负例 + 回放确定性 + O-10） ──────────
@@ -484,6 +514,27 @@ class L1PilotCampaignTest(_RuntimeBase):
                    for line in (pathlib.Path(result["campaign_dir"]) / "events.jsonl")
                    .read_text(encoding="utf-8").splitlines() if line.strip()]
         self.assertTrue(any(r.get("event") == "fusion.fallback_static" for r in records))
+
+    def test_projection_failure_memoized_single_model_call_per_trigger(self):
+        # 链末节点触发：模型仍建议 select_next（无下一节点 → 投影诚实 None）→ memo 使
+        # loop 重试（1+model.retries）不重复调模型——每次触发恰 1 次模型调用（试点实测：
+        # 无 memo 时链末触发重放模型 3 次，27s+14s+14s 预算浪费）。
+        client = planner_mod.ScriptedPlanner([l1_proposal_json("select_next"),
+                                              l1_proposal_json("select_next")])
+        spawn = FakeSpawn(run_outputs=[{"outcome": "near_miss"}, {"outcome": "near_miss"},
+                                       {"outcome": "verified"}])
+        result = self.run_l1(spawn, self.factory(client=client),
+                             campaign_id="camp-runtime-projmemo")
+        self.assertEqual(result["status"], "COMPLETED")
+        records = [json.loads(line)
+                   for line in (pathlib.Path(result["campaign_dir"]) / "events.jsonl")
+                   .read_text(encoding="utf-8").splitlines() if line.strip()]
+        self.assertEqual(len([r for r in records if r.get("event") == "planner.triggered"]), 2)
+        self.assertEqual(len([r for r in records
+                              if r.get("event") == "planner.decision_metadata"]), 2)
+        self.assertEqual(result["metrics"]["m1_12"]["proposals_total"], 1)
+        self.assertEqual(result["metrics"]["m1_12"]["advisory_total"], 1)
+        self.assertEqual(result["metrics"]["m1_12"]["adopted"], 1)
 
     def test_replay_determinism_same_inputs_same_ledger(self):
         texts = []
