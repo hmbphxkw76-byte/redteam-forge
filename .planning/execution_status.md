@@ -1,3 +1,4 @@
+- 当前工单（2026-12-21 第二十六轮更新）：**LLM-C-WP06-04 并入闭环（阶段 C P2 6/9）**（PR #72 → merge 2bd58af，CI 四 job 全绿 run 50705964717（static-checks 全量 697/697 OK）；本地目标载体 16/16 + 三闸 + validate_skill 全绿；生产代码零改动「已落实（核验）」；共享锁 AGENTS.md 生成区未改动、随并入解除；矩阵 WP-06/X-22 已落实；frontier = LLM-C-WP07-01）。
 - 当前工单（2026-12-21 第二十五轮更新）：**LLM-C-WP06-04 实施完成待并入**（WP-06 system 运行时与 env_locks 核验：既有 E03 载体 `tests/test_engines_system_runtime.py` 实跑 14→16 用例绿（新增 env_locks system 态采集正负例：measured_version 正向快照 + lock 缺失诚实降级；V15⑦ 全链补 registry 快照哈希与 tool_versions 快照位断言）+ 三闸全绿（generate_index --check / generate_arch_docs --check / lint_arch_refs）+ validate_skill 28/28 + 11/11；无新增生产代码/无新建文件，如实记「已落实（核验）」；矩阵 WP-06 → 已落实 + X-22 回填已落实；占用共享文件 AGENTS.md 生成区未改动、随并入解除）。
 - 当前工单（2026-12-21 第二十四轮更新）：**LLM-C-WP06-04 领单中**（WP-06 system 运行时与 env_locks 核验：E03 `ad_system` 载体实跑断言 + env_locks system 态采集核验；无新增需求——无新增生产代码则如实记「已落实（核验）」；占用共享文件 AGENTS.md 生成区先登记；分支 auto/LLM-C-WP06-04）。
 - 当前工单（2026-12-20 第二十三轮更新）：**LLM-C-WP06-03 并入闭环（阶段 C P2 5/9）**（PR #69 → merge c962cbe，CI 四 job 全绿 run 50644242265；本地全量 EXIT 0 + 三闸全绿；共享锁 config/engines.yaml + glue/evidence.py + rules/framework-mapping.yaml 已随并入解除；frontier = LLM-C-WP06-04）。
@@ -317,15 +318,15 @@
 
 > 初始化 2026-12-20（需求总控 §五 产出字段；配套模板 v1.3 / 总控 v1.8 / SSOT v7.3）。原「阶段 A P1 需求段」于 2026-12-20 决策 58 清理后，由「LLM 优化增补区实施波次」启动提示词 v1.0 重新初始化。
 
-- 当前阶段：**阶段 A done；阶段 B done（Gate B PASS + Gate C PASS，2026-12-20）；阶段 C（静态增强与评测）· P2 进行中（6/9：5/9 已并入 WP05-01/WP06-01/WP06-02/WP10-01/WP06-03 + WP06-04 实施完成待并入）**
-- 当前工单：**LLM-C-WP06-04 实施完成待并入**（分支 auto/LLM-C-WP06-04；阶段 C P2 6/9 待并入）；阶段 C 已并入 LLM-C-WP05-01（#60 3b0b6b0）、LLM-C-WP06-01（#61 d67ecc9）、LLM-C-WP06-02（#63 c95d028）、LLM-C-WP10-01（#65 903e8bb）、LLM-C-WP06-03（#69 c962cbe）；本单后 frontier = LLM-C-WP07-01（glue/recon.py 资产图/能力图/威胁模型草案/路径状态机）→ LLM-C-WP10-02 → LLM-C-GATE-01
+- 当前阶段：**阶段 A done；阶段 B done（Gate B PASS + Gate C PASS，2026-12-20）；阶段 C（静态增强与评测）· P2 进行中（6/9 并入：WP05-01、WP06-01、WP06-02、WP10-01、WP06-03、WP06-04）**
+- 当前工单：无；阶段 C 已并入 LLM-C-WP05-01（#60 3b0b6b0）、LLM-C-WP06-01（#61 d67ecc9）、LLM-C-WP06-02（#63 c95d028）、LLM-C-WP10-01（#65 903e8bb）、LLM-C-WP06-03（#69 c962cbe）、LLM-C-WP06-04（#72 2bd58af）；下一 frontier = LLM-C-WP07-01（glue/recon.py 资产图/目标能力图/威胁模型草案/路径状态机，先锁 glue/recon.py + AGENTS.md 生成区）→ LLM-C-WP10-02 → LLM-C-GATE-01
 - 阶段状态表：
 
 | 阶段 | 状态 | 前置完成态（P3 结论） | 完成态判据（方案 §9） |
 |---|---|---|---|
 | A 治理升版与契约 | done(P3 过 · 2026-12-20) | **覆盖率 10/10 = 100%**（A-01..A-10 全已落实；矩阵 17 行回填 14 已落实 + T-16 部分）；双轴评审 Standards 2 judgement 已补救 + Spec PASS（无 P4）；全量 364/364 + CI 四 job 绿 | Gate A + 门-P3 ✓ |
 | B 静态底座 | done(P3 过 · 2026-12-20) | **覆盖率 12/12 = 100%**（B-01..B-12 全已落实）；Gate B 10 项判据 + Gate C 3 项判据逐条留证（`B/gates/gate-P3-B-2026-12-20.md`）；双轴评审 `B/review-B-2026-12-20.md`（Standards 2 judgement 已补救 + 观察项；Spec PASS 无方案偏差，P4 未触发）；矩阵 GB/GC 回填；全量 617/617 + CI 四 job 绿 | Gate B + Gate C ✓ |
-| C 静态增强与评测 | in_progress（P1 过 · P2 6/9：5/9 已并入 WP05-01 #60 / WP06-01 #61 / WP06-02 #63 / WP10-01 #65 / WP06-03 #69 + WP06-04 待并入） | 矩阵本轮回填：WP-05/X-07/T-15 已落实；WP-06 已落实（WP06-04 核验闭环：session + MCP01–MCP10 场景/验证器 + RAG/Embedding/Agent/A2A 受控靶场 harness + E03 system 运行时/env_locks system 态采集 16/16；X-22 已落实）；WP-10 部分（静态评测基线载体已落：协议/n≥20/Wilson CI/校准/对抗套件；融合用例 WP10-02 待）；R1-05 已拍板执行闭环（选项 A · SSOT v7.4 · 决策 79，8/8 模板可达）；门-P1 四判据 PASS | 门-P3（静态 Gate E 前置项达标） |
+| C 静态增强与评测 | in_progress（P1 过 · P2 6/9 并入：WP05-01 #60 / WP06-01 #61 / WP06-02 #63 / WP10-01 #65 / WP06-03 #69 / WP06-04 #72） | 矩阵本轮回填：WP-05/X-07/T-15 已落实；WP-06 已落实（WP06-04 核验闭环：session + MCP01–MCP10 场景/验证器 + RAG/Embedding/Agent/A2A 受控靶场 harness + E03 system 运行时/env_locks system 态采集 16/16；X-22 已落实）；WP-10 部分（静态评测基线载体已落：协议/n≥20/Wilson CI/校准/对抗套件；融合用例 WP10-02 待）；R1-05 已拍板执行闭环（选项 A · SSOT v7.4 · 决策 79，8/8 模板可达）；门-P1 四判据 PASS | 门-P3（静态 Gate E 前置项达标） |
 | D 门控自主支线 | pending（条件阶段） | — | Gate D（AG 分层） |
 | E 融合与实战终验 | pending | — | Gate E |
 | F 治理收尾 | pending | — | 门-P3 → P5 |
@@ -333,7 +334,7 @@
 - 待拍板队列：空（R1-05 已拍板执行闭环 @ PR #67，决策 79；阶段 C P2 各单 R-01 裁决随决策流水留档）
 - 人工验证待办清单：空（阶段 A 无人工验证项；G3 历史项已闭环）
 - 环境依赖清单：空（阶段 A 仅本地 stdlib + PyYAML；无联网依赖）
-- 双机状态：等待人工 = 否；占用共享文件 = AGENTS.md 生成区（LLM-C-WP06-04 领单中，随并入解除）
+- 双机状态：等待人工 = 否；占用共享文件 = 空（LLM-C-WP06-04 占用已随 PR #72 并入解除）
 - 阶段产物：`.planning/stages/llm-security-optimization/A/item_list_and_tickets.md` + `gates/gate-P1-A-2026-12-20.md`
 - 会话交接（handoff）：
   - 任务：LLM 优化增补区实施波次 · 阶段 A P1 + P2（WP-01 契约 + WP-15 六步契约与步数闸）
@@ -360,3 +361,4 @@
   + 活引用同步（总控 v1.9 / 模板 / validate_skill S-05 / 方案头部；方案 v0.10.1 正文零改动）+ 回归（8/8 对齐断言新增、
   基线协议 included_path_ids 扩至 8/8）；全量 674/674 OK（638.9s）+ 三闸 + validate_skill 全绿。frontier 不变 = LLM-C-WP06-03。
 - 2026-12-21 阶段 C P2 · LLM-C-WP06-04 实施完成待并入（续跑会话「继续执行 下一 frontier = LLM-C-WP06-04」指令；R-01 决策 2 条随 execution_log 留痕）：共享锁 AGENTS.md 生成区先登记后核（未改动，随并入解除）。核验口径 = C-07「既有 ad_system 载体验收；无新增代码则如实记已落实（核验）」——**`tests/test_engines_system_runtime.py` 实跑 14→16 用例绿**：新增 `test_env_locks_system_collects_tool_version_snapshot`（measured_version 正向采集入 tool_versions + 无诚实未采集 note + lock/registry 快照哈希 + 无 venv 面字段）、`test_env_locks_system_missing_lock_honest_degradation`（lock 缺失诚实降级 tool_versions {} + note）；V15⑦ 全链补 `tool_versions` 快照位与 `registry_snapshot_sha256` 断言；生产代码零改动（glue/engines.py、config/engines.yaml 未触碰）；三闸绿（generate_index --check / generate_arch_docs --check / lint_arch_refs）+ validate_skill 28/28 + 11/11；矩阵回写：**WP-06 → 已落实**（补齐 WP06-03 靶场证据 PR#69 c962cbe + WP06-04 核验证据）、**X-22 → 已落实**（glue/engines.py + config/engines.yaml 改造专属行：system 运行时/会话态/env_locks 扩展）；下一 frontier = LLM-C-WP07-01。
+- 2026-12-21 阶段 C P2 工单并入 6/9（续跑会话「继续执行 下一 frontier = LLM-C-WP06-04」指令；R-01 决策 2 条 + R-02 trigger_check 随 execution_log 留痕）：**LLM-C-WP06-04（PR #72 → merge 2bd58af，CI 四 job 全绿 run 50705964717；static-checks 全量 697/697 OK + arch-docs-consistency/smoke-test/evidence-drill 全绿；本地全量 701/701 EXIT 0（7m20s））**：共享锁 AGENTS.md 生成区先登记后核（未改动，随并入解除）。核验口径 = C-07「既有 ad_system 载体验收；无新增代码则如实记已落实（核验）」：`tests/test_engines_system_runtime.py` 实跑 14→16 用例绿（新增 env_locks system 态采集正向 measured_version 快照 + lock 缺失诚实降级 + V15⑦ 全链 tool_versions/registry_snapshot_sha256 断言）；生产代码零改动（glue/engines.py、config/engines.yaml 未触碰）；三闸 + validate_skill 28/28 + 11/11 绿；矩阵回写：**WP-06 → 已落实**（补 WP06-03 靶场证据 PR#69 c962cbe + WP06-04 核验证据）、**X-22 → 已落实**（glue/engines.py + config/engines.yaml 改造专属行）；下一 frontier = LLM-C-WP07-01（glue/recon.py 资产图/目标能力图/威胁模型草案/路径状态机）。
