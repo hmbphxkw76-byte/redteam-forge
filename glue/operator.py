@@ -397,6 +397,10 @@ else:
         campaign = _read_json_or(cdir / "campaign.json", {})
         stage1 = _read_json_or(cdir / "stages" / "01-requirement.json", {})
         stage3 = _read_json_or(cdir / "stages" / "03-plan.json", {})
+        for _name, _doc in (("campaign.json", campaign), ("stages/01-requirement.json", stage1),
+                            ("stages/03-plan.json", stage3)):
+            if not isinstance(_doc, dict):
+                raise OperatorError(f"json_not_object:{_name}")
         tasks = stage3.get("tasks") if isinstance(stage3.get("tasks"), list) else []
         objective_id = tasks[0].get("objective_id") if tasks and isinstance(tasks[0], dict) else None
         targets = stage1.get("targets") if isinstance(stage1.get("targets"), list) else []

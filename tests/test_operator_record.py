@@ -450,6 +450,18 @@ class ReportAndGateTest(OperatorTestBase):
         with self.assertRaises(operator_mod.OperatorError):
             operator_mod.generate_report(self.campaign, template="bogus")
 
+    def test_malformed_campaign_json_not_object_fails_closed(self):
+        (self.campaign / "campaign.json").write_text("[]", encoding="utf-8")
+        with self.assertRaises(operator_mod.OperatorError) as ctx:
+            operator_mod.build_report(self.campaign)
+        self.assertIn("json_not_object", str(ctx.exception))
+
+    def test_non_utf8_ledger_fails_closed(self):
+        (self.campaign / "events.jsonl").write_bytes(b"\xff\xfe\x00bad\n")
+        with self.assertRaises(operator_mod.OperatorError) as ctx:
+            self.record("note", text="x")
+        self.assertIn("campaign ledger unreadable", str(ctx.exception))
+
 
 class IntegrationAndCliTest(OperatorTestBase):
     def test_glue_scripts_not_shadowed_by_stdlib_operator(self):

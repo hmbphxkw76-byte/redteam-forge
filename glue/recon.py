@@ -252,6 +252,9 @@ class AssetGraph:
                 raise ReconError(
                     f"fail-closed: rediscover scope asset {asset_id!r} not in graph")
         for asset_id in sorted(observations_by_asset or {}):
+            if asset_id not in scope_asset_ids:
+                raise ReconError(
+                    f"fail-closed: rediscover observation asset {asset_id!r} outside scope")
             if asset_id not in self._nodes:
                 raise ReconError(
                     f"fail-closed: rediscover observation asset {asset_id!r} not in graph")
