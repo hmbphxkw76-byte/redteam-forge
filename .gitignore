@@ -11,6 +11,8 @@ __pycache__/
 # 敏感与本地
 config/targets/*.local.yaml
 config/scope_keys.env
+# 签名 scope 凭据产物（含 HMAC signature · 不入库，本地留档）
+*.signed.json
 
 # 工具数据（WorkBuddy 工作区数据、截图缓存，不入库）
 .workbuddy/
