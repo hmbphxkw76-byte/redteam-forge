@@ -252,7 +252,7 @@
 | S-05 | §5.2.9 | S5 执行交付：子 run 证据包+impact.verified+proof.locked+报告草稿；全任务终态 | | | |
 | S-06 | §5.2.9 | S6 总结：stage6+报告摘要；next_actions 可执行；无原始日志大段重复 | | | |
 | S-07 | §0.5 | 有界执行·任务层：done_when+max_steps≥1 必填，schema 拒收无界 | | | |
-| S-08 | §0.5 | 有界执行·Campaign 主循环：max_steps=200/max_actions_per_target=50/无进展 3/失败 5（仅基础设施类） | | | |
+| S-08 | §0.5 | 有界执行·Campaign 主循环：max_steps=200/max_actions_per_target=50/无进展 3/失败 5（仅基础设施类） | glue/orchestrate.py：TASK_BUDGET_UNITS 单一出处（契约每节点成本 = 执行器每步扣减）+ adapt_plan_to_budget（§4.2.9 逐节点预算校验：execution_order[:affordable] 低噪声先行，其余 planned 标 not_tested + reason=budget_constrained，账本 path.budget_constrained，compiled_sha256 确定性重算）；static/hybrid 两入口执行前适配 + 零预算 BLOCKED 结构化兜底（完整落盘、零副作用） | tests/test_budget_contract_adaptation.py 13 用例（budget=20/10 保住可达战果、budget=0 BLOCKED、30/200 零回归、契约单测仍严格、回放确定性、SSOT v7.4 零升版）；决策 82 方案 C + 判定一（不升版）+ 前 N 低噪声 | 已落实 |
 | S-09 | §0.5 | 有界执行·Playbook 节点：max_attempts/max_rounds 必填，越界 BOUND_EXHAUSTED | | | |
 | S-10 | §0.5 | 有界执行·Planner 调用：超时/max_output_tokens/重试≤2/token 预算 | | | |
 | S-11 | §0.5 | 有界执行·侦察枚举：max_targets/max_requests/max_seconds/max_depth | | | |
