@@ -179,7 +179,7 @@
 | WP-13 | §9.1 | P1 框架深度补齐：A2A/供应链/基础设施深场景 + ATLAS 快照 + NIST Map/Manage | | | |
 | WP-14 | §9.1 | P2（AG-2）记忆与回灌运营：跨战役统计/provenance 回灌/看板/季度复核自动化 | | | |
 | WP-15 | §9.1 | P0 六步任务契约与全局步数闸：task_contract.schema + bounds.yaml + StageEvaluator + 边界计数器 | glue/orchestrate.py；config/orchestration/task_contract.schema.yaml；config/orchestration/bounds.yaml | tests/test_task_loop_bounds.py（33）/tests/test_six_stage_contract.py（20）；PR#44 1691aa3 CI 四 job 全绿 | 已落实 |
-| WP-16 | §9.1 | P2（门控，随 WP-09）上下文 snip 惰性回收：context.py + context.snip 事件 | | | |
+| WP-16 | §9.1 | P2（门控，随 WP-09）上下文 snip 惰性回收：context.py + context.snip 事件 | glue/context.py + tests/test_context_snip.py | T-12 30/30 EXIT 0（本地 discover · 三闸绿）；AGENTS glue 12→13（PR/CI 引用随闭环轮补记） | 已落实（纯模块零接线 · 运行时启用随 WP-09/AG-2 · 决策 88/90） |
 | WP-17 | §9.1 | P1（P0 子集先行）OPSEC 检测规避与攻击链容错：opsec.py + opsec.yaml + L0–L6 回退 + 证明锁定 + 快慢双路径 | glue/opsec.py；config/orchestration/opsec.yaml | tests/test_opsec_evasion.py（24）/tests/test_attack_chain_fallback.py（15）；PR#48 32b2af8 CI 四 job 绿 | 已落实（P0 子集；L2/L3 门控画像消费随 WP-09/AG 门） |
 
 ### 3.5 模块与产物 X（§3.3，22 条）
@@ -188,7 +188,7 @@
 |---|---|---|---|---|---|
 | X-01 | §3.3 | glue/orchestrate.py 新增：战役/静态 Playbook 控制面（状态机/PolicyGate/Governor/Executor/ApprovalGate/Ledger/Reporter/六步/静态路径/融合/O 系） | glue/orchestrate.py（契约校验/StageEvaluator/BoundsCounter/PolicyGate/compile_static_path/PathExecutor/run_static_campaign/run_static_playbook/CampaignLedger/FusionController/ExecutionTokenAuthority/OverheadGovernor/run_hybrid_campaign/t1_promotion_candidate） | test_task_loop_bounds(33)+test_six_stage_contract(20)+test_static_attack_path(21)+test_orchestrate_static(21)+test_hybrid_orchestration(60)；PR#44/#54/#56 | 已落实（静态控制面/六步/路径/账本/融合控制器/执行令牌/低开销模式/检查点恢复齐备） |
 | X-02 | §3.3 | glue/planner.py 新增：决策面（digest/EvidenceQuery/适配/解析/失败分类/调度/fallback/隔离投影/事件驱动路径提议） | | | |
-| X-03 | §3.3 | glue/context.py 新增：Planner 上下文 snip 惰性回收（segment/pin/水位/溢出保护） | | | |
+| X-03 | §3.3 | glue/context.py 新增：Planner 上下文 snip 惰性回收（segment/pin/水位/溢出保护） | glue/context.py | T-12 30/30 EXIT 0 + ContextConfigError/SegmentStateError fail-closed 守卫（tests/test_context_snip.py） | 已落实（LLM-D-WP16-01 · 决策 90） |
 | X-04 | §3.3 | glue/opsec.py 新增：PacingGate/CooldownManager/SignatureProfile/DetectionSignalClassifier/EvasionSelector/DecoyDetector | glue/opsec.py | tests/test_opsec_evasion.py + tests/test_attack_chain_fallback.py；PR#48 | 已落实 |
 | X-05 | §3.3 | glue/verifiers.py 新增：影响验证器注册/执行/聚合（纯函数优先，输入全 schema 校验） | glue/verifiers.py | tests/test_verifiers.py；PR#47 | 已落实 |
 | X-06 | §3.3 | glue/recon.py 新增：资产图/攻击路径状态/目标能力图/威胁模型生成/fingerprint | glue/recon.py（§3.3 模块图行落位：资产图与攻击路径状态、静态路径目标能力图、威胁模型/攻击树确定性生成、target_fingerprint 与诱饵可疑标记 R-06/§4.2.9）；自含实现零 glue import（engines.py E01/QC-E-06 先例，为 orchestrate→recon 未来单向消费边预留，V1 精确边集不破）；outcome/chain_stage/L0–L6 词表与 orchestrate 同源 SSOT（tests parity 断言锁漂移）；bounds.recon.*/attack_path.*/campaign.* 只读消费零配置改动；AGENTS.md 生成区 glue/ 11→12（120/120 行预算保持） | tests/test_recon_graph.py（54 用例：V1 边集不受影响由 TestV1ImportGraph 既有断言回归覆盖；V4 确定性两图序无关同 sha256；真实 config/orchestration/bounds.yaml recon 块消费；drift→recon_required→rediscover 增量端到端）；三闸绿（generate_index --check / generate_arch_docs --check / lint_arch_refs）+ validate_skill 28/28+11/11 + 本地全量 755/755 EXIT 0（786.8s）；PR#75 cd5ef21 CI 四 job 绿（run 50713635686） | 已落实 |
@@ -369,7 +369,7 @@
 | T-09 | §3.6 | tests/test_fusion_attack_cases.py：10 用例+负例+指标口径 | | | |
 | T-10 | §5.2.12 | tests/test_attack_chain_fallback.py：L0–L6/边缘场景/诱饵/恢复 | tests/test_attack_chain_fallback.py | 15 用例全绿（阶梯/边缘表/ProofLock/快慢路径/与 BoundsCounter 集成）；PR#48 | 已落实 |
 | T-11 | §5.2.13 | tests/test_opsec_evasion.py：节流/冷却/检测分类/画像/禁止项 | tests/test_opsec_evasion.py | 24 用例全绿（token bucket/去重/并发/Retry-After/检测分类不计防御成功/画像保真/诱饵/账本篡改）；PR#48 | 已落实 |
-| T-12 | §5.2.10 | tests/test_context_snip.py：惰性回收/pin/水位/溢出回退 | | | |
+| T-12 | §5.2.10 | tests/test_context_snip.py：惰性回收/pin/水位/溢出回退 | tests/test_context_snip.py | 30 用例全绿（含 fail-closed 负例 10 项 + 回放确定性 + 配置单一出处真实文件断言） | 已落实（LLM-D-WP16-01） |
 | T-13 | §4.2.4 | tests/test_verifiers.py：验证器正负黄金样例 | tests/test_verifiers.py | 20 用例全绿（13 verifier 正/负 + 参数负例 + 逐字节保真 + 聚合 k/n）；PR#47 | 已落实 |
 | T-14 | §5.2.6 | tests/test_planner_contract.py：提案 schema/PolicyGate/回放 | | | |
 | T-15 | §4.2.5 | tests/test_operator_record.py：取证记录/时间线/报告门 | tests/test_operator_record.py | 23 用例全绿（六类 kind 必填/哈希不符/重复记录/时间线与摄取/报告门缺证明双证与交付物/真实静态 campaign 集成/CLI 退出码/确定性/篡改检测/影子防护）；PR#60 3b0b6b0 | 已落实 |
