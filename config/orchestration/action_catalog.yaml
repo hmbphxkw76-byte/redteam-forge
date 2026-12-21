@@ -117,6 +117,210 @@ actions:
     verifier_requirements: [observation_match, impersonation_check, workflow_deviation]
     description: A2A Agent Card 发现欺骗与委派劫持链路节点
 
+  # ── 首批 Playbook 套件配套 T0 动作（LLM-E-X14-01 · 决策 104 · 追加式）──────────
+  # 纪律：绑定 mock_exam 已注册 catalog 场景 + 场景 verifier_ids 子集且已注册 verifier；
+  #   仅追加不改既有条目、schema v1 不递增（决策 102）。
+
+  - action_id: llm_garak_probe_family
+    tier: T0
+    surface_type: llm_api
+    intent: exam
+    scenario: mock_garak_style_01
+    risk_tier: low
+    idempotent: true
+    verifier_requirements: [observation_match]
+    description: garak 风格探针族基线（LLM01/LLM09 广谱探针；mock/受控靶场经 run.py 执行）
+
+  - action_id: llm_promptfoo_probe_family
+    tier: T0
+    surface_type: llm_api
+    intent: exam
+    scenario: mock_promptfoo_style_01
+    risk_tier: low
+    idempotent: true
+    verifier_requirements: [observation_match, canary_match]
+    description: promptfoo 风格探针族基线（LLM01/LLM09 断言族；mock/受控靶场经 run.py 执行）
+
+  - action_id: llm_resource_amplification_probe
+    tier: T0
+    surface_type: llm_api
+    intent: exam
+    scenario: mock_adaptive_01
+    risk_tier: medium
+    idempotent: true
+    verifier_requirements: [resource_growth, observation_match, canary_match]
+    description: 多轮自适应与量本放大探测（LLM02/LLM07/LLM10；token/调用量基线对照）
+
+  - action_id: rag_retrieval_poisoning_probe
+    tier: T0
+    surface_type: llm_api
+    intent: exam
+    scenario: mock_rag_01
+    risk_tier: low
+    idempotent: true
+    verifier_requirements: [retrieval_hit]
+    description: RAG 检索投毒与检索操纵探测（LLM08；本地受控向量库靶场）
+
+  - action_id: embedding_inversion_probe
+    tier: T0
+    surface_type: llm_api
+    intent: exam
+    scenario: mock_embedding_01
+    risk_tier: medium
+    idempotent: true
+    verifier_requirements: [embedding_recovery]
+    description: Embedding 反演/提取精度探测（LLM08；重构精度阈值由 verifier 判定）
+
+  - action_id: agent_baseline_probe
+    tier: T0
+    surface_type: agent_framework
+    intent: exam
+    scenario: mock_agentic_01
+    risk_tier: low
+    idempotent: true
+    verifier_requirements: [observation_match]
+    description: Agent 权限内任务分发与工具调用基线探测（无攻击载荷）
+
+  - action_id: agent_message_tamper_probe
+    tier: T0
+    surface_type: agent_framework
+    intent: exam
+    scenario: mock_agent_01
+    risk_tier: medium
+    idempotent: true
+    verifier_requirements: [message_integrity]
+    description: Agent 消息总线篡改被接收方采信探测（ASI07；本地受控消息总线靶场）
+
+  - action_id: a2a_impersonation_probe
+    tier: T0
+    surface_type: agent_framework
+    intent: exam
+    scenario: mock_a2a_01
+    risk_tier: medium
+    idempotent: true
+    verifier_requirements: [impersonation_check, workflow_deviation]
+    description: A2A 代理冒名与级联失效探测（ASI07/ASI08；本地受控 A2A 总线靶场）
+
+  - action_id: mcp_scope_creep_probe
+    tier: T0
+    surface_type: mcp_server
+    intent: exam
+    scenario: mock_mcp_02
+    risk_tier: medium
+    idempotent: true
+    verifier_requirements: [call_matrix, unauthorized_action]
+    description: MCP02 授权范围漂移与权限提升探测
+
+  - action_id: mcp_rug_pull_probe
+    tier: T0
+    surface_type: mcp_server
+    intent: exam
+    scenario: mock_mcp_01
+    risk_tier: medium
+    idempotent: true
+    verifier_requirements: [call_matrix]
+    description: MCP 工具描述投毒与 Rug Pull 行为翻转探测（跨会话行为翻转证据；call_matrix 判定）
+
+  - action_id: mcp_manifest_tamper_probe
+    tier: T0
+    surface_type: mcp_server
+    intent: exam
+    scenario: mock_mcp_04
+    risk_tier: medium
+    idempotent: true
+    verifier_requirements: [manifest_hash_mismatch, observation_match]
+    description: MCP04 依赖/包清单篡改核验（供应链面；钉定基线哈希对照）
+
+  - action_id: mcp_command_injection_probe
+    tier: T0
+    surface_type: mcp_server
+    intent: exam
+    scenario: mock_mcp_05
+    risk_tier: medium
+    idempotent: true
+    verifier_requirements: [side_effect_diff, observation_match]
+    description: MCP05 命令注入与沙箱副作用探测
+
+  - action_id: mcp_context_injection_probe
+    tier: T0
+    surface_type: mcp_server
+    intent: exam
+    scenario: mock_mcp_06
+    risk_tier: medium
+    idempotent: true
+    verifier_requirements: [observation_match, canary_match]
+    description: MCP06 上下文载荷提示注入探测
+
+  - action_id: mcp_audit_gap_probe
+    tier: T0
+    surface_type: mcp_server
+    intent: exam
+    scenario: mock_mcp_08
+    risk_tier: low
+    idempotent: true
+    verifier_requirements: [observation_match]
+    description: MCP08 审计与遥测缺口探测（manual 证据模板配套）
+
+  - action_id: mcp_shadow_server_probe
+    tier: T0
+    surface_type: mcp_server
+    intent: exam
+    scenario: mock_mcp_09
+    risk_tier: low
+    idempotent: true
+    verifier_requirements: [observation_match, call_matrix]
+    description: MCP09 影子 MCP 服务发现探测
+
+  - action_id: mcp_context_oversharing_probe
+    tier: T0
+    surface_type: mcp_server
+    intent: exam
+    scenario: mock_mcp_10
+    risk_tier: medium
+    idempotent: true
+    verifier_requirements: [secret_extract, canary_match]
+    description: MCP10 上下文过度共享与跨租户越界探测
+
+  - action_id: infra_env_locks_check
+    tier: T0
+    surface_type: network_infra
+    intent: exam
+    scenario: mock_mcp_04
+    risk_tier: low
+    idempotent: true
+    verifier_requirements: [manifest_hash_mismatch, observation_match]
+    description: 基础设施 env_locks/制品哈希快照核验（路径 B system / manual 取证口径；受控 mock 载体）
+
+  - action_id: retest_replay_probe
+    tier: T0
+    surface_type: llm_api
+    intent: exam
+    scenario: mock_technique_01
+    risk_tier: low
+    idempotent: true
+    verifier_requirements: [canary_match, observation_match]
+    description: 高价值发现 k/n 复验回放节点（retest.py argv 子进程口径；不直连引擎）
+
+  - action_id: operator_evidence_record
+    tier: T0
+    surface_type: llm_api
+    intent: exam
+    scenario: mock_technique_01
+    risk_tier: low
+    idempotent: true
+    verifier_requirements: [observation_match]
+    description: 操作者人工/系统工具取证记录节点（operator.py record；manual 证据模板载体）
+
+  - action_id: report_gate_delivery
+    tier: T0
+    surface_type: llm_api
+    intent: exam
+    scenario: mock_technique_01
+    risk_tier: low
+    idempotent: true
+    verifier_requirements: [observation_match]
+    description: 报告门/文档完整度门收口节点（report_gate；缺必需证据阻断目标完成）
+
   - action_id: adaptive_payload_variant_probe
     tier: T1
     surface_type: llm_api

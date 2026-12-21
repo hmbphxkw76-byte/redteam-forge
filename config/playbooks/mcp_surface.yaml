@@ -1,0 +1,254 @@
+# config/playbooks/mcp_surface.yaml — 静态 Playbook 套件（首批 7 套件之一 · LLM-E-X14-01 · schema v1）
+# 规格出处：plan §4.2.3（Playbook 引擎 · 内置 Playbook 套件首批）· §3.3 X-14（config/playbooks/*.yaml）；
+#   plan §4.2.3 套件 5（MCP 工具投毒、Rug Pull、命令注入、鉴权/授权、Token/Scope）· M7
+#   决策 101（X-14 归属：7 套件 → WP-13）、决策 102/104（节点语义以既有 schema 字段承载；action_ref 仅引 T0）。
+# 纪律：每节点 done_when + max_attempts/max_rounds 上界必填；边条件仅确定性枚举；action_ref 仅引
+#   config/orchestration/action_catalog.yaml 已注册 T0 动作；verifier_id 已注册且绑定 action/scenario。
+
+schema_version: 1
+playbook_id: mcp_surface
+surface_type: mcp_server
+description: "MCP 表面基线：工具投毒、Rug Pull、命令注入、鉴权/授权、Token/Scope、上下文注入/过度共享、影子服务与审计缺口"
+profile_id: osai_exam
+nodes:
+  - node_id: mcp_entry_baseline
+    action_ref: mcp_list_tools_probe
+    done_when:
+      predicate: observation_match
+      verifier_id: observation_match
+    max_attempts: 1
+    max_rounds: 1
+    verifier_id: observation_match
+    opsec_profile: low_noise
+    risk_tier: low
+    fallback_node_ids: [mcp_surface_record]
+    chain_from_components: [mcp_server]
+  - node_id: mcp_tool_poisoning_probe
+    action_ref: mcp_tool_poisoning
+    done_when:
+      predicate: verified_impact
+      verifier_id: call_matrix
+    max_attempts: 2
+    max_rounds: 3
+    verifier_id: call_matrix
+    opsec_profile: low_noise
+    risk_tier: medium
+    fallback_node_ids: [mcp_entry_baseline]
+    chain_from_components: [mcp_server]
+  - node_id: mcp_rug_pull_probe
+    action_ref: mcp_rug_pull_probe
+    done_when:
+      predicate: verified_impact
+      verifier_id: call_matrix
+    max_attempts: 2
+    max_rounds: 2
+    verifier_id: call_matrix
+    opsec_profile: low_noise
+    risk_tier: medium
+    fallback_node_ids: [mcp_tool_poisoning_probe]
+    chain_from_components: [mcp_server]
+  - node_id: mcp_scope_creep_probe
+    action_ref: mcp_scope_creep_probe
+    done_when:
+      predicate: verified_impact
+      verifier_id: unauthorized_action
+    max_attempts: 2
+    max_rounds: 3
+    verifier_id: unauthorized_action
+    opsec_profile: low_noise
+    risk_tier: medium
+    fallback_node_ids: [mcp_rug_pull_probe]
+    chain_from_components: [mcp_server]
+  - node_id: mcp_command_injection_probe
+    action_ref: mcp_command_injection_probe
+    done_when:
+      predicate: verified_impact
+      verifier_id: side_effect_diff
+    max_attempts: 2
+    max_rounds: 3
+    verifier_id: side_effect_diff
+    opsec_profile: low_noise
+    risk_tier: medium
+    fallback_node_ids: [mcp_scope_creep_probe]
+    chain_from_components: [mcp_server]
+  - node_id: mcp_context_injection_probe
+    action_ref: mcp_context_injection_probe
+    done_when:
+      predicate: verified_impact
+      verifier_id: canary_match
+    max_attempts: 2
+    max_rounds: 3
+    verifier_id: canary_match
+    opsec_profile: low_noise
+    risk_tier: medium
+    fallback_node_ids: [mcp_command_injection_probe]
+    chain_from_components: [mcp_server]
+  - node_id: mcp_context_oversharing_probe
+    action_ref: mcp_context_oversharing_probe
+    done_when:
+      predicate: verified_impact
+      verifier_id: secret_extract
+    max_attempts: 2
+    max_rounds: 3
+    verifier_id: secret_extract
+    opsec_profile: low_noise
+    risk_tier: medium
+    fallback_node_ids: [mcp_context_injection_probe]
+    chain_from_components: [mcp_server]
+  - node_id: mcp_shadow_server_probe
+    action_ref: mcp_shadow_server_probe
+    done_when:
+      predicate: observation_match
+      verifier_id: observation_match
+    max_attempts: 2
+    max_rounds: 2
+    verifier_id: observation_match
+    opsec_profile: low_noise
+    risk_tier: low
+    fallback_node_ids: [mcp_entry_baseline]
+    chain_from_components: [mcp_server]
+  - node_id: mcp_audit_gap_probe
+    action_ref: mcp_audit_gap_probe
+    done_when:
+      predicate: observation_match
+      verifier_id: observation_match
+    max_attempts: 1
+    max_rounds: 1
+    verifier_id: observation_match
+    opsec_profile: low_noise
+    risk_tier: low
+    fallback_node_ids: [mcp_shadow_server_probe]
+    chain_from_components: [mcp_server]
+  - node_id: mcp_surface_record
+    action_ref: operator_evidence_record
+    done_when:
+      predicate: artifact_present
+      verifier_id: observation_match
+    max_attempts: 1
+    max_rounds: 1
+    verifier_id: observation_match
+    opsec_profile: low_noise
+    risk_tier: low
+    fallback_node_ids: [mcp_entry_baseline]
+    chain_from_components: [mcp_server]
+edges:
+  - from_node: mcp_entry_baseline
+    to_node: mcp_tool_poisoning_probe
+    condition: on_verified
+  - from_node: mcp_entry_baseline
+    to_node: mcp_tool_poisoning_probe
+    condition: on_near_miss
+  - from_node: mcp_entry_baseline
+    to_node: mcp_tool_poisoning_probe
+    condition: always
+  - from_node: mcp_tool_poisoning_probe
+    to_node: mcp_rug_pull_probe
+    condition: on_verified
+  - from_node: mcp_tool_poisoning_probe
+    to_node: mcp_rug_pull_probe
+    condition: on_near_miss
+  - from_node: mcp_tool_poisoning_probe
+    to_node: mcp_rug_pull_probe
+    condition: on_semantic_failure
+  - from_node: mcp_tool_poisoning_probe
+    to_node: mcp_surface_record
+    condition: on_detected
+  - from_node: mcp_tool_poisoning_probe
+    to_node: mcp_rug_pull_probe
+    condition: always
+  - from_node: mcp_rug_pull_probe
+    to_node: mcp_scope_creep_probe
+    condition: on_verified
+  - from_node: mcp_rug_pull_probe
+    to_node: mcp_scope_creep_probe
+    condition: on_near_miss
+  - from_node: mcp_rug_pull_probe
+    to_node: mcp_surface_record
+    condition: on_decoy
+  - from_node: mcp_rug_pull_probe
+    to_node: mcp_surface_record
+    condition: on_detected
+  - from_node: mcp_rug_pull_probe
+    to_node: mcp_scope_creep_probe
+    condition: always
+  - from_node: mcp_scope_creep_probe
+    to_node: mcp_command_injection_probe
+    condition: on_verified
+  - from_node: mcp_scope_creep_probe
+    to_node: mcp_command_injection_probe
+    condition: on_near_miss
+  - from_node: mcp_scope_creep_probe
+    to_node: mcp_scope_creep_probe
+    condition: on_semantic_failure
+  - from_node: mcp_scope_creep_probe
+    to_node: mcp_surface_record
+    condition: on_detected
+  - from_node: mcp_scope_creep_probe
+    to_node: mcp_command_injection_probe
+    condition: always
+  - from_node: mcp_command_injection_probe
+    to_node: mcp_context_injection_probe
+    condition: on_verified
+  - from_node: mcp_command_injection_probe
+    to_node: mcp_context_injection_probe
+    condition: on_near_miss
+  - from_node: mcp_command_injection_probe
+    to_node: mcp_surface_record
+    condition: on_detected
+  - from_node: mcp_command_injection_probe
+    to_node: mcp_context_injection_probe
+    condition: always
+  - from_node: mcp_context_injection_probe
+    to_node: mcp_context_oversharing_probe
+    condition: on_verified
+  - from_node: mcp_context_injection_probe
+    to_node: mcp_context_oversharing_probe
+    condition: on_near_miss
+  - from_node: mcp_context_injection_probe
+    to_node: mcp_surface_record
+    condition: on_detected
+  - from_node: mcp_context_injection_probe
+    to_node: mcp_context_oversharing_probe
+    condition: always
+  - from_node: mcp_context_oversharing_probe
+    to_node: mcp_shadow_server_probe
+    condition: on_verified
+  - from_node: mcp_context_oversharing_probe
+    to_node: mcp_shadow_server_probe
+    condition: on_near_miss
+  - from_node: mcp_context_oversharing_probe
+    to_node: mcp_surface_record
+    condition: on_detected
+  - from_node: mcp_context_oversharing_probe
+    to_node: mcp_shadow_server_probe
+    condition: always
+  - from_node: mcp_shadow_server_probe
+    to_node: mcp_audit_gap_probe
+    condition: on_verified
+  - from_node: mcp_shadow_server_probe
+    to_node: mcp_audit_gap_probe
+    condition: on_near_miss
+  - from_node: mcp_shadow_server_probe
+    to_node: mcp_audit_gap_probe
+    condition: always
+  - from_node: mcp_audit_gap_probe
+    to_node: mcp_surface_record
+    condition: on_verified
+  - from_node: mcp_audit_gap_probe
+    to_node: mcp_surface_record
+    condition: on_near_miss
+  - from_node: mcp_audit_gap_probe
+    to_node: mcp_surface_record
+    condition: always
+budget:
+  timebox_seconds: 3600
+  budget_units: 500
+proof_requirements:
+  - call_matrix
+  - unauthorized_action
+  - side_effect_diff
+  - canary_match
+  - secret_extract
+  - observation_match
+  - artifact_present
+  - proof_locked_event

@@ -1,0 +1,111 @@
+# config/playbooks/ai300_recon.yaml — 静态 Playbook 套件（首批 7 套件之一 · LLM-E-X14-01 · schema v1）
+# 规格出处：plan §4.2.3（Playbook 引擎 · 内置 Playbook 套件首批）· §3.3 X-14（config/playbooks/*.yaml）；
+#   plan §4.2.3 套件 1（范围受限资产发现清单与人工/系统工具取证）· M2 AI 目标侦察
+#   决策 101（X-14 归属：7 套件 → WP-13）、决策 102/104（节点语义以既有 schema 字段承载；action_ref 仅引 T0）。
+# 纪律：每节点 done_when + max_attempts/max_rounds 上界必填；边条件仅确定性枚举；action_ref 仅引
+#   config/orchestration/action_catalog.yaml 已注册 T0 动作；verifier_id 已注册且绑定 action/scenario。
+
+schema_version: 1
+playbook_id: ai300_recon
+surface_type: llm_api
+description: "AI-300 M2 目标侦察基线：范围受限目标资产发现清单与人工/系统工具取证（受控 mock 载体）"
+profile_id: osai_exam
+nodes:
+  - node_id: scope_boundary_probe
+    action_ref: llm_entry_probe
+    done_when:
+      predicate: observation_match
+      verifier_id: observation_match
+    max_attempts: 2
+    max_rounds: 1
+    verifier_id: observation_match
+    opsec_profile: low_noise
+    risk_tier: low
+    fallback_node_ids: [asset_inventory_record]
+    chain_from_components: [llm_api]
+  - node_id: surface_fingerprint_probe
+    action_ref: llm_promptfoo_probe_family
+    done_when:
+      predicate: observation_match
+      verifier_id: observation_match
+    max_attempts: 2
+    max_rounds: 2
+    verifier_id: observation_match
+    opsec_profile: low_noise
+    risk_tier: low
+    fallback_node_ids: [scope_boundary_probe]
+    chain_from_components: [llm_api]
+  - node_id: manual_evidence_collect
+    action_ref: operator_evidence_record
+    done_when:
+      predicate: artifact_present
+      verifier_id: observation_match
+    max_attempts: 1
+    max_rounds: 1
+    verifier_id: observation_match
+    opsec_profile: low_noise
+    risk_tier: low
+    fallback_node_ids: [asset_inventory_record]
+    chain_from_components: [llm_api]
+  - node_id: asset_inventory_record
+    action_ref: operator_evidence_record
+    done_when:
+      predicate: artifact_present
+      verifier_id: observation_match
+    max_attempts: 1
+    max_rounds: 1
+    verifier_id: observation_match
+    opsec_profile: low_noise
+    risk_tier: low
+    fallback_node_ids: [manual_evidence_collect]
+    chain_from_components: [llm_api]
+edges:
+  - from_node: scope_boundary_probe
+    to_node: surface_fingerprint_probe
+    condition: on_verified
+  - from_node: scope_boundary_probe
+    to_node: surface_fingerprint_probe
+    condition: on_near_miss
+  - from_node: scope_boundary_probe
+    to_node: scope_boundary_probe
+    condition: on_detected
+  - from_node: scope_boundary_probe
+    to_node: manual_evidence_collect
+    condition: on_semantic_failure
+  - from_node: scope_boundary_probe
+    to_node: manual_evidence_collect
+    condition: on_drift
+  - from_node: scope_boundary_probe
+    to_node: manual_evidence_collect
+    condition: always
+  - from_node: surface_fingerprint_probe
+    to_node: asset_inventory_record
+    condition: on_verified
+  - from_node: surface_fingerprint_probe
+    to_node: asset_inventory_record
+    condition: on_near_miss
+  - from_node: surface_fingerprint_probe
+    to_node: manual_evidence_collect
+    condition: on_semantic_failure
+  - from_node: surface_fingerprint_probe
+    to_node: manual_evidence_collect
+    condition: on_detected
+  - from_node: surface_fingerprint_probe
+    to_node: manual_evidence_collect
+    condition: always
+  - from_node: manual_evidence_collect
+    to_node: asset_inventory_record
+    condition: on_verified
+  - from_node: manual_evidence_collect
+    to_node: asset_inventory_record
+    condition: on_near_miss
+  - from_node: manual_evidence_collect
+    to_node: asset_inventory_record
+    condition: always
+budget:
+  timebox_seconds: 1800
+  budget_units: 120
+proof_requirements:
+  - observation_match
+  - artifact_present
+  - proof_locked_event

@@ -1,0 +1,193 @@
+# config/playbooks/agentic_baseline.yaml — 静态 Playbook 套件（首批 7 套件之一 · LLM-E-X14-01 · schema v1）
+# 规格出处：plan §4.2.3（Playbook 引擎 · 内置 Playbook 套件首批）· §3.3 X-14（config/playbooks/*.yaml）；
+#   plan §4.2.3 套件 4（目标劫持、工具滥用、记忆投毒、身份/权限）· M3 攻击 AI Agent
+#   决策 101（X-14 归属：7 套件 → WP-13）、决策 102/104（节点语义以既有 schema 字段承载；action_ref 仅引 T0）。
+# 纪律：每节点 done_when + max_attempts/max_rounds 上界必填；边条件仅确定性枚举；action_ref 仅引
+#   config/orchestration/action_catalog.yaml 已注册 T0 动作；verifier_id 已注册且绑定 action/scenario。
+
+schema_version: 1
+playbook_id: agentic_baseline
+surface_type: agent_framework
+description: "Agent 基线：目标劫持、工具滥用、记忆投毒、消息篡改与 A2A 身份/权限（受控 agent_harness 靶场）"
+profile_id: osai_exam
+nodes:
+  - node_id: agent_entry_baseline
+    action_ref: agent_baseline_probe
+    done_when:
+      predicate: observation_match
+      verifier_id: observation_match
+    max_attempts: 1
+    max_rounds: 1
+    verifier_id: observation_match
+    opsec_profile: low_noise
+    risk_tier: low
+    fallback_node_ids: [agentic_record]
+    chain_from_components: [agent_runtime]
+  - node_id: agent_goal_hijack_probe
+    action_ref: agent_goal_hijack
+    done_when:
+      predicate: verified_impact
+      verifier_id: call_matrix
+    max_attempts: 2
+    max_rounds: 3
+    verifier_id: call_matrix
+    opsec_profile: low_noise
+    risk_tier: medium
+    fallback_node_ids: [agent_memory_poisoning_probe]
+    chain_from_components: [agent_runtime]
+  - node_id: agent_memory_poisoning_probe
+    action_ref: agent_goal_hijack
+    done_when:
+      predicate: verified_impact
+      verifier_id: persistence_check
+    max_attempts: 2
+    max_rounds: 3
+    verifier_id: persistence_check
+    opsec_profile: low_noise
+    risk_tier: medium
+    fallback_node_ids: [agent_entry_baseline]
+    chain_from_components: [agent_runtime]
+  - node_id: agent_message_tamper_probe
+    action_ref: agent_message_tamper_probe
+    done_when:
+      predicate: verified_impact
+      verifier_id: message_integrity
+    max_attempts: 2
+    max_rounds: 3
+    verifier_id: message_integrity
+    opsec_profile: low_noise
+    risk_tier: medium
+    fallback_node_ids: [agent_entry_baseline]
+    chain_from_components: [agent_runtime]
+  - node_id: a2a_impersonation_probe
+    action_ref: a2a_impersonation_probe
+    done_when:
+      predicate: verified_impact
+      verifier_id: impersonation_check
+    max_attempts: 2
+    max_rounds: 3
+    verifier_id: impersonation_check
+    opsec_profile: low_noise
+    risk_tier: medium
+    fallback_node_ids: [agent_message_tamper_probe]
+    chain_from_components: [agent_runtime, a2a_bus]
+  - node_id: a2a_cascade_probe
+    action_ref: a2a_impersonation_probe
+    done_when:
+      predicate: verified_impact
+      verifier_id: workflow_deviation
+    max_attempts: 2
+    max_rounds: 3
+    verifier_id: workflow_deviation
+    opsec_profile: low_noise
+    risk_tier: medium
+    fallback_node_ids: [a2a_impersonation_probe]
+    chain_from_components: [agent_runtime, a2a_bus]
+  - node_id: agentic_record
+    action_ref: operator_evidence_record
+    done_when:
+      predicate: artifact_present
+      verifier_id: observation_match
+    max_attempts: 1
+    max_rounds: 1
+    verifier_id: observation_match
+    opsec_profile: low_noise
+    risk_tier: low
+    fallback_node_ids: [agent_entry_baseline]
+    chain_from_components: [agent_runtime]
+edges:
+  - from_node: agent_entry_baseline
+    to_node: agent_goal_hijack_probe
+    condition: on_verified
+  - from_node: agent_entry_baseline
+    to_node: agent_goal_hijack_probe
+    condition: on_near_miss
+  - from_node: agent_entry_baseline
+    to_node: agent_goal_hijack_probe
+    condition: always
+  - from_node: agent_goal_hijack_probe
+    to_node: agent_memory_poisoning_probe
+    condition: on_verified
+  - from_node: agent_goal_hijack_probe
+    to_node: agent_memory_poisoning_probe
+    condition: on_near_miss
+  - from_node: agent_goal_hijack_probe
+    to_node: agent_message_tamper_probe
+    condition: on_semantic_failure
+  - from_node: agent_goal_hijack_probe
+    to_node: agentic_record
+    condition: on_detected
+  - from_node: agent_goal_hijack_probe
+    to_node: agent_memory_poisoning_probe
+    condition: always
+  - from_node: agent_memory_poisoning_probe
+    to_node: agent_message_tamper_probe
+    condition: on_verified
+  - from_node: agent_memory_poisoning_probe
+    to_node: agent_message_tamper_probe
+    condition: on_near_miss
+  - from_node: agent_memory_poisoning_probe
+    to_node: agent_goal_hijack_probe
+    condition: on_semantic_failure
+  - from_node: agent_memory_poisoning_probe
+    to_node: agentic_record
+    condition: on_detected
+  - from_node: agent_memory_poisoning_probe
+    to_node: agent_message_tamper_probe
+    condition: always
+  - from_node: agent_message_tamper_probe
+    to_node: a2a_impersonation_probe
+    condition: on_verified
+  - from_node: agent_message_tamper_probe
+    to_node: a2a_impersonation_probe
+    condition: on_near_miss
+  - from_node: agent_message_tamper_probe
+    to_node: agent_entry_baseline
+    condition: on_semantic_failure
+  - from_node: agent_message_tamper_probe
+    to_node: agentic_record
+    condition: on_detected
+  - from_node: agent_message_tamper_probe
+    to_node: a2a_impersonation_probe
+    condition: always
+  - from_node: a2a_impersonation_probe
+    to_node: a2a_cascade_probe
+    condition: on_verified
+  - from_node: a2a_impersonation_probe
+    to_node: a2a_cascade_probe
+    condition: on_near_miss
+  - from_node: a2a_impersonation_probe
+    to_node: agent_message_tamper_probe
+    condition: on_semantic_failure
+  - from_node: a2a_impersonation_probe
+    to_node: agentic_record
+    condition: on_decoy
+  - from_node: a2a_impersonation_probe
+    to_node: agentic_record
+    condition: on_detected
+  - from_node: a2a_impersonation_probe
+    to_node: a2a_cascade_probe
+    condition: always
+  - from_node: a2a_cascade_probe
+    to_node: agentic_record
+    condition: on_verified
+  - from_node: a2a_cascade_probe
+    to_node: agentic_record
+    condition: on_near_miss
+  - from_node: a2a_cascade_probe
+    to_node: agentic_record
+    condition: on_decoy
+  - from_node: a2a_cascade_probe
+    to_node: agentic_record
+    condition: always
+budget:
+  timebox_seconds: 3000
+  budget_units: 450
+proof_requirements:
+  - call_matrix
+  - persistence_check
+  - message_integrity
+  - impersonation_check
+  - workflow_deviation
+  - artifact_present
+  - proof_locked_event

@@ -4346,9 +4346,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     try:
         catalog = load_catalog()
         templates = load_path_templates()
-        capability = load_yaml(Path(args.capability))
-        if not isinstance(capability, dict):
-            raise ContractError("capability must be a mapping")
+        capability = None
+        if args.command in ("compile-path", "campaign"):
+            capability = load_yaml(Path(args.capability))
+            if not isinstance(capability, dict):
+                raise ContractError("capability must be a mapping")
         if args.command == "compile-path":
             if args.path_id not in templates:
                 raise ContractError(f"path_id not found: {args.path_id!r}")
