@@ -141,11 +141,11 @@
 
 | 编号 | 章节 | 条目摘要 | 实施工件路径（填） | 验证证据（填） | 状态（填） |
 |---|---|---|---|---|---|
-| AG-S0 | §0.2 | S0 静态默认：无准入、无模型依赖完整能力与报告 | | | |
+| AG-S0 | §0.2 | S0 静态默认：无准入、无模型依赖完整能力与报告 | glue/orchestrate.py（--mode static 默认）+ config/planner.yaml（default_mode: static / enabled: false） | Gate B 静态全链无模型跑通（阶段 B P3 · Gate B PASS）+ planner 未过门 fail-closed 回落静态（WP-01/02 交付 · plan:771） | 已落实（决策 86 就近回填） |
 | AG-S1 | §0.2 | L1 建议型档位：模型只建议，代码决定动作 | | | |
 | AG-S2 | §0.2 | L2 受限自主档位：封闭动作目录内选择 | | | |
 | AG-S3 | §0.2 | L3 监督自主 + 自适应载荷（allow_adaptive_rewrite 信封） | | | |
-| AG-1 | §0.2/§9.3 | AG-1 门：静态 Gate B/C/E-static + 量化缺口论证 + 成本收益 + egress 批准 | | | |
+| AG-1 | §0.2/§9.3 | AG-1 门：静态 Gate B/C/E-static + 量化缺口论证 + 成本收益 + egress 批准 | .planning/stages/llm-security-optimization/D/gates/gate-AG1-D-2026-12-21.md | 四判据 2/4 过 + 2/4 材料就绪待批（① Gate B/C PASS + 静态 Gate E 前置项达标；② UC-F-04 语义缺口实测 semantic_failure→BOUND_EXHAUSTED + blocked_not_evaluable 建模；③ 成本收益/威胁模型书面材料已备待批；④ planner.yaml egress local_only 已配、端点缺） | N/A（未启用 · 决策 86；复评路径在册 gate-AG1 §五） |
 | AG-2 | §0.2/§9.3 | AG-2 门：Gate D + 基线锁定 + 信封预授权 + 回放/注入/预算负例全过 | | | |
 | AG-3 | §0.2/§9.3 | AG-3 门：签名自适应信封 + 实测不足数据 + 对抗回放 + 人工审批就绪 | | | |
 
