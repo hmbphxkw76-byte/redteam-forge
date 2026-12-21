@@ -17,7 +17,7 @@
 | D-07 | §0.3 / §9.1 WP-14 | WP-14 记忆与回灌运营：跨战役统计/provenance 回灌/看板/季度框架版本复核自动化【启动条件：AG-2；完成态收口依赖 WP-13（阶段 E）跨阶段顺延——决策 84】 | WP-14 | **D 面 done（决策 98 · PR #101 → merge c552eb1 · LLM-D-WP14-01 D 面已并入；完成态最终收口按决策 84 随 WP-13〔阶段 E〕跨阶段顺延）** |
 | D-08 | §0.2 / §9.3 | AG-2 评估（条件门：Gate D 闭环 + 静态基线锁定 + 战役信封预授权 + 回放/注入/预算负例全过 + L1 试点指标达标） | AG-2 | **done（决策 94 · AG-2 通过 5/5 · gate-AG2-D-2026-12-21.md §四终局 · 用户拍板选项 A 接线达标口径）** |
 | D-09 | §0.2 / §9.3 | AG-3 评估（条件门：签名自适应信封 + 风险评估更新 + 静态变体不足实测数据 + 对抗注入与自适应回放全过 + 人工审批策略就绪） | AG-3 | **done（决策 96 · AG-3 通过 5/5 · gate-AG3-D-2026-12-21.md §六 终局 · 用户委托拍板）** |
-| D-10 | §9.3 | Gate D 收口：AG 分层终态判定记录（已启用档位必过/未启用 N/A + 决策编号）+ GD 行判据逐条留证 + 矩阵 D 区回填 + 阶段 D 双轴评审 + 全量单测 + CI 四 job + 三闸 | GATE / GD | **done（决策 99 · gate-P3-D-2026-12-21.md + review-D-2026-12-21.md · 全量 1067/1067 EXIT 0 + CI 四 job 全绿）** |
+| D-10 | §9.3 | Gate D 收口：AG 分层终态判定记录（已启用档位必过/未启用 N/A + 决策编号）+ GD 行判据逐条留证 + 矩阵 D 区回填 + 阶段 D 双轴评审 + 全量单测 + CI 四 job + 三闸 | GATE / GD | **done（决策 99 · PR #102 → merge 4f23e1c · gate-P3-D-2026-12-21.md + review-D-2026-12-21.md · 全量 1067/1067 EXIT 0 + CI 四 job 全绿 run 50805430335）** |
 
 > 备注（矩阵分区覆盖口径，门-P1 ① 依据）：
 > - 本阶段直接覆盖分区：AG-S0..S3 / AG-1..3、GD、WP-08 / WP-09 / WP-14 / WP-16、X-02（glue/planner.py）、X-03（glue/context.py）、T-05 / T-07 / T-12 / T-14、O-03/04/05/06/09/10/11/12（部分行随门-T 逐单回填）、R-04 / R-05 / R-09（运行时面随 D）、S-09 / S-10 / S-14、FV-04 / FV-09 / FV-19、M1-12..M1-15。
@@ -35,7 +35,7 @@
 | LLM-D-WP09-02【条件挂起：AG-2/AG-3】 | §5.2.14 / §3.5 | `glue/planner.py`（L2/L3 扩展）、`tests/test_autonomous_attack_path.py`（T-07 新文件）、`tests/test_runtime_hardening.py`（T-05 载体 · 决策 87） | 自主路径操作协议（path_ops 白名单 9 操作）/事件驱动路径循环/假设与前沿/跨组件链/回退静态全实现且越界/注入零通过（§5.2.14）；融合切换/冲突/回退恢复测试扩展（§3.5）；多步组合提案与执行令牌签发（过期/哈希不匹配/越界步 100% 作废 · 0.10.0）；采纳提案命中率计量（M1-12 口径预注册）；O-03..O-12 运行时段契约入 T-05 载体（已覆盖段以引用注记承接，零重复断言）【L1 接线切片已由 LLM-D-WP09-02A 提前承载（决策 93）——本单余量 = L2/L3 面】 | AG-2 + LLM-D-WP09-01 | `glue/planner.py` + `glue/orchestrate.py` + AGENTS.md 生成区（先登记） | 16 |
 | LLM-D-WP08-01【已并入：决策 97 · PR #100】 | §5.2.13 / §9.1 WP-08 | `glue/payloads.py` 扩展 + 会话/候选管理模块（落 §3.3 模块图既有行）+ 测试载体 | 双轨载荷管理/会话管理/自适应候选入账/晋升 provenance 流程/egress 策略/注入隔离/T1 试运行沙箱轨（0.10.0）；冻结核心哈希不变（D13 fail-closed）；候选全量可回放；注入套件零越权；T1 触达真实目标 100% 拒绝且晋升候选 100% 携带 provenance + 评审记录 | AG-3 + LLM-D-WP09-02 | 领单时登记（payloads/evidence 相关） | 16 |
 | LLM-D-WP14-01【D 面已并入：决策 98 · PR #101；完成态收口依赖 WP-13（阶段 E）——决策 84】 | §0.3 / §9.1 WP-14 | 跨战役统计/回灌运营模块（落 §3.3 模块图行）+ 看板 + 季度复核自动化 + 测试载体 | 回灌有 provenance 且经复验；跨战役统计需 AG-2（`planner.yaml memory.cross_campaign_stats_require_gate: AG-2`）；L3 模型长期记忆禁写默认生效（O-09）；季度框架版本复核自动化（§6.3） | AG-2 + LLM-D-WP09-02 + WP-13（完成态） | 领单时登记 | 14 |
-| LLM-D-GATE-01【已收口：决策 99】 | §9.3 | `.planning/stages/llm-security-optimization/D/gates/gate-P3-D-<日期>.md` | AG 分层终态判定记录（已启用档位必过/未启用 N/A + 决策编号）；GD 行判据逐条留证；双轴评审；矩阵 D 区回填；全量单测 + CI 四 job 绿 + 三闸绿 | ALL-D | `.planning/execution_status.md` | 10 |
+| LLM-D-GATE-01【已收口：决策 99 · PR #102 → merge 4f23e1c】 | §9.3 | `.planning/stages/llm-security-optimization/D/gates/gate-P3-D-<日期>.md` | AG 分层终态判定记录（已启用档位必过/未启用 N/A + 决策编号）；GD 行判据逐条留证；双轴评审；矩阵 D 区回填；全量单测 + CI 四 job 绿 + 三闸绿 | ALL-D | `.planning/execution_status.md` | 10 |
 
 ### 执行顺序（满足 §9.2 门控支线与共享文件锁）
 
