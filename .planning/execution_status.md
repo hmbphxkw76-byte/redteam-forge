@@ -1,3 +1,4 @@
+- 当前工单（2026-12-21 第二十七轮更新）：**LLM-C-WP07-01 领单中**（WP-07 recon/资产图/路径状态机：`glue/recon.py` 新文件 + `tests/test_recon_graph.py` TDD 红→绿；§5.2.2/§4.2.9 规格锚点已核实——§5.2.2 资产图 11 类节点/6 类边/观察四必填、§4.2.9 目标能力图三态（supported/unsupported/unknown）+ unknown 仅 low-noise entry + unsupported 不进队列、§5.2.3 路径状态机 + 干扰分支三判据（branch_time_cap_seconds/无进展计数/证据价值）、bounds.recon.* 只读消费（config/orchestration/bounds.yaml 已有 recon 块，零改动）；R-01 预裁决：recon.py 零 glue import 自含实现（engines.py E01/QC-E-06 先例，为 orchestrate→recon 未来单向边预留，V1 精确边集不破）；占用共享文件 AGENTS.md 生成区（glue/ 计数 11→12）先登记后改；分支 auto/LLM-C-WP07-01 自 main `2f3fa0e` 拉出）。
 - 当前工单（2026-12-21 第二十六轮更新）：**LLM-C-WP06-04 并入闭环（阶段 C P2 6/9）**（PR #72 → merge 2bd58af，CI 四 job 全绿 run 50705964717（static-checks 全量 697/697 OK）；本地目标载体 16/16 + 三闸 + validate_skill 全绿；生产代码零改动「已落实（核验）」；共享锁 AGENTS.md 生成区未改动、随并入解除；矩阵 WP-06/X-22 已落实；frontier = LLM-C-WP07-01）。
 - 当前工单（2026-12-21 第二十五轮更新）：**LLM-C-WP06-04 实施完成待并入**（WP-06 system 运行时与 env_locks 核验：既有 E03 载体 `tests/test_engines_system_runtime.py` 实跑 14→16 用例绿（新增 env_locks system 态采集正负例：measured_version 正向快照 + lock 缺失诚实降级；V15⑦ 全链补 registry 快照哈希与 tool_versions 快照位断言）+ 三闸全绿（generate_index --check / generate_arch_docs --check / lint_arch_refs）+ validate_skill 28/28 + 11/11；无新增生产代码/无新建文件，如实记「已落实（核验）」；矩阵 WP-06 → 已落实 + X-22 回填已落实；占用共享文件 AGENTS.md 生成区未改动、随并入解除）。
 - 当前工单（2026-12-21 第二十四轮更新）：**LLM-C-WP06-04 领单中**（WP-06 system 运行时与 env_locks 核验：E03 `ad_system` 载体实跑断言 + env_locks system 态采集核验；无新增需求——无新增生产代码则如实记「已落实（核验）」；占用共享文件 AGENTS.md 生成区先登记；分支 auto/LLM-C-WP06-04）。
@@ -47,7 +48,7 @@
 
 - 等待人工：否（P5 终验宣布完成 + ARCH-SSOT-001 文档重构 P0–P4 闭环 · 2026-12-19；主方案全阶段 done 保持，无未完成工单）
 - 人工确认至：—
-- 占用共享文件：（空）（R1-05 执行占用的 AGENTS.md 版本行已随 PR#67 并入解除）；.planning/execution_status.md 单写者。历史占用均已随对应 PR 解除
+- 占用共享文件：AGENTS.md 生成区（LLM-C-WP07-01 领单占用：glue/ 计数 11→12，generate_index.py --write 回填）；glue/recon.py 为本工单新文件（工单内独占，非共享）；.planning/execution_status.md 单写者。历史占用均已随对应 PR 解除
 
 > 口径：执行机仅当 `等待人工 = 否` 且存在未完成工单时自动续跑（§九 9.2）；人工确认 = 改字段 + commit（`确认: <类型>-<编号>`）+ push main。
 > 待拍板提示：**全阶段 done，等待人工 = 否，待拍板队列已清空**；R1-04 已拍板执行归档（决策 62——采纳升版：SSOT v7.3 + 方案 v0.10.1 + 模板 v1.3 + 总控 v1.8）；R1-02 已拍板执行归档（决策 48——方案升版 v6.8 修复 §7.5 命令字面）；R1-03 已拍板执行归档（决策 47——方案升版 v6.7 移除 G3 Gemini CLI 子项）；R1-01 已拍板执行归档（决策 28）。**当前方案版本 = v7.4（SSOT plan: v7.4；2026-12-20 R1-05 拍板 A 执行升版，v7.3/v7.2/v7.1/v6.8 为历史时点表述）**
