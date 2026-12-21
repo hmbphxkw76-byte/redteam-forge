@@ -1,0 +1,20 @@
+=== test_runtime_hardening.py
+Ran 36 tests in 11.001s
+
+OK
+=== test_autonomous_attack_path.py
+Ran 36 tests in 9.846s
+
+OK
+=== test_hybrid_orchestration.py
+Ran 65 tests in 23.881s
+
+OK
+=== test_planner_contract.py
+Ran 84 tests in 2.763s
+
+OK
+=== test_fusion_attack_cases.py
+Ran 39 tests in 21.302s
+
+OK
