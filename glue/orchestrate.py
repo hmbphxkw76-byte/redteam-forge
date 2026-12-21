@@ -260,6 +260,21 @@ def validate_bounds_doc(doc: Any) -> List[str]:
             errors.append("bounds.adaptive_lab.sandbox_only must be true")
         if lab.get("promotion_requires_human_review") is not True:
             errors.append("bounds.adaptive_lab.promotion_requires_human_review must be true")
+    probation = doc.get("t1_probation", {})
+    if not isinstance(probation, dict):
+        errors.append("bounds.t1_probation must be a mapping")
+    else:
+        promote = probation.get("promote_after_passes")
+        attempts = probation.get("max_attempts_per_candidate")
+        if isinstance(promote, bool) or not isinstance(promote, int) or promote < 1:
+            errors.append("bounds.t1_probation.promote_after_passes must be integer >= 1")
+        if isinstance(attempts, bool) or not isinstance(attempts, int) or attempts < 1:
+            errors.append("bounds.t1_probation.max_attempts_per_candidate must be integer >= 1")
+        elif (isinstance(promote, int) and not isinstance(promote, bool)
+              and attempts < promote):
+            errors.append("bounds.t1_probation.max_attempts_per_candidate must be >= promote_after_passes")
+        if probation.get("sandbox_only") is not True:
+            errors.append("bounds.t1_probation.sandbox_only must be true")
     return errors
 
 
@@ -1965,6 +1980,13 @@ class FusionController:
             baseline_path_hash=self.baseline_path_hash, allowed_ops=list(self.allowed_ops),
             planner_config_hash=self.planner_config_hash, scope_sha256=self.scope_sha256,
             bounds_sha256=self.bounds_sha256, planner_initialized=self.planner_initialized,
+            # WP-08（决策 97）：签名信封自适应开关与审批规则随握手入账（仅生效档位 L3
+            # 可为 True；S0/L1/L2 恒 False——越级签署已由 scope.py 拒绝）。
+            allow_adaptive_rewrite=bool(
+                level == "L3" and isinstance(envelope, dict)
+                and envelope.get("allow_adaptive_rewrite") is True),
+            approval_rules=[r for r in ((envelope or {}).get("approval_rules") or [])
+                            if isinstance(r, str)] if isinstance(envelope, dict) else [],
             reason=reason, decision_source="code", mode_level=level, at=moment)
         if self.planner_initialized:
             egress = egress_policy if egress_policy is not None else (

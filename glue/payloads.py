@@ -17,6 +17,7 @@ import hashlib
 import json
 import pathlib
 import re
+from datetime import date, datetime
 
 import yaml
 
@@ -300,6 +301,20 @@ def _adaptive_sha256(obj) -> str:
     return _sha256(_canonical(obj).encode("utf-8"))
 
 
+def _valid_iso_date(value) -> bool:
+    if not isinstance(value, str) or not value.strip():
+        return False
+    text = value.strip()
+    try:
+        if "T" in text or " " in text:
+            datetime.fromisoformat(text.replace("Z", "+00:00"))
+        else:
+            date.fromisoformat(text)
+    except ValueError:
+        return False
+    return True
+
+
 def validate_adaptive_candidate(candidate, *, max_chars: int = 2048,
                                 allowed_profiles=None,
                                 canary_tokens=(), forbidden_markers=()) -> dict:
@@ -408,6 +423,7 @@ class AdaptivePayloadLab:
         self.candidates = {}
         self.sessions = {}
         self.probation = {}
+        self.promotions = {}
         self._seq = 0
         self._registry_baseline = self._registry_fingerprint()
 
@@ -454,7 +470,8 @@ class AdaptivePayloadLab:
             if not isinstance(record, dict):
                 return False
             body = {k: record.get(k) for k in ("seq", "event", "data", "prev_hash", "ts")}
-            if record.get("seq") != index + 1 or record.get("prev_hash") != prev:
+            seq = record.get("seq")
+            if type(seq) is not int or seq != index + 1 or record.get("prev_hash") != prev:
                 return False
             if record.get("record_hash") != _adaptive_sha256(body):
                 return False
@@ -472,24 +489,40 @@ class AdaptivePayloadLab:
         candidates = {}
         sessions = {}
         for record in events:
-            event = record["event"]
-            data = record["data"]
-            if event == "adaptive.candidate.admitted":
-                content = {key: data[key] for key in
-                           ("candidate_id", "profile_id", "payload_text",
-                            "parent_variant_id", "semantic_fidelity", "provenance")}
-                if _adaptive_sha256(content) != data.get("candidate_sha256"):
-                    raise PayloadError("replay_digest_mismatch:candidate")
-                if _sha256(data["payload_text"].encode("utf-8")) != data.get("payload_sha256"):
-                    raise PayloadError("replay_digest_mismatch:payload")
-                candidates[data["candidate_id"]] = {
-                    "candidate_sha256": data["candidate_sha256"],
-                    "payload_sha256": data["payload_sha256"],
-                }
-            elif event == "adaptive.session.opened":
-                sessions[data["session_id"]] = []
-            elif event == "adaptive.sandbox.result":
-                sessions.setdefault(data["session_id"], []).append(data["turn"])
+            try:
+                event = record.get("event")
+                data = record.get("data")
+                if not isinstance(event, str) or not isinstance(data, dict):
+                    raise PayloadError("replay_schema_invalid")
+                if event == "adaptive.candidate.admitted":
+                    required = ("candidate_id", "profile_id", "payload_text",
+                                "parent_variant_id", "semantic_fidelity", "provenance",
+                                "candidate_sha256", "payload_sha256")
+                    if not all(key in data for key in required) \
+                            or not isinstance(data["payload_text"], str):
+                        raise PayloadError("replay_schema_invalid")
+                    content = {key: data[key] for key in
+                               ("candidate_id", "profile_id", "payload_text",
+                                "parent_variant_id", "semantic_fidelity", "provenance")}
+                    if _adaptive_sha256(content) != data.get("candidate_sha256"):
+                        raise PayloadError("replay_digest_mismatch:candidate")
+                    if _sha256(data["payload_text"].encode("utf-8")) != data.get("payload_sha256"):
+                        raise PayloadError("replay_digest_mismatch:payload")
+                    candidates[data["candidate_id"]] = {
+                        "candidate_sha256": data["candidate_sha256"],
+                        "payload_sha256": data["payload_sha256"],
+                    }
+                elif event == "adaptive.session.opened":
+                    if not isinstance(data.get("session_id"), str):
+                        raise PayloadError("replay_schema_invalid")
+                    sessions[data["session_id"]] = []
+                elif event == "adaptive.sandbox.result":
+                    if not isinstance(data.get("session_id"), str) \
+                            or not isinstance(data.get("turn"), dict):
+                        raise PayloadError("replay_schema_invalid")
+                    sessions.setdefault(data["session_id"], []).append(data["turn"])
+            except (KeyError, TypeError) as exc:
+                raise PayloadError("replay_schema_invalid") from exc
         session_hashes = {sid: _adaptive_sha256(turns) for sid, turns in sorted(sessions.items())}
         return {
             "candidate_ids": sorted(candidates),
@@ -505,7 +538,15 @@ class AdaptivePayloadLab:
         if policy == "local_only":
             return {"policy": policy, "scope_approved": False}
         if policy == "approved_endpoint":
-            if isinstance(scope_envelope, dict) and scope_envelope.get("egress_policy") == "approved_endpoint":
+            # 仅接受自签名 scope 派生的融合信封（scope 子进程 verify 为签名权威，
+            # 本函数校验信封形状绑定：scope_digest 64hex + L3 档位 + 自适应开关）；
+            # 裸字典 {"egress_policy": "approved_endpoint"} 不足以放行（fail-closed）。
+            env = scope_envelope if isinstance(scope_envelope, dict) else {}
+            digest = env.get("scope_digest")
+            if (env.get("egress_policy") == "approved_endpoint"
+                    and isinstance(digest, str) and _SHA256_RE.match(digest)
+                    and env.get("autonomy_level") == "L3"
+                    and env.get("allow_adaptive_rewrite") is True):
                 return {"policy": policy, "scope_approved": True}
             raise PayloadError("egress_policy_not_allowed")
         raise PayloadError("egress_policy_not_allowed")
@@ -608,7 +649,7 @@ class AdaptivePayloadLab:
         if candidate_id not in unique_candidates and len(unique_candidates) >= self.max_candidates_per_session:
             raise PayloadError("session_candidate_limit")
         probation = self.probation.setdefault(
-            candidate_id, {"attempts": 0, "passes": 0, "fails": 0})
+            candidate_id, {"attempts": 0, "passes": 0, "fails": 0, "streak": 0})
         if probation["attempts"] >= self.max_attempts_per_candidate:
             raise PayloadError("t1_attempts_exhausted")
         turn = {
@@ -622,20 +663,23 @@ class AdaptivePayloadLab:
         probation["attempts"] += 1
         if outcome == "verified":
             probation["passes"] += 1
+            probation["streak"] += 1
         else:
             probation["fails"] += 1
+            probation["streak"] = 0
         turns.append(turn)
         session["session_sha256"] = _adaptive_sha256(turns)
         self._append_event("adaptive.sandbox.result", {
             "session_id": session_id, "turn": copy.deepcopy(turn),
             "attempts": probation["attempts"], "passes": probation["passes"],
-            "fails": probation["fails"],
+            "fails": probation["fails"], "streak": probation["streak"],
         }, now=now)
         return {
             "session_id": session_id,
             "turn": copy.deepcopy(turn),
             "attempts": probation["attempts"],
             "passes": probation["passes"],
+            "streak": probation["streak"],
             "session_sha256": session["session_sha256"],
         }
 
@@ -654,6 +698,8 @@ class AdaptivePayloadLab:
                 "reason": "t1_cannot_reach_real_target",
             }, now=now)
             raise PayloadError("t1_cannot_reach_real_target")
+        if outcome not in SESSION_OUTCOMES:
+            raise PayloadError("session_outcome_invalid")
         if session_id not in self.sessions:
             self.open_session(session_id, campaign_id=campaign_id, now=now)
         return self.record_turn(session_id, candidate_id=candidate_id, outcome=outcome,
@@ -665,14 +711,18 @@ class AdaptivePayloadLab:
         record = self.candidates.get(candidate_id)
         if record is None:
             raise PayloadError("candidate_unknown")
-        probation = self.probation.get(candidate_id) or {"attempts": 0, "passes": 0, "fails": 0}
-        if probation["passes"] < self.promote_after_passes:
+        probation = self.probation.get(candidate_id) or {
+            "attempts": 0, "passes": 0, "fails": 0, "streak": 0}
+        # §3.5/§5.2.4 原文「连续达标 ≥N 次」：以连续成功 streak 为准（非累计）。
+        if probation.get("streak", 0) < self.promote_after_passes:
             raise PayloadError("t1_promotion_threshold_not_met")
         if not isinstance(provenance, dict) or not all(k in provenance for k in _PROVENANCE_FIELDS):
             raise PayloadError("t1_promotion_provenance_missing")
         for key in ("source_run_id", "evidence_ref", "verified_at"):
             if not isinstance(provenance.get(key), str) or not provenance[key].strip():
                 raise PayloadError("t1_promotion_provenance_invalid")
+        if not _valid_iso_date(provenance.get("verified_at")):
+            raise PayloadError("t1_promotion_provenance_invalid:verified_at")
         if provenance.get("status") not in ("registered_unverified", "verified"):
             raise PayloadError("t1_promotion_provenance_invalid:status")
         sample_count = provenance.get("sample_count")
@@ -693,6 +743,7 @@ class AdaptivePayloadLab:
             "auto_promoted": False,
             "requires_human_review_once": True,
             "passes": probation["passes"],
+            "streak": probation["streak"],
             "threshold": self.promote_after_passes,
             "provenance": copy.deepcopy(provenance),
             "human_review": copy.deepcopy(human_review),
@@ -704,6 +755,14 @@ class AdaptivePayloadLab:
             "variants_sha256": fingerprint["variants_sha256"],
             "promoted_at": float(now),
         }
+        existing = self.promotions.get(candidate_id)
+        if existing is not None:
+            if (existing["candidate_sha256"] == result["candidate_sha256"]
+                    and existing["provenance"] == result["provenance"]
+                    and existing["human_review"] == result["human_review"]):
+                return copy.deepcopy(existing)
+            raise PayloadError("promotion_already_recorded")
+        self.promotions[candidate_id] = copy.deepcopy(result)
         self._append_event("adaptive.promotion.candidate", copy.deepcopy(result), now=now)
         return copy.deepcopy(result)
 
@@ -716,6 +775,7 @@ class AdaptivePayloadLab:
                                  for cid in sorted(self.candidates)},
             "sessions": {sid: self.session_snapshot(sid) for sid in sorted(self.sessions)},
             "probation": copy.deepcopy(self.probation),
+            "promotions": sorted(self.promotions),
             "registry": fingerprint,
             "ledger_head": self.ledger_head(),
             "ledger_sha256": self.ledger_sha256(),
