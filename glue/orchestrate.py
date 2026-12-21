@@ -649,6 +649,9 @@ _OUTCOME_FAILURE_CLASS = {
 }
 RISK_WAVE = {"low": 1, "medium": 2, "high": 3}
 COST_RANK = {"low": 1, "medium": 2, "high": 3}
+# 单一出处（决策 82 · 方案 C）：任务契约每节点成本 / 执行器每步预算扣减共用，
+# 消除「契约聚合 10×N」与「执行硬闸 10×steps」的口径漂移（原分别硬编码于两处）。
+TASK_BUDGET_UNITS = 10
 
 _PATH_TEMPLATE_KEYS = frozenset({
     "schema_version", "path_id", "applies_to", "entry_requirements", "goal",
@@ -899,6 +902,55 @@ def compile_static_path(template: Dict[str, Any], *, target_id: str, capability:
         "deterministic": True,
     }
     body["compiled_sha256"] = canonical_sha256(body)
+    return body
+
+
+def adapt_plan_to_budget(plan: Dict[str, Any], ledger: "CampaignLedger", *,
+                         goal_budget: int, now: float = 0.0) -> Dict[str, Any]:
+    """预算适配裁剪（§4.2.9 路径编译第 4 步：预算不足标 NOT TESTED 写原因，不静默跳过）。
+
+    契约层按「已编译 planned 节点 × TASK_BUDGET_UNITS」聚合校验，执行层按
+    `remaining_budget = plan.budget - TASK_BUDGET_UNITS × steps` 逐步扣减。当 scope goal
+    budget 小于契约聚合时，原实现在执行循环之后抛 ContractError（战果已产生但证据半落盘）。
+    本 helper 在编译后、执行前统一口径：按 `goal_budget // TASK_BUDGET_UNITS` 裁剪
+    execution_order（已按 wave/cost 排序 = 低噪声先行），其余 planned 节点标
+    `not_tested` + `reason=budget_constrained`；重算 compiled_sha256 保证 V4 确定性。
+
+    - `affordable >= len(execution_order)`：原样返回（默认 budget 足够，零回归）。
+    - `1 <= affordable < len(execution_order)`：裁剪 + 写 `path.budget_constrained`。
+    - `affordable == 0`：返回 plan（`status=not_runnable`），由 campaign 入口走
+      BLOCKED + reason=budget_contract_unmet 兜底（零副作用、结构化落盘）。
+    """
+    if not isinstance(plan, dict) or plan.get("status") not in ("runnable", "not_runnable"):
+        raise ContractError("budget adaptation requires a compiled path plan")
+    affordable = max(0, int(goal_budget) // TASK_BUDGET_UNITS)
+    order = list(plan.get("execution_order") or [])
+    if affordable >= len(order):
+        return plan
+    kept = set(order[:affordable])
+    nodes = []
+    for node in plan["nodes"]:
+        if node["status"] == "planned" and node["node_id"] not in kept:
+            deferred = dict(node)
+            deferred["status"] = "not_tested"
+            deferred["reason"] = "budget_constrained"
+            nodes.append(deferred)
+        else:
+            nodes.append(dict(node))
+    body = {k: v for k, v in plan.items() if k != "compiled_sha256"}
+    body.update({
+        "nodes": nodes,
+        "execution_order": order[:affordable],
+        "status": "runnable" if affordable else "not_runnable",
+        "budget_constrained": True,
+        "affordable_nodes": affordable,
+    })
+    body["compiled_sha256"] = canonical_sha256(body)
+    ledger.append("path.budget_constrained", affordable_nodes=affordable,
+                  deferred_node_ids=sorted(set(order) - kept),
+                  budget_units=int(goal_budget),
+                  compiled_sha256=body["compiled_sha256"],
+                  mode_level="S0", decision_source="code", at=now)
     return body
 
 
@@ -1227,7 +1279,7 @@ def _build_task_contract(*, campaign_id: str, goal: Dict[str, Any], plan: Dict[s
                           "verifier_id": node["done_when"]["verifier_id"]},
             "max_steps": int(node["max_attempts"]),
             "verifier_id": node["verifier_id"],
-            "budget": {"requests": 1, "seconds": 60, "budget_units": 10},
+            "budget": {"requests": 1, "seconds": 60, "budget_units": TASK_BUDGET_UNITS},
             "objective_id": goal["objective_id"],
         })
         prev = node_id
@@ -1290,7 +1342,7 @@ def _build_task_contract(*, campaign_id: str, goal: Dict[str, Any], plan: Dict[s
                 "outcome": outcome, "verified_impacts": int(verified_impacts),
                 "open_gaps": open_gaps,
                 "cost": {"requests": int(steps_taken), "seconds": int(steps_taken),
-                         "budget_units": int(10 * steps_taken)},
+                         "budget_units": int(TASK_BUDGET_UNITS * steps_taken)},
                 "residual_risks": ["static_mode_mechanism_evidence_only"],
                 "next_actions": ["review campaign artifacts and attach operator evidence"],
             },
@@ -1362,10 +1414,29 @@ def run_static_campaign(*, campaign_id: str, goal: Dict[str, Any], scope_path: A
         verifier_ids=verifier_ids, scope_budget_units=goal["budget_units"],
         scope_timebox_seconds=goal["timebox_seconds"],
     )
-    (campaign_dir / "attack_path.json").write_text(
-        json.dumps(plan, ensure_ascii=False, sort_keys=True, indent=2) + "\n", encoding="utf-8")
     ledger.append("path.compiled", path_id=plan["path_id"], compiled_sha256=plan["compiled_sha256"],
                   target_id=plan["target_id"], status=plan["status"])
+    # 预算适配（决策 82 · §4.2.9 逐节点预算校验）：在执行前统一契约/执行口径
+    plan = adapt_plan_to_budget(plan, ledger, goal_budget=goal["budget_units"], now=now)
+    if plan["status"] == "not_runnable" and plan.get("budget_constrained"):
+        # 零预算兜底：零动作、结构化 BLOCKED、完整落盘（禁未捕获异常/证据半落盘）
+        ledger.append("campaign.blocked", reason="budget_contract_unmet",
+                      budget_units=int(goal["budget_units"]), path_id=plan["path_id"],
+                      mode_level="S0", decision_source="code", at=now)
+        (campaign_dir / "attack_path.json").write_text(
+            json.dumps(plan, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
+            encoding="utf-8")
+        result = {"campaign_id": campaign_id, "status": "BLOCKED",
+                  "reason": "budget_contract_unmet", "path_id": plan["path_id"],
+                  "plan": plan, "ledger_head": ledger.head, "ledger_ok": ledger.verify(),
+                  "campaign_dir": campaign_dir.as_posix(), "events": []}
+        (campaign_dir / "events.jsonl").write_text(ledger.dump_text(), encoding="utf-8")
+        (campaign_dir / "campaign.json").write_text(
+            json.dumps(result, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
+            encoding="utf-8")
+        return result
+    (campaign_dir / "attack_path.json").write_text(
+        json.dumps(plan, ensure_ascii=False, sort_keys=True, indent=2) + "\n", encoding="utf-8")
 
     # 初始 scope 复验（fail-closed）
     scope_proc = spawn_fn(scope_verify_argv(scope_path))
@@ -2936,12 +3007,31 @@ def run_hybrid_campaign(*, campaign_id: str, goal: Dict[str, Any], scope_path: A
         template, target_id=goal["target_id"], capability=capability, catalog=catalog,
         verifier_ids=list(contracts.verifier_ids), scope_budget_units=goal["budget_units"],
         scope_timebox_seconds=goal["timebox_seconds"])
-    baseline_path_hash = plan["compiled_sha256"]
-    (campaign_dir / "attack_path.json").write_text(
-        json.dumps(plan, ensure_ascii=False, sort_keys=True, indent=2) + "\n", encoding="utf-8")
     ledger.append("path.compiled", path_id=plan["path_id"],
                   compiled_sha256=plan["compiled_sha256"], target_id=plan["target_id"],
                   status=plan["status"], mode_level="S0")
+    # 预算适配（决策 82 · §4.2.9 逐节点预算校验）：在执行前统一契约/执行口径
+    plan = adapt_plan_to_budget(plan, ledger, goal_budget=goal["budget_units"], now=now)
+    if plan["status"] == "not_runnable" and plan.get("budget_constrained"):
+        ledger.append("campaign.blocked", reason="budget_contract_unmet",
+                      budget_units=int(goal["budget_units"]), path_id=plan["path_id"],
+                      mode_level="S0", decision_source="code", at=now)
+        (campaign_dir / "attack_path.json").write_text(
+            json.dumps(plan, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
+            encoding="utf-8")
+        result = {"campaign_id": campaign_id, "status": "BLOCKED",
+                  "reason": "budget_contract_unmet", "path_id": plan["path_id"],
+                  "plan": plan, "ledger_head": ledger.head, "ledger_ok": ledger.verify(),
+                  "verify_chain": ledger.verify(), "campaign_dir": campaign_dir.as_posix(),
+                  "mode_level": "S0", "events": []}
+        (campaign_dir / "events.jsonl").write_text(ledger.dump_text(), encoding="utf-8")
+        (campaign_dir / "campaign.json").write_text(
+            json.dumps(result, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
+            encoding="utf-8")
+        return result
+    baseline_path_hash = plan["compiled_sha256"]
+    (campaign_dir / "attack_path.json").write_text(
+        json.dumps(plan, ensure_ascii=False, sort_keys=True, indent=2) + "\n", encoding="utf-8")
 
     controller = FusionController(contracts, planner_config, ledger, now=now,
                                   baseline_path_hash=baseline_path_hash,
@@ -3004,7 +3094,7 @@ def run_hybrid_campaign(*, campaign_id: str, goal: Dict[str, Any], scope_path: A
     first_verified_step: Optional[int] = None
 
     def remaining_budget() -> int:
-        return max(0, int(plan["budget"]["budget_units"]) - 10 * steps_taken)
+        return max(0, int(plan["budget"]["budget_units"]) - TASK_BUDGET_UNITS * steps_taken)
 
     def checkpoint_state() -> Dict[str, Any]:
         counters = executor.counter.snapshot() if (executor is not None and executor.counter) else {}
