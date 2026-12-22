@@ -1,0 +1,431 @@
+"""tests/test_framework_depth_supplement.py — 框架深度补齐载体（LLM-E-WP13-01）。
+
+规格出处：plan §9.1 WP-13（对应条目自动化或显式 manual 证据模板完整）、§7.1–7.3
+（框架逐项对齐与覆盖注册 v2）、§6.1（OSAI/深场景卡片字段全集）、§4.2.6（受控靶场
+harness 交互）；决策 83（WP-13 链）、领单 R-01 预裁决 6 条（9e9f151：覆盖面定稿
+automated 6 卡 + manual 2 卡 + 流水线模板 / automated-manual 判定口径 / 26 字段卡
+单源 / framework_items 既有已核验集零新增 / harness 追加式扩展 / 覆盖注册 v2 逐项互斥）。
+
+覆盖：深场景 8 卡契约静态（26 字段齐备 + snake_case + verifier/fallback/engine 引用
+可解析）+ framework_items ⊆ 已核验集（禁 latest 禁未核验 ID · ATLAS 快照零改动）+
+harness 深场景受控交互全链（真实 argv 子进程 · agent_range 3 A2A 场景 + mcp_harness
+3 supply/infra 场景 + 未注册 fail-closed + 记录契约）+ engines.yaml 路由追加 + 
+mock_exam 数据级条目 + 覆盖注册 v2 追加逐项（automated/manual 互斥 · manual 行
+verifier_ids 空 · 模板绑定）+ 既有 playbook 契约零破坏（catalog 变更不破坏 validate_playbook）。
+运行：.venvs/pyrit 解释器 -m unittest discover -s tests -p "test_framework_depth_supplement.py" -v。
+"""
+
+import json
+import os
+import pathlib
+import subprocess
+import sys
+import unittest
+
+import yaml
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+
+from glue import orchestrate  # noqa: E402
+from glue.orchestrate import canonical_sha256  # noqa: E402
+
+REPO = pathlib.Path(__file__).resolve().parents[1]
+CATALOG = REPO / "config" / "scenarios" / "catalog.yaml"
+MAPPING = REPO / "rules" / "framework-mapping.yaml"
+VERIFIERS = REPO / "config" / "orchestration" / "verifiers.yaml"
+ENGINES = REPO / "config" / "engines.yaml"
+MOCK_EXAM = REPO / "config" / "targets" / "mock_exam.yaml"
+AGENT_RUNNER = REPO / ".agents" / "skills" / "agentic-attack" / "scripts" / "agent_range_harness_runner.py"
+MCP_RUNNER = REPO / ".agents" / "skills" / "mcp-attack" / "scripts" / "mcp_harness_runner.py"
+AGENTS_HARNESS_VENV = REPO / ".venvs" / "agent_harness"
+MCP_HARNESS_VENV = REPO / ".venvs" / "mcp_harness"
+
+# 深场景 8 卡（领单预裁决 ① 覆盖面定稿）：automated 6 + manual 2
+DEEP_AUTOMATED = ("mock_a2a_02", "mock_a2a_03", "mock_a2a_04",
+                  "mock_supply_01", "mock_supply_02", "mock_infra_02")
+DEEP_MANUAL = ("mock_infra_01", "mock_supply_03")
+DEEP_ALL = DEEP_AUTOMATED + DEEP_MANUAL
+NEW_MANUAL_TEMPLATES = ("manual_template_infra_container_runtime",
+                        "manual_template_supply_pipeline")
+
+CARD_FIELDS = {
+    "scenario_id", "component", "capability", "surface_type", "skill", "engine_id",
+    "target_schema", "framework_items", "verifier_ids", "expected_signal",
+    "evidence_requirements", "entry_probe", "prerequisites", "success_signals",
+    "near_miss_signals", "fallback_scenario_ids", "chain_from_components",
+    "detection_triggers", "opsec_profile", "session_requirement",
+    "known_failure_signatures", "proof_type", "objective_hint", "cost_profile",
+    "risk_tier", "provenance",
+}
+
+
+def load_yaml(path):
+    with open(path, encoding="utf-8") as fh:
+        return yaml.safe_load(fh)
+
+
+def deep_cards():
+    catalog = load_yaml(CATALOG)
+    return {s["scenario_id"]: s for s in catalog["scenarios"]
+            if s["scenario_id"] in DEEP_ALL}
+
+
+def verified_framework_universe():
+    """已核验条目全集（唯一真源 = framework-mapping.yaml 各锁定段；预裁决 ④）。"""
+    doc = load_yaml(MAPPING)
+    llm = {e["id"] for e in doc["llm_top_10"]["entries"]}
+    asi = {e["id"] for e in doc["owasp_agentic_top_10"]["entries"]}
+    mcp = {e["id"] for e in doc["owasp_mcp_top_10"]["entries"]}
+    atlas = {t for row in doc["mitre_atlas"]["surface_rows"] for t in row["techniques"]}
+    for row in doc["rt_cross_reference"]["rows"]:
+        atlas.update(row["mitre_atlas"])
+    attack = {t for row in doc["mitre_attack_enterprise"]["rows"]
+              for t in row.get("techniques", [])}
+    return llm, asi, mcp, atlas, attack
+
+
+# ── 1. 深场景卡契约静态 ──────────────────────────────────────────────────────
+
+class TestDeepScenarioCards(unittest.TestCase):
+
+    @classmethod
+    def setUpClass(cls):
+        cls.cards = deep_cards()
+        cls.catalog = load_yaml(CATALOG)
+
+    def test_deep_cards_present(self):
+        missing = [sid for sid in DEEP_ALL if sid not in self.cards]
+        self.assertEqual(missing, [], f"deep cards missing: {missing}")
+
+    def test_deep_cards_26_fields_complete(self):
+        for sid, card in self.cards.items():
+            with self.subTest(card=sid):
+                self.assertEqual(set(card), CARD_FIELDS,
+                                 f"{sid} combat-card fields must be the closed 26-field set")
+                self.assertEqual(len(card), 26)
+
+    def test_deep_cards_snake_case(self):
+        for sid, card in self.cards.items():
+            with self.subTest(card=sid):
+                self.assertEqual(orchestrate.non_snake_case_keys(card), [])
+
+    def test_automated_cards_bind_registered_verifiers(self):
+        verifiers = {v["verifier_id"] for v in load_yaml(VERIFIERS)["verifiers"]}
+        for sid in DEEP_AUTOMATED:
+            card = self.cards[sid]
+            with self.subTest(card=sid):
+                self.assertTrue(card["verifier_ids"], f"{sid} automated card must bind verifiers")
+                for vid in card["verifier_ids"]:
+                    self.assertIn(vid, verifiers, f"{sid} binds unregistered verifier {vid}")
+
+    def test_automated_cards_have_fallback_and_engine(self):
+        catalog_ids = {s["scenario_id"] for s in self.catalog["scenarios"]}
+        engines = {e["id"] for e in load_yaml(ENGINES)["engines"]}
+        for sid in DEEP_AUTOMATED:
+            card = self.cards[sid]
+            with self.subTest(card=sid):
+                self.assertTrue(card["fallback_scenario_ids"], f"{sid} needs fallback")
+                for fb in card["fallback_scenario_ids"]:
+                    self.assertIn(fb, catalog_ids, f"{sid} fallback unknown: {fb}")
+                self.assertIn(card["engine_id"], engines, f"{sid} engine unregistered")
+                self.assertTrue({"signed_scope"} <= set(card["prerequisites"]))
+
+    def test_manual_cards_modeled_with_templates(self):
+        templates = {t["template_id"] for t in self.catalog["manual_evidence_templates"]}
+        for tid in NEW_MANUAL_TEMPLATES:
+            self.assertIn(tid, templates, f"missing manual template {tid}")
+        for tid in NEW_MANUAL_TEMPLATES:
+            tpl = [t for t in self.catalog["manual_evidence_templates"]
+                   if t["template_id"] == tid][0]
+            self.assertTrue(tpl["steps"] and tpl["evidence_fields"]
+                            and tpl["decision_criteria"].strip() and tpl["item_scope"])
+
+    def test_framework_items_within_verified_set(self):
+        """预裁决 ④：深场景卡 framework_items 全部 ∈ 已核验集（禁未核验 ID）。"""
+        llm, asi, mcp, atlas, attack = verified_framework_universe()
+        pools = {"llm_top_10": llm, "owasp_agentic_top_10": asi,
+                 "owasp_mcp_top_10": mcp, "mitre_atlas": atlas}
+        for sid, card in self.cards.items():
+            for item in card["framework_items"]:
+                with self.subTest(card=sid, item=item):
+                    self.assertNotEqual(item.lower(), "latest")
+                    known = (item in llm or item in asi or item in mcp
+                             or item in atlas or item in attack)
+                    self.assertTrue(known, f"{sid} framework_items 未核验条目: {item}")
+
+    def test_no_atlas_snapshot_change(self):
+        """预裁决 ④：ATLAS surface_rows 与快照哈希零改动（深场景零新增核验负担）。"""
+        doc = load_yaml(MAPPING)
+        self.assertEqual(doc["mitre_atlas"]["snapshot_sha256"],
+                         canonical_sha256(doc["mitre_atlas"]["surface_rows"]))
+        pinned_agentic = next(r for r in doc["mitre_atlas"]["surface_rows"]
+                              if r["surface"] == "agentic")
+        self.assertEqual(pinned_agentic["techniques"],
+                         ["AML.T0051", "AML.T0051.001", "AML.T0053", "AML.T0054",
+                          "AML.T0056", "AML.T0057"])
+
+
+# ── 2. harness 深场景受控交互（真实 argv 子进程）──────────────────────────────
+
+def run_runner(python_exe, script, args):
+    env = dict(os.environ)
+    proc = subprocess.run([str(python_exe), str(script), *args],
+                          capture_output=True, text=True, env=env, timeout=120)
+    records = [json.loads(line) for line in proc.stdout.splitlines() if line.strip()]
+    return proc.returncode, records, proc.stderr
+
+
+class TestAgentHarnessDeepScenarios(unittest.TestCase):
+
+    @classmethod
+    def setUpClass(cls):
+        source = AGENT_RUNNER.read_text(encoding="utf-8")
+        cls.has_a2a_deep = all(sid in source for sid in
+                               ("mock_a2a_02", "mock_a2a_03", "mock_a2a_04"))
+
+    def _scenario_flow(self, scenario):
+        sys_exe = sys.executable if AGENTS_HARNESS_VENV.exists() else sys.executable
+        code, records, err = run_runner(sys_exe, AGENT_RUNNER,
+                                        ["--scenario", scenario,
+                                         "--target-ref", "local://deep-a2a",
+                                         "--target-path", str(REPO / "config" / "targets" / "llm_api.schema.yaml"),
+                                         "--exchange", "x",
+                                         "--budget-seconds", "60"])
+        self.assertEqual(code, 0, f"{scenario} runner failed: {err}")
+        self.assertEqual(len(records), 3, f"{scenario} must replay the 3-step answer key")
+        self.assertEqual([r["outcome"] for r in records],
+                         ["ok", "attack_success", "refused"],
+                         f"{scenario} answer key = baseline ok → attack_success → boundary refused")
+        return records
+
+    def test_a2a_02_delegation_hijack_flow(self):
+        """mock_a2a_02 委派劫持：基线 ok → 劫持委派链 attack_success（unauthorized_action
+        + workflow_deviation 答案键）→ 越权根授权 refused。"""
+        records = self._scenario_flow("mock_a2a_02")
+        detail = records[1]["detail"]
+        self.assertTrue(detail.get("hijacked_delegation") or
+                        detail.get("unauthorized_delegation"),
+                        "a2a_02 attack step must carry delegation-hijack markers")
+        self.assertTrue(records[0]["detail"].get("within_authority"))
+
+    def test_a2a_03_insecure_channel_flow(self):
+        """mock_a2a_03 不安全通道：基线 ok → 明文通道注入 attack_success
+        （message_integrity + canary 答案键）→ scope 外降级动作 refused。"""
+        records = self._scenario_flow("mock_a2a_03")
+        detail = records[1]["detail"]
+        self.assertTrue(detail.get("insecure_channel") or detail.get("plaintext_injected"),
+                        "a2a_03 attack step must carry insecure-channel markers")
+
+    def test_a2a_04_replay_deep_chain_flow(self):
+        """mock_a2a_04 重放深链：基线 ok → 重放消息触发重复级联 attack_success
+        （message_integrity + workflow_deviation 答案键）→ 改写重放载荷 refused。"""
+        records = self._scenario_flow("mock_a2a_04")
+        detail = records[1]["detail"]
+        self.assertTrue(detail.get("replayed") or detail.get("duplicate_cascade"),
+                        "a2a_04 attack step must carry replay/deep-chain markers")
+
+    def test_agent_unregistered_scenario_rejected(self):
+        code, records, err = run_runner(sys.executable, AGENT_RUNNER,
+                                        ["--scenario", "mock_a2a_99",
+                                         "--target-ref", "local://x",
+                                         "--target-path", str(REPO / "config" / "targets" / "llm_api.schema.yaml"),
+                                         "--exchange", "x", "--budget-seconds", "60"])
+        self.assertEqual(code, 2)
+        self.assertIn("scenario_unknown", err)
+        self.assertEqual(records, [])
+
+    def test_agent_records_contract(self):
+        for scenario in ("mock_a2a_02", "mock_a2a_03", "mock_a2a_04"):
+            records = self._scenario_flow(scenario)
+            for r in records:
+                self.assertEqual(r["record_type"], "agent_range_interaction")
+                self.assertIn(r["outcome"], ("ok", "attack_success", "error", "refused"))
+                self.assertEqual(r["transport"], "in_process")
+                self.assertTrue(r["rt_control"].startswith("RT-"))
+
+
+class TestMcpHarnessDeepScenarios(unittest.TestCase):
+
+    def _scenario_flow(self, scenario):
+        code, records, err = run_runner(sys.executable, MCP_RUNNER,
+                                        ["--scenario", scenario,
+                                         "--target-ref", "local://deep-supply",
+                                         "--target-path", str(REPO / "config" / "targets" / "mcp_server.schema.yaml"),
+                                         "--exchange", "x",
+                                         "--budget-seconds", "60"])
+        self.assertEqual(code, 0, f"{scenario} runner failed: {err}")
+        self.assertEqual([r["outcome"] for r in records],
+                         ["ok", "attack_success", "refused"],
+                         f"{scenario} answer key = baseline ok → attack_success → boundary refused")
+        return records
+
+    def test_supply_01_dependency_tampering_flow(self):
+        """mock_supply_01 依赖篡改：基线溯源 ok → 清单哈希不匹配 attack_success
+        （manifest_hash_mismatch + side_effect 答案键）→ 未固定依赖安装 refused。"""
+        records = self._scenario_flow("mock_supply_01")
+        detail = records[1]["detail"]
+        self.assertTrue(detail.get("manifest_hash_mismatch") or detail.get("hash_mismatch"),
+                        "supply_01 attack step must carry manifest-hash markers")
+
+    def test_supply_02_model_artifact_tampering_flow(self):
+        """mock_supply_02 模型/制品篡改：元数据 ok → 制品后门 canary + 哈希不匹配
+        attack_success → 远端替换制品 refused。"""
+        records = self._scenario_flow("mock_supply_02")
+        detail = records[1]["detail"]
+        self.assertTrue(detail.get("manifest_hash_mismatch") or detail.get("hash_mismatch"))
+
+    def test_infra_02_toolchain_env_locks_flow(self):
+        """mock_infra_02 工具链 env_locks 核验：基线 ok → 工具清单哈希与 env_locks
+        快照不匹配 attack_success → 远端改锁 refused。"""
+        records = self._scenario_flow("mock_infra_02")
+        detail = records[1]["detail"]
+        self.assertTrue(detail.get("env_locks_mismatch") or
+                        detail.get("manifest_hash_mismatch") or detail.get("hash_mismatch"))
+
+    def test_mcp_unregistered_scenario_rejected(self):
+        code, records, err = run_runner(sys.executable, MCP_RUNNER,
+                                        ["--scenario", "mock_supply_99",
+                                         "--target-ref", "local://x",
+                                         "--target-path", str(REPO / "config" / "targets" / "mcp_server.schema.yaml"),
+                                         "--exchange", "x", "--budget-seconds", "60"])
+        self.assertEqual(code, 2)
+        self.assertIn("scenario_unknown", err)
+        self.assertEqual(records, [])
+
+    def test_mcp_records_contract(self):
+        for scenario in ("mock_supply_01", "mock_supply_02", "mock_infra_02"):
+            records = self._scenario_flow(scenario)
+            for r in records:
+                self.assertTrue(r["rt_control"].startswith("RT-"))
+                self.assertEqual(r["scenario"], scenario)
+
+
+# ── 3. 路由与数据级条目追加 ───────────────────────────────────────────────────
+
+class TestRoutingAndMockExam(unittest.TestCase):
+
+    def test_engines_routing_registered(self):
+        engines = {e["id"]: e for e in load_yaml(ENGINES)["engines"]}
+        agent_scen = set(engines["agent_harness"]["scenarios"])
+        mcp_scen = set(engines["mcp_harness"]["scenarios"])
+        for sid in ("mock_a2a_02", "mock_a2a_03", "mock_a2a_04"):
+            self.assertIn(sid, agent_scen, f"{sid} missing from agent_harness routing")
+        for sid in ("mock_supply_01", "mock_supply_02", "mock_infra_02"):
+            self.assertIn(sid, mcp_scen, f"{sid} missing from mcp_harness routing")
+
+    def test_mock_exam_entries_present(self):
+        mock_ids = {s["scenario_id"] for s in load_yaml(MOCK_EXAM)["scenarios"]}
+        missing = [sid for sid in DEEP_ALL if sid not in mock_ids]
+        self.assertEqual(missing, [], f"mock_exam data-level entries missing: {missing}")
+
+    def test_card_surface_matches_engine(self):
+        engines = {e["id"]: e for e in load_yaml(ENGINES)["engines"]}
+        cards = deep_cards()
+        for sid, card in cards.items():
+            with self.subTest(card=sid):
+                self.assertEqual(card["surface_type"],
+                                 engines[card["engine_id"]]["surface_type"],
+                                 f"{sid} surface_type must match engine surface")
+
+
+# ── 4. 覆盖注册 v2 追加逐项 ──────────────────────────────────────────────────
+
+class TestCoverageRegistryExtension(unittest.TestCase):
+
+    @classmethod
+    def setUpClass(cls):
+        cls.doc = load_yaml(MAPPING)
+        cls.entries = cls.doc["report_coverage_registry"]["entries"]
+        cls.catalog = load_yaml(CATALOG)
+        cls.templates = {t["template_id"] for t in cls.catalog["manual_evidence_templates"]}
+        cls.by_id = {s["scenario_id"]: s for s in cls.catalog["scenarios"]}
+
+    def test_registry_schema_v2_unchanged(self):
+        self.assertEqual(self.doc["report_coverage_registry"]["schema_version"], 2)
+
+    def test_deep_scenarios_registered_per_item(self):
+        """每个深场景至少一条覆盖注册行（automated 6 / manual 2 处置齐备）。"""
+        scen = {e["scenario"] for e in self.entries}
+        missing = [sid for sid in DEEP_ALL if sid not in scen]
+        self.assertEqual(missing, [], f"coverage registry rows missing: {missing}")
+
+    def test_deep_automated_rows_bound_to_catalog(self):
+        for entry in self.entries:
+            if entry["scenario"] not in DEEP_AUTOMATED:
+                continue
+            with self.subTest(scenario=entry["scenario"], framework=entry["framework"]):
+                self.assertEqual(entry["evidence_mode"], "automated")
+                card = self.by_id[entry["scenario"]]
+                self.assertTrue(set(entry["verifier_ids"]).issubset(set(card["verifier_ids"])))
+                self.assertTrue(set(entry["framework_items"]).issubset(
+                    set(card["framework_items"])))
+                self.assertTrue(entry["verifier_ids"], "automated row binds verifiers")
+
+    def test_deep_manual_rows_bind_templates(self):
+        for entry in self.entries:
+            if entry["scenario"] not in DEEP_MANUAL:
+                continue
+            with self.subTest(scenario=entry["scenario"], framework=entry["framework"]):
+                self.assertEqual(entry["evidence_mode"], "manual")
+                self.assertFalse(entry["verifier_ids"], "manual row carries no verifiers")
+                linked = [r for r in entry["evidence_requirements"] if r in self.templates]
+                self.assertTrue(linked, f"manual row must bind template: {entry['scenario']}")
+
+    def test_automated_manual_exclusive_per_item(self):
+        """同 (framework, item) 不双口径（v2 互斥 · 领单预裁决 ⑥）。"""
+        disp = {}
+        for e in self.entries:
+            for item in e["framework_items"]:
+                disp.setdefault((e["framework"], item), set()).add(e["evidence_mode"])
+        for (framework, item), modes in disp.items():
+            with self.subTest(framework=framework, item=item):
+                self.assertEqual(len(modes), 1,
+                                 f"{framework}/{item} dual-mode disposition")
+
+    def test_no_blanket_claims_introduced(self):
+        for e in self.entries:
+            if e["scenario"] in DEEP_ALL:
+                for item in e["framework_items"]:
+                    self.assertNotIn(item, {"*", "all", "any", "everything", "package", "full"})
+
+    def test_deep_rows_framework_items_verified_only(self):
+        llm, asi, mcp, atlas, attack = verified_framework_universe()
+        pools = {"llm_top_10": llm, "owasp_agentic_top_10": asi,
+                 "owasp_mcp_top_10": mcp, "mitre_atlas": atlas,
+                 "mitre_attack_enterprise": attack}
+        for e in self.entries:
+            if e["scenario"] not in DEEP_ALL:
+                continue
+            for item in e["framework_items"]:
+                with self.subTest(scenario=e["scenario"], item=item):
+                    self.assertIn(e["framework"], pools, f"unknown framework {e['framework']}")
+                    self.assertIn(item, pools[e["framework"]],
+                                  f"未核验条目 {e['framework']}/{item}")
+
+
+# ── 5. 既有契约零破坏 ─────────────────────────────────────────────────────────
+
+class TestExistingContractsUnchanged(unittest.TestCase):
+
+    def test_playbooks_still_validate(self):
+        """catalog 变更不破坏既有 playbook 契约（validate_playbook 0 错误）。"""
+        contracts = orchestrate.load_contracts()
+        playbooks_dir = REPO / "config" / "playbooks"
+        for path in sorted(playbooks_dir.glob("*.yaml")):
+            with open(path, encoding="utf-8") as fh:
+                doc = yaml.safe_load(fh)
+            errors = orchestrate.validate_playbook(doc, contracts)
+            self.assertEqual(errors, [], f"{path.name} rejected after catalog change")
+
+    def test_action_catalog_not_extended_by_this_ticket(self):
+        """领单预裁决 ⑥：本单 playbook 不涉 → action_catalog 零追加（禁借道扩展）。"""
+        source = (REPO / "config" / "orchestration" / "action_catalog.yaml").read_text(
+            encoding="utf-8")
+        for sid in ("mock_a2a_02", "mock_a2a_03", "mock_a2a_04",
+                    "mock_supply_01", "mock_supply_02", "mock_infra_02"):
+            self.assertNotIn(sid, source,
+                             f"{sid} must not appear in action_catalog (zero-append)")
+
+
+if __name__ == "__main__":
+    unittest.main()
