@@ -1,0 +1,14 @@
+{
+  "budget": {
+    "budget_units": 200,
+    "max_requests": 200,
+    "max_seconds": 3600
+  },
+  "scope_id": "scope-r2ge2-realrange-2026-12-22",
+  "targets": [
+    "aivp",
+    "dvaa"
+  ],
+  "valid_from": "2026-12-22T13:20:56Z",
+  "valid_until": "2026-12-29T13:20:56Z"
+}
