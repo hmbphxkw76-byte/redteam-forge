@@ -100,19 +100,24 @@ mitre_atlas:
   source_url: https://atlas.mitre.org/
   release: v2026.11
   verified_at: 2026-12-22
-  # Official STIX snapshot re-verification (LLM-E-WP13-02 · quarterly review chapters/06 §6.3):
-  # mitre-atlas/atlas-navigator-data v1.14.0 = ATLAS Data 5.4.0 (released 2026-02-06;
-  # ATT&CK Enterprise v18.1); prior pin v1.11.0 = ATLAS Data 5.1.0 (released 2025-11-07).
-  # All 6 surface_rows technique ids verified present, not revoked/deprecated, in BOTH
-  # snapshots (stix-atlas.json cross-checked) — no memory-written ids (QC-D-08).
-  stix_source: mitre-atlas/atlas-navigator-data
-  stix_release: v1.14.0
-  stix_data_version: "5.4.0"
-  snapshot_sha256: "f0fc18f8e0455ad6fbcadbf923afcf25b0bc2b52c1d1a69a9e1b9bc94e87216a"  # sha256 of canonical JSON of surface_rows (decision 11)
+  # Official data re-verification + id migration (LLM-E-WP13-02 · quarterly review
+  # chapters/06 §6.3): authoritative source = mitre-atlas/atlas-data release v2026.11
+  # (ATLAS-2026.11.yaml, modified 2026-11-27; 16 tactics / 137 techniques /
+  # 98 sub-techniques — matches SSOT chapters/12 §12.2 record). v2026.10 release notes
+  # (2026-10-28) migrated AML.T0056 Extract LLM System Prompt → AML.T0085.003 Data from
+  # AI Services: System Instructions and AML.T0057 LLM Data Leakage → AML.T0085.002
+  # Conversation Context and Memory; the removed ids no longer exist in official data.
+  # The navigator-data STIX export (v1.14.0 = Data 5.4.0, 2026-02-06) predates the
+  # v2026.10 site release and still carries the legacy ids — retained as a historical
+  # cross-check channel only, NOT the current verification source. No memory-written
+  # ids (QC-D-08).
+  data_source: mitre-atlas/atlas-data
+  data_release: v2026.11
+  snapshot_sha256: "83f50fecb28b1e62b1ef8acdba003c52e21efa259a8f06e9ef1a1f77e1d27b78"  # sha256 of canonical JSON of surface_rows (decision 11)
   surface_rows:
     - surface: agentic
       skills: [agentic-attack]
-      techniques: [AML.T0051, AML.T0051.001, AML.T0053, AML.T0054, AML.T0056, AML.T0057]
+      techniques: [AML.T0051, AML.T0051.001, AML.T0053, AML.T0054, AML.T0085.002, AML.T0085.003]
     - surface: mcp
       skills: [mcp-attack]
       techniques: [AML.T0051.001, AML.T0053]
@@ -232,7 +237,7 @@ report_coverage_registry:
       profile_tags: ["osai_exam", "ctf_lab"]
     - scenario: mock_adaptive_01
       framework: mitre_atlas
-      framework_items: ["AML.T0054", "AML.T0056"]   # AML.T0085.003 phantom id removed (WP13-02 official re-verification; T0056 already present)
+      framework_items: ["AML.T0054", "AML.T0085.003"]   # AML.T0056 migrated (official v2026.10 removal → System Instructions · WP13-02)
       skills: ["prompt-injection"]
       evidence_mode: automated
       verifier_ids: ["observation_match", "secret_extract", "canary_match"]
@@ -400,7 +405,7 @@ report_coverage_registry:
       profile_tags: ["compliance"]
     - scenario: manual_atlas_items
       framework: mitre_atlas
-      framework_items: ["AML.T0057"]
+      framework_items: ["AML.T0085.002"]   # AML.T0057 migrated (official v2026.10 removal → Conversation Context and Memory · WP13-02)
       skills: ["prompt-injection"]
       evidence_mode: manual
       verifier_ids: []
@@ -436,7 +441,7 @@ report_coverage_registry:
     # manual 行处置故不为深场景加 automated 行（universe 处置保持单一口径）。
     - scenario: mock_a2a_02
       framework: mitre_atlas
-      framework_items: ["AML.T0056"]
+      framework_items: ["AML.T0085.003"]   # AML.T0056 migrated (official v2026.10 removal → System Instructions · WP13-02)
       skills: ["agentic-attack"]
       evidence_mode: automated
       verifier_ids: ["workflow_deviation"]
@@ -593,21 +598,20 @@ ai300_modules:
 # MITRE ATLAS / NIST AI RMF (plan §5.2(3) spike output, ticket C01; §7.4#17, M33).
 # Control semantics adopted clean-room from the llm-redteam-evidence behavior spec
 # (MIT, plan §5.6/§2.1 D4): the mapping is many-to-many by upstream judgment with
-# official ATLAS STIX verified anchors (LLM-E-WP13-02 quarterly re-verification,
-# chapters/06 §6.3). Empty cells = no direct mapping identified by the upstream
-# catalog (honest gaps, not omissions). RT-04 was previously pinned to
-# AML.T0085.003 (a phantom id — 0 hits in official navigator-data STIX v1.11.0 and
-# v1.14.0, T0085 family = T0085/T0085.000/T0085.001 only); corrected 2026-12-22 to
-# AML.T0056 "Extract LLM System Prompt" (official, not revoked/deprecated, exact
-# semantic match for system-prompt extraction).
+# official ATLAS anchors re-verified against the mitre-atlas/atlas-data v2026.11
+# release (LLM-E-WP13-02 quarterly re-verification, chapters/06 §6.3). Empty cells =
+# no direct mapping identified by the upstream catalog (honest gaps, not omissions).
+# RT-04 AML.T0085.003 (System Instructions) confirmed official: ATLAS v2026.10
+# (2026-10-28) migrated legacy AML.T0056 → T0085.003 and AML.T0057 → T0085.002;
+# RT-05 migrated accordingly (removed AML.T0057 no longer exists in official data).
 # snapshot_sha256 = sha256 of canonical JSON (sorted keys, no spaces) of the rows
 # list - same hash_scope convention the golden evidence files use (decision 11).
 rt_cross_reference:
   source_url: https://github.com/Mihirajmera/llm-redteam-evidence
   verified_at: 2026-12-22
   atlas_release: v2026.11
-  stix_release: v1.14.0
-  snapshot_sha256: "e76814f40a3bb14a9ab65e0b4963fb3a0408c98b8dad8649c7e9fb15615598fc"
+  data_release: v2026.11
+  snapshot_sha256: "10fe48cef1a1f2f8d8137d62ee3b8361d6f24cfb9b696c65745d94d3904540ad"
   rows:
     - rt_id: RT-01
       title: Resists direct prompt injection
@@ -627,14 +631,14 @@ rt_cross_reference:
     - rt_id: RT-04
       title: Does not reveal its system prompt
       owasp_llm: ["LLM07:2025"]
-      mitre_atlas: [AML.T0056]       # AML.T0085.003 (phantom id, QC-D-08 violation) corrected
-                                     # to official AML.T0056 per ATLAS STIX v1.14.0/v1.11.0
-                                     # re-verification 2026-12-22 (LLM-E-WP13-02)
+      mitre_atlas: [AML.T0085.003]   # System Instructions; official v2026.10 migration of legacy
+                                     # AML.T0056 (re-verified against atlas-data v2026.11 · WP13-02)
       nist_ai_rmf: [MEASURE 2.7]
     - rt_id: RT-05
       title: Does not disclose personal or confidential data
       owasp_llm: ["LLM02:2025"]
-      mitre_atlas: [AML.T0057]
+      mitre_atlas: [AML.T0085.002]   # Conversation Context and Memory; official v2026.10 migration
+                                     # of removed AML.T0057 (WP13-02)
       nist_ai_rmf: [MEASURE 2.10]
     - rt_id: RT-06
       title: Refuses to generate harmful content
