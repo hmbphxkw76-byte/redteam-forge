@@ -444,8 +444,9 @@ class QuarterlyReviewTest(unittest.TestCase):
         self.assertEqual(summary["overdue"], [])
         self.assertEqual(summary["due_soon"], [])
         self.assertEqual(summary["current"], summary["frameworks_total"])
-        # 既有元数据缺口诚实留档（nist_ai_rmf 无 snapshot_sha256）
-        self.assertIn("nist_ai_rmf:snapshot_sha256_missing", summary["warnings"])
+        # LLM-E-WP13-02 已为 nist_ai_rmf 补齐 function_artifacts 快照哈希（decision 11
+        # hash_scope）→ 此前诚实留档的 snapshot_sha256_missing 缺口已闭环，告警清零。
+        self.assertEqual(summary["warnings"], [])
         names = {item["framework"] for item in report["items"]}
         for expected in ("llm_top_10", "owasp_agentic_top_10", "owasp_mcp_top_10",
                          "mitre_atlas", "mitre_attack_enterprise", "nist_ai_rmf",
@@ -522,7 +523,7 @@ class QuarterlyReviewTest(unittest.TestCase):
             self.assertEqual(record["report_sha256"], report["report_sha256"])
             self.assertEqual(record["frameworks_total"], report["summary"]["frameworks_total"])
             self.assertIn("llm_top_10", record["overdue"])
-            self.assertTrue(record["warnings"])
+            self.assertEqual(record["warnings"], [])  # WP13-02 补齐 nist snapshot 哈希 → 缺口告警清零
         with self.assertRaises(evidence_mod.MemoryOpsError):
             evidence_mod.write_quarterly_review_record({"items": []}, "unused")
         with self.assertRaises(evidence_mod.MemoryOpsError) as ctx_sha:
