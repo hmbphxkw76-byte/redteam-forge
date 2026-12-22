@@ -95,7 +95,7 @@ description: redteam-forge 开发流程总入口——续跑（继续执行 LLM 
 
 - **多需求归属**：一仓库一套四层骨架（`requirements/`、`stages/`、`archive/` + 根级 `execution_status.md`/`execution_log.jsonl`，另 `skills/`、`spike/`），不为每个需求复制全套目录；规格与活体专题落 `requirements/<需求 slug>/`，阶段产物与门禁记录落 `stages/<需求 slug>/<stage>/`，闭环后移 `archive/topics/<需求 slug>/`；状态与日志根级共写，用 `stage`/`ticket`/`trigger` 过滤，不按需求拆分。顶层目录仅限 `requirements/`、`stages/`、`archive/`、`skills/`、`spike/`（既有遗留目录除外）。**需求 slug 命名**：小写英文/数字/连字符或中文主题名，禁空格与特殊字符，同需求全库唯一；中文标题写在文档内。
 - **归属与去重**：产物只落一处；跨需求共享的规格/专题放顶层公共目录并在文档头标注适用需求；归属无法判定时放顶层公共目录，不复制；完全独立的新项目各自仓库各自 `.planning/`。**状态与日志**：`execution_status.md` 仍为根级全局进度真源；`execution_log.jsonl` 全需求共写同一追加文件，用 `stage`/`ticket`/`trigger` 字段过滤，不按需求拆分。
-- 不得在 `.planning/` 之外的方案外路径建文件；不得把流程类技能放入 `.agents/skills/`；共享文件（`AGENTS.md`、`config/engines.yaml`、`glue/intent_to_cli.yaml`、`rules/framework-mapping.yaml`、`config/constraints.txt`）改动前先登记占用（总控 §九 9.4）。
+- 不得在 `.planning/` 之外的方案外路径建文件；不得把流程类技能放入 `.agents/skills/`；顶层目录仅限 `requirements/`、`stages/`、`archive/`、`skills/`、`documents/`、`spike/`（文档层 = 必清全文 `.planning/documents/repo-sync-clean.md`，仓库运维入口，与本技能不重叠）；共享文件（`AGENTS.md`、`config/engines.yaml`、`glue/intent_to_cli.yaml`、`rules/framework-mapping.yaml`、`config/constraints.txt`）改动前先登记占用（总控 §九 9.4）。
 
 ## 六、技能链（模板 §四，原文优先、一次一份）
 

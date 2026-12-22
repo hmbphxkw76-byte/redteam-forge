@@ -322,7 +322,7 @@ def main() -> int:
             ]
     bad_slug = sorted(d for d in type_subdirs if not slug_re.match(d))
     allowed_top = {
-        "requirements", "stages", "archive", "skills", "spike",
+        "requirements", "stages", "archive", "skills", "documents", "spike",
     }
     top_dirs = sorted(
         p.name for p in PLANNING.iterdir()
