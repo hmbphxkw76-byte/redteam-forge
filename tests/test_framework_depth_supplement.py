@@ -508,7 +508,7 @@ class TestAtlasSnapshotOfficialVerification(unittest.TestCase):
 
     def test_official_verification_provenance_fields(self):
         """核验留证 = 机器可读字段：verified_at 刷新 + STIX 源版本钉定（禁 latest）。"""
-        self.assertEqual(self.atlas["verified_at"], "2026-12-22")
+        self.assertEqual(str(self.atlas["verified_at"]), "2026-12-22")
         self.assertEqual(self.atlas["release"], "v2026.11")  # 方案 §7.4 规格钉定
         self.assertEqual(self.atlas["stix_source"], "mitre-atlas/atlas-navigator-data")
         self.assertEqual(self.atlas["stix_release"], "v1.14.0")
@@ -524,15 +524,28 @@ class TestAtlasSnapshotOfficialVerification(unittest.TestCase):
         self.assertEqual(self.rt["snapshot_sha256"], canonical_sha256(self.rt["rows"]))
 
     def test_rt_provenance_refreshed(self):
-        self.assertEqual(self.rt["verified_at"], "2026-12-22")
+        self.assertEqual(str(self.rt["verified_at"]), "2026-12-22")
         self.assertEqual(self.rt["stix_release"], "v1.14.0")
         self.assertEqual(self.rt["atlas_release"], "v2026.11")
 
     def test_no_unverified_atlas_ids_in_mapping_or_catalog(self):
-        """幻影 ID 禁令（QC-D-08）：mapping/catalog 全文 AML.* id ⊆ 官方已核验集。"""
+        """幻影 ID 禁令（QC-D-08）：mapping/catalog 解析数据面（YAML 值，非注释行）
+        全部 AML.* id ⊆ 官方已核验集——修正留证注释可提及时名，锚位数据禁幻影。"""
         llm, asi, mcp, atlas, attack = verified_framework_universe()
+
+        def _collect(node, found):
+            if isinstance(node, dict):
+                for v in node.values():
+                    _collect(v, found)
+            elif isinstance(node, list):
+                for v in node:
+                    _collect(v, found)
+            elif isinstance(node, str):
+                found.update(ATLAS_ID_RE.findall(node))
+
         for path in (MAPPING, CATALOG):
-            found = set(ATLAS_ID_RE.findall(path.read_text(encoding="utf-8")))
+            found = set()
+            _collect(load_yaml(path), found)
             extra = found - atlas
             self.assertEqual(extra, set(), f"{path.name} 未核验 ATLAS ID: {extra}")
 
@@ -584,7 +597,7 @@ class TestNistMapManageArtifacts(unittest.TestCase):
                                  f"{e['scenario']}/{e['framework_items']} must stay manual")
 
     def test_nist_provenance_refreshed(self):
-        self.assertEqual(self.nist["verified_at"], "2026-12-22")
+        self.assertEqual(str(self.nist["verified_at"]), "2026-12-22")
 
 
 if __name__ == "__main__":
