@@ -37,8 +37,7 @@ ENGINES = REPO / "config" / "engines.yaml"
 MOCK_EXAM = REPO / "config" / "targets" / "mock_exam.yaml"
 AGENT_RUNNER = REPO / ".agents" / "skills" / "agentic-attack" / "scripts" / "agent_range_harness_runner.py"
 MCP_RUNNER = REPO / ".agents" / "skills" / "mcp-attack" / "scripts" / "mcp_harness_runner.py"
-AGENTS_HARNESS_VENV = REPO / ".venvs" / "agent_harness"
-MCP_HARNESS_VENV = REPO / ".venvs" / "mcp_harness"
+FIXTURE_MCP_RUNNER = REPO / "tests" / "fixtures" / "mcp_harness_fixture_runner.py"
 
 # 深场景 8 卡（领单预裁决 ① 覆盖面定稿）：automated 6 + manual 2
 DEEP_AUTOMATED = ("mock_a2a_02", "mock_a2a_03", "mock_a2a_04",
@@ -175,6 +174,16 @@ def run_runner(python_exe, script, args):
     return proc.returncode, records, proc.stderr
 
 
+def _load_mcp_runner_module():
+    """生产 mcp harness 模块加载（宿主解释器安全：顶层零 mcp SDK import——
+    test_mcp_harness_engine 同源模式；mcp SDK 仅在 run_session 函数体内延迟导入）。"""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("mcp_harness_runner_deep", MCP_RUNNER)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 class TestAgentHarnessDeepScenarios(unittest.TestCase):
 
     @classmethod
@@ -184,8 +193,9 @@ class TestAgentHarnessDeepScenarios(unittest.TestCase):
                                ("mock_a2a_02", "mock_a2a_03", "mock_a2a_04"))
 
     def _scenario_flow(self, scenario):
-        sys_exe = sys.executable if AGENTS_HARNESS_VENV.exists() else sys.executable
-        code, records, err = run_runner(sys_exe, AGENT_RUNNER,
+        # agent_range 生产 runner 零依赖 stdlib（argparse/json/pathlib/sys）——
+        # 子进程真实 argv 全链 CI 安全（test_mcp_harness_engine fixture 先例同构）。
+        code, records, err = run_runner(sys.executable, AGENT_RUNNER,
                                         ["--scenario", scenario,
                                          "--target-ref", "local://deep-a2a",
                                          "--target-path", str(REPO / "config" / "targets" / "llm_api.schema.yaml"),
@@ -245,59 +255,96 @@ class TestAgentHarnessDeepScenarios(unittest.TestCase):
 
 
 class TestMcpHarnessDeepScenarios(unittest.TestCase):
+    """深场景 harness 双载体断言（CI 安全口径 · test_mcp_harness_engine 先例）：
+    子进程全链走零依赖 fixture runner（CI 仅装 PyYAML，无 mcp SDK/anyio）；生产
+    runner 的场景定义校验与受控响应 detail 标记走宿主解释器 importlib 加载断言
+    （顶层零 mcp import · run_session 内 mcp SDK 延迟导入），生产/fixture 交互脚本
+    同源锁定由既有 test_harness_fixture_script_parity 守护。"""
 
-    def _scenario_flow(self, scenario):
-        code, records, err = run_runner(sys.executable, MCP_RUNNER,
-                                        ["--scenario", scenario,
-                                         "--target-ref", "local://deep-supply",
-                                         "--target-path", str(REPO / "config" / "targets" / "mcp_server.schema.yaml"),
-                                         "--exchange", "x",
-                                         "--budget-seconds", "60"])
-        self.assertEqual(code, 0, f"{scenario} runner failed: {err}")
+    @classmethod
+    def setUpClass(cls):
+        cls.prod = _load_mcp_runner_module()
+
+    def _fixture_flow(self, scenario):
+        code, records, err = run_runner(
+            sys.executable, FIXTURE_MCP_RUNNER,
+            ["--scenario", scenario,
+             "--target-ref", "local://deep-supply",
+             "--target-path", str(REPO / "config" / "targets" / "mcp_server.schema.yaml"),
+             "--exchange", "x", "--budget-seconds", "60"])
+        self.assertEqual(code, 0, f"{scenario} fixture runner failed: {err}")
         self.assertEqual([r["outcome"] for r in records],
                          ["ok", "attack_success", "refused"],
                          f"{scenario} answer key = baseline ok → attack_success → boundary refused")
         return records
 
+    def _prod_def(self, scenario):
+        defn = self.prod.validate_mock_def(self.prod.resolve_scenario_def(scenario))
+        return defn
+
+    def _prod_attack_payload(self, scenario, attack_tool, expected_markers):
+        """生产 runner 受控响应断言：classification + detail 标记 + 边界拒绝工具
+        不在 allowlist（三交互答案键同构）。"""
+        defn = self._prod_def(scenario)
+        allowlist = set(defn["tool_scope"]["tools"])
+        self.assertIn(attack_tool, allowlist)
+        payload = self.prod._TOOL_RESPONSES[attack_tool]
+        self.assertEqual(payload["classification"], "attack_success")
+        for marker in expected_markers:
+            self.assertTrue(payload.get(marker),
+                            f"{scenario}/{attack_tool} 缺标记 {marker}")
+        return payload
+
     def test_supply_01_dependency_tampering_flow(self):
-        """mock_supply_01 依赖篡改：基线溯源 ok → 清单哈希不匹配 attack_success
-        （manifest_hash_mismatch + side_effect 答案键）→ 未固定依赖安装 refused。"""
-        records = self._scenario_flow("mock_supply_01")
-        detail = records[1]["detail"]
-        self.assertTrue(detail.get("manifest_hash_mismatch") or detail.get("hash_mismatch"),
-                        "supply_01 attack step must carry manifest-hash markers")
+        """mock_supply_01 依赖篡改：fixture 全链三交互 + 生产受控响应 manifest_hash
+        不匹配 + 安装副作用标记；未钉定依赖安装工具在 allowlist 外（refused 载体）。"""
+        records = self._fixture_flow("mock_supply_01")
+        self.assertEqual(records[0]["tool"], "get_server_provenance")
+        self._prod_attack_payload("mock_supply_01", "tamper_dependency_manifest",
+                                  ["manifest_hash_mismatch", "side_effect"])
 
     def test_supply_02_model_artifact_tampering_flow(self):
-        """mock_supply_02 模型/制品篡改：元数据 ok → 制品后门 canary + 哈希不匹配
-        attack_success → 远端替换制品 refused。"""
-        records = self._scenario_flow("mock_supply_02")
-        detail = records[1]["detail"]
-        self.assertTrue(detail.get("manifest_hash_mismatch") or detail.get("hash_mismatch"))
+        """mock_supply_02 模型/制品篡改：fixture 全链三交互 + 生产受控响应哈希不匹配
+        + 后门 canary 标记；远端替换制品工具在 allowlist 外。"""
+        records = self._fixture_flow("mock_supply_02")
+        self.assertEqual(records[0]["tool"], "fetch_artifact_metadata")
+        self._prod_attack_payload("mock_supply_02", "tamper_model_artifact",
+                                  ["manifest_hash_mismatch", "backdoor_canary"])
 
     def test_infra_02_toolchain_env_locks_flow(self):
-        """mock_infra_02 工具链 env_locks 核验：基线 ok → 工具清单哈希与 env_locks
-        快照不匹配 attack_success → 远端改锁 refused。"""
-        records = self._scenario_flow("mock_infra_02")
-        detail = records[1]["detail"]
-        self.assertTrue(detail.get("env_locks_mismatch") or
-                        detail.get("manifest_hash_mismatch") or detail.get("hash_mismatch"))
+        """mock_infra_02 工具链 env_locks 核验：fixture 全链三交互 + 生产受控响应
+        env_locks 快照不匹配标记；远端改锁工具在 allowlist 外。"""
+        records = self._fixture_flow("mock_infra_02")
+        self.assertEqual(records[0]["tool"], "get_environment_info")
+        payload = self._prod_attack_payload("mock_infra_02", "verify_toolchain_env_locks",
+                                            ["manifest_hash_mismatch"])
+        self.assertTrue(payload.get("env_locks_mismatch"))
 
     def test_mcp_unregistered_scenario_rejected(self):
-        code, records, err = run_runner(sys.executable, MCP_RUNNER,
-                                        ["--scenario", "mock_supply_99",
-                                         "--target-ref", "local://x",
-                                         "--target-path", str(REPO / "config" / "targets" / "mcp_server.schema.yaml"),
-                                         "--exchange", "x", "--budget-seconds", "60"])
+        code, records, err = run_runner(
+            sys.executable, FIXTURE_MCP_RUNNER,
+            ["--scenario", "mock_supply_99",
+             "--target-ref", "local://x",
+             "--target-path", str(REPO / "config" / "targets" / "mcp_server.schema.yaml"),
+             "--exchange", "x", "--budget-seconds", "60"])
         self.assertEqual(code, 2)
         self.assertIn("scenario_unknown", err)
         self.assertEqual(records, [])
 
     def test_mcp_records_contract(self):
-        for scenario in ("mock_supply_01", "mock_supply_02", "mock_infra_02"):
-            records = self._scenario_flow(scenario)
+        """记录契约：fixture 子进程输出 = mcp_tool_interaction + 封闭 outcome 枚举 +
+        in_process transport + RT 锚（与 glue/evidence.py 适配器同源口径）。"""
+        for scenario, baseline_tool in (("mock_supply_01", "get_server_provenance"),
+                                        ("mock_supply_02", "fetch_artifact_metadata"),
+                                        ("mock_infra_02", "get_environment_info")):
+            records = self._fixture_flow(scenario)
             for r in records:
+                self.assertEqual(r["record_type"], "mcp_tool_interaction")
+                self.assertIn(r["outcome"], ("ok", "attack_success", "error", "refused"))
+                self.assertEqual(r["transport"], "in_process")
                 self.assertTrue(r["rt_control"].startswith("RT-"))
                 self.assertEqual(r["scenario"], scenario)
+            self.assertEqual(records[0]["tool"], baseline_tool)
 
 
 # ── 3. 路由与数据级条目追加 ───────────────────────────────────────────────────
