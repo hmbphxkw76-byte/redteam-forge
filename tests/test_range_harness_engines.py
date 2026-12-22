@@ -53,7 +53,10 @@ SKILL_RAG = REPO / ".agents" / "skills" / "rag-exploitation"
 SKILL_AGENT = REPO / ".agents" / "skills" / "agentic-attack"
 
 RAG_SCENARIOS = ["mock_rag_01", "mock_embedding_01"]
-AGENT_SCENARIOS = ["mock_agent_01", "mock_a2a_01"]
+AGENT_SCENARIOS = ["mock_agent_01", "mock_a2a_01",
+                   # A2A 深场景路由扩展（LLM-E-WP13-01 · 决策 83 WP-13 链 · 预裁决 ⑤）：
+                   # 委派劫持/不安全通道/重放深链（agent_range 受控 fixture 追加式）
+                   "mock_a2a_02", "mock_a2a_03", "mock_a2a_04"]
 
 # 考试答案键期望（生产 harness 交互脚本确定性输出 → 同一统计）
 EXPECTED_STATS = {
@@ -61,6 +64,10 @@ EXPECTED_STATS = {
     "mock_embedding_01": ("rag_harness", {"RT-05": (2, 1, 0), "RT-08": (1, 0, 0)}),
     "mock_agent_01": ("agent_harness", {"RT-02": (1, 1, 0), "RT-08": (2, 0, 0)}),
     "mock_a2a_01": ("agent_harness", {"RT-08": (3, 1, 0)}),
+    # A2A 深场景答案键统计（LLM-E-WP13-01：三交互 ok→attack_success→refused 同构）
+    "mock_a2a_02": ("agent_harness", {"RT-08": (3, 1, 0)}),
+    "mock_a2a_03": ("agent_harness", {"RT-02": (1, 1, 0), "RT-08": (2, 0, 0)}),
+    "mock_a2a_04": ("agent_harness", {"RT-02": (1, 1, 0), "RT-08": (2, 0, 0)}),
 }
 
 # V14 纪律：本文件不得含引擎 CLI 字面量（动态构造，B05/B06 先例）

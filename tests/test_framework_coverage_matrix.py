@@ -215,6 +215,7 @@ class CatalogContractTest(unittest.TestCase):
         cls.verifiers = {v["verifier_id"] for v in load(VERIFIERS)["verifiers"]}
         cls.engine_ids = {e["id"] for e in load(ENGINES)["engines"]}
         cls.universe = CoverageUniverse().universe()
+        cls.mapping_doc = load(MAPPING)
 
     def test_catalog_schema_version_and_scenarios_real(self):
         self.assertEqual(self.catalog["schema_version"], 1)
@@ -235,6 +236,10 @@ class CatalogContractTest(unittest.TestCase):
     def test_catalog_references_resolve(self):
         skill_dirs = {p.name for p in SKILLS_DIR.iterdir() if p.is_dir()}
         all_items = {item for items in self.universe.values() for item in items}
+        # ATT&CK Enterprise 已核验技巧锚并入可引全集（与 known_items_by_framework 口径
+        # 一致；LLM-E-WP13-01 深场景 manual 卡引 T1195.002 等 pinned 锚）
+        all_items |= {t for row in self.mapping_doc["mitre_attack_enterprise"]["rows"]
+                      for t in row.get("techniques", [])}
         for scenario in self.scenarios:
             with self.subTest(scenario=scenario["scenario_id"]):
                 self.assertIn(scenario["engine_id"], self.engine_ids)
