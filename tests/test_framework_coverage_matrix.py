@@ -100,7 +100,8 @@ class CoverageMatrixTest(unittest.TestCase):
                 with self.subTest(framework=framework, item=item):
                     self.assertIn((framework, item), disp,
                                   f"{framework} / {item} 缺少显式处置（不得默认绿）")
-        # atlas 7→6：LLM-E-WP13-02 官方复核移除幻影锚 AML.T0085.003（RT-04 修正 → T0056）
+        # atlas 7→6：LLM-E-WP13-02 官方迁移（v2026.10：T0056→T0085.003、T0057→T0085.002，
+        # 旧 ID 删除 → 迁移后唯一锚 6；universe 处置逐一随迁保持全覆盖）
         self.assertEqual(total, 10 + 10 + 10 + 6 + 4 + 11)
 
     def known_items_by_framework(self):

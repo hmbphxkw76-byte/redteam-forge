@@ -153,8 +153,9 @@ class TestDeepScenarioCards(unittest.TestCase):
                              or item in atlas or item in attack)
                     self.assertTrue(known, f"{sid} framework_items 未核验条目: {item}")
 
-    def test_no_atlas_snapshot_change(self):
-        """预裁决 ④：ATLAS surface_rows 与快照哈希零改动（深场景零新增核验负担）。"""
+    def test_atlas_snapshot_migrated_and_hash_recomputes(self):
+        """WP13-02 官方迁移后状态锁定：surface_rows = v2026.10/v2026.11 迁移后集
+        （T0056→T0085.003、T0057→T0085.002）且快照哈希重算一致。"""
         doc = load_yaml(MAPPING)
         self.assertEqual(doc["mitre_atlas"]["snapshot_sha256"],
                          canonical_sha256(doc["mitre_atlas"]["surface_rows"]))
@@ -162,7 +163,7 @@ class TestDeepScenarioCards(unittest.TestCase):
                               if r["surface"] == "agentic")
         self.assertEqual(pinned_agentic["techniques"],
                          ["AML.T0051", "AML.T0051.001", "AML.T0053", "AML.T0054",
-                          "AML.T0056", "AML.T0057"])
+                          "AML.T0085.002", "AML.T0085.003"])
 
 
 # ── 2. harness 深场景受控交互（真实 argv 子进程）──────────────────────────────
@@ -476,15 +477,19 @@ class TestExistingContractsUnchanged(unittest.TestCase):
 
 
 # ── 6. ATLAS 快照官方核验 + NIST Map/Manage 产物映射（LLM-E-WP13-02）──────────
-# 官方核验记录（2026-12-22 · 领单 R-01 预裁决 ①②⑥ · 用户拍板 A）：
-# mitre-atlas/atlas-navigator-data 官方 STIX 快照 v1.14.0（= ATLAS Data 5.4.0，
-# 2026-02-06，ATT&CK Enterprise v18.1）与 v1.11.0（ATLAS Data 5.1.0，2025-11-07）
-# 双快照交叉核验——surface_rows 6 ID 全部存活未弃用；RT-04 原 AML.T0085.003 锚在
-# 官方 STIX 四路检索（stix-atlas.json + stix-atlas-attack-enterprise.json × 两版）
-# 0 命中（T0085 家族官方仅 T0085/T0085.000/T0085.001 · 幻影 ID 违反 QC-D-08）→
-# 修正为 AML.T0056（官方名 Extract LLM System Prompt，语义精确对应，未弃用）。
+# 官方核验记录（2026-12-22 · 领单 R-01 预裁决 ①②⑥ 修订版 · 用户拍板 A 两次）：
+# 核验通道修订——navigator-data STIX 导出（v1.14.0 = Data 5.4.0，2026-02-06）早于官方
+# 站点发布，保留已迁移旧 ID，不再作现行核验源；现行核验源 = mitre-atlas/atlas-data
+# 官方 release v2026.11（ATLAS-2026.11.yaml · 2026-11-27 · 16 tactics/137 techniques/
+# 98 sub-techniques，与 SSOT chapters/12 §12.2 记录一致）。官方迁移事实（v2026.10
+# release notes 2026-10-28）：T0056 Extract LLM System Prompt → T0085.003 Data from
+# AI Services: System Instructions；T0057 LLM Data Leakage → T0085.002 Conversation
+# Context and Memory（旧 ID 从官方数据删除）；v2026.11 新增 T0147 Poison AI Model。
+# SSOT chapters/12 §12.3 行（T0085.003）与 §12.2 行（v2026.11 统计）经官方核验本就
+# 正确——零 SSOT 变更（用户拍板 A 修订版）；编排层 T0056/T0057 旧锚为本次迁移对象。
 
 ATLAS_ID_RE = re.compile(r"AML\.T\d{4}(?:\.\d{3})?")
+REMOVED_ATLAS_IDS = ("AML.T0056", "AML.T0057")   # official v2026.10 removals
 
 
 class TestAtlasSnapshotOfficialVerification(unittest.TestCase):
@@ -493,45 +498,53 @@ class TestAtlasSnapshotOfficialVerification(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.doc = load_yaml(MAPPING)
+        cls.catalog = load_yaml(CATALOG)
         cls.atlas = cls.doc["mitre_atlas"]
         cls.rt = cls.doc["rt_cross_reference"]
 
-    def test_surface_rows_hash_and_pinned_ids_unchanged(self):
-        """官方核验零漂移：surface_rows 6 ID 官方存活且逐字节不变 → 快照哈希不变。"""
+    def test_surface_rows_hash_and_migrated_ids(self):
+        """官方迁移后状态锁定：agentic 6 锚 = v2026.10/v2026.11 迁移后集且哈希重算一致。"""
         self.assertEqual(self.atlas["snapshot_sha256"],
                          canonical_sha256(self.atlas["surface_rows"]))
         surfaces = {r["surface"]: r for r in self.atlas["surface_rows"]}
         self.assertEqual(surfaces["agentic"]["techniques"],
                          ["AML.T0051", "AML.T0051.001", "AML.T0053", "AML.T0054",
-                          "AML.T0056", "AML.T0057"])
+                          "AML.T0085.002", "AML.T0085.003"])
         self.assertEqual(surfaces["mcp"]["techniques"], ["AML.T0051.001", "AML.T0053"])
 
     def test_official_verification_provenance_fields(self):
-        """核验留证 = 机器可读字段：verified_at 刷新 + STIX 源版本钉定（禁 latest）。"""
+        """核验留证 = 机器可读字段：verified_at 刷新 + 官方数据通道钉定（禁 latest）。"""
         self.assertEqual(str(self.atlas["verified_at"]), "2026-12-22")
-        self.assertEqual(self.atlas["release"], "v2026.11")  # 方案 §7.4 规格钉定
-        self.assertEqual(self.atlas["stix_source"], "mitre-atlas/atlas-navigator-data")
-        self.assertEqual(self.atlas["stix_release"], "v1.14.0")
-        self.assertEqual(self.atlas["stix_data_version"], "5.4.0")
+        self.assertEqual(self.atlas["release"], "v2026.11")  # 方案 §7.4 规格钉定 = 现行官方
+        self.assertEqual(self.atlas["data_source"], "mitre-atlas/atlas-data")
+        self.assertEqual(self.atlas["data_release"], "v2026.11")
 
-    def test_rt04_anchor_corrected_to_official_t0056(self):
-        """幻影 ID 修正：RT-04 锚 = AML.T0056（官方 Extract LLM System Prompt · 未弃用）。"""
+    def test_rt04_anchor_official_t0085_003(self):
+        """RT-04 锚 = AML.T0085.003（System Instructions · v2026.10 由 T0056 迁移 · 官方在场）。"""
         rows = {r["rt_id"]: r for r in self.rt["rows"]}
-        self.assertEqual(rows["RT-04"]["mitre_atlas"], ["AML.T0056"])
+        self.assertEqual(rows["RT-04"]["mitre_atlas"], ["AML.T0085.003"])
 
-    def test_rt_rows_hash_recomputes_after_correction(self):
+    def test_rt05_anchor_migrated_t0085_002(self):
+        """RT-05 锚迁移：AML.T0057（官方已删）→ AML.T0085.002（Conversation Context and Memory）。"""
+        rows = {r["rt_id"]: r for r in self.rt["rows"]}
+        self.assertEqual(rows["RT-05"]["mitre_atlas"], ["AML.T0085.002"])
+
+    def test_rt_rows_hash_recomputes_after_migration(self):
         """rows 变更 → snapshot_sha256 重算（decision 11 hash_scope）。"""
         self.assertEqual(self.rt["snapshot_sha256"], canonical_sha256(self.rt["rows"]))
 
     def test_rt_provenance_refreshed(self):
         self.assertEqual(str(self.rt["verified_at"]), "2026-12-22")
-        self.assertEqual(self.rt["stix_release"], "v1.14.0")
+        self.assertEqual(self.rt["data_release"], "v2026.11")
         self.assertEqual(self.rt["atlas_release"], "v2026.11")
 
-    def test_no_unverified_atlas_ids_in_mapping_or_catalog(self):
-        """幻影 ID 禁令（QC-D-08）：mapping/catalog 解析数据面（YAML 值，非注释行）
-        全部 AML.* id ⊆ 官方已核验集——修正留证注释可提及时名，锚位数据禁幻影。"""
-        llm, asi, mcp, atlas, attack = verified_framework_universe()
+    def test_removed_atlas_ids_absent_and_anchors_verified(self):
+        """迁移禁令（QC-D-08）：已删除 ID（T0056/T0057）0 出现于 mapping/catalog 解析
+        数据面（修正留证注释可提及时名，锚位数据禁已删 ID）；全部 AML.* 锚 ⊆ 官方
+        v2026.11 已核验集。"""
+        universe = {t for row in self.atlas["surface_rows"] for t in row["techniques"]}
+        for row in self.rt["rows"]:
+            universe.update(row["mitre_atlas"])
 
         def _collect(node, found):
             if isinstance(node, dict):
@@ -543,11 +556,14 @@ class TestAtlasSnapshotOfficialVerification(unittest.TestCase):
             elif isinstance(node, str):
                 found.update(ATLAS_ID_RE.findall(node))
 
-        for path in (MAPPING, CATALOG):
+        for name, parsed in (("framework-mapping.yaml", self.doc),
+                             ("catalog.yaml", self.catalog)):
             found = set()
-            _collect(load_yaml(path), found)
-            extra = found - atlas
-            self.assertEqual(extra, set(), f"{path.name} 未核验 ATLAS ID: {extra}")
+            _collect(parsed, found)
+            removed = found & set(REMOVED_ATLAS_IDS)
+            self.assertEqual(removed, set(), f"{name} 已删除 ATLAS ID 仍被引用: {removed}")
+            extra = found - universe
+            self.assertEqual(extra, set(), f"{name} 未核验 ATLAS ID: {extra}")
 
 
 class TestNistMapManageArtifacts(unittest.TestCase):
