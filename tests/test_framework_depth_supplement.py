@@ -21,7 +21,9 @@ import pathlib
 import re
 import subprocess
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 import yaml
 
@@ -614,6 +616,51 @@ class TestNistMapManageArtifacts(unittest.TestCase):
 
     def test_nist_provenance_refreshed(self):
         self.assertEqual(str(self.nist["verified_at"]), "2026-12-22")
+
+
+# ── 7. 交换目录路径卫生（维护 PR：tempfile 根治仓库根 x/ 残留）────────────────
+
+class TestExchangeDirHygiene(unittest.TestCase):
+    """深场景 harness 子进程 --exchange 必须是自动回收的绝对临时路径（禁残留）。
+
+    回归目标：旧实现把硬编码相对路径 "x" 传入子进程；fixture runner 在继承的
+    仓库根 CWD 下 mkdir 出一个未跟踪 x/。本测试拦截真实 argv，断言 exchange 为
+    绝对路径、不落仓库根、带 wp13_ 前缀的 tempfile 目录名；间谍在临时目录内
+    复现交换，故本测试自身不制造残留。
+    """
+
+    def _observed_exchange(self, flow):
+        """替换 run_runner 捕获真实 --exchange argv，并在临时目录内执行子进程。"""
+        observed = {}
+        real_runner = run_runner
+
+        def spy(python_exe, script, argv):
+            exchange = pathlib.Path(argv[argv.index("--exchange") + 1])
+            observed["exchange"] = exchange
+            with tempfile.TemporaryDirectory(prefix="wp13_obs_") as td:
+                patched = list(argv)
+                patched[patched.index("--exchange") + 1] = td
+                return real_runner(python_exe, script, patched)
+
+        with mock.patch.object(sys.modules[__name__], "run_runner", spy):
+            flow()
+        return observed["exchange"]
+
+    def test_agent_exchange_arg_is_absolute_temp(self):
+        exchange = self._observed_exchange(
+            lambda: TestAgentHarnessDeepScenarios()._scenario_flow("mock_a2a_02"))
+        self.assertTrue(exchange.is_absolute(), "--exchange 必须为绝对路径（禁相对残留）")
+        self.assertNotEqual(exchange.parent, REPO, "--exchange 不得落仓库根")
+        self.assertTrue(exchange.name.startswith("wp13_"),
+                        "--exchange 必须用带 wp13_ 前缀的 tempfile 目录")
+
+    def test_mcp_exchange_arg_is_absolute_temp(self):
+        exchange = self._observed_exchange(
+            lambda: TestMcpHarnessDeepScenarios()._fixture_flow("mock_supply_01"))
+        self.assertTrue(exchange.is_absolute(), "--exchange 必须为绝对路径（禁相对残留）")
+        self.assertNotEqual(exchange.parent, REPO, "--exchange 不得落仓库根")
+        self.assertTrue(exchange.name.startswith("wp13_"),
+                        "--exchange 必须用带 wp13_ 前缀的 tempfile 目录")
 
 
 if __name__ == "__main__":
