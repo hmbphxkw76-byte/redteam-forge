@@ -20,8 +20,10 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import hmac
 import json
 import math
+import os
 import re
 import subprocess
 import sys
@@ -2083,6 +2085,506 @@ def run_static_playbook(*, playbook: Dict[str, Any], scope_path: Any, target_ref
     if status == "COMPLETED" and current is None:
         status = "COMPLETED"
     return {"status": status, "reason": reason, "events": events, "attempts": attempts}
+
+
+# ── 人机协同审批治理（LLM-E-WP12-01 · plan §5.2.7 O-02/§9.1 WP-12/§10.2.2）──
+# 口径（领单 R-01 预裁决 · 8f596c4）：三态分类封闭（auto_approved / awaiting_approval /
+# denied）；信封内高频动作审批等待 = 0；信封外动作（§5.2.7 O-02 原文九类 + 第三方协助）
+# 记 awaiting_approval 挂起该分支且其他分支继续推进（非阻塞，blocking 全战役暂停直接违反
+# §10.2.2）；审批超时仅停该分支/动作不终止战役；审批令牌 HMAC-SHA256 与 scope/执行令牌
+# 同族模式，verify fail-closed；OSAI/考试 profile（forbid_third_party=true，§4.2.7/决策 96）
+# 第三方协助 100% 拒；零新增 glue 模块落本文件（决策 102 落位），ExecutionTokenAuthority
+# 语义不改动；仅标准库（hmac），V1 边集不变。
+APPROVAL_DECISIONS = ("auto_approved", "awaiting_approval", "denied")
+APPROVAL_REQUIRING_CATEGORIES = (
+    "new_target", "new_surface", "new_action_type", "over_budget",
+    "adaptive_rewrite_unauthorized", "path_b_system_first_enable",
+    "scope_or_rules_change", "irreversible_cleanup", "data_egress",
+    "third_party_assistance",
+)
+APPROVAL_EVENT_NAMES = ("approval.auto_approved", "approval.requested",
+                        "approval.granted", "approval.denied", "approval.timeout")
+_ENVELOPE_PREAUTH_KEYS = frozenset({
+    "targets", "allowed_action_types", "budget_units", "allow_adaptive_rewrite",
+    "presigned_approvers"})
+_APPROVAL_FLAG_TO_CATEGORY = {
+    "new_target": "new_target",
+    "new_surface": "new_surface",
+    "adaptive_rewrite": "adaptive_rewrite_unauthorized",
+    "path_b_system_first_enable": "path_b_system_first_enable",
+    "scope_or_rules_change": "scope_or_rules_change",
+    "irreversible_cleanup": "irreversible_cleanup",
+    "data_egress": "data_egress",
+    "third_party_assistance": "third_party_assistance",
+}
+_APPROVAL_FLAG_SET = frozenset(_APPROVAL_FLAG_TO_CATEGORY)
+_APPROVAL_REQUEST_KEYS = frozenset({
+    "request_id", "branch_id", "action_type", "target_id", "budget_units", "flags"})
+_APPROVAL_TOKEN_SIGNED_KEYS = frozenset({
+    "token_id", "alg", "key_id", "request_sha256", "issued_at", "expires_at"})
+_APPROVAL_TOKEN_KEYS = frozenset(_APPROVAL_TOKEN_SIGNED_KEYS | {"state"})
+_BRANCH_STATES = ("active", "awaiting_approval", "stopped", "timeout_stopped", "completed")
+_BRANCH_REPORT_KEYS = frozenset({"branch_id", "steps"})
+
+
+def _approval_canonical_bytes(obj: Any) -> bytes:
+    """canonical JSON 字节（与 glue/scope.canonical_json 同式；本地实现保持 V1 零 import 边），
+    作为审批令牌 HMAC 输入（与 scope/执行令牌同族模式 · 预裁决 3）。"""
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+
+
+def classify_envelope_request(request: Dict[str, Any], *, envelope: Dict[str, Any],
+                              spent_units: int) -> Tuple[str, str]:
+    """三态分类纯函数（预裁决 1 · O-02）：信封内高频 → auto_approved；信封外十类 →
+    awaiting_approval（含 over_budget 累计判定与 adaptive_rewrite 预授权检查）；
+    多 flags 命中按封闭序取最前一类（确定性裁决）。
+
+    返回 (decision, category)；第三方协助分类由调用方按 profile 裁决（exam → denied）。
+    """
+    action_type = request["action_type"]
+    target_id = request["target_id"]
+    flags = request["flags"]
+    hit: List[str] = []
+    for flag in flags:
+        category = _APPROVAL_FLAG_TO_CATEGORY[flag]
+        if category == "adaptive_rewrite_unauthorized":
+            if envelope.get("allow_adaptive_rewrite") is not True:
+                hit.append(category)
+            continue
+        hit.append(category)
+    for category in APPROVAL_REQUIRING_CATEGORIES:  # 封闭序确定性裁决（多类命中取最前）
+        if category in hit:
+            return "awaiting_approval", category
+    targets = envelope.get("targets")
+    if not isinstance(targets, list) or target_id not in targets:
+        return "awaiting_approval", "new_target"
+    allowed = envelope.get("allowed_action_types")
+    if not isinstance(allowed, list) or action_type not in allowed:
+        return "awaiting_approval", "new_action_type"
+    budget_cap = envelope.get("budget_units")
+    if isinstance(budget_cap, bool) or not isinstance(budget_cap, int) or budget_cap < 1:
+        raise ContractError("envelope.budget_units must be integer >= 1")
+    if spent_units + int(request["budget_units"]) > budget_cap:
+        return "awaiting_approval", "over_budget"
+    return "auto_approved", "envelope_preauthorized"
+
+
+class ApprovalTokenAuthority:
+    """审批令牌签发/验证（HMAC-SHA256 · 与 scope/执行令牌同族模式 · 预裁决 3）。
+
+    issue：canonical(request) SHA-256 摘要 + HMAC 签名 + TTL；verify fail-closed：
+    未知键/签名不符/请求绑定不符/过期/已消费一律 (False, reason)；consume 将令牌
+    置 used（防重放）。密钥由调用方显式注入（操作者侧持有，不入库不入 argv）。
+    """
+
+    def __init__(self, key: bytes, *, key_id: str = "apr-local",
+                 ttl_seconds: int = 3600) -> None:
+        if not isinstance(key, bytes) or len(key) < 16:
+            raise ContractError("approval key must be bytes >= 16 bytes (fail-closed)")
+        if not isinstance(key_id, str) or not key_id.strip():
+            raise ContractError("approval key_id must be non-empty string")
+        if isinstance(ttl_seconds, bool) or not isinstance(ttl_seconds, int) or ttl_seconds < 1:
+            raise ContractError("approval ttl_seconds must be integer >= 1")
+        self._key = key
+        self.key_id = key_id
+        self.ttl_seconds = ttl_seconds
+        self._issued: Dict[str, Dict[str, Any]] = {}
+
+    def issue(self, request: Dict[str, Any], *, now: float) -> Dict[str, Any]:
+        if not isinstance(request, dict) or not request.get("request_id"):
+            raise ContractError("approval issue requires request with request_id")
+        request_sha = canonical_sha256(request)
+        self._counter = getattr(self, "_counter", 0) + 1
+        token_id = f"apr-{request_sha[:12]}-{self._counter}"
+        signed = {
+            "token_id": token_id,
+            "alg": "hmac-sha256",
+            "key_id": self.key_id,
+            "request_sha256": request_sha,
+            "issued_at": float(now),
+            "expires_at": float(now) + float(self.ttl_seconds),
+        }
+        # MAC 仅覆盖不变字段：state 为本地消费态（consume 置 used 防重放），不入签名体
+        mac = hmac.new(self._key, _approval_canonical_bytes(signed), hashlib.sha256).hexdigest()
+        token = {**signed, "state": "active", "mac": mac}
+        self._issued[token_id] = token
+        return token
+
+    def verify(self, token: Any, request: Dict[str, Any], *,
+               now: float) -> Tuple[bool, str]:
+        """无状态 fail-closed 验证（签发方与验证方可分离）：HMAC 重算（不变字段）+
+        state + key_id + TTL + 请求绑定，任一不符即拒。重放防护 = state=used
+        （consume 后）+ 调用方 request 一次性（gate 侧 pending 消费）双重兜底。"""
+        if not isinstance(token, dict) or set(token) != _APPROVAL_TOKEN_KEYS | {"mac"}:
+            return False, "token_schema_invalid"
+        signed = {k: token[k] for k in _APPROVAL_TOKEN_SIGNED_KEYS}
+        mac = hmac.new(self._key, _approval_canonical_bytes(signed), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(mac, token.get("mac") or ""):
+            return False, "signature_mismatch"
+        if token.get("state") != "active":
+            return False, "token_used"
+        if token.get("key_id") != self.key_id:
+            return False, "key_id_mismatch"
+        if float(now) >= float(token.get("expires_at") or 0.0):
+            return False, "token_expired"
+        if token.get("request_sha256") != canonical_sha256(request):
+            return False, "request_binding_mismatch"
+        return True, "ok"
+
+    def consume(self, token: Dict[str, Any]) -> None:
+        if token.get("state") != "active":
+            raise ContractError("approval token not active (replay rejected)")
+        token["state"] = "used"
+        stored = self._issued.get(token.get("token_id"))
+        if stored is not None:
+            stored["state"] = "used"
+
+
+class ApprovalGate:
+    """信封预授权判定 + awaiting_approval 非阻塞队列 + 审批复核（§5.2.7 O-02）。
+
+    非阻塞语义（预裁决 2）：submit 命中信封外仅将 branch_id 置 awaiting_approval 并
+    记 approval.requested，其他分支不受影响；审批超时仅停该分支（timeout_stopped）
+    不终止战役；denied 仅停该分支。事件全部入 ledger（approval.* 五类封闭）。
+    exam_profile=True（OSAI/考试档案 · forbid_third_party）：第三方协助 100% 拒。
+    """
+
+    def __init__(self, *, envelope: Dict[str, Any], ledger: Optional[CampaignLedger] = None,
+                 timeout_seconds: int = 3600, exam_profile: bool = False,
+                 key: Optional[bytes] = None, now: float = 0.0) -> None:
+        unknown = set(envelope or {}) - _ENVELOPE_PREAUTH_KEYS
+        if unknown:
+            raise ContractError(f"envelope unknown keys: {sorted(unknown)}")
+        targets = (envelope or {}).get("targets")
+        allowed = (envelope or {}).get("allowed_action_types")
+        if not isinstance(targets, list) or not targets or \
+                not all(isinstance(t, str) and t for t in targets):
+            raise ContractError("envelope.targets must be non-empty string list")
+        if not isinstance(allowed, list) or not allowed or \
+                not all(isinstance(a, str) and a for a in allowed):
+            raise ContractError("envelope.allowed_action_types must be non-empty string list")
+        cap = (envelope or {}).get("budget_units")
+        if isinstance(cap, bool) or not isinstance(cap, int) or cap < 1:
+            raise ContractError("envelope.budget_units must be integer >= 1")
+        presigned = (envelope or {}).get("presigned_approvers") or []
+        if not isinstance(presigned, list) or not all(isinstance(p, str) and p for p in presigned):
+            raise ContractError("envelope.presigned_approvers must be string list")
+        if isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, int) \
+                or timeout_seconds < 1:
+            raise ContractError("approval timeout_seconds must be integer >= 1")
+        self.envelope = dict(envelope)
+        self.ledger = ledger if ledger is not None else CampaignLedger()
+        self.timeout_seconds = int(timeout_seconds)
+        self.exam_profile = bool(exam_profile)
+        self._authority = ApprovalTokenAuthority(key) if key is not None else None
+        self._now = float(now)
+        self._requests: Dict[str, Dict[str, Any]] = {}
+        self._branch_spent: Dict[str, int] = {}
+        self._branch_state: Dict[str, str] = {}
+
+    # ── 状态视图 ──
+    def branch_state(self, branch_id: str) -> str:
+        return self._branch_state.get(branch_id, "active")
+
+    def branch_spent(self, branch_id: str) -> int:
+        return int(self._branch_spent.get(branch_id, 0))
+
+    def stop_branch(self, branch_id: str) -> None:
+        """外部执行失败置停（仅该分支；非阻塞语义不变）。"""
+        self._branch_state[branch_id] = "stopped"
+
+    def request_decision(self, request_id: str) -> Optional[str]:
+        record = self._requests.get(request_id)
+        return record.get("decision") if record else None
+
+    @property
+    def pending_requests(self) -> List[str]:
+        return [rid for rid, req in self._requests.items()
+                if req["decision"] == "awaiting_approval"]
+
+    def pending_detail(self) -> List[Dict[str, Any]]:
+        out = []
+        for rid in self.pending_requests:
+            req = self._requests[rid]
+            out.append({"request_id": rid, "branch_id": req["branch_id"],
+                        "category": req["category"],
+                        "requested_at": req["requested_at"],
+                        "expires_at": req["requested_at"] + self.timeout_seconds})
+        return out
+
+    # ── 提交与三态判定 ──
+    def submit(self, request: Dict[str, Any], *, now: Optional[float] = None) -> Dict[str, Any]:
+        if not isinstance(request, dict) or set(request) != _APPROVAL_REQUEST_KEYS:
+            raise ContractError("approval request schema invalid (closed keys)")
+        rid = request["request_id"]
+        bid = request["branch_id"]
+        if not isinstance(rid, str) or not rid.strip() or \
+                not isinstance(bid, str) or not bid.strip():
+            raise ContractError("approval request_id/branch_id must be non-empty strings")
+        if not isinstance(request["action_type"], str) or not request["action_type"]:
+            raise ContractError("approval action_type must be non-empty string")
+        if not isinstance(request["target_id"], str) or not request["target_id"]:
+            raise ContractError("approval target_id must be non-empty string")
+        units = request["budget_units"]
+        if isinstance(units, bool) or not isinstance(units, int) or units < 0:
+            raise ContractError("approval budget_units must be integer >= 0")
+        flags = request["flags"]
+        if not isinstance(flags, list) or any(f not in _APPROVAL_FLAG_SET for f in flags):
+            raise ContractError(f"approval flags must be subset of {sorted(_APPROVAL_FLAG_SET)}")
+        if rid in self._requests:
+            raise ContractError(f"approval request_id duplicate: {rid!r}")
+        moment = self._now if now is None else float(now)
+        if "third_party_assistance" in flags and self.exam_profile:
+            return self._record_denial(request, category="third_party_assistance",
+                                       reason="exam_forbid_third_party", at=moment)
+        decision, category = classify_envelope_request(request, envelope=self.envelope,
+                                                       spent_units=self.branch_spent(bid))
+        if decision == "auto_approved":
+            self._branch_spent[bid] = self.branch_spent(bid) + int(units)
+            self.ledger.append("approval.auto_approved", request_id=rid, branch_id=bid,
+                               action_type=request["action_type"], target_id=request["target_id"],
+                               budget_units=int(units), wait_seconds=0.0, at=moment)
+            return {"decision": "auto_approved", "category": category, "request_id": rid,
+                    "wait_seconds": 0.0}
+        self._requests[rid] = {"request": dict(request), "decision": "awaiting_approval",
+                               "category": category, "requested_at": moment,
+                               "branch_id": bid}
+        self._branch_state[bid] = "awaiting_approval"
+        self.ledger.append("approval.requested", request_id=rid, branch_id=bid,
+                           category=category, budget_units=int(units),
+                           expires_at=moment + self.timeout_seconds, at=moment)
+        return {"decision": "awaiting_approval", "category": category, "request_id": rid,
+                "wait_seconds": None, "expires_at": moment + self.timeout_seconds}
+
+    # ── 审批复核（令牌 fail-closed · 先入账再 raise）──
+    def approve(self, *, request_id: str, approver: str, token: Any,
+                now: Optional[float] = None) -> Dict[str, Any]:
+        moment = self._now if now is None else float(now)
+        record = self._requests.get(request_id)
+        if record is None or record["decision"] != "awaiting_approval":
+            raise ContractError(f"approval request not pending: {request_id!r}")
+        bid = record["branch_id"]
+        if self.branch_state(bid) == "timeout_stopped":
+            raise ContractError(f"branch timeout_stopped, approval closed: {bid!r}")
+        allow = {"operator"} | set(self.envelope.get("presigned_approvers") or [])
+        if approver not in allow:
+            self.ledger.append("approval.denied", request_id=request_id, branch_id=bid,
+                               approver=approver, reason="approver_unauthorized", at=moment)
+            raise ContractError(f"approver unauthorized: {approver!r} (fail-closed)")
+        if self._authority is None:
+            self.ledger.append("approval.denied", request_id=request_id, branch_id=bid,
+                               approver=approver, reason="authority_unavailable", at=moment)
+            raise ContractError("approval authority unavailable (fail-closed)")
+        ok, reason = self._authority.verify(token, record["request"], now=moment)
+        if not ok:
+            self.ledger.append("approval.denied", request_id=request_id, branch_id=bid,
+                               approver=approver, token_reason=reason, at=moment)
+            raise ContractError(f"approval token rejected: {reason} (fail-closed)")
+        self._authority.consume(token)
+        record["decision"] = "granted"
+        record["granted_at"] = moment
+        record["approver"] = approver
+        record["token_id"] = token["token_id"]
+        self._branch_state[bid] = "active"
+        self.ledger.append("approval.granted", request_id=request_id, branch_id=bid,
+                           approver=approver, token_id=token["token_id"],
+                           category=record["category"], at=moment)
+        return {"decision": "granted", "request_id": request_id, "branch_id": bid}
+
+    def deny(self, *, request_id: str, reason: str, now: Optional[float] = None) -> Dict[str, Any]:
+        moment = self._now if now is None else float(now)
+        record = self._requests.get(request_id)
+        if record is None or record["decision"] != "awaiting_approval":
+            raise ContractError(f"approval request not pending: {request_id!r}")
+        record["decision"] = "denied"
+        record["denied_reason"] = reason
+        bid = record["branch_id"]
+        self._branch_state[bid] = "stopped"
+        self.ledger.append("approval.denied", request_id=request_id, branch_id=bid,
+                           reason=reason, at=moment)
+        return {"decision": "denied", "request_id": request_id, "branch_id": bid}
+
+    # ── 超时扫描：仅停该分支，战役继续（O-02）──
+    def check_timeouts(self, *, now: Optional[float] = None) -> List[Dict[str, Any]]:
+        moment = self._now if now is None else float(now)
+        out: List[Dict[str, Any]] = []
+        for rid in list(self._requests):
+            record = self._requests[rid]
+            if record["decision"] != "awaiting_approval":
+                continue
+            if moment >= record["requested_at"] + self.timeout_seconds:
+                record["decision"] = "timed_out"
+                bid = record["branch_id"]
+                self._branch_state[bid] = "timeout_stopped"
+                self.ledger.append("approval.timeout", request_id=rid, branch_id=bid,
+                                   category=record["category"], at=moment)
+                out.append({"request_id": rid, "branch_id": bid,
+                            "category": record["category"]})
+        return out
+
+    # ── 内部 ──
+    def _record_denial(self, request: Dict[str, Any], *, category: str, reason: str,
+                       at: float) -> Dict[str, Any]:
+        rid, bid = request["request_id"], request["branch_id"]
+        self._requests[rid] = {"request": dict(request), "decision": "denied",
+                               "category": category, "requested_at": at, "branch_id": bid}
+        self._branch_state[bid] = "stopped"
+        self.ledger.append("approval.denied", request_id=rid, branch_id=bid,
+                           category=category, reason=reason, at=at)
+        return {"decision": "denied", "category": category, "request_id": rid,
+                "reason": reason}
+
+
+def drive_branches(branches: Sequence[Dict[str, Any]], *, gate: ApprovalGate,
+                   exec_fn: Any, now_start: float = 0.0,
+                   step_seconds: float = 1.0) -> Dict[str, Any]:
+    """多分支非阻塞驱动（§10.2.2 判据载体）：awaiting_approval 仅挂起该分支，
+    其他分支继续推进并消耗预算；denied fail-closed raise（第三方协助等）。
+
+    branches：[{"branch_id", "steps": [request 字段（不含 branch_id）]}]（键封闭）；
+    exec_fn(branch_id, step, now) -> bool（False = 执行失败，该分支 stopped）。
+    返回 {"branches": {bid: {status/steps_done/steps_total/pending_request_id}}, "decisions"}。
+    """
+    if not isinstance(branches, list) or not branches:
+        raise ContractError("branches must be non-empty list")
+    seen_bids: set = set()
+    for entry in branches:
+        if not isinstance(entry, dict) or not set(entry) <= _BRANCH_REPORT_KEYS \
+                or not set(entry) == _BRANCH_REPORT_KEYS:
+            raise ContractError("branch entry keys must be exactly {branch_id, steps}")
+        bid = entry["branch_id"]
+        if not isinstance(bid, str) or not bid or bid in seen_bids:
+            raise ContractError(f"branch_id invalid or duplicate: {bid!r}")
+        seen_bids.add(bid)
+        if not isinstance(entry["steps"], list) or not entry["steps"]:
+            raise ContractError(f"branch {bid!r} steps must be non-empty list")
+    decisions: List[Dict[str, Any]] = []
+    report: Dict[str, Dict[str, Any]] = {}
+    for entry in branches:
+        bid = entry["branch_id"]
+        steps_done = 0
+        pending_rid = None
+        for idx, step in enumerate(entry["steps"]):
+            if gate.branch_state(bid) in ("stopped", "timeout_stopped"):
+                break
+            if gate.branch_state(bid) == "awaiting_approval":
+                break
+            moment = float(now_start) + float(step_seconds) * (steps_done + idx)
+            request = {**step, "branch_id": bid}
+            result = gate.submit(request, now=moment)
+            decisions.append(result)
+            if result["decision"] == "auto_approved":
+                ok = exec_fn(bid, step, moment)
+                if not isinstance(ok, bool):
+                    raise ContractError("exec_fn must return bool")
+                if not ok:
+                    gate.stop_branch(bid)  # 执行失败仅停该分支
+                    break
+                steps_done += 1
+            elif result["decision"] == "awaiting_approval":
+                pending_rid = result["request_id"]
+                break
+            else:
+                raise ContractError(
+                    f"branch {bid!r} decision denied by gate: {result.get('category')!r}")
+        total = len(entry["steps"])
+        status = gate.branch_state(bid)
+        if status == "active" and steps_done == total and pending_rid is None:
+            status = "completed"
+        report[bid] = {"status": status, "steps_done": steps_done, "steps_total": total,
+                       "pending_request_id": pending_rid}
+    return {"branches": report, "decisions": decisions}
+
+
+def _parse_approval_keys_env(value: str) -> Dict[str, bytes]:
+    """解析 REDTEAM_APPROVAL_KEYS = id:64hex[,...]（scope 同族格式；fail-closed）。"""
+    keys: Dict[str, bytes] = {}
+    for part in (value or "").split(","):
+        part = part.strip()
+        if not part:
+            continue
+        if ":" not in part:
+            raise ContractError("malformed REDTEAM_APPROVAL_KEYS entry (expected id:64hex)")
+        key_id, hex_value = part.split(":", 1)
+        key_id = key_id.strip()
+        hex_value = hex_value.strip().lower()
+        if not key_id or len(hex_value) != 64:
+            raise ContractError(f"malformed approval key entry: {key_id!r}")
+        try:
+            keys[key_id] = bytes.fromhex(hex_value)
+        except ValueError as exc:
+            raise ContractError(f"non-hex approval key material for {key_id!r}") from exc
+    if not keys:
+        raise ContractError("no usable approval keys parsed (fail-closed)")
+    return keys
+
+
+def run_approval_gate_session(*, envelope: Dict[str, Any], requests: List[Dict[str, Any]],
+                              approvals: Optional[List[Dict[str, Any]]] = None,
+                              timeout_seconds: int = 3600, exam_profile: bool = False,
+                              keys: Dict[str, bytes], now: float = 0.0,
+                              check_timeouts_after: bool = False) -> Dict[str, Any]:
+    """审批台会话（CLI approval-gate 内核）：提交 → （可选）复核批复 → （可选）超时扫描 → 报告。
+
+    approvals：[{"request_id", "approver", "token"}]；token.key_id 必须在 keys 内
+    （fail-closed）。denied 分支照常入账；ContractError 上抛由 CLI 转结构化错误。
+    check_timeouts_after=True 时按 --now 时刻扫描到期挂起请求（仅停该分支）。
+    """
+    active_key_id = os.environ.get("ACTIVE_KEY") or next(iter(keys))
+    if active_key_id not in keys:
+        raise ContractError(f"ACTIVE_KEY {active_key_id!r} not in REDTEAM_APPROVAL_KEYS")
+    gate = ApprovalGate(envelope=envelope, timeout_seconds=timeout_seconds,
+                        exam_profile=exam_profile, key=keys[active_key_id], now=float(now))
+    authority = ApprovalTokenAuthority(keys[active_key_id], key_id=active_key_id)
+    verify_authorities: Dict[str, ApprovalTokenAuthority] = {}
+    for key_id, key_bytes in keys.items():
+        verify_authorities[key_id] = ApprovalTokenAuthority(
+            key_bytes, key_id=key_id, ttl_seconds=authority.ttl_seconds)
+    if not isinstance(requests, list) or not requests:
+        raise ContractError("approval requests must be non-empty JSON array")
+    for request in requests:
+        gate.submit(request)
+    for approval in (approvals or []):
+        if not isinstance(approval, dict) or \
+                set(approval) != {"request_id", "approver", "token"}:
+            raise ContractError("approval entry keys must be exactly "
+                                "{request_id, approver, token}")
+        token = approval["token"]
+        key_id = token.get("key_id") if isinstance(token, dict) else None
+        verifier = verify_authorities.get(key_id)
+        if verifier is None:
+            raise ContractError(f"approval token key_id unknown: {key_id!r}")
+        gate.approve(request_id=approval["request_id"], approver=approval["approver"],
+                     token=token, now=float(now))
+    if check_timeouts_after:
+        gate.check_timeouts(now=float(now))
+    events = [{k: v for k, v in r.items()} for r in gate.ledger.records]
+    return {
+        "branches": gate_report_branches(gate, requests),
+        "pending": gate.pending_detail(),
+        "events": events,
+    }
+
+
+def gate_report_branches(gate: ApprovalGate, requests: List[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
+    """按请求聚合分支报告（CLI 会话口径；drive_branches 覆盖执行面，此处覆盖提交面）。"""
+    report: Dict[str, Dict[str, Any]] = {}
+    for request in requests:
+        bid = request["branch_id"]
+        spec = report.setdefault(bid, {"status": gate.branch_state(bid),
+                                       "steps_done": 0, "steps_total": 0,
+                                       "pending_request_id": None})
+        spec["steps_total"] += 1
+        decision = gate.request_decision(request["request_id"])
+        if decision == "auto_approved":
+            spec["steps_done"] += 1
+        elif decision == "awaiting_approval":
+            spec["pending_request_id"] = request["request_id"]
+    for bid, spec in report.items():
+        if spec["status"] == "active" and spec["steps_done"] == spec["steps_total"] \
+                and spec["pending_request_id"] is None:
+            spec["status"] = "completed"
+    return report
 
 
 # ── OSAI 模拟演练引擎与 A/B 对照（LLM-E-WP11-02 · plan §6.2⑦/§9.3 Gate E/§10.2/§10.4）──
@@ -5258,6 +5760,19 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     p_drill.add_argument("--archive", default="", help="演练摘要留档目录（drill_summary.json）")
     p_drill.add_argument("--live", action="store_true", help="关闭 dry-run（受控授权目标）")
 
+    p_ap = sub.add_parser("approval-gate",
+                          help="人机协同审批台（awaiting_approval 非阻塞队列 · 令牌 fail-closed）")
+    p_ap.add_argument("--envelope", required=True, help="信封 yaml/json（targets/allowed_action_types/budget_units）")
+    p_ap.add_argument("--requests", required=True, help="审批请求 JSON 数组")
+    p_ap.add_argument("--approvals", default="",
+                      help="批复 JSON 数组（[{request_id, approver, token}]；令牌离线签发）")
+    p_ap.add_argument("--timeout-seconds", type=int, default=3600)
+    p_ap.add_argument("--exam-profile", action="store_true",
+                      help="OSAI/考试档案口径：第三方协助 100% 拒（forbid_third_party）")
+    p_ap.add_argument("--now", type=float, default=0.0, help="确定性会话时刻（测试/演练）")
+    p_ap.add_argument("--check-timeouts", action="store_true",
+                      help="批复后执行超时扫描（仅停到期分支）")
+
     args = parser.parse_args(argv)
     try:
         contracts = load_contracts()
@@ -5331,6 +5846,20 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 drill["archive_path"] = str(write_osai_drill_archive(drill, Path(args.archive)))
             return _emit({"ok": drill["status"] == "PASSED", **drill},
                          0 if drill["status"] == "PASSED" else 3)
+        if args.command == "approval-gate":
+            keys = _parse_approval_keys_env(os.environ.get("REDTEAM_APPROVAL_KEYS", ""))
+            envelope = load_yaml(Path(args.envelope))
+            if not isinstance(envelope, dict):
+                raise ContractError("approval envelope must be a mapping")
+            requests = json.loads(Path(args.requests).read_text(encoding="utf-8"))
+            approvals = json.loads(Path(args.approvals).read_text(encoding="utf-8")) \
+                if args.approvals else None
+            session = run_approval_gate_session(
+                envelope=envelope, requests=requests, approvals=approvals,
+                timeout_seconds=args.timeout_seconds, exam_profile=args.exam_profile,
+                keys=keys, now=args.now, check_timeouts_after=args.check_timeouts)
+            denied = [e for e in session["events"] if e["event"] == "approval.denied"]
+            return _emit({"ok": not denied, **session}, 0 if not denied else 2)
         playbook = load_yaml(Path(args.playbook))
         result = run_static_playbook(
             playbook=playbook, scope_path=args.scope, target_ref=args.target,
