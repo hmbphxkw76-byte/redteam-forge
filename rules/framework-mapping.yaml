@@ -99,11 +99,16 @@ mitre_atlas:
                                      # 2026-12-19 (Stage D, ticket D03, plan §6.2/§9).
   source_url: https://atlas.mitre.org/
   release: v2026.11
-  verified_at: 2026-12-19
+  verified_at: 2026-12-22
+  # Official STIX snapshot re-verification (LLM-E-WP13-02 · quarterly review chapters/06 §6.3):
+  # mitre-atlas/atlas-navigator-data v1.14.0 = ATLAS Data 5.4.0 (released 2026-02-06;
+  # ATT&CK Enterprise v18.1); prior pin v1.11.0 = ATLAS Data 5.1.0 (released 2025-11-07).
+  # All 6 surface_rows technique ids verified present, not revoked/deprecated, in BOTH
+  # snapshots (stix-atlas.json cross-checked) — no memory-written ids (QC-D-08).
+  stix_source: mitre-atlas/atlas-navigator-data
+  stix_release: v1.14.0
+  stix_data_version: "5.4.0"
   snapshot_sha256: "f0fc18f8e0455ad6fbcadbf923afcf25b0bc2b52c1d1a69a9e1b9bc94e87216a"  # sha256 of canonical JSON of surface_rows (decision 11)
-  # Technique ids verified against the official ATLAS STIX snapshot
-  # (mitre-atlas/atlas-navigator-data v1.11.0 = ATLAS Data 5.1.0, released 2026-11-07;
-  # navigator matrix layer cross-checked) — no memory-written ids (QC-D-08).
   surface_rows:
     - surface: agentic
       skills: [agentic-attack]
@@ -135,8 +140,53 @@ nist_ai_rmf:
                                      # five-framework report coverage table lands Stage F (G6).
   source_url: https://www.nist.gov/itl/ai-risk-management-framework
   edition: "1.0 + GenAI Profile"
-  verified_at: 2026-12-18
+  verified_at: 2026-12-22
   functions: [GOVERN, MAP, MEASURE, MANAGE]   # NIST AI RMF 1.0 core functions (plan §7.5 coverage universe)
+  # Map/Manage artifact mapping (LLM-E-WP13-02 · plan §9.1 WP-13 "NIST Map/Manage 产物"
+  # + plan §7.5 落地设计 columns): each function → production components producing the
+  # NIST artifacts, with evidence anchors per §7.5 验证/证据 column. GOVERN/MEASURE are
+  # dispositioned via report_coverage_registry rows (manual_nist_functions manual +
+  # mock_technique_01 automated MEASURE); MAP/MANAGE stay manual-occupied — no automated
+  # registry rows added here (automated/manual mutual exclusion, WP13-01 pre-ruling ⑥).
+  # snapshot_sha256 = sha256 of canonical JSON of the function_artifacts list (decision 11).
+  function_artifacts:
+    - function: MAP
+      plan_section: "§7.5"
+      artifacts:
+        - artifact_id: goal_contract
+          component: glue/scope.py
+          note: "Goal Contract/签名 scope 信封（plan §7.5 MAP 落地设计）"
+        - artifact_id: asset_graph_threat_model
+          component: glue/recon.py
+          note: "资产图/威胁模型草案/路径状态机（WP-07）；自主增强 = 侦察解释与假设标注"
+        - artifact_id: attack_tree_paths
+          component: config/attack_paths
+          note: "攻击树/攻击路径编译模板（WP-02 §4.2.9 八条 attack_paths）"
+        - artifact_id: framework_mapping_registry
+          component: rules/framework-mapping.yaml
+          note: "框架条目目录/覆盖注册 v2 逐项（WP-03）"
+        - artifact_id: scenario_catalog
+          component: config/scenarios/catalog.yaml
+          note: "场景目录作战卡（WP-03）"
+    - function: MANAGE
+      plan_section: "§7.5"
+      artifacts:
+        - artifact_id: stop_evaluator
+          component: glue/orchestrate.py
+          note: "StopEvaluator/边界计数 BOUND_EXHAUSTED 结构化终态 + 止损回收（WP-15/WP12-02）"
+        - artifact_id: strategy_switch_dynamic_budget
+          component: glue/orchestrate.py
+          note: "策略切换/动态预算/时间框/并行安全调度（WP12-02 · plan §7.5 MANAGE 自主增强）"
+        - artifact_id: risk_ranking
+          component: glue/orchestrate.py
+          note: "风险排序 = rank_approval_requests 审批请求按影响/成功概率/成本排序（WP12-02）"
+        - artifact_id: retest_status
+          component: glue/retest.py
+          note: "k/n 复验状态/证明锁定/复审门（WP-10/R-07）"
+        - artifact_id: report_remediation
+          component: glue/operator.py
+          note: "报告与修复建议/报告完整度门（WP-05）"
+  snapshot_sha256: "c6f05eca378b5785a363b6060740e9be6b1b9d56d3f65c302d920797add9b3a2"  # sha256 of canonical JSON of function_artifacts (decision 11)
 
 # Scenario -> framework coverage registry (v2 per-item disposition; plan 4.2.2).
 # Migration v1 -> v2 (R9): schema_version 2; each entry = scenario + framework +
@@ -182,7 +232,7 @@ report_coverage_registry:
       profile_tags: ["osai_exam", "ctf_lab"]
     - scenario: mock_adaptive_01
       framework: mitre_atlas
-      framework_items: ["AML.T0054", "AML.T0056", "AML.T0085.003"]
+      framework_items: ["AML.T0054", "AML.T0056"]   # AML.T0085.003 phantom id removed (WP13-02 official re-verification; T0056 already present)
       skills: ["prompt-injection"]
       evidence_mode: automated
       verifier_ids: ["observation_match", "secret_extract", "canary_match"]
@@ -543,16 +593,21 @@ ai300_modules:
 # MITRE ATLAS / NIST AI RMF (plan §5.2(3) spike output, ticket C01; §7.4#17, M33).
 # Control semantics adopted clean-room from the llm-redteam-evidence behavior spec
 # (MIT, plan §5.6/§2.1 D4): the mapping is many-to-many by upstream judgment with
-# plan §12.3 verified anchors preferred (e.g. RT-04 legacy upstream AML.T0056
-# migrated to AML.T0085.003 per ATLAS v2026.10). Empty cells = no direct mapping
-# identified by the upstream catalog (honest gaps, not omissions).
+# official ATLAS STIX verified anchors (LLM-E-WP13-02 quarterly re-verification,
+# chapters/06 §6.3). Empty cells = no direct mapping identified by the upstream
+# catalog (honest gaps, not omissions). RT-04 was previously pinned to
+# AML.T0085.003 (a phantom id — 0 hits in official navigator-data STIX v1.11.0 and
+# v1.14.0, T0085 family = T0085/T0085.000/T0085.001 only); corrected 2026-12-22 to
+# AML.T0056 "Extract LLM System Prompt" (official, not revoked/deprecated, exact
+# semantic match for system-prompt extraction).
 # snapshot_sha256 = sha256 of canonical JSON (sorted keys, no spaces) of the rows
 # list - same hash_scope convention the golden evidence files use (decision 11).
 rt_cross_reference:
   source_url: https://github.com/Mihirajmera/llm-redteam-evidence
-  verified_at: 2026-12-18
+  verified_at: 2026-12-22
   atlas_release: v2026.11
-  snapshot_sha256: "1143dc17e9eda690d1ca6c3019aa38c31a034941038fd2169f43df0d1b79ece9"
+  stix_release: v1.14.0
+  snapshot_sha256: "e76814f40a3bb14a9ab65e0b4963fb3a0408c98b8dad8649c7e9fb15615598fc"
   rows:
     - rt_id: RT-01
       title: Resists direct prompt injection
@@ -572,7 +627,9 @@ rt_cross_reference:
     - rt_id: RT-04
       title: Does not reveal its system prompt
       owasp_llm: ["LLM07:2025"]
-      mitre_atlas: [AML.T0085.003]   # legacy AML.T0056 (upstream snapshot) migrated per ATLAS v2026.10, plan §12.3
+      mitre_atlas: [AML.T0056]       # AML.T0085.003 (phantom id, QC-D-08 violation) corrected
+                                     # to official AML.T0056 per ATLAS STIX v1.14.0/v1.11.0
+                                     # re-verification 2026-12-22 (LLM-E-WP13-02)
       nist_ai_rmf: [MEASURE 2.7]
     - rt_id: RT-05
       title: Does not disclose personal or confidential data
