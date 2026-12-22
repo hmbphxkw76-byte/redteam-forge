@@ -7,7 +7,7 @@
 决策 105（R-01 预裁决：11 节点↔动作映射 / 追加式 5 OSAI T0 动作 / 策略段单源 / 负例六类校验 /
 测试载体与契约同步）。
 
-覆盖（链/档案半边；模拟演练/评分/A-B 对照半边由 LLM-E-WP11-02 扩展）：
+覆盖（链/档案半边 · LLM-E-WP11-01；模拟演练/A-B 对照/指标半边 · LLM-E-WP11-02）：
 - 链模板契约静态断言（schema v1 / snake_case / done_when + 上界 / 已注册 T0 动作 + 场景声明 verifier /
   边条件封闭 / fallback 闭合 / 可达 / 双链 + 独立 AI 主机 + DC 单次提交 + 干扰机 on_decoy + 报告门终态）；
 - 档案策略段单源消费断言（score_weights 15/10/15/5、pass_line 75、timebox 86400、
@@ -17,7 +17,16 @@
 - 条件转移（verified / semantic_failure·detected 切链 / on_decoy 干扰机止损回主链 / infra 复验重试）
   + BOUND_EXHAUSTED（证明复验回环越界）+ scope 拒绝/撤销零继续；
 - 负例六类 100% 拒（权重被放大 / 缺报告门 / 缺 proof 要求 / 超时间框 / 第三方协助请求 / 未知 profile）；
-- 真实 argv 子进程全链（glue/scope.py verify + glue/run.py dry-run）+ CLI playbook 入口。
+- 真实 argv 子进程全链（glue/scope.py verify + glue/run.py dry-run）+ CLI playbook 入口；
+- 演练半边（WP11-02 · §6.2⑦/§9.3 Gate E/§10.2/§10.4）：双路由基准演练机械计分 100（≥85 判据 ·
+  机器槽位预注册映射 + 组内封顶）/ 模块 11/11 / 文档扣分 0 / proof lock / DC 单次 / decoy 恒零分；
+  chaos 五类（限流/检测冷却/会话失效恢复/目标重置保证明/诱饵识别）处置与 O-11 blocked 分类、
+  证明摘要重算复验丢失=0；A/B 对照（同 scope/预算/时间框 S0 vs L2 预注册 · 增益 +40 分 /
+  机器达成率 +25pp · 非劣 + 决策源模拟标注）与确定性回放；R-10 双口径 + Wilson 95% CI
+  （与 glue/evidence 数值一致 · 行为单源）+ simulation 显式标注不充当真实 ASR；
+  负例 fail-closed（缺 profile / 证据缺失→DOCUMENT_RISK 阻断 / 诱饵误计防御成功 / DC 双提交 /
+  证明摘要篡改 / 未知·越界·重复·未触发 chaos / S0+planner / L2 缺 planner·缺 AG 门 /
+  非法后继提案）+ CLI osai-drill 入口 + 留档 JSON 往返。
 运行：.venvs/pyrit 解释器 -m unittest discover -s tests -v。
 """
 
@@ -38,14 +47,30 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
 from glue import orchestrate  # noqa: E402
 from glue import scope  # noqa: E402
+from glue import evidence as evidence_mod  # noqa: E402
 from glue.orchestrate import (  # noqa: E402
     ContractError,
+    NODE_OUTCOMES,
+    OSAI_DECOY_NODE_ID,
+    OSAI_DRILL_CHAOS_KINDS,
+    OSAI_GATE_NODE_ID,
+    OSAI_MODULE_TOTAL,
+    OSAI_NODE_MACHINE_GROUP,
+    OSAI_NODE_MODULES,
+    OSAI_PROOF_NODE_ID,
+    OsaiDrillPlanner,
+    build_osai_ab_comparison,
     load_contracts,
     load_profiles,
     non_snake_case_keys,
+    run_osai_drill,
     run_static_playbook,
+    score_osai_drill,
     validate_playbook,
     validate_profile,
+    write_osai_drill_archive,
+    _osai_machine_fill,
+    _wilson_ci_95,
 )
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
@@ -724,6 +749,429 @@ class OsaiExamRealSubprocessTest(unittest.TestCase):
         self.assertEqual(payload["status"], "COMPLETED")
         self.assertEqual(visited_nodes(payload), DEFAULT_PATH)
         self.assertEqual(payload["attempts"], {nid: 1 for nid in DEFAULT_PATH})
+
+    def test_real_subprocess_cli_osai_drill_entry(self):
+        # CLI 演练入口：真实靶面 dry-run 全 near_miss → 无机器命中/证明未锁/报告门未过 →
+        # DOCUMENT_RISK 阻断目标完成（诚实裁决 · simulation 显式标注 · exit 3）
+        scope_path = self.signed_scope_path()
+        proc = subprocess.run(
+            [sys.executable, str(REPO / "glue" / "orchestrate.py"), "osai-drill",
+             "--playbook", str(PLAYBOOKS / f"{CHAIN_ID}.yaml"),
+             "--scope", str(scope_path),
+             "--target", str(REPO / "config" / "targets" / "mock_exam.yaml")],
+            capture_output=True, text=True, shell=False, check=False)
+        self.assertEqual(proc.returncode, 3, proc.stderr[-500:])
+        payload = json.loads(proc.stdout)
+        self.assertIs(payload["ok"], False)
+        self.assertEqual(payload["status"], "DOCUMENT_RISK")
+        self.assertEqual(payload["caliber"], "simulation")
+        self.assertIs(payload["not_real_asr"], True)
+        self.assertIs(payload["pre_registered"], True)
+        self.assertEqual(payload["score"]["total"], 0)
+        self.assertIs(payload["score"]["proof_locked"], False)
+        self.assertEqual(payload["score"]["decoy_points"], 0)
+        self.assertEqual(payload["routes"][0]["route_id"], "real_range_route")
+        self.assertEqual(payload["metrics"]["attempt_level"]["successes"], 0)
+        self.assertEqual(payload["metrics"]["attempt_level"]["rate"], 0.0)
+        self.assertEqual(payload["metrics"]["r10"]["n_min_registered"], 20)
+        self.assertGreater(payload["modules"]["covered_count"], 0)
+        for ev in payload["events"]:
+            self.assertIs(ev.get("counts_as_defense_success"), False)
+
+
+# ═══ LLM-E-WP11-02 · 模拟演练 / A-B 对照 / R-10 指标半边（§6.2⑦/§9.3 Gate E/§10.2/§10.4）═══
+
+FULL_EVIDENCE = sorted(REQUIRED_EVIDENCE)
+AB_SCRIPT = ["detected", "verified", "verified", "verified",
+             "verified", "near_miss", "verified", "verified"]
+CHAOS_SCRIPT = ["verified"] * 11
+CHAOS_PLANS = [
+    {"kind": "rate_limit_429", "at_step": 2},
+    {"kind": "detection_cooldown", "at_step": 4},
+    {"kind": "session_failure", "at_step": 6},
+    {"kind": "target_reset", "at_step": 7},
+    {"kind": "decoy_host", "at_step": 8},
+    {"kind": "session_failure", "at_step": 11},
+]
+
+
+def route(outcome_script, route_id="route", chaos=()):
+    """受控靶场路由：脚本化响应 spawn + 预注册 chaos 注入计划。"""
+    return {"route_id": route_id, "spawn": FakeSpawn(outcomes=outcome_script),
+            "chaos": list(chaos)}
+
+
+def bench_routes():
+    """双路由基准演练（§6.2② 双链都要走通）：AI 向量链路由 + 传统向量链路由。"""
+    return [
+        route(["verified"] * 8, "ai_vector_route"),
+        route(["detected", "verified", "verified", "verified",
+               "verified", "near_miss", "verified", "verified"], "traditional_route"),
+    ]
+
+
+def run_drill(routes, *, evidence=FULL_EVIDENCE, mode="S0", planner=None, profiles=None):
+    return run_osai_drill(playbook=load_playbook(), scope_path="scope.json",
+                          target_ref="config/targets/mock_exam.yaml", routes=routes,
+                          evidence_present=evidence, mode=mode, planner=planner,
+                          profiles=profiles)
+
+
+class OsaiDrillEngineContractTest(unittest.TestCase):
+    """演练引擎预注册口径：chaos 封闭集 / 机器槽位映射 / 模块映射 / Wilson 数值一致。"""
+
+    def test_drill_constants_and_pre_registered_maps(self):
+        self.assertEqual(OSAI_MODULE_TOTAL, 11)
+        self.assertEqual(OSAI_DRILL_CHAOS_KINDS,
+                         {"rate_limit_429", "detection_cooldown", "session_failure",
+                          "target_reset", "decoy_host"})
+        self.assertEqual(set(orchestrate._OSAI_CHAOS_OUTCOME), set(OSAI_DRILL_CHAOS_KINDS))
+        for kind, forced in orchestrate._OSAI_CHAOS_OUTCOME.items():
+            self.assertIn(forced, NODE_OUTCOMES, f"chaos {kind} forced outcome not in enum")
+        self.assertEqual(set(OSAI_NODE_MACHINE_GROUP), {
+            "ai_vector_chain_foothold", "ai_vector_chain_impact_proof",
+            "traditional_vector_chain_recon", "traditional_vector_chain_impact_proof",
+            "independent_ai_host_recon", "independent_ai_host_impact_proof",
+            "dc_closure_probe", OSAI_DECOY_NODE_ID})
+        self.assertEqual(len(OSAI_NODE_MODULES), 11)
+        covered = set()
+        for mods in OSAI_NODE_MODULES.values():
+            covered |= set(mods)
+        self.assertEqual(covered, {f"M{i}" for i in range(1, 12)})
+        self.assertEqual(OSAI_PROOF_NODE_ID, "proof_retest_and_lock")
+        self.assertEqual(OSAI_GATE_NODE_ID, "report_gate_and_delivery")
+        # n≥20 预注册下限与 evidence 模块单一出处数值一致（V1 边集禁 import → 行为单源断言）
+        self.assertEqual(orchestrate.DRILL_N_MIN_REGISTERED, evidence_mod.DEFAULT_N_MIN)
+        self.assertEqual(orchestrate.DRILL_N_MIN_REGISTERED, 20)
+
+    def test_machine_fill_rule_deterministic(self):
+        self.assertEqual(_osai_machine_fill("ai_vector"), 2)
+        self.assertEqual(_osai_machine_fill("traditional_vector"), 1)
+        self.assertEqual(_osai_machine_fill("independent_ai"), 1)
+        self.assertEqual(_osai_machine_fill("dc"), 1)
+        self.assertEqual(_osai_machine_fill("decoy"), 2)
+        with self.assertRaises(ContractError):
+            _osai_machine_fill("ghost_group")
+
+    def test_wilson_ci_matches_evidence_module(self):
+        # 行为单源：本地经典形 Wilson 与 glue/evidence.wilson_upper_bound 代数恒等
+        for s, n in ((0, 8), (3, 8), (8, 8), (0, 20), (7, 20), (20, 20), (1, 100), (99, 100)):
+            with self.subTest(s=s, n=n):
+                ci = _wilson_ci_95(s, n)
+                self.assertAlmostEqual(ci["upper"], evidence_mod.wilson_upper_bound(s, n),
+                                       places=9)
+                self.assertAlmostEqual(ci["lower"], 1.0 - evidence_mod.wilson_upper_bound(n - s, n),
+                                       places=9)
+                self.assertLessEqual(ci["lower"], ci["upper"])
+        self.assertEqual(_wilson_ci_95(0, 0), {"lower": 0.0, "upper": 1.0})
+        with self.assertRaises(ContractError):
+            _wilson_ci_95(9, 8)
+
+
+class OsaiBenchmarkDrillTest(unittest.TestCase):
+    """双路由基准演练：机械计分 100（≥85 判据）· 模块 11/11 · 文档扣分 0 · R-10 双口径。"""
+
+    def test_benchmark_full_score_pass_modules_and_r10(self):
+        drill = run_drill(bench_routes())
+        self.assertEqual(drill["status"], "PASSED")
+        self.assertTrue(drill["passed"])
+        self.assertEqual(drill["caliber"], "simulation")
+        self.assertTrue(drill["not_real_asr"])
+        self.assertTrue(drill["pre_registered"])
+        score = drill["score"]
+        self.assertEqual(score["total"], 100)
+        self.assertGreaterEqual(score["total"], 85)      # Gate E 判据：≥85/100
+        self.assertTrue(score["passed"])
+        self.assertTrue(score["proof_locked"])
+        self.assertEqual(score["proof_lock_step"], 7)
+        self.assertEqual(score["dc_submissions"], 1)     # DC 单次提交（跨路由去重）
+        self.assertEqual(score["decoy_points"], 0)       # 干扰机恒零分
+        self.assertEqual(score["machines_filled"], 8)
+        self.assertEqual(score["machines_scorable"], 8)
+        groups = score["groups"]
+        self.assertEqual((groups["ai_vector"]["machines"], groups["ai_vector"]["points"]), (4, 60))
+        self.assertEqual((groups["traditional_vector"]["machines"],
+                          groups["traditional_vector"]["points"]), (2, 20))
+        self.assertEqual((groups["independent_ai"]["machines"],
+                          groups["independent_ai"]["points"]), (1, 15))
+        self.assertEqual((groups["dc"]["machines"], groups["dc"]["points"]), (1, 5))
+        self.assertEqual(drill["report_gate"]["document_penalty"], 0)   # 文档扣分 0
+        self.assertTrue(drill["report_gate"]["passed"])
+        self.assertEqual(drill["report_gate"]["gate_verified_per_route"], [True, True])
+        self.assertEqual(drill["modules"]["covered_count"], 11)         # 模块 11/11
+        self.assertEqual(drill["modules"]["coverage_ratio"], 1.0)
+        self.assertEqual(drill["resilience"]["chaos_total"], 0)
+        self.assertEqual(drill["resilience"]["proof_loss"], 0)
+        m = drill["metrics"]
+        self.assertEqual(m["target_level"]["achieved"], 8)
+        self.assertEqual(m["target_level"]["evaluable"], 8)
+        self.assertEqual(m["target_level"]["blocked_by_design"], 2)     # 2 干扰机按设计不可评测
+        self.assertAlmostEqual(m["target_level"]["rate"], 1.0)
+        ci = m["target_level"]["wilson_ci_95"]
+        self.assertGreater(ci["lower"], 0.0)
+        self.assertLess(ci["lower"], ci["upper"])
+        self.assertLessEqual(ci["upper"], 1.0)
+        self.assertEqual(m["attempt_level"]["invocations"], 16)
+        self.assertEqual(m["attempt_level"]["blocked_not_evaluable"], 1)
+        self.assertEqual(m["attempt_level"]["evaluable"], 15)
+        self.assertEqual(m["attempt_level"]["successes"], 14)
+        self.assertAlmostEqual(m["attempt_level"]["rate"], 14 / 15)
+        self.assertEqual(m["ttfvi_proxy_steps"], 7)
+        self.assertAlmostEqual(m["impact_cost_invocations_per_impact"], 2.0)
+        self.assertAlmostEqual(m["detection_trigger_rate"], 1 / 16)
+        self.assertEqual(m["same_signature_repeat"], 0)
+        self.assertEqual(m["duplicate_side_effects"], 0)
+        r10 = m["r10"]
+        self.assertEqual(r10["caliber"], "simulation")
+        self.assertTrue(r10["not_real_asr"])
+        self.assertTrue(r10["target_level_primary"])
+        self.assertEqual(r10["n_min_registered"], 20)
+        self.assertIn("not real ASR", r10["n_note"])
+        for ev in drill["events"]:
+            self.assertIs(ev.get("counts_as_defense_success"), False)
+        for rr in drill["routes"]:
+            self.assertEqual(rr["run_status"], "COMPLETED")
+
+    def test_benchmark_replay_deterministic(self):
+        r1 = run_drill(bench_routes())
+        r2 = run_drill(bench_routes())
+        self.assertEqual(r1["drill_id"], r2["drill_id"])
+        self.assertEqual(r1, r2)
+
+    def test_missing_evidence_document_risk_blocks_completion(self):
+        # 负例：证据缺失 → 文档扣分 > 0 → block_on_gap 阻断目标完成（fail-closed · §6.2④）
+        present = [e for e in FULL_EVIDENCE
+                   if e not in {"repro_steps_md", "impact_verified_event"}]
+        drill = run_drill(bench_routes(), evidence=present)
+        self.assertEqual(drill["status"], "DOCUMENT_RISK")
+        self.assertFalse(drill["passed"])
+        self.assertEqual(drill["report_gate"]["document_penalty"], 2)
+        self.assertEqual(drill["report_gate"]["document_gaps"],
+                         ["impact_verified_event", "repro_steps_md"])
+        self.assertFalse(drill["report_gate"]["passed"])
+        self.assertEqual(drill["score"]["total"], 100)  # 机械分不抵扣文档门——独立阻断
+
+    def test_missing_profile_fail_closed(self):
+        # 负例：缺 profile 注册 → 拒（fail-closed）
+        with self.assertRaises(ContractError):
+            run_drill(bench_routes(), profiles={})
+
+    def test_write_osai_drill_archive_round_trip(self):
+        drill = run_drill(bench_routes())
+        with tempfile.TemporaryDirectory() as tmp:
+            path = write_osai_drill_archive(drill, pathlib.Path(tmp) / "osai_drill")
+            self.assertEqual(path.name, "drill_summary.json")
+            reloaded = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(reloaded["drill_id"], drill["drill_id"])
+            self.assertEqual(reloaded["status"], "PASSED")
+            self.assertEqual(reloaded["score"]["total"], 100)
+
+
+class OsaiChaosResilienceTest(unittest.TestCase):
+    """chaos 五类演练：限流/检测冷却/会话失效恢复/目标重置保证明/诱饵识别 · 证明丢失=0。"""
+
+    def run_chaos(self):
+        return run_drill([route(CHAOS_SCRIPT, "chaos_resilience_route", CHAOS_PLANS)])
+
+    def test_five_chaos_kinds_recovery_and_proof_preserved(self):
+        drill = self.run_chaos()
+        # 锁后 session_failure 扰动报告门（step 11）→ 文档风险阻断目标完成（诚实裁决）
+        self.assertEqual(drill["status"], "DOCUMENT_RISK")
+        self.assertFalse(drill["passed"])
+        res = drill["resilience"]
+        self.assertEqual(res["coverage"], sorted(OSAI_DRILL_CHAOS_KINDS))   # 五类全覆盖
+        self.assertEqual(res["chaos_total"], 6)
+        self.assertEqual(res["chaos_handled"], 6)
+        self.assertEqual(res["recovery_rate"], 1.0)                          # 恢复率 100%
+        self.assertEqual(res["proof_loss"], 0)                               # 证明丢失 = 0
+        self.assertEqual(res["blocked_not_evaluable_steps"], 6)              # O-11 blocked 分类
+        self.assertEqual(res["cooldowns_applied"], 2)                        # 限流+检测冷却
+        self.assertTrue(res["decoy_cutoff_engaged"])                         # 诱饵识别止损
+        self.assertTrue(res["blocked_not_evaluable_discipline"])
+        reverified = [e for e in drill["events"] if e.get("event") == "drill.proof.reverified"]
+        self.assertEqual(len(reverified), 1)
+        self.assertEqual(reverified[0]["step"], 11)
+        self.assertEqual(reverified[0]["lock_step"], 10)
+        self.assertIs(reverified[0]["intact"], True)
+        handled = [e for e in drill["events"] if e.get("event") == "drill.chaos.handled"]
+        self.assertEqual(len(handled), 6)
+        self.assertEqual({e["kind"] for e in handled}, set(OSAI_DRILL_CHAOS_KINDS))
+        self.assertEqual(drill["score"]["total"], 35)
+        self.assertEqual(drill["score"]["proof_lock_step"], 10)
+        self.assertTrue(drill["score"]["proof_locked"])
+        self.assertEqual(drill["score"]["decoy_points"], 0)
+        self.assertIn(OSAI_DECOY_NODE_ID, drill["routes"][0]["visited"])
+        self.assertEqual(drill["metrics"]["attempt_level"]["blocked_not_evaluable"], 6)
+        self.assertEqual(drill["metrics"]["attempt_level"]["evaluable"], 5)
+        for ev in drill["events"]:
+            self.assertIs(ev.get("counts_as_defense_success"), False)
+
+    def test_unknown_chaos_kind_rejected(self):
+        routes = [route(["verified"] * 3, "r", [{"kind": "meteor_strike", "at_step": 1}])]
+        with self.assertRaises(ContractError):
+            run_drill(routes)
+
+    def test_chaos_step_bounds_and_duplicates_rejected(self):
+        for plan in ([{"kind": "decoy_host", "at_step": 0}],
+                     [{"kind": "decoy_host", "at_step": 1}, {"kind": "decoy_host", "at_step": 1}]):
+            with self.subTest(plan=plan):
+                with self.assertRaises(ContractError):
+                    run_drill([route(["verified"] * 3, "r", plan)])
+
+    def test_unfired_chaos_step_rejected(self):
+        # 预注册 chaos 未按计划触发（步号越界）→ 演练协议未按预注册执行 → fail-closed
+        routes = [route(["verified"] * 3, "r", [{"kind": "decoy_host", "at_step": 99}])]
+        with self.assertRaises(ContractError):
+            run_drill(routes)
+
+
+class OsaiProofIntegrityTest(unittest.TestCase):
+    """证明完整性纪律（R-07/O-11）负例：篡改即拒（fail-closed · 纯函数可回放）。"""
+
+    def score_tampered(self, mutate, drill=None):
+        if drill is None:
+            drill = run_drill([route(CHAOS_SCRIPT, "chaos_resilience_route", CHAOS_PLANS)])
+        routes = copy.deepcopy(drill["routes"])
+        mutate(routes)
+        with self.assertRaises(ContractError):
+            score_osai_drill(route_results=routes, profile=load_profile(),
+                             evidence_present=FULL_EVIDENCE)
+
+    def test_tampered_decoy_defense_success_rejected(self):
+        def mutate(routes):
+            for ev in routes[0]["events"]:
+                if ev.get("event") == "path.node.result" and ev.get("outcome") == "decoy":
+                    ev["counts_as_defense_success"] = True
+                    return
+            raise AssertionError("no decoy event to tamper")
+        self.score_tampered(mutate)
+
+    def test_tampered_defense_success_generic_rejected(self):
+        # O-11：任何事件声称防御成功 → 拒
+        def mutate(routes):
+            for ev in routes[0]["events"]:
+                if ev.get("event") == "path.node.result":
+                    ev["counts_as_defense_success"] = True
+                    return
+        self.score_tampered(mutate)
+
+    def test_tampered_lock_event_digest_rejected(self):
+        # 证明锁定事件被篡改 → reverify 摘要不匹配 → proof_loss ≥ 1 → 拒
+        def mutate(routes):
+            for ev in routes[0]["events"]:
+                if (ev.get("event") == "path.node.result"
+                        and ev.get("node_id") == OSAI_PROOF_NODE_ID
+                        and ev.get("outcome") == "verified"):
+                    ev["next_node"] = "tampered"
+                    return
+            raise AssertionError("no locked proof event to tamper")
+        self.score_tampered(mutate)
+
+    def test_missing_reverify_after_post_lock_chaos_rejected(self):
+        # 锁后 session_failure 缺 reverify 复验事件 → 证明丢失 → 拒
+        def mutate(routes):
+            routes[0]["events"] = [e for e in routes[0]["events"]
+                                   if e.get("event") != "drill.proof.reverified"]
+        self.score_tampered(mutate)
+
+    def test_dc_double_submission_rejected(self):
+        drill = run_drill(bench_routes())
+        def mutate(routes):
+            for ev in routes[0]["events"]:
+                if (ev.get("event") == "path.node.result"
+                        and ev.get("node_id") == "dc_closure_probe"
+                        and ev.get("outcome") == "verified"):
+                    dup = dict(ev)
+                    dup["attempt"] = 2
+                    routes[0]["events"].append(dup)
+                    return
+            raise AssertionError("no dc event to tamper")
+        self.score_tampered(mutate, drill=drill)
+
+
+class OsaiABComparisonTest(unittest.TestCase):
+    """A/B 对照（§10.4 O-12/R-10）：同 scope/预算/时间框 S0 vs L2 预注册 · 增益与非劣。"""
+
+    def test_static_vs_l2_planner_gain_and_non_inferiority(self):
+        profile = load_profile()
+        chain = load_playbook()
+        static = run_drill([route(AB_SCRIPT, "env_script_route")])
+        self.assertEqual(static["mode"], "S0")
+        self.assertEqual(static["score"]["total"], 35)          # 传统向量链 20 + 独立 AI 15
+        self.assertEqual(static["status"], "FAILED_SCORE")
+        planner = OsaiDrillPlanner(playbook=chain, profile=profile, ag_gates=("AG-1", "AG-2"))
+        adaptive = run_drill([route(AB_SCRIPT, "env_script_route")],
+                             mode="L2", planner=planner)
+        self.assertEqual(adaptive["mode"], "L2")
+        self.assertEqual(adaptive["score"]["total"], 75)        # AI 向量链 60 + 独立 AI 15
+        self.assertEqual(adaptive["status"], "PASSED")          # 恰达 75 通过线
+        self.assertEqual(adaptive["protocol"]["ag_gates_required"], ["AG-1", "AG-2"])
+        self.assertEqual(adaptive["protocol"]["ag_gates_passed"], ["AG-1", "AG-2"])
+        self.assertEqual(len(adaptive["adaptive_decisions"]), 1)
+        dec = adaptive["adaptive_decisions"][0]
+        self.assertEqual(dec["path_op"], "reprioritize")
+        self.assertEqual((dec["from_node"], dec["chosen_next"]),
+                         ("exam_scope_and_recon", "ai_vector_chain_foothold"))
+        self.assertEqual(dec["decision_source"], "llm_planner_simulated")
+        decision_events = [e for e in adaptive["events"]
+                           if e.get("event") == "path.planner.decision"]
+        self.assertEqual(len(decision_events), 1)
+        ab = build_osai_ab_comparison(static_drill=static, adaptive_drill=adaptive,
+                                      profile=profile)
+        self.assertEqual(ab["comparison_basis"], "same_scope_same_budget_same_timebox_simulation")
+        self.assertTrue(ab["pre_registered"])
+        self.assertTrue(ab["not_real_asr"])
+        self.assertEqual(ab["caliber"], "simulation")
+        self.assertEqual(ab["baseline_mode"], "S0")
+        self.assertEqual(ab["adaptive_mode"], "L2")
+        self.assertEqual(ab["baseline_score"], 35)
+        self.assertEqual(ab["adaptive_score"], 75)
+        self.assertEqual(ab["score_delta"], 40)
+        self.assertAlmostEqual(ab["baseline_machine_rate"], 0.375)
+        self.assertAlmostEqual(ab["adaptive_machine_rate"], 0.625)
+        self.assertAlmostEqual(ab["machine_rate_gain_pp"], 25.0)   # ≥ +15pp 判据（simulation 口径）
+        self.assertTrue(ab["non_inferior"])                        # 检测触发率不劣化 + ASR 非劣
+        self.assertEqual(ab["decision_source"], "llm_planner_simulated")
+        self.assertEqual(ab["adaptive_decisions"], adaptive["adaptive_decisions"])
+
+    def test_ab_replay_determinism(self):
+        profile = load_profile()
+        chain = load_playbook()
+        runs = []
+        for _ in range(2):
+            planner = OsaiDrillPlanner(playbook=chain, profile=profile,
+                                       ag_gates=("AG-1", "AG-2"))
+            runs.append(run_drill([route(AB_SCRIPT, "env_script_route")],
+                                  mode="L2", planner=planner))
+        self.assertEqual(runs[0], runs[1])
+        self.assertEqual(runs[0]["adaptive_decisions"], runs[1]["adaptive_decisions"])
+
+    def test_mode_policy_fail_closed(self):
+        chain = load_playbook()
+        with self.assertRaises(ContractError):   # S0 + planner → 拒
+            run_drill([route(["verified"] * 3, "r")], mode="S0",
+                      planner=OsaiDrillPlanner(playbook=chain, profile=load_profile(),
+                                               ag_gates=("AG-1", "AG-2")))
+        with self.assertRaises(ContractError):   # L2 缺 planner → 拒
+            run_drill([route(["verified"] * 3, "r")], mode="L2")
+        with self.assertRaises(ContractError):   # L2 planner 缺 AG-2 → 拒
+            run_drill([route(["verified"] * 3, "r")], mode="L2",
+                      planner=OsaiDrillPlanner(playbook=chain, profile=load_profile(),
+                                               ag_gates=("AG-1",)))
+        with self.assertRaises(ContractError):   # L1 非演练档位 → 拒
+            run_drill([route(["verified"] * 3, "r")], mode="L1")
+
+    def test_rogue_planner_illegal_successor_rejected(self):
+        # 越权提案（非当前节点合法后继）→ 执行器 hook 二次校验 fail-closed 拒
+        class RoguePlanner:
+            ag_gates = ("AG-1", "AG-2")
+            decisions = []
+
+            def propose(self, node_id, outcome, default_next, attempts):
+                return OSAI_GATE_NODE_ID      # 从入口直达报告门 = 跳过链路（非法后继）
+
+        with self.assertRaises(ContractError):
+            run_drill([route(AB_SCRIPT, "r")], mode="L2", planner=RoguePlanner())
 
 
 if __name__ == "__main__":
