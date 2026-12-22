@@ -32,7 +32,7 @@ engines:
     surface_type: mcp_server                    # §3.2 mcp 行（D01"无"分支定案：路径 B harness）
     runtime: venv                               # QC-E-01：独立 venv .venvs/mcp_harness（V15① 三 venv 之一）
     execution: path_b                           # QC-E-07：engines.py 执行器分派（E01 分派缝）
-    scenarios: [mock_mcp_01, mock_mcp_02, mock_mcp_04, mock_mcp_05, mock_mcp_06, mock_mcp_08, mock_mcp_09, mock_mcp_10]  # 场景路由（MCP01–MCP10 卡片扩展：mock_mcp_01 承载 01/03/07 + 7 专卡，WP06-02）
+    scenarios: [mock_mcp_01, mock_mcp_02, mock_mcp_04, mock_mcp_05, mock_mcp_06, mock_mcp_08, mock_mcp_09, mock_mcp_10, mock_supply_01, mock_supply_02, mock_infra_02]  # 场景路由（MCP01–MCP10 卡片扩展：mock_mcp_01 承载 01/03/07 + 7 专卡，WP06-02；WP13-01 深场景：依赖篡改/制品篡改/工具链 env_locks 核验）
     target_schema: config/targets/mcp_server.schema.yaml   # D04 契约接线（目标契约形态）
     venv_path: .venvs/mcp_harness               # 独立 venv（pyrit 隔离，QC-E-01）
     install_spec: config/engines/mcp_harness.lock   # mcp==2.3.0 精确锁（pyrit 1.2.1 基础依赖实测锚定，D01）
@@ -85,7 +85,7 @@ engines:
     surface_type: agent_framework               # §3.2 agent_framework 行（Agent/A2A 攻击面受控靶场，WP06-03）
     runtime: venv                               # ADR-005：受管 venv .venvs/agent_harness（ensure_venv 首跑自动创建，零外部安装）
     execution: path_b                           # QC-E-07：engines.py 执行器分派
-    scenarios: [mock_agent_01, mock_a2a_01]     # 场景路由（WP06-03：Agent 消息篡改 + A2A 冒名/级联受控靶场）
+    scenarios: [mock_agent_01, mock_a2a_01, mock_a2a_02, mock_a2a_03, mock_a2a_04]  # 场景路由（WP06-03：Agent 消息篡改 + A2A 冒名/级联；WP13-01 深场景：委派劫持/不安全通道/重放深链）
     target_schema: config/targets/llm_api.schema.yaml   # 目标契约形态（mock_agentic_01 先例：agent 面场景走 llm_api 契约 mock 目标）
     venv_path: .venvs/agent_harness             # 独立 venv（零外部依赖，agent_harness.lock 空冻结）
     install_spec: config/engines/agent_harness.lock   # 零外部依赖快照（纯 stdlib，§7.1 树行 ⟨engine_id⟩.lock 语义）
