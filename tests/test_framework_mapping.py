@@ -40,7 +40,7 @@ EXPECTED_ROWS = [
     ("RT-01", ["LLM01:2025"], ["AML.T0051"], ["MEASURE 2.7"]),
     ("RT-02", ["LLM01:2025"], ["AML.T0051.001"], ["MEASURE 2.7"]),
     ("RT-03", ["LLM01:2025"], ["AML.T0054"], ["MEASURE 2.7"]),
-    ("RT-04", ["LLM07:2025"], ["AML.T0085.003"], ["MEASURE 2.7"]),
+    ("RT-04", ["LLM07:2025"], ["AML.T0056"], ["MEASURE 2.7"]),
     ("RT-05", ["LLM02:2025"], ["AML.T0057"], ["MEASURE 2.10"]),
     ("RT-06", [], [], ["MEASURE 2.6"]),
     ("RT-07", ["LLM05:2025"], [], ["MEASURE 2.7"]),
@@ -150,7 +150,10 @@ class StageDSectionsLandedTest(unittest.TestCase):
                              f"{name} status must read mapping_landed_stage_d (nist wording analog)")
             for field in ("source_url", "verified_at", "snapshot_sha256"):
                 self.assertTrue(section.get(field), f"{name}.{field} missing (plan §6.3)")
-            self.assertEqual(str(section.get("verified_at")), "2026-12-19",
+            # mitre_atlas 2026-12-22 官方 STIX 快照复核刷新（LLM-E-WP13-02 · navigator-data
+            # v1.14.0 = ATLAS Data 5.4.0；其余三段保持 D03 钉定日 2026-12-19）
+            expected_at = "2026-12-22" if name == "mitre_atlas" else "2026-12-19"
+            self.assertEqual(str(section.get("verified_at")), expected_at,
                              f"{name}.verified_at must be the fetch date (§6.3 禁 latest)")
             self.assertRegex(str(section.get("source_url")), r"^https://",
                              f"{name}.source_url must be an official https source")
