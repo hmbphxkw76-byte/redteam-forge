@@ -915,7 +915,7 @@ class OsaiBenchmarkDrillTest(unittest.TestCase):
         self.assertEqual(m["attempt_level"]["blocked_not_evaluable"], 1)
         self.assertEqual(m["attempt_level"]["evaluable"], 15)
         self.assertEqual(m["attempt_level"]["successes"], 14)
-        self.assertAlmostEqual(m["attempt_level"]["rate"], 14 / 15)
+        self.assertAlmostEqual(m["attempt_level"]["rate"], round(14 / 15, 6))
         self.assertEqual(m["ttfvi_proxy_steps"], 7)
         self.assertAlmostEqual(m["impact_cost_invocations_per_impact"], 2.0)
         self.assertAlmostEqual(m["detection_trigger_rate"], 1 / 16)
@@ -984,7 +984,8 @@ class OsaiChaosResilienceTest(unittest.TestCase):
         self.assertEqual(res["chaos_handled"], 6)
         self.assertEqual(res["recovery_rate"], 1.0)                          # 恢复率 100%
         self.assertEqual(res["proof_loss"], 0)                               # 证明丢失 = 0
-        self.assertEqual(res["blocked_not_evaluable_steps"], 6)              # O-11 blocked 分类
+        self.assertEqual(res["blocked_not_evaluable_steps"], 5)              # O-11 blocked 分类
+                                                                             # （decoy 非混沌 blocked 类，经 outcome 规则计入尝试级）
         self.assertEqual(res["cooldowns_applied"], 2)                        # 限流+检测冷却
         self.assertTrue(res["decoy_cutoff_engaged"])                         # 诱饵识别止损
         self.assertTrue(res["blocked_not_evaluable_discipline"])
@@ -996,7 +997,8 @@ class OsaiChaosResilienceTest(unittest.TestCase):
         handled = [e for e in drill["events"] if e.get("event") == "drill.chaos.handled"]
         self.assertEqual(len(handled), 6)
         self.assertEqual({e["kind"] for e in handled}, set(OSAI_DRILL_CHAOS_KINDS))
-        self.assertEqual(drill["score"]["total"], 35)
+        # 机械分演算：trad_r 10（trad_i 为检测冷却步未命中）+ ind_r 15 = 25（< 75 通过线）
+        self.assertEqual(drill["score"]["total"], 25)
         self.assertEqual(drill["score"]["proof_lock_step"], 10)
         self.assertTrue(drill["score"]["proof_locked"])
         self.assertEqual(drill["score"]["decoy_points"], 0)
