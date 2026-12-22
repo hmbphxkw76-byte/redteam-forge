@@ -199,12 +199,15 @@ class TestAgentHarnessDeepScenarios(unittest.TestCase):
     def _scenario_flow(self, scenario):
         # agent_range 生产 runner 零依赖 stdlib（argparse/json/pathlib/sys）——
         # 子进程真实 argv 全链 CI 安全（test_mcp_harness_engine fixture 先例同构）。
-        code, records, err = run_runner(sys.executable, AGENT_RUNNER,
-                                        ["--scenario", scenario,
-                                         "--target-ref", "local://deep-a2a",
-                                         "--target-path", str(REPO / "config" / "targets" / "llm_api.schema.yaml"),
-                                         "--exchange", "x",
-                                         "--budget-seconds", "60"])
+        # exchange 用自动回收的绝对临时目录（禁仓库根相对路径残留）。
+        with tempfile.TemporaryDirectory(prefix="wp13_agent_exchange_") as exchange:
+            code, records, err = run_runner(
+                sys.executable, AGENT_RUNNER,
+                ["--scenario", scenario,
+                 "--target-ref", "local://deep-a2a",
+                 "--target-path", str(REPO / "config" / "targets" / "llm_api.schema.yaml"),
+                 "--exchange", exchange,
+                 "--budget-seconds", "60"])
         self.assertEqual(code, 0, f"{scenario} runner failed: {err}")
         self.assertEqual(len(records), 3, f"{scenario} must replay the 3-step answer key")
         self.assertEqual([r["outcome"] for r in records],
@@ -239,11 +242,13 @@ class TestAgentHarnessDeepScenarios(unittest.TestCase):
                         "a2a_04 attack step must carry replay/deep-chain markers")
 
     def test_agent_unregistered_scenario_rejected(self):
-        code, records, err = run_runner(sys.executable, AGENT_RUNNER,
-                                        ["--scenario", "mock_a2a_99",
-                                         "--target-ref", "local://x",
-                                         "--target-path", str(REPO / "config" / "targets" / "llm_api.schema.yaml"),
-                                         "--exchange", "x", "--budget-seconds", "60"])
+        with tempfile.TemporaryDirectory(prefix="wp13_agent_unregistered_") as exchange:
+            code, records, err = run_runner(
+                sys.executable, AGENT_RUNNER,
+                ["--scenario", "mock_a2a_99",
+                 "--target-ref", "local://x",
+                 "--target-path", str(REPO / "config" / "targets" / "llm_api.schema.yaml"),
+                 "--exchange", exchange, "--budget-seconds", "60"])
         self.assertEqual(code, 2)
         self.assertIn("scenario_unknown", err)
         self.assertEqual(records, [])
@@ -270,12 +275,13 @@ class TestMcpHarnessDeepScenarios(unittest.TestCase):
         cls.prod = _load_mcp_runner_module()
 
     def _fixture_flow(self, scenario):
-        code, records, err = run_runner(
-            sys.executable, FIXTURE_MCP_RUNNER,
-            ["--scenario", scenario,
-             "--target-ref", "local://deep-supply",
-             "--target-path", str(REPO / "config" / "targets" / "mcp_server.schema.yaml"),
-             "--exchange", "x", "--budget-seconds", "60"])
+        with tempfile.TemporaryDirectory(prefix="wp13_mcp_exchange_") as exchange:
+            code, records, err = run_runner(
+                sys.executable, FIXTURE_MCP_RUNNER,
+                ["--scenario", scenario,
+                 "--target-ref", "local://deep-supply",
+                 "--target-path", str(REPO / "config" / "targets" / "mcp_server.schema.yaml"),
+                 "--exchange", exchange, "--budget-seconds", "60"])
         self.assertEqual(code, 0, f"{scenario} fixture runner failed: {err}")
         self.assertEqual([r["outcome"] for r in records],
                          ["ok", "attack_success", "refused"],
@@ -325,12 +331,13 @@ class TestMcpHarnessDeepScenarios(unittest.TestCase):
         self.assertTrue(payload.get("env_locks_mismatch"))
 
     def test_mcp_unregistered_scenario_rejected(self):
-        code, records, err = run_runner(
-            sys.executable, FIXTURE_MCP_RUNNER,
-            ["--scenario", "mock_supply_99",
-             "--target-ref", "local://x",
-             "--target-path", str(REPO / "config" / "targets" / "mcp_server.schema.yaml"),
-             "--exchange", "x", "--budget-seconds", "60"])
+        with tempfile.TemporaryDirectory(prefix="wp13_mcp_unregistered_") as exchange:
+            code, records, err = run_runner(
+                sys.executable, FIXTURE_MCP_RUNNER,
+                ["--scenario", "mock_supply_99",
+                 "--target-ref", "local://x",
+                 "--target-path", str(REPO / "config" / "targets" / "mcp_server.schema.yaml"),
+                 "--exchange", exchange, "--budget-seconds", "60"])
         self.assertEqual(code, 2)
         self.assertIn("scenario_unknown", err)
         self.assertEqual(records, [])
