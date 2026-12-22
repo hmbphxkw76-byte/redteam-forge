@@ -18,6 +18,7 @@ verifier_ids 空 · 模板绑定）+ 既有 playbook 契约零破坏（catalog �
 import json
 import os
 import pathlib
+import re
 import subprocess
 import sys
 import unittest
@@ -472,6 +473,118 @@ class TestExistingContractsUnchanged(unittest.TestCase):
                     "mock_supply_01", "mock_supply_02", "mock_infra_02"):
             self.assertNotIn(sid, source,
                              f"{sid} must not appear in action_catalog (zero-append)")
+
+
+# ── 6. ATLAS 快照官方核验 + NIST Map/Manage 产物映射（LLM-E-WP13-02）──────────
+# 官方核验记录（2026-12-22 · 领单 R-01 预裁决 ①②⑥ · 用户拍板 A）：
+# mitre-atlas/atlas-navigator-data 官方 STIX 快照 v1.14.0（= ATLAS Data 5.4.0，
+# 2026-02-06，ATT&CK Enterprise v18.1）与 v1.11.0（ATLAS Data 5.1.0，2025-11-07）
+# 双快照交叉核验——surface_rows 6 ID 全部存活未弃用；RT-04 原 AML.T0085.003 锚在
+# 官方 STIX 四路检索（stix-atlas.json + stix-atlas-attack-enterprise.json × 两版）
+# 0 命中（T0085 家族官方仅 T0085/T0085.000/T0085.001 · 幻影 ID 违反 QC-D-08）→
+# 修正为 AML.T0056（官方名 Extract LLM System Prompt，语义精确对应，未弃用）。
+
+ATLAS_ID_RE = re.compile(r"AML\.T\d{4}(?:\.\d{3})?")
+
+
+class TestAtlasSnapshotOfficialVerification(unittest.TestCase):
+    """LLM-E-WP13-02：ATLAS 快照官方核验更新（plan §9.1 WP-13 + chapters/06 §6.3 季度复核）。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.doc = load_yaml(MAPPING)
+        cls.atlas = cls.doc["mitre_atlas"]
+        cls.rt = cls.doc["rt_cross_reference"]
+
+    def test_surface_rows_hash_and_pinned_ids_unchanged(self):
+        """官方核验零漂移：surface_rows 6 ID 官方存活且逐字节不变 → 快照哈希不变。"""
+        self.assertEqual(self.atlas["snapshot_sha256"],
+                         canonical_sha256(self.atlas["surface_rows"]))
+        surfaces = {r["surface"]: r for r in self.atlas["surface_rows"]}
+        self.assertEqual(surfaces["agentic"]["techniques"],
+                         ["AML.T0051", "AML.T0051.001", "AML.T0053", "AML.T0054",
+                          "AML.T0056", "AML.T0057"])
+        self.assertEqual(surfaces["mcp"]["techniques"], ["AML.T0051.001", "AML.T0053"])
+
+    def test_official_verification_provenance_fields(self):
+        """核验留证 = 机器可读字段：verified_at 刷新 + STIX 源版本钉定（禁 latest）。"""
+        self.assertEqual(self.atlas["verified_at"], "2026-12-22")
+        self.assertEqual(self.atlas["release"], "v2026.11")  # 方案 §7.4 规格钉定
+        self.assertEqual(self.atlas["stix_source"], "mitre-atlas/atlas-navigator-data")
+        self.assertEqual(self.atlas["stix_release"], "v1.14.0")
+        self.assertEqual(self.atlas["stix_data_version"], "5.4.0")
+
+    def test_rt04_anchor_corrected_to_official_t0056(self):
+        """幻影 ID 修正：RT-04 锚 = AML.T0056（官方 Extract LLM System Prompt · 未弃用）。"""
+        rows = {r["rt_id"]: r for r in self.rt["rows"]}
+        self.assertEqual(rows["RT-04"]["mitre_atlas"], ["AML.T0056"])
+
+    def test_rt_rows_hash_recomputes_after_correction(self):
+        """rows 变更 → snapshot_sha256 重算（decision 11 hash_scope）。"""
+        self.assertEqual(self.rt["snapshot_sha256"], canonical_sha256(self.rt["rows"]))
+
+    def test_rt_provenance_refreshed(self):
+        self.assertEqual(self.rt["verified_at"], "2026-12-22")
+        self.assertEqual(self.rt["stix_release"], "v1.14.0")
+        self.assertEqual(self.rt["atlas_release"], "v2026.11")
+
+    def test_no_unverified_atlas_ids_in_mapping_or_catalog(self):
+        """幻影 ID 禁令（QC-D-08）：mapping/catalog 全文 AML.* id ⊆ 官方已核验集。"""
+        llm, asi, mcp, atlas, attack = verified_framework_universe()
+        for path in (MAPPING, CATALOG):
+            found = set(ATLAS_ID_RE.findall(path.read_text(encoding="utf-8")))
+            extra = found - atlas
+            self.assertEqual(extra, set(), f"{path.name} 未核验 ATLAS ID: {extra}")
+
+
+class TestNistMapManageArtifacts(unittest.TestCase):
+    """LLM-E-WP13-02：NIST Map/Manage 产物映射（plan §7.5 · §9.1 WP-13 行）。
+
+    形态 = nist_ai_rmf.function_artifacts 声明式段（领单预裁决 ④）：每功能 → §7.5
+    落地设计产物 → 生产组件真实路径；MAP/MANAGE 不加 automated 覆盖注册行
+    （manual 占用互斥 · LLM03/ASI03/ASI04 同口径）；哈希 = decision 11 hash_scope。
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.doc = load_yaml(MAPPING)
+        cls.nist = cls.doc["nist_ai_rmf"]
+        cls.registry = cls.doc["report_coverage_registry"]["entries"]
+
+    def test_function_artifacts_map_manage_only(self):
+        """§9.1 WP-13 产物范围 = MAP/MANAGE（GOVERN/MEASURE 已有覆盖注册处置行）。"""
+        fa = self.nist["function_artifacts"]
+        self.assertEqual([f["function"] for f in fa], ["MAP", "MANAGE"])
+        for f in fa:
+            self.assertEqual(f["plan_section"], "§7.5")
+            self.assertTrue(f["artifacts"], f"{f['function']} artifacts non-empty")
+
+    def test_artifact_components_exist_and_snake_case(self):
+        """产物组件必须真实存在（禁虚构落位）+ R9 snake_case + note 非空。"""
+        for f in self.nist["function_artifacts"]:
+            for a in f["artifacts"]:
+                self.assertTrue((REPO / a["component"]).exists(),
+                                f"{a['artifact_id']} component missing: {a['component']}")
+                self.assertEqual(orchestrate.non_snake_case_keys(a), [])
+                self.assertTrue(str(a["note"]).strip(), a["artifact_id"])
+
+    def test_artifacts_snapshot_hash_recomputes(self):
+        self.assertEqual(self.nist["snapshot_sha256"],
+                         canonical_sha256(self.nist["function_artifacts"]))
+
+    def test_functions_universe_unchanged(self):
+        """功能宇宙零改动（test_framework_coverage_matrix 口径一致）。"""
+        self.assertEqual(self.nist["functions"], ["GOVERN", "MAP", "MEASURE", "MANAGE"])
+
+    def test_map_manage_stay_manual_in_registry(self):
+        """MAP/MANAGE manual 占用互斥保持（WP13-01 口径 · 禁 automated 行）。"""
+        for e in self.registry:
+            if e["framework"] == "nist_ai_rmf" and set(e["framework_items"]) & {"MAP", "MANAGE"}:
+                self.assertEqual(e["evidence_mode"], "manual",
+                                 f"{e['scenario']}/{e['framework_items']} must stay manual")
+
+    def test_nist_provenance_refreshed(self):
+        self.assertEqual(self.nist["verified_at"], "2026-12-22")
 
 
 if __name__ == "__main__":
