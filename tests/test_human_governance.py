@@ -752,7 +752,7 @@ class TestStageReserveAndSpend(unittest.TestCase):
         self.assertEqual(g.pool_remaining, 70)
         out = g.spend("br-a", "recon", 12)   # 10 预留 + 2 阶段
         self.assertEqual(g.branch_reserved("br-a"), 0)
-        self.assertEqual(g.stage_remaining("recon"), 8)
+        self.assertEqual(g.stage_remaining("recon"), 18)   # 20 - 2
         self.assertEqual(out["source"], "mixed")
 
     def test_escalate_reason_closed_and_pool_insufficient(self):
@@ -781,7 +781,7 @@ class TestStageReserveAndSpend(unittest.TestCase):
         g.escalate("br-a", 10, "high_value")
         out = g.stop_loss("br-a", "decoy_suspected")
         self.assertEqual(out["reclaimed_units"], 10)
-        self.assertEqual(g.pool_remaining, 90)      # 80 + 10 回收
+        self.assertEqual(g.pool_remaining, 80)      # 70（加码后）+ 10 回收
         self.assertEqual(g.branch_state("br-a"), "stopped")
         with self.assertRaises(ContractError):
             g.spend("br-a", "recon", 1)             # 止损分支冻结
@@ -840,17 +840,18 @@ class TestStageReserveAndSpend(unittest.TestCase):
             make_budget(total_budget_units=0)
 
     def test_total_invariant_after_mixed_ops(self):
-        """总闸不变式：Σstage 剩余 + 池 + 分支预留 ≡ total（全程守恒）。"""
+        """总闸不变式：Σstage 剩余 + 池 + 分支预留 ≡ total − 已消耗（全程守恒）。"""
         g = make_budget(total_budget_units=120,
                         stage_reserves={"recon": 0.25, "report": 0.5})
-        g.spend("br-a", "recon", 7)
-        g.escalate("br-b", 9, "verified_hit")
-        g.stop_loss("br-b", "decoy_suspected")
-        g.reallocate("br-a", "br-b", 3, reason="replan_window")
-        g.spend("br-a", "report", 11)
+        g.spend("br-a", "recon", 7)                          # 消耗 7
+        g.escalate("br-b", 9, "verified_hit")                # 池→预留（守恒不变）
+        g.reallocate("br-b", "br-a", 3, reason="replan_window")  # 预留转移（守恒不变）
+        g.spend("br-a", "report", 11)                        # 消耗 11
+        g.stop_loss("br-b", "decoy_suspected")               # 预留回池（守恒不变）
+        expected = 120 - 7 - 11                              # 仅 spend 减少总量
         total = sum(g.stage_remaining(s) for s in orchestrate.BUDGET_STAGES) \
             + g.pool_remaining + g.branch_reserved("br-a") + g.branch_reserved("br-b")
-        self.assertEqual(total, 120)
+        self.assertEqual(total, expected)
 
 
 # ── 11. 时间框（超限终止留证 + 报告预留窗口）──────────────────────────────────
@@ -1237,8 +1238,9 @@ class TestBudgetGovernanceSession(unittest.TestCase):
         self.assertEqual(out["state"], "report_window")
 
     def test_parallel_block_in_session(self):
+        """并行块：锁资源名 = 共享状态名（单写者）；四闸过 → 并行 + 写入入账。"""
         parallel = {"branches": [
-            {"branch_id": "br-a", "targets": ["t-1"], "locks": ["lock-a"]},
+            {"branch_id": "br-a", "targets": ["t-1"], "locks": ["campaign_state"]},
             {"branch_id": "br-b", "targets": ["t-2"], "locks": ["lock-b"]},
         ], "shared_state_writes": [
             {"state": "campaign_state", "branch_id": "br-a"},
