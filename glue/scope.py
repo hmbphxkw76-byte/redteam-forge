@@ -52,6 +52,39 @@ _GOAL_CONTRACT_KEYS = ("goal_id", "objective", "deliverables",
 EGRESS_POLICIES = ("none", "local_only", "approved_endpoint")
 _PROFILE_ID_RE = re.compile(r"^[a-z][a-z0-9_]{1,31}$")
 
+# transport 可选段（变更提案 transport_path_adaptation_change_proposal.md §5；决策 115）：
+# 缺失即旧 scope 静态行为零变化（§0.2 准入阶梯）；出现即严格 fail-closed（未知字段/
+# 非法模板/非法方法一律拒绝）。模板段字符集与 transport_path.py 同源（单一口径）。
+TRANSPORT_KEYS = ("allowed_path_templates", "allowed_methods")
+_HTTP_METHODS = ("GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS")
+_TRANSPORT_SEGMENT_RE = re.compile(r"^(?:\{[a-z][a-z0-9_]*\}|[A-Za-z0-9_\-]{1,64})$")
+
+
+def _validate_transport_section(transport) -> Optional[str]:
+    """transport 段校验；返回 None=通过，否则返回拒绝原因码（提案 §5.3 矩阵）。"""
+    if not isinstance(transport, dict):
+        return "TRANSPORT_INVALID"
+    unknown = [k for k in transport if k not in TRANSPORT_KEYS]
+    if unknown:
+        return "TRANSPORT_UNKNOWN_FIELD"
+    if any(k not in transport for k in TRANSPORT_KEYS):
+        return "TRANSPORT_UNKNOWN_FIELD"
+    templates = transport["allowed_path_templates"]
+    if not isinstance(templates, list) or not templates:
+        return "TRANSPORT_TEMPLATES_INVALID"
+    for template in templates:
+        if not isinstance(template, list) or not (1 <= len(template) <= 8):
+            return "TRANSPORT_TEMPLATES_INVALID"
+        for segment in template:
+            if not isinstance(segment, str) or len(segment) > 64 \
+                    or not _TRANSPORT_SEGMENT_RE.match(segment):
+                return "TRANSPORT_TEMPLATES_INVALID"
+    methods = transport["allowed_methods"]
+    if not isinstance(methods, list) or not methods \
+            or not all(m in _HTTP_METHODS for m in methods):
+        return "TRANSPORT_METHODS_INVALID"
+    return None
+
 
 def _is_nonempty_str(value: Any) -> bool:
     return isinstance(value, str) and bool(value.strip())
@@ -63,6 +96,11 @@ def validate_optional_sections(payload: Dict[str, Any]) -> Optional[str]:
         profile = payload["profile"]
         if not isinstance(profile, str) or not _PROFILE_ID_RE.match(profile):
             return "PROFILE_INVALID"
+
+    if "transport" in payload:
+        transport_error = _validate_transport_section(payload["transport"])
+        if transport_error:
+            return transport_error
 
     if "goal_contract" in payload:
         contract = payload["goal_contract"]
