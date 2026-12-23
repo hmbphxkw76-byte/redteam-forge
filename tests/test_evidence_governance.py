@@ -36,7 +36,7 @@ class TestSuiteLockContract(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.assertTrue(cls, RUNNER.is_file())
+        assert RUNNER.is_file(), "scripts/run_full_suite.py 必须存在"
         cls.mod = _load_module(RUNNER, "run_full_suite_b")
 
     def test_lock_path_constant_under_runs_root(self):
@@ -96,7 +96,7 @@ class TestQuarantineLedgerContract(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.assertTrue(cls, QUARANTINE.is_file())
+        assert QUARANTINE.is_file(), "scripts/evidence_quarantine.py 必须存在"
         cls.mod = _load_module(QUARANTINE, "evidence_quarantine_c")
 
     def _make_pkg(self, root: pathlib.Path, rid: str) -> pathlib.Path:
@@ -110,17 +110,20 @@ class TestQuarantineLedgerContract(unittest.TestCase):
         """quarantine：源目录移动到隔离区 + 台账 append-only 记录（SHA-256 清单在场）。"""
         with tempfile.TemporaryDirectory() as td:
             td = pathlib.Path(td)
-            runs = td / "runs"
-            runs.mkdir()
+            runs = td / "evidence" / "runs"      # 模拟仓内布局：<td> 充当 REPO
+            runs.mkdir(parents=True)
             rid = "20261223T000000Z-testqa"
             pkg = self._make_pkg(runs, rid)
             ledger = td / "quarantine_ledger.jsonl"
             quarantine_root = td / "quarantine"
-            self.mod.quarantine_run_dir(pkg, quarantine_root=quarantine_root,
+            self.mod.quarantine_run_dir(pkg, runs_root=runs,
+                                        quarantine_root=quarantine_root,
                                         ledger_path=ledger, reason="torn_write_test")
             self.assertFalse(pkg.exists(), "源目录已移走（隔离非复制）")
-            moved = quarantine_root / rid
-            self.assertTrue(moved.is_dir(), "隔离区目录在场")
+            # 隔离区按日期批次分层；断言任一层级下 rid 在场
+            landed = [p for p in quarantine_root.rglob(rid) if p.is_dir()]
+            self.assertEqual(len(landed), 1, "隔离区恰一处落位")
+            self.assertTrue(landed[0].is_dir())
             entries = [json.loads(line) for line in
                        ledger.read_text(encoding="utf-8").splitlines() if line.strip()]
             self.assertEqual(len(entries), 1, "台账恰一条（append-only）")
@@ -138,14 +141,15 @@ class TestQuarantineLedgerContract(unittest.TestCase):
         """多次隔离 = 台账多条追加（不覆盖前账）。"""
         with tempfile.TemporaryDirectory() as td:
             td = pathlib.Path(td)
-            runs = td / "runs"
-            runs.mkdir()
+            runs = td / "evidence" / "runs"
+            runs.mkdir(parents=True)
             ledger = td / "quarantine_ledger.jsonl"
             quarantine_root = td / "quarantine"
             for i, rid in enumerate(["20261223T000001Z-testqa",
                                      "20261223T000002Z-testqa"]):
                 self.mod.quarantine_run_dir(
-                    self._make_pkg(runs, rid), quarantine_root=quarantine_root,
+                    self._make_pkg(runs, rid), runs_root=runs,
+                    quarantine_root=quarantine_root,
                     ledger_path=ledger, reason=f"case{i}")
             lines = [line for line in
                      ledger.read_text(encoding="utf-8").splitlines() if line.strip()]
