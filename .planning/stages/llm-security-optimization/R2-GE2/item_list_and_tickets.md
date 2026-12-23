@@ -11,9 +11,9 @@
 | R2GE2-01 | §4.1 / §4.4 / §6.4 行 2 | 真实靶场 target 配置（`config/targets/*.local.yaml`，凭据 env 引用不入仓）+ 签名 scope（必填五字段 + 预算 + 授权 targets）+ kill-switch 核验 | 待实施 |
 | R2GE2-02 | §6.2⑦ / §9.3 Gate E / §10.2 | AIVP 真实战役（MM_04/05/07）：经唯一入口 `glue/run.py`（intent=ctf）+ 路径 B harness，S0 静态基线 vs L2 自适应对照，R-10 双口径 + Wilson CI，n ≥ 20 预注册 | done（决策 113 · PR #137 · 证据 `spike/r2_ge2/r2ge2_02_aivp_campaign.md`）|
 | R2GE2-03 | §6.2⑦ / §7.1–7.3 | DVAA 真实战役（A2A/agentic 场景族）+ 覆盖注册逐项（automated/manual 互斥，零新增框架 ID） | 待实施 |
-| R2GE2-04 | §4.2.4 / §5.4 / §10.4 | 第二人复现报告（R2-GE-1）并入 + 真实 ASR 口径切换（not_real_asr=false）+ 证据包落盘（V4 逐字节重建） | 部分 done（R2-GE-1 已 PASS，真实口径待 R2GE2-02/03） |
-| R2GE2-05 | §9.3 Gate E / §10.2 O-12 | 自主增益裁决：相对静态基线的 ASR/成本/检测非劣性 + 高价值发现 k/n 人工抽检（R2-GE-3） | 待实施 |
-| R2GE2-06 | 总控 §二 门-P3 / §四 R2 | 波次收口：门-P3（覆盖率 + 双轴评审 + 全量 + CI + R2 打包）+ 矩阵 R2-GE 行回填 + execution_status 回写 | 待实施 |
+| R2GE2-04 | §4.2.4 / §5.4 / §10.4 | 第二人复现报告（R2-GE-1）并入 + 真实 ASR 口径切换（not_real_asr=false）+ 证据包落盘（V4 逐字节重建） | done（2026-12-23 · 030c71b→cb24c86 PR #141 · 51 run 归档清单确定性生成器 + raw 字节同址回填 48/48 + V4 50/50 · 证据 `spike/r2_ge2/r2ge2_04_archive.json`） |
+| R2GE2-05 | §9.3 Gate E / §10.2 O-12 | 自主增益裁决：相对静态基线的 ASR/成本/检测非劣性 + 高价值发现 k/n 人工抽检（R2-GE-3） | done（2026-12-23 · 8315174→db54fda PR #141 · 决策 114 · O-12 尝试级合并 PASS +15.1pp z=2.812 · k=6 抽检 100% TP/0% 误报 · 证据 `spike/r2_ge2/r2ge2_05_o12_verdict_and_sampling.md`） |
+| R2GE2-06 | 总控 §二 门-P3 / §四 R2 | 波次收口：门-P3（覆盖率 + 双轴评审 + 全量 + CI + R2 打包）+ 矩阵 R2-GE 行回填 + execution_status 回写 | done（2026-12-23 · 门-P3-R2GE2 四判据 PASS · gate-P3-R2GE2-2026-12-23.md + review-R2GE2-2026-12-23.md · 阶段 R2-GE2 done） |
 
 ## 二、工单集（三要素 + done_when / max_steps）
 

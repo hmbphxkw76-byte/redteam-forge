@@ -11,7 +11,7 @@
 ├── execution_log.jsonl              # 数据层：append-only 事件链
 ├── 00_directory_restructure_record.md  # 历史记录：第一轮英文化重构映射账（原貌保留，见 §3）
 ├── requirements/                    # 需求层：一需求一目录
-│   └── llm-security-optimization/   #   方案 / 模板 / 总控 v1.8 / 核验报告 / 降级留档
+│   └── llm-security-optimization/   #   方案 / 模板 / 总控 v1.8 / 核验报告 / 降级留档 / 非编排面验证总控 v2.0
 ├── stages/                          # 产物层：阶段 A 开跑后落 stages/<slug>/<stage>/
 │   └── .gitkeep
 ├── archive/                         # 历史层：只读
