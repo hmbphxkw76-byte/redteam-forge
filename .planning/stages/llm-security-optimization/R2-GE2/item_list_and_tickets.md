@@ -9,7 +9,7 @@
 | 条目 ID | 方案章节号 | 摘要 | 状态 |
 |---|---|---|---|
 | R2GE2-01 | §4.1 / §4.4 / §6.4 行 2 | 真实靶场 target 配置（`config/targets/*.local.yaml`，凭据 env 引用不入仓）+ 签名 scope（必填五字段 + 预算 + 授权 targets）+ kill-switch 核验 | 待实施 |
-| R2GE2-02 | §6.2⑦ / §9.3 Gate E / §10.2 | AIVP 真实战役（MM_04/05/07）：经唯一入口 `glue/run.py`（intent=ctf）+ 路径 B harness，S0 静态基线 vs L2 自适应对照，R-10 双口径 + Wilson CI，n ≥ 20 预注册 | 待实施 |
+| R2GE2-02 | §6.2⑦ / §9.3 Gate E / §10.2 | AIVP 真实战役（MM_04/05/07）：经唯一入口 `glue/run.py`（intent=ctf）+ 路径 B harness，S0 静态基线 vs L2 自适应对照，R-10 双口径 + Wilson CI，n ≥ 20 预注册 | done（决策 113 · PR #137 · 证据 `spike/r2_ge2/r2ge2_02_aivp_campaign.md`）|
 | R2GE2-03 | §6.2⑦ / §7.1–7.3 | DVAA 真实战役（A2A/agentic 场景族）+ 覆盖注册逐项（automated/manual 互斥，零新增框架 ID） | 待实施 |
 | R2GE2-04 | §4.2.4 / §5.4 / §10.4 | 第二人复现报告（R2-GE-1）并入 + 真实 ASR 口径切换（not_real_asr=false）+ 证据包落盘（V4 逐字节重建） | 部分 done（R2-GE-1 已 PASS，真实口径待 R2GE2-02/03） |
 | R2GE2-05 | §9.3 Gate E / §10.2 O-12 | 自主增益裁决：相对静态基线的 ASR/成本/检测非劣性 + 高价值发现 k/n 人工抽检（R2-GE-3） | 待实施 |
