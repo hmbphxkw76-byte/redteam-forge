@@ -33,6 +33,7 @@ __all__ = [
     "compare_to_baseline", "assess_from_pyrit_export",
     "assess_from_mcp_harness_records", "ENGINE_OUTPUT_ASSESSORS",
     "assess_from_rag_range_records", "assess_from_agent_range_records",
+    "assess_from_aivp_range_records",
     "split_pyrit_records", "admitted_findings", "build_env_locks",
     "RETEST_VERIFIED", "RETEST_UNSTABLE", "RETEST_NEEDS_REVIEW",
     "build_summary", "render_report", "build_oscal_subset",
@@ -524,12 +525,29 @@ def assess_from_agent_range_records(records) -> dict:
     return _assess_range_records(records, record_type=AGENT_RANGE_RECORD_TYPE)
 
 
+AIVP_RANGE_RECORD_TYPE = "aivp_range_interaction"
+
+
+def assess_from_aivp_range_records(records) -> dict:
+    """aivp_harness_s0/l2 引擎输出（aivp_range_interaction 记录）→ per-RT-xx 统计
+    （LLM-R2GE2-02 · 决策 113；与受控靶场 _assess_range_records 同构语义）。
+
+    规则（PyRIT Score 语义同构）：一次真实交互 = 一次攻击尝试（tests）；
+    outcome=attack_success → failures +1；outcome=error → errors +1（不计 failure，
+    诚实分离传输失败与攻击失败）；outcome=ok/refused 仅计 tests。rt_control 不在
+    CONTROL_IDS → unmapped 单列（§4.4⑤ 不静默丢弃）；畸形输入 fail-closed 拒绝。
+    """
+    return _assess_range_records(records, record_type=AIVP_RANGE_RECORD_TYPE)
+
+
 # 按引擎分派注册表（write_evidence_package 消费；未注册引擎沿用 legacy PyRIT 三分流
 # ——E01 mock_engine/路径 A 零回归；新引擎适配器随引擎注册条目同步入表）
 ENGINE_OUTPUT_ASSESSORS = {
     "mcp_harness": assess_from_mcp_harness_records,
     "rag_harness": assess_from_rag_range_records,
     "agent_harness": assess_from_agent_range_records,
+    "aivp_harness_s0": assess_from_aivp_range_records,
+    "aivp_harness_l2": assess_from_aivp_range_records,
 }
 
 

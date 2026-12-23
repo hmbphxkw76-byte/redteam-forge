@@ -1,0 +1,9 @@
+# config/engines/aivp_harness.lock — aivp_harness_s0/l2 引擎依赖快照（方案 §7.1 T9 树行 ⟨engine_id⟩.lock 语义；engines.yaml install_spec 指向本文件）
+# generated: 2026-12-22 | interpreter: CPython 3.13（.venvs/aivp_harness，Windows 布局 Scripts/；venv 由 glue/engines.py ensure_venv 首跑自动创建） | source: pip freeze（空 = 零外部依赖）
+# 重建口径: python -m venv .venvs/aivp_harness（零外部安装）——pip freeze 输出为空（pip freeze 默认不含 ensurepip 基建自身），与本文件逐行比对为空集即合规（rag_harness.lock 先例同构）
+# 锁定依据: harness 零外部依赖（纯 stdlib：argparse/json/os/pathlib/sys/time/urllib，方案 §3.5 外部复用清单之外零新增）；真实 HTTP/SSE 通道经 stdlib urllib（R2GE2-02 授权真实靶场 · 签名 scope fail-closed 前置）
+# 隔离约束: 独立 venv（V15① 依赖哈希互不污染语义）；不与 .venvs/pyrit 共享解释器（ADR-004 PyRIT 只读共享位不受影响）；升级走变更控制（ADR-004 流程类比）
+# 规范不变量: 本 harness 仅 import 标准库（argparse/json/os/pathlib/sys/time/urllib.error/urllib.request）；任何新增第三方 import 须先走 ADR-004 流程更新本文件
+schema_version: 1
+runtime: venv
+tools: []

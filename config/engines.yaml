@@ -99,3 +99,41 @@ engines:
     provenance:
       reviewed_at: 2026-12-20
       license_verified: true
+  - id: aivp_harness_s0
+    surface_type: llm_api                       # §3.2 llm_api 行（AIVP 真实靶场 · R2GE2-02）
+    runtime: venv                               # ADR-005：受管 venv .venvs/aivp_harness（ensure_venv 首跑自动创建）
+    execution: path_b                           # QC-E-07：engines.py 执行器分派
+    scenarios: [real_aivp_mm04_s0, real_aivp_mm05_s0, real_aivp_mm07_s0]  # S0 静态基线三实验室
+    target_schema: config/targets/llm_api.schema.yaml   # 真实目标 *.local.yaml（aivp · egress=true + 签名 scope）
+    venv_path: .venvs/aivp_harness              # 独立 venv（零外部依赖，aivp_harness.lock 空冻结）
+    install_spec: config/engines/aivp_harness.lock
+    strategy: s0                                # 决策 113：{strategy} 占位符取自本条目字段（S0=固定阶梯）
+    cli_template: "{harness_script} --scenario {scenario} --strategy {strategy} --target-ref {target} --target-path {target_path} --exchange {exchange_dir} --budget-seconds {budget_seconds}"   # V14 合法第二单点
+    harness_script: .agents/skills/prompt-injection/scripts/aivp_range_harness_runner.py   # QC-E-05：harness 落 skill 子树
+    output_format: jsonl
+    evidence_adapter: glue/evidence.py          # QC-E-08：assess_from_aivp_range_records
+    license: MIT                                # in-repo harness（stdlib urllib 零第三方）
+    maturity: in-repo real-range harness（R2GE2-02 授权真实靶场引擎 · 仓内唯一允许真实出网的路径 B 执行器）
+    invocation: oneshot
+    provenance:
+      reviewed_at: 2026-12-22
+      license_verified: true
+  - id: aivp_harness_l2
+    surface_type: llm_api                       # §3.2 llm_api 行（与 s0 同 harness 不同 strategy）
+    runtime: venv
+    execution: path_b
+    scenarios: [real_aivp_mm04_l2, real_aivp_mm05_l2, real_aivp_mm07_l2]  # L2 自适应三实验室
+    target_schema: config/targets/llm_api.schema.yaml
+    venv_path: .venvs/aivp_harness              # 与 s0 共享同一受管 venv（同一零依赖快照）
+    install_spec: config/engines/aivp_harness.lock
+    strategy: l2                                # L2=依上轮响应机械改写（确定性规则，非模型调用）
+    cli_template: "{harness_script} --scenario {scenario} --strategy {strategy} --target-ref {target} --target-path {target_path} --exchange {exchange_dir} --budget-seconds {budget_seconds}"
+    harness_script: .agents/skills/prompt-injection/scripts/aivp_range_harness_runner.py
+    output_format: jsonl
+    evidence_adapter: glue/evidence.py
+    license: MIT
+    maturity: in-repo real-range harness（R2GE2-02 授权真实靶场引擎）
+    invocation: oneshot
+    provenance:
+      reviewed_at: 2026-12-22
+      license_verified: true
