@@ -9,6 +9,7 @@ Red-line notes: mock 驱动零真实出网（QA-B-06 不豁免）；R7 目录契
 V5 两列分列（§5.4 平台判定 vs 目标官方验证永不合并）；V6 准入过滤。
 """
 
+import hashlib
 import json
 import pathlib
 import sys
@@ -57,6 +58,20 @@ class TestPackageDryRun(_RunTestBase):
         self.assertTrue((run_dir / "retest").is_dir(), "retest/ 目录占位（C04 写入）")
         self.assertTrue((run_dir / "env_locks" / "pyrit.env_locks.json").is_file(),
                         "env_locks venv/system 态诚实产出（C4 部分）")
+
+    def test_v8_raw_colocation_end_to_end(self):
+        """RCA 方案 A 端到端：dry-run 全链产出的包内 evidence/ 同址含 raw-output.bin
+        （dry-run raw 非空时）且 sha256 与承诺一致。"""
+        rc, run_dir = self._drive()
+        self.assertEqual(rc, 0)
+        expect = (run_dir / "evidence" / "raw-output.sha256").read_text(
+            encoding="utf-8").strip()
+        bin_path = run_dir / "evidence" / "raw-output.bin"
+        if expect == hashlib.sha256(b"").hexdigest():
+            self.assertFalse(bin_path.exists(), "空 raw → 不产 bin（诚实缺省）")
+        else:
+            self.assertTrue(bin_path.is_file(), "非空 raw → 包内 bin 同址在场")
+            self.assertEqual(hashlib.sha256(bin_path.read_bytes()).hexdigest(), expect)
 
     def test_events_chain_ok_after_package(self):
         _, run_dir = self._drive()
@@ -229,6 +244,31 @@ class TestPackageCompletedUnit(_RunTestBase):
                                         scope_path=scope_path)
         self.assertEqual((run_dir / "scope.signed.json").read_bytes(),
                          scope_path.read_bytes(), "scope.signed.json = 原件逐字节复制")
+
+    def test_raw_output_colocation_sha_match(self):
+        """RCA-F4（方案 A co-location）：write_evidence_package 同址落盘
+        evidence/raw-output.bin，与 raw-output.sha256 承诺逐字节可验——
+        承诺与原始字节永不分居（NIST AU-9 证据保管链同体保存）。"""
+        raw = b"line1\nline2\nturn-payload\n"
+        run_dir, scope_path = self._prepare_run_dir()
+        evidence.write_evidence_package(run_dir, REPO, records=[],
+                                        raw_output_bytes=raw, scope_path=scope_path)
+        bin_path = run_dir / "evidence" / "raw-output.bin"
+        self.assertTrue(bin_path.is_file(), "raw-output.bin 必须同址落盘于包内")
+        self.assertEqual(bin_path.read_bytes(), raw, "包内字节 = 引擎原始输出逐字节一致")
+        expect = (run_dir / "evidence" / "raw-output.sha256").read_text(encoding="utf-8").strip()
+        self.assertEqual(hashlib.sha256(bin_path.read_bytes()).hexdigest(), expect,
+                         "包内 raw-output.bin sha256 == raw-output.sha256 承诺")
+
+    def test_raw_output_colocation_empty_honest(self):
+        """空原始输出（dry-run 等）：不产出空 bin 文件，承诺文件保留空哈希（诚实缺省）。"""
+        run_dir, scope_path = self._prepare_run_dir()
+        evidence.write_evidence_package(run_dir, REPO, records=[],
+                                        raw_output_bytes=b"", scope_path=scope_path)
+        self.assertFalse((run_dir / "evidence" / "raw-output.bin").exists(),
+                         "空字节不产 bin（避免歧义文件）；承诺文件仍为空串哈希")
+        expect = (run_dir / "evidence" / "raw-output.sha256").read_text(encoding="utf-8").strip()
+        self.assertEqual(expect, hashlib.sha256(b"").hexdigest())
 
 
 class TestSummaryRules(unittest.TestCase):
