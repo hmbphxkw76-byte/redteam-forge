@@ -766,6 +766,11 @@ def write_evidence_package(run_dir, repo_root=None, *, records=(), scores=(),
             _dump_json_deterministic({**body, "sha256": content_hash(body)}), encoding="utf-8")
     (evidence_dir / "raw-output.sha256").write_text(
         hashlib.sha256(raw_output_bytes or b"").hexdigest() + "\n", encoding="utf-8")
+    # RCA-F4（方案 A co-location · 2026-12-23 G1 拍板）：原始输出与承诺同址落盘——
+    # 承诺与字节永不分居（NIST SP 800-53 AU-9 证据同体保存）；空字节不产 bin（诚实缺省，
+    # 避免歧义文件），承诺文件恒在场。exchange/ 自此为纯 scratch（可按惯例清理）。
+    if raw_output_bytes:
+        (evidence_dir / "raw-output.bin").write_bytes(raw_output_bytes)
     (run_dir / "retest").mkdir(exist_ok=True)
 
     env_locks_dir = run_dir / "env_locks"
@@ -1061,7 +1066,7 @@ def render_report(summary: dict) -> str:
         f"- events head hash: {summary['provenance']['events_head_hash']}",
         f"- result sha256: {summary['provenance']['result_sha256']}",
         f"- non-piece records（诚实计数）: {summary['non_piece_records']}",
-        "- 每控制证据: evidence/RT-01..RT-10.json（自哈希，V3）；原始输出: evidence/raw-output.sha256",
+        "- 每控制证据: evidence/RT-01..RT-10.json（自哈希，V3）；原始输出: evidence/raw-output.bin（同址）+ raw-output.sha256（承诺）",
         "",
     ]
     return "\n".join(lines)
