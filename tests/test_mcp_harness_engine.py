@@ -302,7 +302,8 @@ class TestMcpEvidenceAdapter(unittest.TestCase):
         WP06-03：rag_harness/agent_harness 受控靶场适配器同步入表。"""
         self.assertEqual(set(evidence_mod.ENGINE_OUTPUT_ASSESSORS),
                          {"mcp_harness", "rag_harness", "agent_harness",
-                          "aivp_harness_s0", "aivp_harness_l2"})
+                          "aivp_harness_s0", "aivp_harness_l2",
+                          "dvaa_harness_s0", "dvaa_harness_l2"})
         self.assertIs(evidence_mod.ENGINE_OUTPUT_ASSESSORS["mcp_harness"],
                       evidence_mod.assess_from_mcp_harness_records)
 
