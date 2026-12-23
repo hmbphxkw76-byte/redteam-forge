@@ -78,12 +78,13 @@ class TestEngineRegistration(unittest.TestCase):
                         .endswith("aivp_range_harness_runner.py"))
 
     def test_registry_snapshot_unchanged(self):
-        """既有五引擎条目零改动；本单纯追加两条（R9 结构 schema_version: 2 不递增）。"""
+        """既有七引擎条目零改动（R2GE2-03 仅追加 dvaa 双条目）；schema_version: 2 不递增。"""
         self.assertEqual(self.doc["schema_version"], 2)
         self.assertEqual(
             sorted(e["id"] for e in self.doc["engines"]),
             ["ad_system", "agent_harness", "aivp_harness_l2", "aivp_harness_s0",
-             "mcp_harness", "pyrit", "rag_harness"])
+             "dvaa_harness_l2", "dvaa_harness_s0", "mcp_harness", "pyrit",
+             "rag_harness"])
         for eid in ("pyrit", "mcp_harness", "ad_system", "rag_harness", "agent_harness"):
             e = self.entries[eid]
             self.assertIsNotNone(e.get("cli_template"))

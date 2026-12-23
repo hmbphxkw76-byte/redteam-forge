@@ -1,0 +1,6 @@
+# config/engines/dvaa_harness.lock — dvaa_harness_s0/l2 受管 venv 快照（R2GE2-03）
+# 纯 stdlib urllib 实现（决策 113 同构：harness 零第三方依赖，空冻结快照；
+# rag_harness.lock / aivp_harness.lock 先例同构）
+schema_version: 1
+runtime: venv
+tools: []
