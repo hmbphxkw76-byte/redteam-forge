@@ -1,0 +1,12 @@
+schema_version: 1
+profiles:
+  a:
+    method: POST
+    path_template: ["api", "x"]
+    body_template: {"p": "{payload}"}
+    response_parser: json
+  a:
+    method: GET
+    path_template: ["dup"]
+    body_template: {"p": "{payload}"}
+    response_parser: json

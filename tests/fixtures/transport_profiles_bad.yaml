@@ -1,0 +1,7 @@
+schema_version: 1
+profiles:
+  bad_profile:
+    method: POST
+    path_template: ["..", "etc"]
+    body_template: {"p": "{payload}"}
+    response_parser: json
