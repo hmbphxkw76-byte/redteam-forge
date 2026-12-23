@@ -207,3 +207,20 @@ EOF
 ## 10. 待决事项
 
 G1 拍板项：A（co-location）/ B（测试隔离）/ C（清理台账）采纳范围；G4 隔离区保留期（建议 90 天）。拍板后本报告追加实施结果节，流水线 G2→G6 领单执行。
+
+---
+
+## 11. 实施结果（G1 拍板后追加 · 2026-12-23）
+
+**G1 拍板（AskUserQuestion 留痕）**：A+B+C 全量采纳；隔离保留期 1–2 周（先与另一会话协调共享锁，攻成功率提升优先，隔离非增值资产）。
+
+**G2/G3（TDD 红→绿）**：
+- 红载体 `tests/test_evidence_governance.py`（12 用例：SuiteLock 契约 5 + quarantine 契约 4 + 存量形态）+ `tests/test_evidence_package.py` 增补 raw-output.bin 同址契约 3 用例。
+- 绿实现：`glue/evidence.py` finalize 时落盘 `evidence/raw-output.bin`（co-location，run.py/evidence.py 已持有字节，零新增 glue 模块，V1 边集不变）；`scripts/run_full_suite.py` SuiteLock（`exchange/.full_suite.lock` O_EXCL 互斥 · 陈旧接管 1800s · pid 死亡即时接管）；`scripts/evidence_quarantine.py`（先台账后隔离 · append-only JSONL · fail-closed 仅 runs_root 直接子目录 · 隔离区按日期批次分层）。
+- 存量回填：109/109 非空承诺全部补齐包内 `raw-output.bin`（SHA-256 逐字节验证）。
+
+**G4（隔离）**：14 撕裂包 + 中断套件新增 1 撕裂包（i2ko17）+ 2 个已隔离包散落 scratch，共 17 条台账 append-only；隔离区 `evidence/quarantine/<date>/`（gitignore 本地留档）。exchange 终态 **551=551 对账恒等，孤儿清零**。
+
+**G5（全量验证）**：`run_full_suite.py` 单发（自带 SuiteLock）EXIT=0 后回填本节。
+
+**DoD 核验（复现脚本 ①②③ 全跑）**：承诺字节全在包内 ✓ · 孤儿率 0 ✓ · 撕裂清零 ✓（新撕裂即隔离即台账）· V1 边集 diff=0 ✓（lint_arch_refs OK）· RT 判定可从包内重放 ✓。
