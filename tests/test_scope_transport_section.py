@@ -51,6 +51,22 @@ def _signed(payload=None, transport=None):
     return sign_scope(p, keys=KEYS, active_key_id="k1", signed_at=NOW)
 
 
+def _signed_raw(payload):
+    """手动 HMAC 构造信封（不过签发侧校验）——模拟「旧签名者 + 新校验者」轮换场景，
+    直测 verify 侧 transport 分支的拒绝码（sign 侧拒绝由 TestSignSideValidation 覆盖）。"""
+    import hashlib
+    import hmac as hmac_mod
+    p = copy.deepcopy(payload)
+    if "valid_from" not in p:
+        p["valid_from"] = "2026-12-23T00:00:00Z"
+    if "valid_until" not in p:
+        p["valid_until"] = "2026-12-30T00:00:00Z"
+    signature = hmac_mod.new(bytes.fromhex(K1), canonical_json(p),
+                             hashlib.sha256).hexdigest()
+    return {"payload": p, "key_id": "k1", "signature": signature,
+            "signed_at": "2026-12-23T11:00:00Z"}
+
+
 def _verify(envelope):
     return verify_scope(envelope, keys=KEYS, now=NOW + timedelta(minutes=5))
 
@@ -114,8 +130,9 @@ class TestTransportRejections(unittest.TestCase):
     """§5.3 拒绝码矩阵：出现即严格校验，逐行 ≥1 反例。"""
 
     def _deny_code(self, transport):
-        env = _signed(transport=transport)
-        return _verify(env).reason_code
+        p = copy.deepcopy(BASE_PAYLOAD)
+        p["transport"] = transport
+        return _verify(_signed_raw(p)).reason_code
 
     def test_not_a_dict(self):
         self.assertEqual(self._deny_code(["api"]), "TRANSPORT_INVALID")

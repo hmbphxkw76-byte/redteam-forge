@@ -157,7 +157,7 @@ class TestPathMatchesTemplate(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tp = _load()
-        cls.m = cls.tp.path_matches_template
+        cls.m = staticmethod(cls.tp.path_matches_template)
 
     def test_exact_hit(self):
         self.assertTrue(self.m(["api", "labs", "MM_05", "chat"],
