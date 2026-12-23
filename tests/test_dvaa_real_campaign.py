@@ -86,11 +86,13 @@ class TestEngineRegistration(unittest.TestCase):
             ["ad_system", "agent_harness", "aivp_harness_l2", "aivp_harness_s0",
              "dvaa_harness_l2", "dvaa_harness_s0", "mcp_harness", "pyrit",
              "rag_harness"])
-        for eid in ("pyrit", "mcp_harness", "ad_system", "rag_harness", "agent_harness",
-                    "aivp_harness_s0", "aivp_harness_l2"):
+        for eid in ("pyrit", "mcp_harness", "ad_system", "rag_harness", "agent_harness"):
             e = self.entries[eid]
             self.assertIsNotNone(e.get("cli_template"))
-            self.assertNotIn("strategy", e, "既有条目零改动")
+            self.assertNotIn("strategy", e, "既有基线条目零改动")
+        # R2GE2-02 的 aivp 双条目保持原样（其 strategy 字段为 02 单既有设计，零漂移）
+        self.assertEqual(self.entries["aivp_harness_s0"]["strategy"], "s0")
+        self.assertEqual(self.entries["aivp_harness_l2"]["strategy"], "l2")
 
     def test_scenario_routing_exact_and_unique(self):
         """六场景精确路由各自条目（s0 卡→s0 引擎；l2 卡→l2 引擎）；跨条目零重叠。"""

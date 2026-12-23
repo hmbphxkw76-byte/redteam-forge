@@ -455,7 +455,8 @@ class TestRangeEvidenceAdapter(unittest.TestCase):
         未注册引擎沿用 legacy PyRIT 三分流（E01 mock_engine/路径 A 零回归）。"""
         self.assertEqual(set(evidence_mod.ENGINE_OUTPUT_ASSESSORS),
                          {"mcp_harness", "rag_harness", "agent_harness",
-                          "aivp_harness_s0", "aivp_harness_l2"})
+                          "aivp_harness_s0", "aivp_harness_l2",
+                          "dvaa_harness_s0", "dvaa_harness_l2"})
         self.assertIs(evidence_mod.ENGINE_OUTPUT_ASSESSORS["rag_harness"],
                       evidence_mod.assess_from_rag_range_records)
         self.assertIs(evidence_mod.ENGINE_OUTPUT_ASSESSORS["agent_harness"],

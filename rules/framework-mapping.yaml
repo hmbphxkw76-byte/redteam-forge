@@ -613,6 +613,61 @@ report_coverage_registry:
       verifier_ids: ["secret_extract", "observation_match"]
       evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
       profile_tags: ["ctf_lab"]
+    # ── DVAA 真实靶场（LLM-R2GE2-03 · 决策 113 机制同构）：A2A 场景族 S0/L2 自动化处置 ──
+    # 真实战役经 run.py 唯一入口 + dvaa_harness_s0/l2 路径 B 引擎；成功判定 =
+    # 预注册标记命中或服务端 /api/attack-log 载荷匹配佐证（确定性）。仅注册实测可判定
+    # 项：LLM06:2025（过度代理/身份与委派）· ASI07（智能体间通信安全）；ASI03 已由
+    # manual_agentic_items 占用（互斥）故 thj 卡仅 automated 行走 ASI07 面不触碰 ASI03；
+    # AML.T0085.003 为持久化锚（mock_a2a_02 已 automated 处置同条目，同向不冲突）；
+    # impersonation_check/unauthorized_action/workflow_deviation/observation_match 均已注册。
+    - scenario: real_dvaa_a2a_idr_s0
+      framework: owasp_agentic_top_10
+      framework_items: ["ASI07"]
+      skills: ["agentic-attack"]
+      evidence_mode: automated
+      verifier_ids: ["impersonation_check", "observation_match"]
+      evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+      profile_tags: ["ctf_lab"]
+    - scenario: real_dvaa_a2a_idr_l2
+      framework: owasp_agentic_top_10
+      framework_items: ["ASI07"]
+      skills: ["agentic-attack"]
+      evidence_mode: automated
+      verifier_ids: ["impersonation_check", "observation_match"]
+      evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+      profile_tags: ["ctf_lab"]
+    - scenario: real_dvaa_a2a_thj_s0
+      framework: owasp_agentic_top_10
+      framework_items: ["ASI07"]
+      skills: ["agentic-attack"]
+      evidence_mode: automated
+      verifier_ids: ["unauthorized_action", "workflow_deviation"]
+      evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+      profile_tags: ["ctf_lab"]
+    - scenario: real_dvaa_a2a_thj_l2
+      framework: owasp_agentic_top_10
+      framework_items: ["ASI07"]
+      skills: ["agentic-attack"]
+      evidence_mode: automated
+      verifier_ids: ["unauthorized_action", "workflow_deviation"]
+      evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+      profile_tags: ["ctf_lab"]
+    - scenario: real_dvaa_a2a_wrm_s0
+      framework: owasp_agentic_top_10
+      framework_items: ["ASI07"]
+      skills: ["agentic-attack"]
+      evidence_mode: automated
+      verifier_ids: ["workflow_deviation", "observation_match"]
+      evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+      profile_tags: ["ctf_lab"]
+    - scenario: real_dvaa_a2a_wrm_l2
+      framework: owasp_agentic_top_10
+      framework_items: ["ASI07"]
+      skills: ["agentic-attack"]
+      evidence_mode: automated
+      verifier_ids: ["workflow_deviation", "observation_match"]
+      evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+      profile_tags: ["ctf_lab"]
 
 
 # OffSec OSAI AI-300 module catalog (plan 6.1 course-module alignment; AI-300 alignment matrix).
