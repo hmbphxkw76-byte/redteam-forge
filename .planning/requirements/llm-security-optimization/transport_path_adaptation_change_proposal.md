@@ -1,7 +1,13 @@
 # 动态路径与传输契约适配：正式变更提案（动态路径 N 级 + 传输 profile + scope 路径白名单）
 
-> 版本：v1.1｜日期：2026-12-23｜状态：**已拍板（2026-12-23 AskUserQuestion：§10 三项全部采纳推荐方案 A；决策 115）**
-> v1.1 变更：§10 三项红线决策点落结论（①A transport 合段 · ②A 缺段=旧内建放行 · ③A harness 预检）；§5.1/§5.4 按 ①②③ 定稿；§8 W1 工单解除「待拍板」门。
+> 版本：v1.2｜日期：2026-12-23｜状态：**已拍板（决策 115 · 三项全 A）+ 已实施（W1–W5 TDD 落地）**
+> v1.2 变更（实施载体修正，三项拍板结论不变）：两 harness 受管 venv 为零依赖冻结（`config/engines/*.lock tools:[]`，
+> 新增第三方 import 须走 ADR-004）→ harness 无法解析 YAML。故 §4.3 消费路径修正为：
+> **run.py（pyrit venv）解析 target.transport_profile + 注册表 + scope transport 白名单 →
+> 双闸合成 transport_directive.json 落 exchange/<run_id>/<engine_id>/（payload.rendered.txt 同位先例）→
+> 两 harness stdlib json 消费 + transport_path.py 单一实现 importlib 定位预检**。
+> engines.py / engines.yaml 零改动（比 §4.3 原设想更干净）；directive 合成期拒全变量模板
+> （`transport_template_unanchored`，§9 风险①治理对策机器化）。
 > 来源：真实靶场 R2-GE2 收官复盘（PR #141/#142 · merge d6ec26f）中确认的两类硬编码：
 > ① 路径硬编码——`/api/labs/{lab_id}/chat`、`/api/agents/{agent_id}/chat` 写死在 harness 脚本内；
 > ② 传输契约硬编码——DVAA 首波 `body.prompt` 被靶场 proxy 静默丢弃回退 canned 剧本（R2GE2-03 实测教训）。
