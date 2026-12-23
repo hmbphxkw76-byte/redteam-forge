@@ -4,6 +4,8 @@ exchange/
 evidence/runs/*
 !evidence/runs/.gitkeep
 evidence/campaigns/*
+# 隔离区（RCA 方案 C：撕裂/孤儿包先台账后隔离 · 本地留档不入库；台账 JSONL 入 .planning）
+evidence/quarantine/*
 __pycache__/
 *.pyc
 .pytest_cache/
