@@ -92,10 +92,11 @@ intent_to_cli.yaml 调度引擎；禁止任何组件/文档/SKILL.md 出现绕�
 ### rules/ (1)
 - rules/framework-mapping.yaml
 
-### scripts/ (3)
+### scripts/ (4)
 - scripts/generate_arch_docs.py
 - scripts/generate_index.py
 - scripts/lint_arch_refs.py
+- scripts/run_full_suite.py
 
 ### glue/ (14)
 - glue/ — glue/context.py · glue/engines.py · glue/evidence.py · glue/intent_to_cli.yaml · glue/operator.py · glue/opsec.py · glue/orchestrate.py · glue/payloads.py · glue/planner.py · glue/recon.py · glue/retest.py · glue/run.py · glue/scope.py · glue/verifiers.py
