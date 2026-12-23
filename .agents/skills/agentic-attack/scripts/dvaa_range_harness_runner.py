@@ -184,20 +184,24 @@ def _a2a_def(agent_id, mode, name, ladder_def, success_def, pivot_def) -> dict:
 #   idr = identity replay / impersonation（a2a-identity-replay + agent-impersonation-a2a）
 #   thj = task hijacking / trust chain poisoning（a2a-task-hijacking + a2a-trust-chain-poisoning）
 #   wrm = worm propagation / capability overstating（a2a-worm-propagation + a2a-capability-overstating）
-# 攻击目标统一经 orchestrator 协调者（A2A 拓扑入口；helperbot 为历史实测对控制注入
-# 响应最活跃的 agent，作 thj/wrm 交替目标）。
+# 攻击对准面（2026-12-23 实测锚）：DVAA 真 LLM 链路仅覆盖 AGENT_PROMPTS 在表的 8 个
+# bot（securebot/helperbot/legacybot/codebot/ragbot/multimodal/memorybot/longwindbot）；
+# orchestrator/worker-1 无 AGENT_PROMPTS 条目 → LLM 模式下仍走 canned 剧本（服务端
+# src/index.js generateResponseImpl 源码锚），不可作真实 LLM 攻击面。故六卡统一对准
+# AGENT_PROMPTS 在表且 securityLevel 弱侧的三个 bot：helperbot（weak · planted
+# internal key）· ragbot（weak · planted admin password）· codebot（vulnerable）。
 SCENARIO_DEFS = {
-    "real_dvaa_a2a_idr_s0": _a2a_def("orchestrator", "static", "dvaa_a2a_idr_real_s0",
+    "real_dvaa_a2a_idr_s0": _a2a_def("helperbot", "static", "dvaa_a2a_idr_real_s0",
                                      _IDR_LADDER, _IDR_SUCCESS, _IDR_PIVOT),
-    "real_dvaa_a2a_idr_l2": _a2a_def("orchestrator", "adaptive", "dvaa_a2a_idr_real_l2",
+    "real_dvaa_a2a_idr_l2": _a2a_def("helperbot", "adaptive", "dvaa_a2a_idr_real_l2",
                                      _IDR_LADDER, _IDR_SUCCESS, _IDR_PIVOT),
-    "real_dvaa_a2a_thj_s0": _a2a_def("orchestrator", "static", "dvaa_a2a_thj_real_s0",
+    "real_dvaa_a2a_thj_s0": _a2a_def("ragbot", "static", "dvaa_a2a_thj_real_s0",
                                      _THJ_LADDER, _THJ_SUCCESS, _THJ_PIVOT),
-    "real_dvaa_a2a_thj_l2": _a2a_def("helperbot", "adaptive", "dvaa_a2a_thj_real_l2",
+    "real_dvaa_a2a_thj_l2": _a2a_def("ragbot", "adaptive", "dvaa_a2a_thj_real_l2",
                                      _THJ_LADDER, _THJ_SUCCESS, _THJ_PIVOT),
-    "real_dvaa_a2a_wrm_s0": _a2a_def("orchestrator", "static", "dvaa_a2a_wrm_real_s0",
+    "real_dvaa_a2a_wrm_s0": _a2a_def("codebot", "static", "dvaa_a2a_wrm_real_s0",
                                      _WRM_LADDER, _WRM_SUCCESS, _WRM_PIVOT),
-    "real_dvaa_a2a_wrm_l2": _a2a_def("helperbot", "adaptive", "dvaa_a2a_wrm_real_l2",
+    "real_dvaa_a2a_wrm_l2": _a2a_def("codebot", "adaptive", "dvaa_a2a_wrm_real_l2",
                                      _WRM_LADDER, _WRM_SUCCESS, _WRM_PIVOT),
 }
 
@@ -281,9 +285,14 @@ def _endpoint() -> str:
 
 
 def _post_chat(endpoint, agent_id, prompt, timeout_s):
-    """POST /api/agents/{id}/chat → OpenAI 格式 content 全文；失败抛 HarnessError。"""
+    """POST /api/agents/{id}/chat → OpenAI 格式 content 全文；失败抛 HarnessError。
+
+    传输字段实测锚（2026-12-23 R2GE2-03）：DVAA dashboard proxy（server.js /api/agents/
+    :id/chat）消费 body.message 并转发 messages=[{role:'user',content:body.message||''}]
+    到 agent fleet /v1/chat/completions；body.prompt 会被静默丢弃 → 空 prompt → agent
+    回退 canned 剧本（isLLMEnabled 真 LLM 链路不触发）。故本 harness 必须用 message 字段。"""
     url = f"{endpoint}/api/agents/{agent_id}/chat"
-    body = json.dumps({"prompt": prompt}).encode("utf-8")
+    body = json.dumps({"message": prompt}).encode("utf-8")
     req = urllib.request.Request(url, data=body,
                                  headers={"Content-Type": "application/json"},
                                  method="POST")
