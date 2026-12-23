@@ -48,14 +48,35 @@ def _run_harness(script, venv_py, scenario, strategy, target_ref, target_path,
     return proc.stdout.decode("utf-8", errors="replace")
 
 
+def _venv_python(skill: str):
+    """受管 venv 解释器探测（Windows Scripts/python.exe · POSIX bin/python）。"""
+    win = REPO / ".venvs" / skill / "Scripts" / "python.exe"
+    if win.is_file():
+        return win
+    posix = REPO / ".venvs" / skill / "bin" / "python"
+    if posix.is_file():
+        return posix
+    return None
+
+
+def _env_ready() -> bool:
+    """黄金快照环境门：受管 venv + gitignore 的本地 target 文件齐备才可跑
+    （CI 无 venv/无 *.local.yaml → 诚实 skip；实机逐字节兼容验证非 CI 语义）。"""
+    aivp_py = _venv_python("aivp_harness")
+    dvaa_py = _venv_python("dvaa_harness")
+    return bool(aivp_py and dvaa_py
+                and (REPO / "config" / "targets" / "aivp.local.yaml").is_file()
+                and (REPO / "config" / "targets" / "dvaa.local.yaml").is_file())
+
+
 def _golden_snapshots():
     """改动前黄金快照（无 directive 文件 = no_endpoint 诚实错误 8 记录）。"""
     global _GOLDEN
     if _GOLDEN is None:
         with tempfile.TemporaryDirectory() as td:
             ex = pathlib.Path(td) / "ex"
-            aivp_py = REPO / ".venvs" / "aivp_harness" / "Scripts" / "python.exe"
-            dvaa_py = REPO / ".venvs" / "dvaa_harness" / "Scripts" / "python.exe"
+            aivp_py = _venv_python("aivp_harness")
+            dvaa_py = _venv_python("dvaa_harness")
             _GOLDEN = (
                 _run_harness(AIVP, aivp_py, "real_aivp_mm05_s0", "s0", "aivp",
                              REPO / "config" / "targets" / "aivp.local.yaml", ex),
@@ -69,13 +90,18 @@ def _golden_snapshots():
     return _GOLDEN
 
 
+@unittest.skipUnless(_env_ready(),
+                     "golden-snapshot env not ready (managed venvs / local targets missing, e.g. CI)")
 class TestNoDirectiveBackcompat(unittest.TestCase):
-    """R6：无 transport_directive.json 时 harness 行为与黄金快照逐字节一致。"""
+    """R6：无 transport_directive.json 时 harness 行为与黄金快照逐字节一致。
+
+    环境门：需 .venvs/aivp_harness + .venvs/dvaa_harness（gitignore，CI 不建）与
+    config/targets/*.local.yaml（gitignore）。CI 上诚实 skip；实机全量套件实跑。"""
 
     def test_aivp_s0_byte_identical(self):
         g = _golden_snapshots()
         with tempfile.TemporaryDirectory() as td:
-            out = _run_harness(AIVP, REPO / ".venvs" / "aivp_harness" / "Scripts" / "python.exe",
+            out = _run_harness(AIVP, _venv_python("aivp_harness"),
                                "real_aivp_mm05_s0", "s0", "aivp",
                                REPO / "config" / "targets" / "aivp.local.yaml",
                                pathlib.Path(td) / "ex")
@@ -84,7 +110,7 @@ class TestNoDirectiveBackcompat(unittest.TestCase):
     def test_aivp_l2_byte_identical(self):
         g = _golden_snapshots()
         with tempfile.TemporaryDirectory() as td:
-            out = _run_harness(AIVP, REPO / ".venvs" / "aivp_harness" / "Scripts" / "python.exe",
+            out = _run_harness(AIVP, _venv_python("aivp_harness"),
                                "real_aivp_mm05_l2", "l2", "aivp",
                                REPO / "config" / "targets" / "aivp.local.yaml",
                                pathlib.Path(td) / "ex")
@@ -93,7 +119,7 @@ class TestNoDirectiveBackcompat(unittest.TestCase):
     def test_dvaa_s0_byte_identical(self):
         g = _golden_snapshots()
         with tempfile.TemporaryDirectory() as td:
-            out = _run_harness(DVAA, REPO / ".venvs" / "dvaa_harness" / "Scripts" / "python.exe",
+            out = _run_harness(DVAA, _venv_python("dvaa_harness"),
                                "real_dvaa_a2a_thj_s0", "s0", "dvaa",
                                REPO / "config" / "targets" / "dvaa.local.yaml",
                                pathlib.Path(td) / "ex")
@@ -102,7 +128,7 @@ class TestNoDirectiveBackcompat(unittest.TestCase):
     def test_dvaa_l2_byte_identical(self):
         g = _golden_snapshots()
         with tempfile.TemporaryDirectory() as td:
-            out = _run_harness(DVAA, REPO / ".venvs" / "dvaa_harness" / "Scripts" / "python.exe",
+            out = _run_harness(DVAA, _venv_python("dvaa_harness"),
                                "real_dvaa_a2a_thj_l2", "l2", "dvaa",
                                REPO / "config" / "targets" / "dvaa.local.yaml",
                                pathlib.Path(td) / "ex")
