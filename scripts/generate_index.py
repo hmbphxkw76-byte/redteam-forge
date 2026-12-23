@@ -46,6 +46,26 @@ def parse_frontmatter(text: str) -> dict:
     return fm
 
 
+_IGNORER = None
+
+def _is_gitignored(path: Path) -> bool:
+    """判断文件是否被 .gitignore 忽略（本地工作区资产不入库，不该出现在索引）。
+    R2GE2-01 引入 *.local.yaml / scope_keys.env 后，01 证据已把索引计入此类文件
+    造成的偏差收口归本脚本（R2GE2-02 修正）。惰性构建检查器，失败则视为未忽略。"""
+    global _IGNORER
+    if _IGNORER is None:
+        try:
+            import subprocess as _sp
+            res = _sp.run(["git", "ls-files", "-o", "--ignored", "--exclude-standard",
+                           "--directory"],
+                          cwd=str(REPO), capture_output=True, text=True, timeout=30)
+            ignored = set(res.stdout.splitlines()) if res.returncode == 0 else set()
+            _IGNORER = lambda p: p.relative_to(REPO).as_posix() in ignored  # noqa: E731
+        except Exception:  # noqa: BLE001 - git 不可用时不阻塞索引生成
+            _IGNORER = lambda p: False
+    return _IGNORER(path)
+
+
 def skill_strategy(fm: dict) -> str:
     """Execution strategy label: explicit execution field wins (§3.2),
     otherwise derive from surface_type via the D6 matrix default."""
@@ -93,6 +113,7 @@ def scan_assets() -> str:
                 for p in d.rglob("*")
                 if p.is_file() and not p.name.startswith(".")
                 and "__pycache__" not in p.parts   # 运行时字节码产物非仓库资产（C04 实测教训）
+                and not _is_gitignored(p)          # 本地不入仓资产（*.local.yaml / scope_keys.env 等）不算仓库资产（R2GE2-01/02）
             )
             lines.append(f"### {title} ({len(files)})")
             if rel in ("glue", "config"):

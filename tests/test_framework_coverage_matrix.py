@@ -223,8 +223,13 @@ class CatalogContractTest(unittest.TestCase):
         self.assertEqual(self.catalog["schema_version"], 1)
         ids = [s["scenario_id"] for s in self.scenarios]
         self.assertEqual(len(ids), len(set(ids)))
-        self.assertTrue(set(ids).issubset(self.mock_ids),
-                        "catalog 场景必须真实存在于锁定 mock/target（禁止虚构）")
+        # 场景真实存在 = mock_exam 数据级 或 已注册 harness 场景路由（R2GE2-02：真实
+        # 靶场 aivp 卡走引擎 scenarios 路由，非 mock_exam 数据级）
+        engine_scenarios = set()
+        for e in load(ENGINES)["engines"]:
+            engine_scenarios.update(e.get("scenarios") or [])
+        self.assertTrue(set(ids).issubset(self.mock_ids | engine_scenarios),
+                        "catalog 场景必须真实存在于锁定 mock/target 或引擎场景路由（禁止虚构）")
 
     def test_every_scenario_has_full_combat_card_fields(self):
         for scenario in self.scenarios:

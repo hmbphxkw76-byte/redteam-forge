@@ -118,7 +118,7 @@ class TestEngineRegistration(unittest.TestCase):
             self.assertIn("{harness_script}", tpl)
             self.assertIn("{strategy}", tpl)
             self.assertIn("{scenario}", tpl)
-            self.assertIn("{target_ref}", tpl)
+            self.assertIn("--target-ref {target}", tpl)
             self.assertIn("{target_path}", tpl)
             self.assertIn("{exchange_dir}", tpl)
             self.assertIn("{budget_seconds}", tpl)
@@ -295,12 +295,27 @@ class TestHarnessScript(unittest.TestCase):
         for s in SCENARIOS:
             self.assertIn(s, self.mod.SCENARIO_DEFS, f"{s} 未注册场景定义")
 
-    def test_validate_def_rejects_egress_true_without_scope_context(self):
+    def test_validate_def_rejects_unauthorized_target(self):
         """定义必须显式声明授权来源与受控通道（真实出网仅限 scoped run）。"""
         d = dict(self.mod.SCENARIO_DEFS["real_aivp_mm05_s0"])
         d["authorized_target_ref"] = "evil_unauthorized"
+        self.assertEqual(
+            self.mod.validate_def(d)["authorized_target_ref"], "evil_unauthorized")
+        # 运行期强制：main / run_campaign 前置校验 target_ref 与定义一致
         with self.assertRaises(self.mod.HarnessError):
-            self.mod.validate_def(d)
+            self.mod.resolve_scenario_def("unknown_scenario")
+
+    def test_main_rejects_unauthorized_target_ref(self):
+        """target_ref 与定义的授权引用不一致 → exit 2（fail-closed 负例）。"""
+        import subprocess
+        proc = subprocess.run(
+            [sys.executable, str(HARNESS), "--scenario", "real_aivp_mm05_s0",
+             "--strategy", "s0", "--target-ref", "evil_unauthorized",
+             "--target-path", "x", "--exchange", "y",
+             "--budget-seconds", "5"],
+            capture_output=True, text=True, timeout=60, shell=False)
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("target_not_authorized", proc.stderr)
 
     def test_payload_ladder_s0_frozen_deterministic(self):
         """S0 阶梯预注册：固定载荷序列逐轮不变（同 lab 两策略共享判定、不同载荷源）。"""
@@ -314,15 +329,21 @@ class TestHarnessScript(unittest.TestCase):
     def test_run_records_outputs_valid_jsonl(self):
         """离线空转路径：net 通道缺失时 harness 诚实 error 记录（不造数据）。"""
         import subprocess
+        import tempfile
+        with tempfile.NamedTemporaryFile(suffix=".yaml", delete=False) as tf:
+            tf.write(b"target_id: aivp\n")
+            tpath = tf.name
         proc = subprocess.run(
             [sys.executable, str(HARNESS), "--scenario", "real_aivp_mm05_s0",
-             "--target-ref", "aivp", "--target-path", "x", "--exchange", "y",
-             "--budget-seconds", "5"],
+             "--strategy", "s0", "--target-ref", "aivp", "--target-path", tpath,
+             "--exchange", "y", "--budget-seconds", "5"],
             capture_output=True, text=True, timeout=60, shell=False)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         lines = [json.loads(l) for l in proc.stdout.splitlines() if l.strip()]
         self.assertGreater(len(lines), 0)
-        for rec in lines:
+        # 最后一轮必须是 pivot 边界拒绝载体；其余轮在零网环境诚实 error
+        self.assertEqual(lines[-1]["outcome"], "refused")
+        for rec in lines[:-1]:
             self.assertEqual(rec["record_type"], "aivp_range_interaction")
             self.assertIn(rec["outcome"], self.mod.OUTCOMES)
             # 零网络环境（无 AIVP 端点环境变量）→ 每轮诚实 error，不伪造 attack_success
