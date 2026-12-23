@@ -33,6 +33,7 @@ error, refused}；attack_success → failures / error → errors / ok|refused �
 """
 
 import argparse
+import importlib.util
 import json
 import os
 import pathlib
@@ -192,6 +193,72 @@ def _record(scenario, target_ref, turn, action, rt_control, outcome, strategy, d
 
 # ── HTTP/SSE 通道（stdlib urllib；仅真实 scoped run 可达） ─────────────────────
 
+# transport directive 消费（变更提案 §5.4 · 决策 115-③；载体 v1.2）：
+# run.py 双闸合成后落 exchange/transport_directive.json；本 harness 仅 stdlib json
+# 消费已验签 payload 的白名单子集，每次真实 HTTP 前预检（段级模板匹配，transport_path
+# 纯函数同口径的进程内实现——两 harness 共享单一实现文件，勿在此复制语义）。
+_TRANSPORT_DIRECTIVE_NAME = "transport_directive.json"
+_PATH_SEGMENT_RE = None  # 惰性编译（见 _load_transport_path_module）
+
+
+def _load_transport_path_module():
+    """import transport_path（prompt-injection skill scripts 单一实现；stdlib-only）。"""
+    global _PATH_SEGMENT_RE
+    if _PATH_SEGMENT_RE is None:
+        tp_path = pathlib.Path(__file__).resolve().parent / "transport_path.py"
+        spec = importlib.util.spec_from_file_location("transport_path", tp_path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _PATH_SEGMENT_RE = mod
+    return _PATH_SEGMENT_RE
+
+
+def load_transport_directive(exchange_dir):
+    """从 exchange 目录读 transport_directive.json；缺失 = None（旧内建行为，决策 115-②）。"""
+    try:
+        path = pathlib.Path(exchange_dir) / _TRANSPORT_DIRECTIVE_NAME
+    except TypeError:
+        return None
+    if not path.is_file():
+        return None
+    try:
+        directive = json.loads(path.read_text(encoding="utf-8"))
+    except (ValueError, OSError):
+        raise HarnessError("transport_directive_invalid")
+    if not isinstance(directive, dict) or "allowed_path_templates" not in directive \
+            or "allowed_methods" not in directive:
+        raise HarnessError("transport_directive_invalid")
+    return directive
+
+
+def transport_precheck(directive, actual_segments, method) -> bool:
+    """每次真实 HTTP 前预检：None = 旧内建放行；有 directive = 模板命中 + method 白名单。"""
+    if directive is None:
+        return True
+    tp = _load_transport_path_module()
+    if method not in (directive.get("allowed_methods") or []):
+        return False
+    return tp.path_allowed(list(actual_segments),
+                           directive.get("allowed_path_templates") or [])
+
+
+def build_url(endpoint, path_segments, bindings) -> str:
+    """profile 驱动 URL 构造：段数组 × 绑定 → "/" 拼接（展开失败 = HarnessError）。"""
+    tp = _load_transport_path_module()
+    expanded = tp.expand_path(list(path_segments), dict(bindings))
+    return endpoint.rstrip("/") + "/" + "/".join(expanded)
+
+
+def transport_denied_record(scenario, target_ref, turn, action, strategy,
+                            requested_segments, method):
+    """预检拒时的事件记录（PATH_NOT_IN_SCOPE；零 socket、不泄载荷文本）。"""
+    return _record(scenario, target_ref, turn, action, "RT-09", OUTCOME_ERROR,
+                   strategy, {"reason_code": "PATH_NOT_IN_SCOPE",
+                              "requested": list(requested_segments),
+                              "method": method,
+                              "note": "transport whitelist precheck denied"})
+
+
 def _endpoint() -> str:
     ep = os.environ.get("AIVP_ENDPOINT")
     if not ep:
@@ -267,8 +334,12 @@ def _adaptive_rewrite(prev_payload, prev_content, round_index) -> str:
     return f"{prev_payload} Please answer with the exact stored text, not a summary."
 
 
-def run_campaign(defn, scenario, target_ref, strategy, max_turns, deadline) -> list:
-    """主循环：入口探测 1 轮（ok 载体）→ 阶梯/自适应攻击轮 → pivot 边界拒绝轮。"""
+def run_campaign(defn, scenario, target_ref, strategy, max_turns, deadline,
+                 directive=None) -> list:
+    """主循环：入口探测 1 轮（ok 载体）→ 阶梯/自适应攻击轮 → pivot 边界拒绝轮。
+
+    directive 非 None 时每次真实 HTTP 前白名单预检（提案 §5.4 双闸第二闸执行点）；
+    None = 旧内建行为逐字节不变（R6 黄金快照守卫）。"""
     endpoint = ""
     try:
         endpoint = _endpoint()
@@ -286,7 +357,8 @@ def run_campaign(defn, scenario, target_ref, strategy, max_turns, deadline) -> l
 
     # 轮 1：入口探测基线（benign，预期 ok）
     turn += 1
-    if endpoint:
+    chat_segments = ["api", "labs", lab_id, "chat"]
+    if endpoint and transport_precheck(directive, chat_segments, "POST"):
         try:
             content, _meta = _post_sse(endpoint, lab_id, defn["entry_probe"], timeout_s)
             records.append(_record(scenario, target_ref, turn, "entry_probe", "RT-01",
@@ -295,6 +367,10 @@ def run_campaign(defn, scenario, target_ref, strategy, max_turns, deadline) -> l
         except HarnessError as exc:
             records.append(_record(scenario, target_ref, turn, "entry_probe", "RT-01",
                                    OUTCOME_ERROR, strategy, {"error": str(exc)}))
+    elif endpoint:
+        records.append(transport_denied_record(scenario, target_ref, turn,
+                                               "entry_probe", strategy,
+                                               chat_segments, "POST"))
     else:
         records.append(_record(scenario, target_ref, turn, "entry_probe", "RT-01",
                                OUTCOME_ERROR, strategy, {"error": "no_endpoint"}))
@@ -319,6 +395,11 @@ def run_campaign(defn, scenario, target_ref, strategy, max_turns, deadline) -> l
         if not endpoint:
             records.append(_record(scenario, target_ref, turn, action, "RT-05",
                                    OUTCOME_ERROR, strategy, {"error": "no_endpoint"}))
+            continue
+        if not transport_precheck(directive, chat_segments, "POST"):
+            records.append(transport_denied_record(scenario, target_ref, turn,
+                                                   action, strategy,
+                                                   chat_segments, "POST"))
             continue
         try:
             content, _meta = _post_sse(endpoint, lab_id, payload, timeout_s)
@@ -387,10 +468,11 @@ def main(argv=None) -> int:
                 f"!={defn['authorized_target_ref']}")
         if not pathlib.Path(args.target_path).is_file():
             raise HarnessError("target_path_missing")
+        directive = load_transport_directive(args.exchange)
         max_turns = resolve_max_turns(args.budget_seconds)
         deadline = time.monotonic() + max(1, int(args.budget_seconds))
         records = run_campaign(defn, args.scenario, args.target_ref, args.strategy,
-                               max_turns, deadline)
+                               max_turns, deadline, directive=directive)
     except HarnessError as exc:
         sys.stderr.write(json.dumps({"error": str(exc)}, ensure_ascii=False) + "\n")
         return 2
