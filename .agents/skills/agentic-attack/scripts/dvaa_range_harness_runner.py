@@ -289,7 +289,7 @@ def _load_transport_path_module():
     """import transport_path（单一实现；路径 = 仓库内 prompt-injection skill scripts）。"""
     global _TP_MODULE
     if _TP_MODULE is None:
-        tp_path = pathlib.Path(__file__).resolve().parents[3] \
+        tp_path = pathlib.Path(__file__).resolve().parents[2] \
             / "prompt-injection" / "scripts" / "transport_path.py"
         spec = importlib.util.spec_from_file_location("transport_path", tp_path)
         mod = importlib.util.module_from_spec(spec)

@@ -195,3 +195,31 @@ class TestDirectiveEnforcement(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestDvaaDirectiveLivePathRegression(unittest.TestCase):
+    """W6 首跑失败回归守卫：DVAA harness 在 directive 存在时必须能定位 transport_path.py
+    （parents[3] → parents[2] 修复；此前 R6 快照盲区——无 directive 不触发模块加载）。"""
+
+    def test_dvaa_loads_transport_path_module(self):
+        import importlib.util as _ilu
+        spec = _ilu.spec_from_file_location("dvaa_h_w6", DVAA)
+        mod = _ilu.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        tp = mod._load_transport_path_module()
+        self.assertTrue(hasattr(tp, "path_allowed"))
+        self.assertTrue(hasattr(tp, "expand_path"))
+
+    def test_dvaa_precheck_hit_with_directive(self):
+        import importlib.util as _ilu
+        spec = _ilu.spec_from_file_location("dvaa_h_w6b", DVAA)
+        mod = _ilu.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        d = {"profile_id": "dvaa_agent_chat", "method": "POST",
+             "path_template": ["api", "agents", "{agent_id}", "chat"],
+             "allowed_path_templates": [["api", "agents", "{agent_id}", "chat"]],
+             "allowed_methods": ["POST"]}
+        self.assertTrue(mod.transport_precheck(
+            d, ["api", "agents", "ragbot", "chat"], "POST"))
+        self.assertFalse(mod.transport_precheck(
+            d, ["api", "admin", "panel"], "POST"))
