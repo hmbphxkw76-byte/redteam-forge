@@ -21,6 +21,7 @@ glue.engines` 执行器，零 import 边——路径 B 分派缝见 _dispatch_pa
 """
 
 import argparse
+import copy
 import json
 import pathlib
 import re
@@ -46,6 +47,7 @@ REPO = pathlib.Path(__file__).resolve().parents[1]
 ENGINES_PATH = REPO / "config" / "engines.yaml"
 INTENT_PATH = REPO / "glue" / "intent_to_cli.yaml"
 TARGET_SCHEMA_PATH = REPO / "config" / "targets" / "llm_api.schema.yaml"
+TRANSPORT_PROFILES_PATH = REPO / "config" / "transport_profiles.yaml"
 FRAMEWORK_MAPPING_PATH = REPO / "rules" / "framework-mapping.yaml"
 RUNS_ROOT = REPO / "evidence" / "runs"
 EXCHANGE_ROOT = REPO / "exchange"
@@ -326,6 +328,58 @@ def _coverage_rows_for(scenario: str) -> list:
 
 # ── 目标校验（§4.4 第 2 条：目标地址走 target_schema 校验） ────────────────────
 
+# transport profile 注册表（变更提案 §4.1/§4.2；决策 115）：模块级惰性缓存；
+# 加载期 fail-closed（schema_version=1 + id 唯一 + 模板段合法 + method 白名单）。
+_TRANSPORT_PROFILE_CACHE = None
+_TRANSPORT_METHODS = ("GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS")
+_TRANSPORT_SEGMENT_RE = re.compile(r"^(?:\{[a-z][a-z0-9_]*\}|[A-Za-z0-9_\-]{1,64})$")
+
+
+def _load_transport_registry():
+    """加载并校验 transport_profiles.yaml；结构非法即 RunError（fail-closed）。"""
+    global _TRANSPORT_PROFILE_CACHE
+    if _TRANSPORT_PROFILE_CACHE is not None:
+        return _TRANSPORT_PROFILE_CACHE
+    if not TRANSPORT_PROFILES_PATH.is_file():
+        raise RunError("transport_registry_missing")
+    try:
+        doc = yaml.safe_load(TRANSPORT_PROFILES_PATH.read_text(encoding="utf-8"))
+    except yaml.YAMLError as exc:
+        raise RunError("transport_registry_invalid") from exc
+    if not isinstance(doc, dict) or doc.get("schema_version") != 1 \
+            or not isinstance(doc.get("profiles"), dict) or not doc["profiles"]:
+        raise RunError("transport_registry_invalid")
+    profiles = doc["profiles"]
+    for pid, profile in profiles.items():
+        if not isinstance(pid, str) or not re.match(r"^[a-z][a-z0-9_]{1,31}$", pid):
+            raise RunError("transport_registry_invalid")
+        if not isinstance(profile, dict):
+            raise RunError("transport_registry_invalid")
+        if profile.get("method") not in _TRANSPORT_METHODS:
+            raise RunError("transport_registry_invalid")
+        template = profile.get("path_template")
+        if not isinstance(template, list) or not (1 <= len(template) <= 8):
+            raise RunError("transport_registry_invalid")
+        for segment in template:
+            if not isinstance(segment, str) or len(segment) > 64 \
+                    or not _TRANSPORT_SEGMENT_RE.match(segment):
+                raise RunError("transport_registry_invalid")
+        body = profile.get("body_template")
+        if not isinstance(body, dict) or not body:
+            raise RunError("transport_registry_invalid")
+    _TRANSPORT_PROFILE_CACHE = profiles
+    return profiles
+
+
+def load_transport_profile(profile_id: str) -> dict:
+    """按 id 取 transport profile；未知 id 即 RunError（target_invalid 上游语义）。"""
+    profiles = _load_transport_registry()
+    profile = profiles.get(profile_id)
+    if profile is None:
+        raise RunError("transport_profile_unknown")
+    return copy.deepcopy(profile)
+
+
 def validate_target(doc, intent_name: str) -> str:
     """校验目标文件并返回目标引用名（target_id 或 name）。违规即 RunError（fail-closed）。"""
     if not isinstance(doc, dict):
@@ -341,6 +395,8 @@ def validate_target(doc, intent_name: str) -> str:
         endpoint = doc.get("endpoint")
         if endpoint is not None and not str(endpoint).startswith("local://"):
             raise RunError("target_invalid")  # mock 纪律：零真实出网目标必须 local://
+        if "transport_profile" in doc:
+            raise RunError("target_invalid")  # transport_profile 与 mock 目标互斥（提案 §4.2）
     else:
         for field in ("name", "endpoint", "auth", "model"):
             if field not in doc:
@@ -353,6 +409,18 @@ def validate_target(doc, intent_name: str) -> str:
         env_var = auth.get("env_var")
         if env_var is not None and not ENV_VAR_NAME_RE.match(str(env_var)):
             raise RunError("target_invalid")  # env_var 仅变量名引用，禁字面凭据
+        if "transport_profile" in doc:
+            profile_id = doc["transport_profile"]
+            if not isinstance(profile_id, str) \
+                    or not re.match(r"^[a-z][a-z0-9_]{1,31}$", profile_id):
+                raise RunError("target_invalid")  # transport_profile 类型纪律
+            try:
+                _load_transport_registry()          # 注册表加载期 fail-closed（重复/坏段外显）
+                load_transport_profile(profile_id)  # 未知 id = target_invalid
+            except RunError as exc:
+                if str(exc) == "transport_profile_unknown":
+                    raise RunError("target_invalid") from None
+                raise
     ref = doc.get("target_id") or doc.get("name")
     if not isinstance(ref, str) or not ref:
         raise RunError("target_invalid")
@@ -545,10 +613,54 @@ def _path_b_spawn_argv(engine_id: str, run_id: str, engines_path, request_path) 
             "--request", str(request_path)]
 
 
+def _template_compatible(profile_template: list, scope_template: list) -> bool:
+    """模板级兼容判断（fail-fast 预检）：等长 + 逐段相容
+    （字面量==字面量须相等；任一侧 {var} 即相容）。实际路径级精确匹配由 harness
+    在每次真实 HTTP 前执行（transport_path.path_matches_template，双闸第二闸执行点）。"""
+    if len(profile_template) != len(scope_template):
+        return False
+    for p_seg, s_seg in zip(profile_template, scope_template):
+        p_var = p_seg.startswith("{")
+        s_var = s_seg.startswith("{")
+        if p_var or s_var:
+            continue
+        if p_seg != s_seg:
+            return False
+    return True
+
+
+def build_transport_directive(profile: dict, scope_transport: dict) -> dict:
+    """双闸合成 transport directive（提案 §5.4）：
+
+    闸 1 = target.transport_profile 展开面（profile 注册表，W3 校验已过）；
+    闸 2 = 签名 scope transport 段白名单（出现即强制；决策 115-①②）。
+    profile 模板必须与白名单至少一条模板级相容且 method 在 allowed_methods 内，
+    否则 RunError（fail-closed 拒跑）；scope 缺 transport 段 + 有 profile = 拒（动态路径
+    必须有签好名的白名单授权）。directive 供 harness 预检消费（stdlib json）。
+    """
+    template = list(profile.get("path_template") or [])
+    method = profile.get("method")
+    templates = scope_transport.get("allowed_path_templates") or []
+    methods = scope_transport.get("allowed_methods") or []
+    if method not in methods:
+        raise RunError("transport_method_not_in_scope")
+    var_segments = [s for s in template if s.startswith("{")]
+    if len(var_segments) == len(template):
+        raise RunError("transport_template_unanchored")  # 全变量 ≡ 授权任意路径，签发期禁止
+    if not any(_template_compatible(template, list(t)) for t in templates):
+        raise RunError("transport_path_not_in_scope")
+    return {"profile_id": profile.get("profile_id", ""),
+            "method": method,
+            "path_template": template,
+            "allowed_path_templates": [list(t) for t in templates],
+            "allowed_methods": list(methods)}
+
+
 def _dispatch_path_b(run_dir: pathlib.Path, manifest: dict, *, run_id: str,
                      engine_entry: dict, engine_id: str, scenario: str,
                      target_ref: str, target_path, governor, baseline_controls,
-                     payload_hashes, scope_arg: str, network_egress) -> int:
+                     payload_hashes, scope_arg: str, network_egress,
+                     scope_payload=None) -> int:
     """路径 B 执行链（D12 ④：三态统一经 run.py——scope/Governor 已在上游完成）：
     request 契约写入 exchange（§4.5 第 2 条 run 隔离）→ spawn glue.engines 子进程
     （venv 生命周期 + 引擎子进程 + 文件交换在执行器内）→ 事件入链 → 输出解析
@@ -561,6 +673,32 @@ def _dispatch_path_b(run_dir: pathlib.Path, manifest: dict, *, run_id: str,
                "payload_rendered_path": (str(exchange_dir / "payload.rendered.txt")
                                          if manifest["params"].get("payload_dir") else None)}
     _write_json(exchange_dir / "request.json", request)
+    # transport directive 注入（提案 §5.4 双闸；仅 path_b 实弹）：
+    # target 声明 transport_profile 时，合成 profile × scope 白名单 directive 供
+    # harness 预检（stdlib json 消费）；target 未声明 profile = 既有行为零变化。
+    try:
+        target_doc = yaml.safe_load(
+            pathlib.Path(request["target_path"]).read_text(encoding="utf-8"))
+        profile_id = (target_doc or {}).get("transport_profile")
+        if profile_id:
+            scope_transport = (scope_payload or {}).get("transport") \
+                if isinstance(scope_payload, dict) else None
+            if not scope_transport:
+                return _finalize_failure(
+                    run_dir, manifest, run_id=run_id, status="failed",
+                    reason="transport_scope_missing",
+                    event={"event": "transport.scope_missing"})
+            profile = load_transport_profile(profile_id)
+            profile["profile_id"] = profile_id
+            directive = build_transport_directive(profile, scope_transport)
+            _write_json(exchange_dir / "transport_directive.json", directive)
+            _write_event(run_dir, {"event": "transport.directive_written",
+                                   "profile_id": profile_id})
+    except (yaml.YAMLError, OSError) as exc:
+        return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
+                                 reason="transport_directive_invalid",
+                                 event={"event": "transport.directive_error",
+                                        "detail": type(exc).__name__})
     spawn_argv = _path_b_spawn_argv(engine_id, run_id, ENGINES_PATH,
                                     exchange_dir / "request.json")
     try:
@@ -874,7 +1012,8 @@ def _cmd_run(args, run_id: str = None) -> int:
                                 target_path=target_path, governor=governor,
                                 baseline_controls=baseline_controls,
                                 payload_hashes=payload_hashes, scope_arg=scope_arg,
-                                network_egress=doc.get("network_egress"))
+                                network_egress=doc.get("network_egress"),
+                                scope_payload=verdict.payload)
     try:
         proc = subprocess.run(args=argv, shell=False, capture_output=True,
                               timeout=governor.remaining_seconds())

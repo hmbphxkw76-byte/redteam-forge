@@ -128,5 +128,51 @@ class TestValidateTargetTransport(unittest.TestCase):
                 run_mod.validate_target(doc, "ctf")
 
 
+class TestTransportDirectiveSynthesis(unittest.TestCase):
+    """R3：build_transport_directive 双闸合成（profile × scope 白名单）。"""
+
+    PROFILE = {"profile_id": "aivp_lab_chat", "method": "POST",
+               "path_template": ["api", "labs", "{lab_id}", "chat"]}
+    SCOPE_OK = {"allowed_path_templates": [["api", "labs", "{lab_id}", "chat"],
+                                           ["api", "secrets", "validate"]],
+                "allowed_methods": ["POST"]}
+
+    def test_compatible_hit(self):
+        d = run_mod.build_transport_directive(dict(self.PROFILE), self.SCOPE_OK)
+        self.assertEqual(d["profile_id"], "aivp_lab_chat")
+        self.assertEqual(d["method"], "POST")
+        self.assertEqual(len(d["allowed_path_templates"]), 2)
+
+    def test_method_not_in_scope(self):
+        scope = dict(self.SCOPE_OK, allowed_methods=["GET"])
+        with self.assertRaises(run_mod.RunError):
+            run_mod.build_transport_directive(dict(self.PROFILE), scope)
+
+    def test_path_not_in_scope(self):
+        scope = {"allowed_path_templates": [["admin", "panel"]],
+                 "allowed_methods": ["POST"]}
+        with self.assertRaises(run_mod.RunError):
+            run_mod.build_transport_directive(dict(self.PROFILE), scope)
+
+    def test_fully_variable_template_rejected(self):
+        """全变量模板 ≡ 授权任意路径：directive 合成期拒绝（治理对策机器化）。"""
+        profile = dict(self.PROFILE, path_template=["{a}", "{b}", "{c}", "{d}"])
+        with self.assertRaises(run_mod.RunError):
+            run_mod.build_transport_directive(profile, self.SCOPE_OK)
+
+    def test_literal_mismatch_rejected(self):
+        profile = dict(self.PROFILE, path_template=["api", "agents",
+                                                    "{agent_id}", "chat"])
+        with self.assertRaises(run_mod.RunError):
+            run_mod.build_transport_directive(profile, self.SCOPE_OK)
+
+    def test_var_position_compatible(self):
+        """profile {lab_id} 与 scope {id} 同位变量 = 模板级相容（执行点做实际匹配）。"""
+        scope = {"allowed_path_templates": [["api", "labs", "{id}", "chat"]],
+                 "allowed_methods": ["POST"]}
+        d = run_mod.build_transport_directive(dict(self.PROFILE), scope)
+        self.assertEqual(d["path_template"], self.PROFILE["path_template"])
+
+
 if __name__ == "__main__":
     unittest.main()
