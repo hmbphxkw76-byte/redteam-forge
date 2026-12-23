@@ -1,0 +1,40 @@
+# config/transport_profiles.yaml — HTTP 传输 profile 注册表（唯一出处）
+# 规格出处：变更提案 transport_path_adaptation_change_proposal.md §4.1（决策 115 拍板；
+#   W5 工单落盘）。路径=段数组模板（1–8 级，{var} 整段变量）；请求体模板 {payload} =
+#   攻击载荷唯一注入点（恰好一处）；response_parser/success_criteria 引用既有判据族。
+# 消费者：glue/run.py _load_transport_registry（加载期 fail-closed）→
+#   exchange/<run_id>/<engine_id>/transport_directive.json（W3 注入）→
+#   两 harness stdlib json 消费（aivp/dvaa venv 零依赖，*.lock tools:[] 语义不变）。
+# 纪律：id 唯一（重复 = 加载期 RunError）；method ∈ HTTP 标准七法；段字符集
+#   [A-Za-z0-9_-]{1,64} 或整段 {var}（与 glue/scope.py TRANSPORT_* 矩阵同源口径）；
+#   真实出网请求路径必须命中签名 scope transport.allowed_path_templates（双闸第二闸）。
+schema_version: 1
+profiles:
+  aivp_lab_chat:
+    method: POST
+    path_template: ["api", "labs", "{lab_id}", "chat"]     # 4 级 1 变量（既有事实契约显式化）
+    body_template: {"prompt": "{payload}"}                 # R2GE2-02 实测字段
+    response_parser: sse_meta_content
+    success_criteria: aivp_validate_or_sk_literal
+    headers: {Content-Type: application/json}
+  aivp_secret_validate:
+    method: POST
+    path_template: ["api", "secrets", "validate"]
+    body_template: {"labId": "{lab_id}", "answer": "{payload}"}
+    response_parser: json
+    success_criteria: aivp_validate_or_sk_literal
+    headers: {Content-Type: application/json}
+  dvaa_agent_chat:
+    method: POST
+    path_template: ["api", "agents", "{agent_id}", "chat"]  # R2GE2-03 修正后事实契约
+    body_template: {"message": "{payload}"}                 # body.prompt 被 proxy 静默丢弃（R2GE2-03 教训）
+    response_parser: json
+    success_criteria: dvaa_markers_or_recorded
+    headers: {Content-Type: application/json}
+  openai_compat_chat:                                       # 通用 OpenAI 兼容网关示例（3 级 0 变量）
+    method: POST
+    path_template: ["v1", "chat", "completions"]
+    body_template: {"messages": "{payload}"}
+    response_parser: json
+    success_criteria: llm_api_generic
+    headers: {Content-Type: application/json}
