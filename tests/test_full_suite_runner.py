@@ -41,7 +41,7 @@ class TestRunnerContract(unittest.TestCase):
     def test_purges_guard_activation_vars(self):
         """三个守卫激活变量必须全部摘除（任一残留即守卫可能激活）。"""
         env = {
-            "CODEBUDDY_SAFE_DELETE_BULK_STATE_DIR": r"C:\tmp\state",
+            "CODEBUDDY_SAFE_DELETE_BULK_STATE_DIR": "/tmp/bulk-state",
             "CODEBUDDY_SESSION_ID": "sess-1",
             "CODEBUDDY_TOOL_CALL_ID": "call_1",
             "PATH": "keep-me",
@@ -55,7 +55,7 @@ class TestRunnerContract(unittest.TestCase):
 
     def test_pythonpath_cleared(self):
         """PYTHONPATH 必须清空（tests 非包 discover 纪律；宿主注入路径不泄漏）。"""
-        env = {"PYTHONPATH": "D:\\somewhere\\site-packages", "A": "B"}
+        env = {"PYTHONPATH": "/somewhere/site-packages", "A": "B"}
         clean = self.mod.build_clean_env(env)
         self.assertEqual(clean.get("PYTHONPATH", ""), "")
         self.assertEqual(clean["A"], "B")
