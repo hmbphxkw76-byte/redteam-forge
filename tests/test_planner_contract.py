@@ -1,6 +1,7 @@
 """T-14：Planner 决策面契约测试（LLM-D-WP09-01 · plan §5.2.6 + §5.1 + §5.2.11）。
 
-规格出处：.planning/requirements/llm-security-optimization/llm_security_optimization_plan.md
+规格出处：《llm_security_optimization_plan.md》v0.10.1（需求级留档，活跃需求
+经 .planning/execution_status.md 头部 active_requirement_slug 定位）
 §5.2.6（Planner 决策面 · glue/planner.py）+ §5.1（L1 建议型档位 · plan:350）+ §3.3 模块图 X-02
 （plan:285）+ §5.2.11 O-03/O-04/O-05/O-06/O-09/O-10/O-11 + plan:771（AG 门 fail-closed 回落）。
 

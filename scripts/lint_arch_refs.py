@@ -15,6 +15,10 @@
      （归档机制自身的描述性文字，如「拷入/快照入 .planning/archive/」，含冻结章
      v6.8 原文与自检规则文本；引具体文件仍判漂移）；INDEX.md 吸收映射表、
      execution_status.md 决策日志与architecture_doc_rebuild_execution_prompt.md 任务规格的处置行提及除外。
+  6. 工程面反耦合禁令（P1-7）：工程活文档面（AGENTS.md、docs/ 除 dist、scripts/、
+     config/、tests/、rules/、.agents/、.github/）禁止出现 .planning 需求/阶段
+     暂态件 slug 子目录路径引用（slug 级正则；CI $SLUG 变量形态与目录级机制性
+     提及放行；.planning 自身活文档不在本面——暂态件自引合法）。
 
 活文档范围 = AGENTS.md、docs/（不含 dist/）、scripts/、config/、tests/、rules/、
 .agents/、.github/、.planning/ 活文档（显式排除 archive/（含 archive/stages/ 与 archive/topics/）、
@@ -54,6 +58,14 @@ REF_RE = re.compile(r"§\s*(\d+(?:\.\d+)*)")
 REGISTRY_RE = re.compile(r"^\|\s*§(\d+)\s*\|\s*(chapters/\S+?)\s*\|\s*([^|]+?)\s*\|")
 # 具体归档文件引用形态（目录级机制性提及不匹配——路径后须跟文件名）
 ARCHIVE_REF_RE = re.compile(r"\.planning/archive/[\w\-.]+\.md")
+# P1-7 工程面反耦合禁令：需求/阶段暂态件 slug 子目录路径形态。
+# slug 级 = 目录后必须出现「<非 / 序列>/」，故 CI 的 $SLUG 变量形态
+# （.planning/requirements/$SLUG/...）与目录级机制性提及（.planning/stages/ 尾）
+# 天然放行；.planning 自身活文档不在工程面（check_refs 活文档范围照旧覆盖）。
+ENG_FACE_DIRS = ("AGENTS.md", "docs", "scripts", "config", "tests", "rules",
+                 ".agents", ".github")
+ENG_FACE_RE = re.compile(
+    r"\.planning/(?:requirements|stages)/[A-Za-z0-9._\-]+/")
 
 
 def read_text(path):
@@ -283,6 +295,38 @@ def check_archive(problems):
                             % os.path.relpath(f, REPO))
 
 
+# ---- 检查 6：工程面反耦合禁令（P1-7） ----
+def check_engineering_face(problems):
+    """工程活文档面禁引 .planning 需求/阶段暂态件 slug 路径。
+
+    三位一体闭环的第三条腿：冻结清单承接历史锚点引用、active_requirement_slug
+    承接流程引用、本禁令保证未来任何工程面提交引入需求级硬路径即 lint 红
+    （预防优于事后治理）。dist/ 重组装跟随 chapters/，不单列。
+    """
+    targets = []
+    for name in ENG_FACE_DIRS:
+        p = os.path.join(REPO, name)
+        if os.path.isfile(p):
+            targets.append(p)
+        elif os.path.isdir(p):
+            targets.extend(iter_files(p))
+    for path in targets:
+        if os.path.normcase(path) == os.path.normcase(DIST_PATH):
+            continue
+        if os.path.normcase(os.path.relpath(path, REPO)).replace("\\", "/").startswith("docs/architecture/dist/"):
+            continue
+        try:
+            text = read_text(path)
+        except (OSError, UnicodeDecodeError):
+            continue
+        for m in ENG_FACE_RE.finditer(text):
+            problems.append("%s：工程面引用 .planning 需求/阶段暂态件路径（P1-7 反耦合禁令；"
+                            "流程引用改 active_requirement_slug 动态承接，历史锚点经 "
+                            "scripts/arch_anchor_freeze.txt）：%s"
+                            % (os.path.relpath(path, REPO).replace("\\", "/"),
+                               m.group(0)))
+
+
 def main(argv=None):
     problems = []
     check_refs(problems)
@@ -290,6 +334,7 @@ def main(argv=None):
     check_registry(problems)
     check_assembly(problems)
     check_archive(problems)
+    check_engineering_face(problems)
     if problems:
         sys.stderr.write("lint_arch_refs: %d 项漂移\n" % len(problems))
         for p in problems[:60]:

@@ -26,6 +26,10 @@
 | 10 §10 | 风险登记簿 | 执行机环境预置清单（Kali/AD 运行器边界）；需求级总控 9.2 安全基线 | 运行器边界与授权环境引用核对 |
 | 11 §11.2 | 变更记录 | docs/architecture/INDEX.md 版本行；AGENTS.md 头部版本行 | 版本三处一致（CI arch job 承载） |
 | 12 §12 | 审计与实战对齐 | framework-review SKILL | 审计锚点引用核对 |
+| 00 §0.4 | 变更控制升版 | INDEX.md 版本行；AGENTS.md 头部；dist 头部 | planning-decouple Phase1 §0.4 升版登记（v7.4→v7.5 三处一致） |
+| 00 §0.2 | 单一出处纪律 | scripts/lint_arch_refs.py（冻结兜底 + 检查 6 P1-7）；glue/planner.py:3；glue/context.py:3；INDEX.md 处置行 | Phase1 冻结兜底 + 工程面反耦合禁令；Phase2 转正登记；【原优化方案 §x.y】溯源括注禁改写 |
+| 07 §7.1 | 目录树（.planning 骨架） | dev-workflow SKILL §五；.planning/README.md | active_requirement_slug 字段说明与 archive/topics/<slug>/ 归档+TTL 约定（Phase2 生效） |
+| 08 §8.3 | CI 四类 job | .github/workflows/ci.yml（版本一致步骤）；scripts/lint_arch_refs.py | grep 总控动态化（active_requirement_slug 解析，slug 空/文件缺失 fail-closed 已落）；REQ_DIR 冻结清单兜底已落 |
 
 ## 二、配套文档归属速查（非章节维度）
 
@@ -54,3 +58,4 @@
 - 2026-12-19 v1.0 创建（ARCH-SSOT-001 P3）：初始映射按活文档引用面实测登记（六流程技能族 + 需求级三配套 + 根级三活文档）。
 - 2026-12-20 v1.1（治理技能去重与接线 · 决策 60）：§一 被删 5 个薄壳技能引用替换为 dev-workflow / framework-review / CI job / 模板 / 总控；§二 归属行改「dev-workflow + framework-review（2 技能）」，版本备注同步模板 v1.2 / 总控 v1.7；既有行语义不变。
 - 2026-12-20 v1.2（SSOT 升版 v7.3 联动 · R1-04 用户拍板）：§二 模板 v1.2→v1.3（§三矩阵 191→190 行）、总控 v1.7→v1.8、方案 v0.10.0→v0.10.1；既有映射行语义不变。
+- 2026-12-24 v1.3（planning-decouple Phase1 · 决策 146）：§一 append 4 行（§0.4 升版/§0.2 冻结兜底+P1-7/§7.1 slug 字段/§8.3 CI 动态化）；§二 模板/总控版本备注维持（总控 v1.12 活引用已同步 SSOT v7.5）；既有行语义不变。

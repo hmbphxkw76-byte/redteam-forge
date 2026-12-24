@@ -74,7 +74,7 @@ CI grep 动态化 + 动态 slug）经实测验证语义等价。实测 12 项核
 | T3 | P1-3 + P1-4：SKILL×2 相对化 + validator 动态断言 + glue 注释×2 | ⏸ 待执行 |
 | T4 | P1-2 ci.yml 动态化（fail-closed） | ⏸ 待执行 |
 | T5 | 解耦标志测试：本地 rename 需求目录 → lint + generate --check 全绿 → 复原 | ⏸ 待执行 |
-| T6 | P1-7 TDD：红（INDEX:54 真实触发）→ INDEX 中性化（R-03 联动清单 = §三.1，随评审确认一次过）→ 绿 + §0.4 升版 v7.5 三处一致 + linkage-map §六 4 行 append | ⏸ 待执行 |
+| T6 | P1-7 TDD：红（INDEX:54 真实触发）→ INDEX 中性化（R-03 联动清单 = §三.1，随评审确认一次过）→ 绿 + §0.4 升版 v7.5 三处一致 + linkage-map §六 4 行 append | ✅ done（lint 检查 6 + 中性化 4 处 + SSOT v7.5 三处一致 + MC v1.12/模板/validate_skill/budget-test 联动 + linkage-map v1.3） |
 | T7 | P1-6：git mv 归档 + 指针头 + README 3 处联动 + P1 边界文档 §5.3 同步 | ⏸ 待执行 |
 | T8 | 验收：全量 1503 串行单发 + 三闸 + 解耦标志 + CI 四 job → 收口 PR（rebase merge） | ⏸ 待执行 |
 
