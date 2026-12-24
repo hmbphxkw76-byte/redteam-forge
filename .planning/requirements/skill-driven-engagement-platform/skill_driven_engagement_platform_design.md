@@ -1,6 +1,6 @@
 # Skill 驱动的 AI Red Team 交战平台 — 优化设计与解决方案
 
-> version: 0.2.0 | 2026-12-24 | slug: `skill-driven-engagement-platform`
+> version: 0.2.1 | 2026-12-24 | slug: `skill-driven-engagement-platform`
 > 状态: P1 设计定稿 + 用户拍板完成（决策 144 · 阶段 A 已立项）
 > 定位: 需求级活体文档（dev-workflow §五）；不替代架构 SSOT（`docs/architecture/INDEX.md`），落地前按 SSOT §0.4 走 P4 升版
 > 适用: OffSec AI-300 / OSAI 实战与未来 AI red team 交战（人机协同：operator + planner 决策，skill 提供战术套路，glue 负责执行治理与取证）
@@ -75,7 +75,7 @@
 - SSOT §4.1 scope 契约新增“授权信封”可选段（v1 兼容）；§4.2/§5 事件与 Proof Card 扩展；§8.1 V 项新增验收载体；
 - V1 依赖边白名单更新（新模块只允许单向依赖，禁环）；
 - `AGENTS.md` 生成区只经 `scripts/generate_index.py --write` 回填。
-- **治理口径改判显式登记**：本次新增 glue 模块（skillspec/skillbook/actions/engagement/proof/report_export）构成对「决策 102 零新增 glue 模块」治理口径的改判；决策 145 已确认执行序兼容（glue-tests-refactor 以含新 6 模块的最终结构为 AST 底数），P4 升版时须在 §11.2 变更记录中显式登记该改判，防审计断档。
+- **治理口径改判显式登记**：本次新增 glue 模块（skillspec/skillbook/actions/engagement/proof/report_export）构成对「决策 102 零新增 glue 模块」治理口径的改判；决策 145 已确认执行序兼容（glue-tests-refactor 以含新 6 模块的最终结构为 AST 底数），P4 升版时须在 §11.2 变更记录中显式登记该改判，防审计断档；且该 §11.2 留痕须**前向引用第二段改判**（glue-tests-refactor 拆分 ledger/budget_governance/approval/osai_drill 四模块，见其 P1 §一「治理口径」；其 P1 已要求反向引用本段——联合评审 C3 裁定，两段互引闭环防审计断档）。
 
 ---
 
@@ -113,7 +113,7 @@
 | `glue/skillspec.py` | 新增 | 加载并校验 `.agents/skills/<name>/skill.yaml`：schema、参数类型、动作引用存在性、证据/verifier 引用存在性、procedure DAG 无环可达 | 纯函数、零网络；非法即 fail-closed 返回错误码集合；不 import run.py（防环） |
 | `glue/skillbook.py` | 新增 | 参数绑定 + 语义校验 → 编译 `EngagementPlan` IR → 降为 playbook/attack_path 节点；确定性排序；`plan_hash` | 只消费 `skillspec` 与 config 静态资产；编译期禁止条件分支依赖运行期秘密/网络 |
 | `glue/actions.py` | 新增 | 加载 `config/actions/action_registry.yaml`；argv 模板展开（占位符整元素、max_length、禁换行/NUL）；tier/risk/审批策略查询；输出 parser 与证据适配器解析 | 与现有 `action_catalog.yaml`（planner 面）通过 `policy_action_id` 映射，不合并两套语义 |
-| `glue/engines.py`（扩展） | 扩展 | 复用 venv 生命周期/子进程/文件交换承载 action 执行（新增 `run_action(action_id, params, ctx)` 入口），保持现有 engine 执行路径零变化 | 不复制第二套进程框架；新增 action 目录仍走 argv 数组 |
+| `glue/engines.py`（扩展） | 扩展 | 复用 venv 生命周期/子进程/文件交换承载 action 执行（新增 `run_action` **子进程 CLI 入口**：调用方经 argv 数组 spawn `python -m glue.engines`，action_id/params/ctx 经交换文件传入、结果以 JSON stdout 经解析器返回——沿用现有调用模式，非 import 调用），保持现有 engine 执行路径零变化 | 不复制第二套进程框架；新增 action 目录仍走 argv 数组；**V1 双断言不变**（engines 零 glue import + 他人不得 import engines；`run_action` 为子进程边界内 CLI 入口，零新增 import 边——联合评审 C1 裁定） |
 | `glue/engagement.py` | 新增 | 战役初始化：加载/验签 envelope；资产发现（`scope.discovered`）；资产图/会话/凭据引用 CRUD（append-only 事件派生快照）；主机任务状态机 | 发现主机必须先过 scope 匹配器；凭据只存引用（env_var/secret_ref）；不存明文 |
 | `glue/scope.py`（扩展） | 扩展 | scope payload 新增可选 `engagement`/`target_ranges` 段；校验与 HMAC 覆盖沿用 canonical JSON；v1 payload 语义零变化 | 新段出现即严格校验；未知字段拒绝；信封扩展须新签名或审批令牌 |
 | `glue/orchestrate.py`（扩展） | 扩展 | 消费 `EngagementPlan`；多主机调度循环；评分/时间感知优先队列；proof-first 与 proof reserve；诱饵止损；委托 action/run 执行 | 复用现有 PolicyGate/Governor/四态；新状态全入账本；不改旧 playbook 执行语义 |
@@ -299,14 +299,14 @@ IR 可由 `glue/playbook` 读写兼容格式降级：每个 node 对齐一个现
 ### 5.2 一次多主机战役（OSAI 演练路径）
 
 ```
-engage init(scope_envelope, objectives/weights, timebox)
+engage init(scope_envelope, profile_id)   # 计分权重/时间框/止损阈值一律经 profile_id 引用（§4.3 单一出处）
  ├─ 初始资产发现（公网入口）→ 匹配器放行 → 资产图
  ├─ 选择目标权重最高/可行性最高路径：优先 independent_ai / ai_vector
  ├─ 经 skill procedure 执行 → 立足 → 凭据/会话入图（仅引用）
  ├─ 内网主机发现：scope.discovered → 匹配器校验 → 入图/拒绝
  ├─ 传统向量链：主机枚举/Web/AD/凭据 pivot 动作（经 action_registry）
  ├─ 双链汇合 DC：5 分 flag，标记已取得，禁止重复计分
- ├─ 诱饵：每分支超 decoy_stop_loss_seconds 或连续无进展 → 停损并回退预算
+ ├─ 诱饵：每分支超 decoy_branch_time_cap_seconds（profile 钉定键）或连续无进展 → 停损并回退预算
  ├─ Proof Card 实时收集；时间预算预留 15% 报告
  └─ report gate → 模板渲染 PDF → 命名 + 7z → operator deliverables/审计
 ```
@@ -338,6 +338,8 @@ engage init(scope_envelope, objectives/weights, timebox)
 | `config/scenarios/catalog.yaml` | 可选 `skill_manifest` 指针/新字段 | 旧字段 `skill` 保持兼容；没有 manifest 时仍按 engine 跑 |
 | `.agents/skills/<name>/skill.yaml` | 首批 `prompt-injection` → `mcp-attack` → `agentic-attack` → `ad-domain-attack` | `SKILL.md` 保留；对无 manifest skill 标记 `knowledge_only`，路由时显式拒绝（不静默 mock 回落） |
 | 现有测试集 | 保持全量通过 | 新测试载体在 tests/ 登记；V1 边集更新同步 `tests/test_integration_verify.py` |
+
+**拆分波及面前瞻（跨需求耦合互登 · 联合评审 C2）**：本需求各新模块及 `orchestrate.py`（扩展）对 `CampaignLedger`/`canonical_sha256`/`BudgetGovernor`/`ApprovalGate`/OSAI 演练符号的 import，在 glue-tests-refactor 执行时点将随其簇拆分改向（ledger/budget_governance/approval/osai_drill）；该需求 L3 P2 AST 实测须同步捕获本需求模块的 import 改向（其 P1 §一前瞻注记已互登本耦合），两文档以执行日 AST 实测为准。
 
 **待新增测试载体（示例）**：`tests/test_skillbook_compile.py`、`tests/test_action_registry.py`、`tests/test_engagement_scope_envelope.py`、`tests/test_proof_card_gate.py`、`tests/test_multi_host_campaign.py`、`tests/test_report_export.py`。
 
@@ -439,3 +441,5 @@ engage init(scope_envelope, objectives/weights, timebox)
 
 - 2026-12-24 决策 145 注记：四需求执行序锁定为 planning-decouple-lifecycle → arch-baseline-slim → skill-driven-engagement-platform → glue-tests-refactor；本需求阶段 A 排在 arch-baseline-slim 之后，避免 SSOT 二次精简与 R-03 冲突。
 - 2026-12-24 全面技术评估与架构审查订正（对照现势逐项实测，见审查报告）：①§5.3 依赖锁定口径对齐 D-05 拍板与 ADR-004——删除「锁进 .venvs/pyrit」选项（pyrit 精确锁专仓禁混装），统一独立 venv lock（SDE-A-04 工单口径本已正确）；②§七供应链行 §3.4→§3.5 引用失准订正（§3.4 为 engines.yaml schema 冻结，依赖锁定渠道为 §3.5；§3.6 载荷注册表不变）；③§七「M19」悬空标识（全库 grep 不可解析）改为 SSOT §5 反幻觉规则节实名引用；④AC-07 基线改动态口径（现势 1503）；⑤§2.1 补治理口径改判显式登记要求（决策 102 零新增模块 → 新 6 模块，P4/§11.2 留痕）。机械核验全过：§1.1 现状基线声明逐项实证（osai profile 键位/42 作战卡/双源偏离 G1：runner L66 硬编码 `_P_MM_LADDER` 且 CLI 无 attack-category 参数 vs SKILL.md L13-21 三参数声明）；R9 引用真实（主方案 L316）；阶段 A 产物与设计 §九 1:1；零实现漂移（skill.yaml 与 6 新模块均未落盘，符合设计阶段定位）。
+
+- 2026-12-24 v0.2.1（三需求文档联合评审修正 · 交叉审查报告 C1/C2/C3/C5 落档）：①§3.1——`run_action` 明确为子进程 CLI 入口（调用方经 argv 数组 spawn `python -m glue.engines`，action_id/params/ctx 经交换文件传入、结果 JSON stdout 经解析器返回，沿用现有调用模式；V1 双断言不变、零新增 import 边）；②§2.1——补两段改判前向引用承诺（P4 §11.2 留痕须前向引用 glue-tests-refactor 第二段改判，两段互引闭环）；③§六——补拆分波及面前瞻（新模块对 orchestrate 符号的 import 将随 glue-tests-refactor 簇拆分改向，两文档互登）；④§5.2——伪代码改 `engage init(scope_envelope, profile_id)` + 止损键名更正 `decoy_branch_time_cap_seconds`（对齐 §4.3 单一出处原则）。后续实施以本版为基准。
