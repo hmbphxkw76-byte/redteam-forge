@@ -208,6 +208,29 @@ class TestLintArchRefs(unittest.TestCase):
         lint.check_archive(problems)
         self.assertFalse(problems)
 
+    def test_engineering_face_transient_ref_reported(self):
+        # P1-7 反耦合禁令：工程活文档引用 .planning 需求/阶段暂态件 slug 路径 → 报错
+        # （测试源以拼接构造，防自触发）
+        eng = self.fx.root / "docs" / "工程文档样例.md"
+        eng.write_text(
+            "# 工程文档\n\n规格见 " + self.fx.planning.as_posix()
+            + "/requirements/" + "some-slug/plan.md\n", encoding="utf-8")
+        problems = []
+        lint.check_engineering_face(problems)
+        self.assertTrue(any("P1-7" in p for p in problems))
+        self.assertEqual(1, lint.main())
+
+    def test_engineering_face_mechanism_mention_allowed(self):
+        # 目录级机制性提及（.planning/stages/ 后无具体 slug）→ 放行（P1-7 slug 级正则）
+        eng = self.fx.root / "docs" / "工程文档样例二.md"
+        eng.write_text(
+            "# 工程文档\n\n阶段产物落 " + self.fx.planning.as_posix()
+            + "/stages/（目录级机制性提及）。\n", encoding="utf-8")
+        problems = []
+        lint.check_engineering_face(problems)
+        self.assertFalse(problems)
+        self.assertEqual(0, lint.main())
+
     def test_freeze_fallback_resolves_plan_refs(self):
         # P1-1 冻结兜底：需求目录缺失（本地移走/归档清除）时，「优化方案 §x.y」与
         # 一般 § 引用经 scripts/arch_anchor_freeze.txt（裸数字逐行）仍可解析；
