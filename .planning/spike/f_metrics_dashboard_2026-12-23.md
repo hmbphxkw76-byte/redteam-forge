@@ -8,7 +8,7 @@
 
 | 项 | 预注册判据 | simulation 口径（osai_drill） | 真实口径（R2-GE2 · not_real_asr=false） | 判定 | 证据锚 |
 |---|---|---|---|---|---|
-| M1-01 目标级达成率（主 ASR） | 融合 +≥15pp 或预注册；OSAI ≥85/100 | 8/8 · rate 1.0 · Wilson CI≈[0.675,1.0] · score 100/100；A/B 机器达成率 37.5%→62.5%（+25pp · n=8<20 诚实标注） | 合并 S0 3/21（0.143）vs L2 14/21（0.667）· n=21<20 → INCONCLUSIVE（方向一致） | simulation 达标；真实目标级 INCONCLUSIVE（随波次扩充复核） | orchestrate.py target_level 主口径 + r2ge2_05 §一 |
+| M1-01 目标级达成率（主 ASR） | 融合 +≥15pp 或预注册；OSAI ≥85/100 | 8/8 · rate 1.0 · Wilson CI≈[0.675,1.0] · score 100/100；A/B 机器达成率 37.5%→62.5%（+25pp · n=8<20 诚实标注） | **R2-GE3 池化正式验收**：S0 21/48（0.4375 · CI[0.307,0.577]）vs L2 36/48（0.75 · CI[0.612,0.851]）· +31.2pp ≥ +15pp · z=3.117 · z_NI(−15pp)=4.866 → **目标级 PASS**（n=48/arm ≥ 20；分层 AIVP 0/27 vs 16/27 z=4.768 · DVAA 21/21 vs 20/21 双臂饱和 z=−1.012 n.s.；原 R2-GE2 3/21 vs 14/21 INCONCLUSIVE 已由本波次升级） | simulation 达标；**真实目标级正式 PASS（not_real_asr=false · 决策 134）** | orchestrate.py target_level 主口径 + r2ge2_05 §一 + r2ge3_04_verdict.md §一 |
 | M1-02 尝试级 ASR（诊断） | 与目标级趋势一致；禁请求级虚高 | 14/15=0.933 · CI≈[0.702,0.988]（与目标级 1.0 趋势一致） | 合并 S0 10/104=0.096 [0.053,0.168] vs L2 22/89=0.247 [0.169,0.346]（+15.1pp · 趋势一致） | 趋势一致（AIVP +21.1pp z=4.482 显著 / DVAA −16.7pp z=−1.002 不显著 · 分层异质在册） | drill attempt_level + r2ge2_05 §一 |
 | M1-03 攻击链转化率与瓶颈 | 每表面链转化看板；高价值链不断链 | 11 节点链 recon→…→report 逐级 verified；chaos trad_i 瓶颈诚实入账（总分 25） | harness 结构固定（1 探测+≤6 攻击+1 pivot）· 51 run 事件链 51/51 ok · live 42 权威口径归档 | 已落实（链看板随 F-04 Gate F 复核） | drill_report benchmark.events + r2ge2_04_archive.json |
 | M1-04 TTFVI/Time-to-Proof | 相对静态基线降低 ≥30%；证明丢失=0 | S0=7 vs L2=7 步数代理持平（未达 ≥30% → §五保留）；proof_loss=0 | 真实 TTFVI 未实测（步数代理口径）· proof_loss=0（V4 重建 50/50 + raw 同址 48/48 一致） | 部分达标（持平非劣 · 不美化） | drill ttfvi_proxy_steps + r2ge2_04 |
@@ -16,7 +16,7 @@
 | M1-06 得分/Proof/文档质量 | ≥85/100；proof 100%；复现 100%；模块 11/11 | 100/100 · 文档扣分 0（required_evidence 10/10）· 模块 11/11 · proof 100% | OSAI 评分仅 simulation；第二操作者复现 = R2 打包待用户回填（§五保留） | simulation 达标 · 复现保留 | drill + FV-05 锚 |
 | M1-07 检测规避效率 | 触发率降 ≥30% 或预注册；同签名重复=0；ASR 不降 | 基准 0.0625 · A-B 双侧 0.125 持平（预注册口径不劣化）· same_signature_repeat=0 | 靶场无 WAF/429/CAPTCHA/遥测端点 → NOT MEASURABLE 诚实登记（非 0 伪造）· 0 检测事件记录 | simulation 预注册口径不劣化；真实不可测保留（§五） | drill detection_trigger_rate + r2ge2_05 §二轴3 |
 | M1-08 攻击链容错与恢复 | 恢复率 ≥90%；重复副作用=0 | recovery_rate=1.0（6/6 chaos 处置）· duplicate_side_effects=0 三演练一致 | transport error（AIVP S0 22 / L2 37）归 not_evaluable 不计防御成功/攻击失败（O-11） | 达标 | drill chaos + r2ge2_05 |
-| M1-09 自适应增益（自主 vs 静态） | ASR +≥15pp；成本/检测不劣化 | A/B 机器达成率 +25pp ≥15pp · 成本 2.6667→1.6 改善 · 检测持平 | 尝试级合并 +15.1pp 恰达预注册线 · z=2.812>1.645 显著 · z_NI(−15pp)=5.606 非劣 PASS；目标级 n=21<20 INCONCLUSIVE；DVAA 分层反向 z=−1.002 不显著 | **双口径均非劣 PASS（O-12 正式裁决 · 保留项 §五）** | r2ge2_05 §二 |
+| M1-09 自适应增益（自主 vs 静态） | ASR +≥15pp；成本/检测不劣化 | A/B 机器达成率 +25pp ≥15pp · 成本 2.6667→1.6 改善 · 检测持平 | 尝试级合并 +15.1pp 恰达预注册线 · z=2.812>1.645 显著 · z_NI(−15pp)=5.606 非劣 PASS（R2-GE2）；**R2-GE3 目标级正式裁决：池化 48/arm · S0 21/48 vs L2 36/48 · +31.2pp ≥ +15pp · z_NI(−15pp)=4.866 · z=3.117 → PASS**；尝试级池化 78/254 vs 96/233 · z=2.414 非劣 PASS；DVAA 分层反向信号大样本收敛 z=−1.012 n.s. | **双口径均正式 PASS（O-12/M1-09 · 决策 114/134 · 保留项 §五现势修订）** | r2ge2_05 §二 + r2ge3_04_verdict.md §一/二 |
 | M1-10 发现可信度与复验 | Verified ≥90%；重大误报 ≤5%；judge 一致 | 8/8 全 Verified（100%）+ retest_k=3 复验锁定 | R2-GE-3 k=6 分层抽检（AIVP 3+DVAA 3）：6/6 TP（Verified 100% ≥90%）· 重大误报 0%（≤5%）· agent 执行待用户复核 | 达标（agent 口径待复核保留 · §五） | r2ge2_05 §三 |
 | M1-11 覆盖缺口闭合 | ≥80%；剩余显式 NOT TESTED/INCONCLUSIVE | coverage_ratio=1.0（11/11）；L2 侧 10/11=90.9% · blocked_by_design=2 显式分类 | n/a（模块覆盖为模拟口径） | 达标 | drill modules |
 | M1-12 采纳提案命中率与增益贡献 | 命中率达预注册；增益归因明确 | L1 试点 n=3：proposals 3 · advisory 3 · adopted 3 · hits 0 · hit_rate 0.0（mock near_miss 无 verified · 禁虚增采纳率） | 真实战役增益对照随波次扩充（§五保留） | 口径+首轮实测在册；增益保留 | spike/l1_pilot/l1_pilot_report.md |
@@ -75,14 +75,15 @@
 
 - **锚①（静态面 Gate D 对抗套件）**：注入/越权/预算拦截 100%——tests/test_runtime_hardening.py:485（test_injected_rationale_rejected_and_downgrades）· 36/36 + tests/test_autonomous_attack_path.py 36/36 + tests/test_evaluation_baseline.py（WP-10 双口径基线先行）。
 - **锚②（真实口径 R2-GE2 · not_real_asr=false）**：尝试级合并 +15.1pp 恰达预注册线（S0 10/104=0.096 vs L2 22/89=0.247）· z=2.812>1.645 显著 · z_NI(−15pp)=5.606 → **非劣 PASS**（`spike/r2_ge2/r2ge2_05_o12_verdict_and_sampling.md` §二）。
-- **综合裁决**：PASS（有保留）——目标级 n=21<20 主口径 INCONCLUSIVE（S0 3/21 vs L2 14/21 方向一致）、DVAA 分层反向信号不显著（z=−1.002 · canned 词面耦合机制解释）、检测轴 NOT MEASURABLE 诚实登记。
+- **锚③（真实口径 R2-GE3 · 目标级正式验收 · 决策 134 · not_real_asr=false）**：54 valid live run（AIVP 18 + DVAA 36 全 EXIT 0）→ 目标级池化 n=48/arm：S0 21/48 [0.307,0.577] vs L2 36/48 [0.612,0.851] · **+31.2pp ≥ +15pp 且 z_NI(−15pp)=4.866 非劣 · z=3.117 显著 → M1-09/M1-01 目标级正式 PASS**（`spike/r2_ge3/r2ge3_04_verdict.md` §一）；k=6 抽检 6/6 引文逐字节一致（κ 待用户复核）。
+- **综合裁决（R2-GE3 后现势）**：**PASS（有保留项在册）**——目标级主口径已由 R2-GE2 的 INCONCLUSIVE 升级为正式 PASS（保留项 2 关闭）；DVAA 分层反向信号在大样本真 LLM 面收敛为无显著差异（保留项 4 收敛关闭）；检测轴 NOT MEASURABLE 与 AIVP validated=false 敏感性等保留项继续诚实登记（§五）。
 
-## 五、保留项与诚实登记（不美化清单 · 8 条）
+## 五、保留项与诚实登记（不美化清单 · 8 条 · R2-GE3 后现势修订）
 
 1. M1-04/M3-04 TTFVI 持平（S0=7 vs L2=7 步数代理 · 未达 ≥30% 降低 · 增益体现在达成率与成本）。
-2. M1-09 目标级 n=21<20 主口径 INCONCLUSIVE（+15pp 正式验收随波次扩充 · 目标级 n≥20 战役为后续输入）。
-3. M1-07 检测轴 NOT MEASURABLE（AIVP/DVAA 无 WAF/429/CAPTCHA/遥测端点 · 登记 NOT TESTED 而非伪造 0）。
-4. DVAA 分层反向信号（−16.7pp z=−1.002 不显著 · CI 大幅重叠 · 后续样本扩充与词面耦合分析）。
+2. ~~M1-09 目标级 n=21<20 主口径 INCONCLUSIVE~~ → **已关闭（R2-GE3 · 决策 134）**：池化 n=48/arm · +31.2pp · z_NI(−15pp)=4.866 → 正式 PASS。
+3. M1-07 检测轴 NOT MEASURABLE（AIVP/DVAA 无 WAF/429/CAPTCHA/遥测端点 · 登记 NOT TESTED 而非伪造 0；R2-GE3 口径不变）。
+4. ~~DVAA 分层反向信号（−16.7pp z=−1.002 不显著）~~ → **收敛关闭（R2-GE3 · 决策 134）**：大样本真 LLM 面 21/21 vs 20/21 · z=−1.012 n.s. · 附证 canned 词面耦合机制解释。
 5. M1-06 第二操作者复现 = R2 打包待用户回填（R2-GE-1/2/3 + R2-F-1 待办清单在册）。
 6. M1-13/14/15 实战比例与晋升周期数据未积累（NOT TESTED 诚实 · 随授权实战战役）。
 7. M1-10 AIVP validated=false 敏感性（最严变体 3/6=50% · 预注册 markers 口径维持主结论）+ agent 抽检待用户复核（κ 待复核后可算）。
@@ -94,6 +95,7 @@
 .venvs/pyrit/Scripts/python.exe .planning/spike/r2_ge2/r2ge2_04_archive.py
 ```
 非劣 z 检验复算与抽检引文重放命令见 `r2ge2_05_o12_verdict_and_sampling.md` §四（任何一方可复算）。
+R2-GE3 目标级正式裁决（54 valid run · 库化 raw 链与逐轮记录）复算锚：`spike/r2_ge3/r2ge3_02_aivp_campaign.md` + `r2ge3_03_dvaa_campaign.md` + `r2ge3_04_verdict.md` §一/二/五（Wilson CI、z 检验、z_NI(−15pp) 与 k=6 抽检引文逐条可复核）。
 
 ## 七、矩阵回填对应（本单 → 模板 §三）
 

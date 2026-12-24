@@ -1,0 +1,4 @@
+== R2GE3-05 P3 矩阵机械审计（2026-12-24）==
+partition counts: {'3.1': 5, '3.2': 7, '3.3': 6, '3.4': 17, '3.5': 22, '3.6': 12, '3.7': 10, '3.8': 15, '3.9': 10, '3.10': 21, '3.11': 35, '3.12': 16, '3.13': 6, '3.14': 8}
+TOTAL: 190 /190 | empty backfill cells: 0 | malformed column rows: 0 
+VERDICT: PASS — 14 partitions / 190 rows / omission = 0
