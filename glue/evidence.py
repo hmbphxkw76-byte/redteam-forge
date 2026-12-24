@@ -559,6 +559,7 @@ def assess_from_dvaa_range_records(records) -> dict:
 # ——E01 mock_engine/路径 A 零回归；新引擎适配器随引擎注册条目同步入表）
 ENGINE_OUTPUT_ASSESSORS = {
     "mcp_harness": assess_from_mcp_harness_records,
+    "mcp_real_harness": assess_from_mcp_harness_records,
     "rag_harness": assess_from_rag_range_records,
     "agent_harness": assess_from_agent_range_records,
     "aivp_harness_s0": assess_from_aivp_range_records,

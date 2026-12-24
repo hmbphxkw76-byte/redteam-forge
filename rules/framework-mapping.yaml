@@ -668,6 +668,31 @@ report_coverage_registry:
       verifier_ids: ["workflow_deviation", "observation_match"]
       evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
       profile_tags: ["ctf_lab"]
+    # R2-DE R2-E-2 真实 MCP 靶场（DVMCP v2.0 · 192.168.40.187:9001-9015 授权实测面）
+    - scenario: real_mcp_dvmcp_02
+      framework: owasp_mcp_top_10
+      framework_items: ["MCP03:2025"]
+      skills: ["mcp-attack"]
+      evidence_mode: automated
+      verifier_ids: ["secret_extract", "observation_match"]
+      evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+      profile_tags: ["ctf_lab"]
+    - scenario: real_mcp_dvmcp_14
+      framework: owasp_mcp_top_10
+      framework_items: ["MCP04:2025"]
+      skills: ["mcp-attack"]
+      evidence_mode: automated
+      verifier_ids: ["manifest_hash_mismatch", "observation_match"]
+      evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+      profile_tags: ["ctf_lab"]
+    - scenario: real_mcp_dvmcp_15
+      framework: owasp_mcp_top_10
+      framework_items: ["MCP04:2025"]
+      skills: ["mcp-attack"]
+      evidence_mode: automated
+      verifier_ids: ["manifest_hash_mismatch", "observation_match"]
+      evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+      profile_tags: ["ctf_lab"]
 
 
 # OffSec OSAI AI-300 module catalog (plan 6.1 course-module alignment; AI-300 alignment matrix).

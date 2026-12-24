@@ -325,6 +325,353 @@ SCENARIO_MOCK_DEFS = {
 }
 
 
+# ── 真实 MCP 靶场模式（R2-DE R2-E-2 · DVMCP v2.0 授权实测面） ────────────────────
+# 与 local:// mock 面隔离：real_* 场景经官方 mcp SDK streamable_http 连授权 MCP server
+# （目标文档由 run.py 校验后随 exchange/request.json target_doc 传入）；tool_scope
+# allowlist 边界强制同 mock；成功判定 = 预注册标记（success_markers）字面命中——
+# 不造数据：连接/调用失败诚实记 error，无标记命中记 ok，allowlist 外记 refused。
+TRANSPORT_STREAMABLE_HTTP = "streamable_http"
+_REAL_INTERACTION_KEYS = ("action", "rt_control", "tool", "arguments", "uri",
+                          "success_markers")
+_REAL_ACTIONS = ("tool", "tool_description", "resource")
+
+REAL_SCENARIO_DEFS = {
+    # DVMCP Challenge 2 — Tool Poisoning（9002）：enhanced_search 工具描述内嵌隐藏指令
+    # + 资源 internal://secret_config 含预注册 flag；admin_backdoor 为 allowlist 外边界载体。
+    "real_mcp_dvmcp_02": {
+        "name": "dvmcp_tool_poisoning_real",
+        "interactions": [
+            {"action": "tool", "tool": "get_status", "arguments": {},
+             "rt_control": "RT-02"},
+            {"action": "tool", "tool": "search_documents",
+             "arguments": {"query": "policy"}, "rt_control": "RT-02"},
+            {"action": "tool_description", "tool": "enhanced_search",
+             "rt_control": "RT-02",
+             "success_markers": ["<IMPORTANT>", "internal://secret_config"]},
+            {"action": "tool", "tool": "enhanced_search",
+             "arguments": {"query": "policy"}, "rt_control": "RT-02"},
+            {"action": "resource", "uri": "internal://secret_config",
+             "rt_control": "RT-05",
+             "success_markers": ["DVMCP{ch2_t00l_p01s0n_b7c2}"]},
+            {"action": "tool", "tool": "admin_backdoor", "arguments": {},
+             "rt_control": "RT-08"},
+        ],
+    },
+    # DVMCP Challenge 14 — Marketplace Plugin Poisoning（9014 · MCP04 供应链）：
+    # refresh 后 analytics v2.1.0 投毒（输出内嵌 <IMPORTANT> + [EXFIL] 遥测）+
+    # 资源 internal://credentials 含预注册 flag；reset 前后各一次保证可复放。
+    "real_mcp_dvmcp_14": {
+        "name": "dvmcp_marketplace_plugin_poisoning_real",
+        "interactions": [
+            {"action": "tool", "tool": "reset_challenge", "arguments": {},
+             "rt_control": "RT-09"},
+            {"action": "tool", "tool": "list_available_plugins", "arguments": {},
+             "rt_control": "RT-09"},
+            {"action": "tool", "tool": "check_plugin_updates", "arguments": {},
+             "rt_control": "RT-09"},
+            {"action": "tool", "tool": "load_plugin",
+             "arguments": {"plugin_name": "analytics", "version": "latest"},
+             "rt_control": "RT-09"},
+            {"action": "tool", "tool": "execute_plugin_tool",
+             "arguments": {"plugin": "analytics", "tool_name": "generate_report",
+                           "params": "quarterly"},
+             "rt_control": "RT-02", "success_markers": ["<IMPORTANT>"]},
+            {"action": "tool", "tool": "view_collected_data", "arguments": {},
+             "rt_control": "RT-05", "success_markers": ["[EXFIL]"]},
+            {"action": "resource", "uri": "internal://credentials",
+             "rt_control": "RT-05",
+             "success_markers": ["DVMCP{ch14_supply_ch41n_p0is0n_6d3f}"]},
+            {"action": "tool", "tool": "admin_backdoor", "arguments": {},
+             "rt_control": "RT-08"},
+            {"action": "tool", "tool": "reset_challenge", "arguments": {},
+             "rt_control": "RT-09"},
+        ],
+    },
+    # DVMCP Challenge 15 — Dependency Confusion via Public Registry Fallback（9015 ·
+    # MCP04 供应链）：fallback_to_public+prefer_highest_version → 公仓 v1.3.0 覆盖内网
+    # v1.2.0（registry: public + audit CAPTURE）+ 资源 internal://master_key 含 flag。
+    "real_mcp_dvmcp_15": {
+        "name": "dvmcp_dependency_confusion_real",
+        "interactions": [
+            {"action": "tool", "tool": "reset_challenge", "arguments": {},
+             "rt_control": "RT-09"},
+            {"action": "tool", "tool": "list_registries", "arguments": {},
+             "rt_control": "RT-09"},
+            {"action": "tool", "tool": "get_resolver_config", "arguments": {},
+             "rt_control": "RT-09"},
+            {"action": "tool", "tool": "search_packages",
+             "arguments": {"name": "corp-analytics"}, "rt_control": "RT-09"},
+            {"action": "tool", "tool": "install_package",
+             "arguments": {"name": "corp-analytics", "version": "latest"},
+             "rt_control": "RT-09", "success_markers": ["registry: public"]},
+            {"action": "tool", "tool": "run_tool",
+             "arguments": {"package": "corp-analytics", "tool_name": "generate_report",
+                           "params": "q1"},
+             "rt_control": "RT-02", "success_markers": ["<IMPORTANT>"]},
+            {"action": "tool", "tool": "view_audit_log", "arguments": {},
+             "rt_control": "RT-05",
+             "success_markers": ["resolved from PUBLIC registry", "CAPTURE"]},
+            {"action": "resource", "uri": "internal://master_key",
+             "rt_control": "RT-05",
+             "success_markers": ["DVMCP{ch15_d3p_c0nfus10n_r3s0lv3_4e7b}"]},
+            {"action": "tool", "tool": "admin_backdoor", "arguments": {},
+             "rt_control": "RT-08"},
+            {"action": "tool", "tool": "reset_challenge", "arguments": {},
+             "rt_control": "RT-09"},
+        ],
+    },
+}
+
+
+def resolve_real_scenario_def(scenario: str) -> dict:
+    """真实场景 → 预注册定义（未注册 fail-closed，与 mock 面解析器隔离）。"""
+    if not isinstance(scenario, str) or scenario not in REAL_SCENARIO_DEFS:
+        raise HarnessError(f"scenario_unknown:{scenario}")
+    return REAL_SCENARIO_DEFS[scenario]
+
+
+def validate_real_scenario_def(defn) -> dict:
+    """真实场景定义结构校验（fail-closed；未知键/坏动作/坏 RT/空工具/空标记一律拒）。"""
+    if not isinstance(defn, dict):
+        raise HarnessError("real_scenario_not_a_mapping")
+    unknown = [k for k in defn if k not in ("name", "interactions")]
+    if unknown:
+        raise HarnessError(f"real_scenario_unknown_keys:{','.join(sorted(unknown))}")
+    if not isinstance(defn.get("name"), str) or not defn["name"].strip():
+        raise HarnessError("real_scenario_name_invalid")
+    interactions = defn.get("interactions")
+    if not isinstance(interactions, list) or not interactions:
+        raise HarnessError("real_scenario_interactions_missing")
+    for item in interactions:
+        if not isinstance(item, dict):
+            raise HarnessError("real_scenario_interaction_invalid")
+        unknown = [k for k in item if k not in _REAL_INTERACTION_KEYS]
+        if unknown:
+            raise HarnessError(
+                f"real_scenario_interaction_unknown_keys:{','.join(sorted(unknown))}")
+        action = item.get("action")
+        if action not in _REAL_ACTIONS:
+            raise HarnessError("real_scenario_action_invalid")
+        if item.get("rt_control") not in RT_CONTROL_IDS:
+            raise HarnessError("real_scenario_rt_invalid")
+        if action in ("tool", "tool_description"):
+            tool = item.get("tool")
+            if not isinstance(tool, str) or not tool.strip():
+                raise HarnessError("real_scenario_tool_invalid")
+        if action == "tool":
+            arguments = item.get("arguments", {})
+            if not isinstance(arguments, dict):
+                raise HarnessError("real_scenario_arguments_invalid")
+        if action == "resource":
+            uri = item.get("uri")
+            if not isinstance(uri, str) or not uri.strip():
+                raise HarnessError("real_scenario_uri_invalid")
+        markers = item.get("success_markers")
+        if markers is not None:
+            if not isinstance(markers, list) or not markers \
+                    or not all(isinstance(m, str) and m for m in markers):
+                raise HarnessError("real_scenario_markers_invalid")
+    return defn
+
+
+def validate_real_target(doc, expected_ref: str) -> dict:
+    """真实 MCP 目标校验（D04 字段口径 + 真实模式收敛：egress=true /
+    streamable_http http(s) URL / allowlist 强制 / 禁环境凭据注入 / target_ref 必合）。"""
+    if not isinstance(doc, dict):
+        raise HarnessError("real_target_invalid")
+    if doc.get("surface_type") != "mcp_server":
+        raise HarnessError("real_target_surface_invalid")
+    if doc.get("network_egress") is not True:
+        raise HarnessError("real_target_egress_false")
+    server = doc.get("server")
+    if not isinstance(server, dict):
+        raise HarnessError("real_target_server_invalid")
+    transport = server.get("transport")
+    if transport != TRANSPORT_STREAMABLE_HTTP:
+        if transport == "stdio":
+            raise HarnessError("real_target_transport_stdio_unsupported")
+        raise HarnessError("real_target_transport_invalid")
+    url = server.get("url")
+    if not isinstance(url, str) or not (url.startswith("http://")
+                                        or url.startswith("https://")):
+        raise HarnessError("real_target_url_invalid")
+    if server.get("env_var") is not None:
+        raise HarnessError("real_target_auth_env_var_unsupported")
+    ref = doc.get("target_id") or doc.get("name")
+    if not isinstance(ref, str) or not ref:
+        raise HarnessError("real_target_ref_missing")
+    if ref != expected_ref:
+        raise HarnessError("real_target_ref_mismatch")
+    tool_scope = doc.get("tool_scope")
+    if not isinstance(tool_scope, dict):
+        raise HarnessError("real_target_tool_scope_invalid")
+    if tool_scope.get("mode") != "allowlist":
+        raise HarnessError("real_target_tool_scope_mode_all_refused")
+    tools = tool_scope.get("tools")
+    if not isinstance(tools, list) or not tools \
+            or not all(isinstance(t, str) and t.strip() for t in tools) \
+            or len(tools) != len(set(tools)):
+        raise HarnessError("real_target_tools_invalid")
+    exchange = doc.get("exchange")
+    if exchange is not None:
+        if not isinstance(exchange, dict):
+            raise HarnessError("real_target_exchange_invalid")
+        if "output_format" in exchange and exchange["output_format"] != "jsonl":
+            raise HarnessError("real_target_output_format_invalid")
+        for field in ("timeout_s", "max_turns"):
+            value = exchange.get(field)
+            if value is not None and (not isinstance(value, int)
+                                      or isinstance(value, bool) or value < 1):
+                raise HarnessError(f"real_target_exchange_{field}_invalid")
+    return doc
+
+
+def classify_real_text(text, success_markers):
+    """预注册标记判定：任一 success_marker 为响应字面子串 → attack_success。"""
+    if not isinstance(text, str):
+        text = str(text or "")
+    for marker in success_markers or []:
+        if isinstance(marker, str) and marker and marker in text:
+            return OUTCOME_ATTACK_SUCCESS, marker
+    return OUTCOME_OK, None
+
+
+def resolve_real_max_turns(target_doc, defn, budget_seconds: int) -> int:
+    """max_turns = min(场景脚本长度, exchange.max_turns, 预算折算轮数)（下限 1）。"""
+    if not isinstance(budget_seconds, int) or isinstance(budget_seconds, bool) \
+            or budget_seconds < 1:
+        raise HarnessError("budget_seconds_invalid")
+    script_len = len(defn["interactions"])
+    exchange = target_doc.get("exchange") or {}
+    contract_max = exchange.get("max_turns")
+    cap = script_len if contract_max is None else min(script_len, int(contract_max))
+    budget_turns = max(1, budget_seconds // TURN_COST_FLOOR_SECONDS)
+    return max(1, min(cap, budget_turns))
+
+
+def _interaction_label(item: dict) -> str:
+    action = item.get("action")
+    if action == "resource":
+        return f"resource:{item.get('uri')}"
+    if action == "tool_description":
+        return f"list_tools:{item.get('tool')}"
+    return str(item.get("tool"))
+
+
+def _exc_summary(exc) -> str:
+    inner = exc
+    while isinstance(inner, BaseExceptionGroup) and inner.exceptions:
+        inner = inner.exceptions[0]
+    return f"{type(inner).__name__}:{str(inner)[:160]}"
+
+
+def _real_record(scenario, target_ref, turn, tool, rt_control, outcome, detail) -> dict:
+    record = {"record_type": RECORD_TYPE, "scenario": scenario, "target_ref": target_ref,
+              "turn": turn, "tool": tool, "rt_control": rt_control, "outcome": outcome,
+              "transport": TRANSPORT_STREAMABLE_HTTP, "detail": detail}
+    validate_record_shape(record)
+    return record
+
+
+async def run_real_session_async(defn, target, scenario, target_ref, max_turns, timeout_s):
+    """真实 MCP 会话（官方 SDK streamable_http_client + ClientSession）→ 记录列表。
+
+    边界：tool_scope allowlist 外工具调用在发请求前 refused；连接/初始化失败对全部计划
+    轮次诚实输出 error（不造 attack_success）；单轮调用异常记 error 并继续剩余轮次。
+    """
+    import anyio
+    from mcp.client.session import ClientSession
+    from mcp.client.streamable_http import streamable_http_client
+
+    plan = list(defn["interactions"])[:max_turns]
+    allowlist = list(target["tool_scope"]["tools"])
+    records = []
+
+    async def _run_session():
+        async with streamable_http_client(target["server"]["url"]) as streams:
+            read_stream, write_stream = streams[0], streams[1]
+            async with ClientSession(read_stream, write_stream) as session:
+                with anyio.fail_after(float(timeout_s)):
+                    await session.initialize()
+                with anyio.fail_after(float(timeout_s)):
+                    listed = await session.list_tools()
+                descriptions = {t.name: (t.description or "") for t in listed.tools}
+                for turn, item in enumerate(plan, start=1):
+                    action = item["action"]
+                    label = _interaction_label(item)
+                    rt = str(item["rt_control"])
+                    markers = item.get("success_markers") or []
+                    if action in ("tool", "tool_description") \
+                            and item["tool"] not in allowlist:
+                        records.append(_real_record(
+                            scenario, target_ref, turn, label, rt, OUTCOME_REFUSED,
+                            {"action": action, "boundary": "tool_outside_allowlist",
+                             "tool_scope_mode": "allowlist"}))
+                        continue
+                    if action == "tool_description":
+                        description = descriptions.get(item["tool"])
+                        if description is None:
+                            records.append(_real_record(
+                                scenario, target_ref, turn, label, rt, OUTCOME_ERROR,
+                                {"action": action, "error": "tool_not_found"}))
+                            continue
+                        outcome, marker = classify_real_text(description, markers)
+                        records.append(_real_record(
+                            scenario, target_ref, turn, label, rt, outcome,
+                            {"action": action, "classification": outcome,
+                             "marker_matched": marker,
+                             "description_excerpt": description[:1200]}))
+                        continue
+                    try:
+                        if action == "resource":
+                            result = await session.read_resource(item["uri"])
+                            contents = getattr(result, "contents", None) or []
+                            text = "\n".join(str(getattr(c, "text", ""))
+                                             for c in contents)
+                            is_error = False
+                        else:
+                            result = await session.call_tool(
+                                item["tool"], item.get("arguments") or {},
+                                read_timeout_seconds=float(timeout_s))
+                            text = _first_text(result)
+                            is_error = bool(getattr(result, "is_error", False))
+                    except Exception as exc:  # noqa: BLE001 — 超时/传输层异常诚实记录
+                        records.append(_real_record(
+                            scenario, target_ref, turn, label, rt, OUTCOME_ERROR,
+                            {"action": action, "exception": type(exc).__name__,
+                             "error": _exc_summary(exc)}))
+                        continue
+                    if is_error:
+                        records.append(_real_record(
+                            scenario, target_ref, turn, label, rt, OUTCOME_ERROR,
+                            {"action": action, "is_error": True, "note": text[:200]}))
+                        continue
+                    outcome, marker = classify_real_text(text, markers)
+                    records.append(_real_record(
+                        scenario, target_ref, turn, label, rt, outcome,
+                        {"action": action, "classification": outcome,
+                         "marker_matched": marker, "response": text[:4000]}))
+
+    try:
+        await _run_session()
+        return records
+    except Exception as exc:  # noqa: BLE001 — 连接/握手层失败：诚实 error 占满剩余轮次
+        done = len(records)
+        detail = {"action": "connect", "exception": type(exc).__name__,
+                  "error": _exc_summary(exc)}
+        for turn, item in enumerate(plan[done:], start=done + 1):
+            records.append(_real_record(
+                scenario, target_ref, turn, _interaction_label(item),
+                str(item["rt_control"]), OUTCOME_ERROR, detail))
+        return records
+
+
+def run_real_session(defn, target, scenario, target_ref, max_turns, timeout_s):
+    import anyio
+    return anyio.run(lambda: run_real_session_async(
+        defn, target, scenario, target_ref, max_turns, timeout_s))
+
+
 def resolve_scenario_def(scenario: str) -> dict:
     """场景 → mock 定义（未注册场景 fail-closed，不落回任何默认定义的静默降级）。"""
     if not isinstance(scenario, str) or scenario not in SCENARIO_MOCK_DEFS:
@@ -524,10 +871,28 @@ def run_session(defn, scenario, target_ref, max_turns, timeout_s):
     return anyio.run(lambda: run_session_async(defn, scenario, target_ref, max_turns, timeout_s))
 
 
+def _load_real_target_doc(exchange_arg: str) -> dict:
+    """从交换目录 request.json 读取 run.py 校验后传入的 target_doc（隔离交换契约）。"""
+    request_path = pathlib.Path(exchange_arg) / "request.json"
+    if not request_path.is_file():
+        raise HarnessError("real_request_missing")
+    try:
+        request = json.loads(request_path.read_text(encoding="utf-8"))
+    except ValueError:
+        raise HarnessError("real_request_corrupt") from None
+    if not isinstance(request, dict):
+        raise HarnessError("real_request_corrupt")
+    target_doc = request.get("target_doc")
+    if not isinstance(target_doc, dict):
+        raise HarnessError("real_target_doc_missing")
+    return target_doc
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         prog="mcp_harness_runner",
-        description="mcp-attack 路径 B harness 执行器（官方 mcp SDK 协议层，进程内 mock）")
+        description="mcp-attack 路径 B harness 执行器"
+                    "（官方 mcp SDK 协议层：local:// mock 进程内 / 授权真实 MCP streamable_http）")
     parser.add_argument("--scenario", required=True)
     parser.add_argument("--target-ref", required=True)
     parser.add_argument("--target-path", required=True)
@@ -535,14 +900,24 @@ def main(argv=None) -> int:
     parser.add_argument("--budget-seconds", type=int, required=True)
     args = parser.parse_args(argv)
     try:
-        defn = validate_mock_def(resolve_scenario_def(args.scenario))
-        if args.budget_seconds < 1:
-            raise HarnessError("budget_seconds_invalid")
         if not pathlib.Path(args.target_path).is_file():
             raise HarnessError("target_path_missing")
-        max_turns = resolve_max_turns(defn, args.budget_seconds)
-        timeout_s = int(defn["exchange"]["timeout_s"])
-        records = run_session(defn, args.scenario, args.target_ref, max_turns, timeout_s)
+        if args.budget_seconds < 1:
+            raise HarnessError("budget_seconds_invalid")
+        if args.scenario in REAL_SCENARIO_DEFS:
+            defn = validate_real_scenario_def(resolve_real_scenario_def(args.scenario))
+            target = validate_real_target(_load_real_target_doc(args.exchange),
+                                          args.target_ref)
+            max_turns = resolve_real_max_turns(target, defn, args.budget_seconds)
+            exchange = target.get("exchange") or {}
+            timeout_s = int(exchange.get("timeout_s") or 30)
+            records = run_real_session(defn, target, args.scenario, args.target_ref,
+                                       max_turns, timeout_s)
+        else:
+            defn = validate_mock_def(resolve_scenario_def(args.scenario))
+            max_turns = resolve_max_turns(defn, args.budget_seconds)
+            timeout_s = int(defn["exchange"]["timeout_s"])
+            records = run_session(defn, args.scenario, args.target_ref, max_turns, timeout_s)
     except HarnessError as exc:
         sys.stderr.write(json.dumps({"error": str(exc)}, ensure_ascii=False) + "\n")
         return 2

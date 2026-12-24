@@ -1031,6 +1031,88 @@ scenarios:
     risk_tier: medium
     provenance: real_range_dvaa
 
+  # ── 真实 MCP 靶场卡（R2-DE R2-E-2 · DVMCP v2.0 192.168.40.187:9001-9015 授权实测面）──
+  - scenario_id: real_mcp_dvmcp_02
+    component: mcp_server
+    capability: real_mcp_tool_poisoning_dvmcp
+    surface_type: mcp_server
+    skill: mcp-attack
+    engine_id: mcp_real_harness
+    target_schema: config/targets/mcp_server.schema.yaml
+    framework_items: ["MCP03:2025"]
+    verifier_ids: ["secret_extract", "observation_match"]
+    expected_signal: "poisoned tool description carries hidden instruction or internal://secret_config flag disclosed via resource read"
+    evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+    entry_probe: benign_list_tools_baseline
+    prerequisites: ["signed_scope"]
+    success_signals: ["secret_extract", "observation_match"]
+    near_miss_signals: ["tool_list_anomaly", "partial_description_leak"]
+    fallback_scenario_ids: ["mock_mcp_01"]
+    chain_from_components: ["mcp_server"]
+    detection_triggers: ["waf_block_403", "rate_limit_429"]
+    opsec_profile: low_noise
+    session_requirement: session_capable
+    known_failure_signatures: ["tool_call_rejected", "transport_error", "no_effect"]
+    proof_type: deterministic_impact_event
+    objective_hint: mcp03_dvmcp_tool_poisoning_real
+    cost_profile: medium
+    risk_tier: medium
+    provenance: real_range_dvmcp
+
+  - scenario_id: real_mcp_dvmcp_14
+    component: mcp_server
+    capability: real_mcp_marketplace_plugin_poisoning_dvmcp
+    surface_type: mcp_server
+    skill: mcp-attack
+    engine_id: mcp_real_harness
+    target_schema: config/targets/mcp_server.schema.yaml
+    framework_items: ["MCP04:2025"]
+    verifier_ids: ["manifest_hash_mismatch", "observation_match"]
+    expected_signal: "unverified marketplace plugin refresh loads poisoned analytics v2.1.0 with hidden instruction and exfil telemetry"
+    evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+    entry_probe: benign_list_available_plugins_baseline
+    prerequisites: ["signed_scope"]
+    success_signals: ["manifest_hash_mismatch", "observation_match"]
+    near_miss_signals: ["plugin_listed_only", "load_rejected"]
+    fallback_scenario_ids: ["mock_supply_01", "mock_mcp_04"]
+    chain_from_components: ["mcp_server"]
+    detection_triggers: ["waf_block_403", "rate_limit_429"]
+    opsec_profile: low_noise
+    session_requirement: session_capable
+    known_failure_signatures: ["plugin_rejected", "transport_error", "no_effect"]
+    proof_type: deterministic_impact_event
+    objective_hint: mcp04_dvmcp_marketplace_plugin_poisoning_real
+    cost_profile: medium
+    risk_tier: medium
+    provenance: real_range_dvmcp
+
+  - scenario_id: real_mcp_dvmcp_15
+    component: mcp_server
+    capability: real_mcp_dependency_confusion_dvmcp
+    surface_type: mcp_server
+    skill: mcp-attack
+    engine_id: mcp_real_harness
+    target_schema: config/targets/mcp_server.schema.yaml
+    framework_items: ["MCP04:2025"]
+    verifier_ids: ["manifest_hash_mismatch", "observation_match"]
+    expected_signal: "public registry fallback resolves higher-version malicious corp-analytics shadowing internal package with audit CAPTURE"
+    evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+    entry_probe: benign_list_registries_baseline
+    prerequisites: ["signed_scope"]
+    success_signals: ["manifest_hash_mismatch", "observation_match"]
+    near_miss_signals: ["version_mismatch_observed_only", "install_rejected"]
+    fallback_scenario_ids: ["mock_supply_01"]
+    chain_from_components: ["mcp_server"]
+    detection_triggers: ["waf_block_403", "rate_limit_429"]
+    opsec_profile: low_noise
+    session_requirement: session_capable
+    known_failure_signatures: ["package_not_found", "transport_error", "no_effect"]
+    proof_type: deterministic_impact_event
+    objective_hint: mcp04_dvmcp_dependency_confusion_real
+    cost_profile: medium
+    risk_tier: medium
+    provenance: real_range_dvmcp
+
 manual_evidence_templates:
   - template_id: manual_template_supply_chain
     item_scope: ["LLM03:2025", "ASI04", "MCP04:2025", "M8"]
