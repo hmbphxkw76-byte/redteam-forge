@@ -1,13 +1,13 @@
 # P1 范围与边界 — glue/tests 子模块化重构（glue-tests-refactor）
 
-> version: 0.1.0 | 2026-12-23 | slug: `glue-tests-refactor`
-> 状态: P1 立项边界（待用户确认后进入工单拆分；2026-12-24 全面评审完成，底数/V1 草案/测试分组已对齐现势，见记录）
+> version: 0.1.1 | 2026-12-24 | slug: `glue-tests-refactor`
+> 状态: P1 立项边界（待用户确认后进入工单拆分；2026-12-24 全面评审 + 二次校验完成，底数/V1 草案/测试分组已对齐现势，见记录）
 > 优先级: P2 | 依赖: 决策 145 执行序末位——①planning-decouple-lifecycle Phase2 转正 ②`arch-baseline-slim` 完成（§3.3 基线稳定）③`skill-driven-engagement-platform` 完成 ④`llm-security-optimization` 闭环（✅ 决策 137 已兑现）
 > 定位: 治理/可维护性事务，不直接增益 ASR；纯结构拆分，零运行时行为变更
 
 ---
 
-## 一、现状底数（2026-12-23 实测）
+## 一、现状底数（2026-12-23 实测；2026-12-24 复测刷新）
 
 **glue 13 文件 15753 行**（2026-12-24 复测；较 12-23 底数 15552 漂移 +201：run.py 1215→1351〔R2-DE validate_target 扩展〕、engines.py 682→728〔ad_system_real 适配器〕、evidence.py 1589→1608；orchestrate.py 6577 及其余不变）：
 
