@@ -274,7 +274,7 @@ def main() -> int:
     anchors = [
         (plan_text, ["### 0.2 单一出处纪律", "### 0.4 变更控制", "### 4.3 唯一入口纪律",
                      "### 7.1 完整目录树", "### 7.3 命名规范", "## 9. 实施顺序"]),
-        (index_text, ["plan: v7.4", "唯一真实事实源（SSOT）", "§ 号冻结"]),
+        (index_text, ["plan: v7.5", "唯一真实事实源（SSOT）", "§ 号冻结"]),
     ]
     if has_active_req:
         anchors += [

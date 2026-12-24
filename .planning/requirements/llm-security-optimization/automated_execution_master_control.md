@@ -1,5 +1,6 @@
 # 自动化执行总控（llm-security-optimization · 配套优化方案 v0.10.1 + 模板 v1.3）
 
+> 版本：v1.12｜日期：2026-12-24｜v1.12 增补（SSOT 升版 v7.5 引用同步 · planning-decouple-lifecycle Phase1 · 决策 146）：SSOT 活引用同步 v7.5（§一 上下文行/§〇 状态行——lint 检查 6 工程面反耦合禁令 + 工程面 slug 引用中性化 4 处，INDEX/chapters/03/INDEX §13 处置段/测试头注）；状态机结构、门判据、红线零改动；v1.11 及此前记录保留。
 > 版本：v1.11｜日期：2026-12-21｜v1.11 增补（§一 阶段归属派生表对齐方案 §9.2 · 决策 83/84）：阶段 C 行移除「→ WP-12（人机协同治理）∥ WP-13（框架深度补齐）」尾段（与阶段 C P1 条目清单 11 项、矩阵 WP-12/13 空行不符）；阶段 E 行 WP-11 之后追加 WP-12 ∥ WP-13（§9.2 静态主线尾段锚注）；阶段 D 行 WP-14 补跨阶段依赖注记（完成态收口依赖 WP-13）。归属审计依据 `.planning/spike/matrix_row_attribution_audit.md`；方案/模板/SSOT 零改动（§0.4 未触发）；状态机结构、门判据、红线零改动；v1.10 及此前记录保留。
 > 版本：v1.10｜日期：2026-12-21｜v1.10 增补（合并策略迁移 rebase merge + 分支保护两项启用 · 决策 80）：合并方式 **merge commit（非 squash）→ rebase merge（linear history）**——required_linear_history + required_conversation_resolution 两项保护启用（用户拍板「走 B，修订条款后把这两项启用」+ 合并方式改 rebase 拍板），线性历史强制下 merge commit 合并被禁；落地提交 SHA 相对分支被重写，追溯锚点 = PR 编号 + 落地提交消息（含工单号），小步提交轨迹以 rebase 后线性链保留；§〇/§七/§9.3 联动（gh pr merge --auto --rebase；分支保护三条扩为五条含 enforce_admins；bookkeeping main 直推口径改为 PR 通道）；SSOT 零改动（chapters 无合并策略文字，§0.4 未触发）；状态机结构、门判据、红线零改动；v1.9 及此前记录保留。
 > 版本：v1.9｜日期：2026-12-20｜v1.9 增补（SSOT 升版 v7.4 引用同步 · R1-05 拍板执行 · 决策 79）：SSOT 活引用同步 v7.4（头部/§〇/地位声明；AGENTS plan:v7.4——§4.2.9 增补区执行序对齐注记）；状态机结构、门判据、红线零改动；v1.8 及此前记录保留。
@@ -23,7 +24,7 @@
 工作目录：D:\文档\GitHub\redteam-forge
 
 一、唯一权威（只引用路径与章节号，禁止凭记忆复述规格）
-- 架构 SSOT：docs/architecture/INDEX.md（v7.4；chapters 00–12 为架构唯一事实源，§ 号与 v6.8 冻结一致；
+- 架构 SSOT：docs/architecture/INDEX.md（v7.5；chapters 00–12 为架构唯一事实源，§ 号与 v6.8 冻结一致；
   变更控制 = chapters/00 §0.4；文档治理 = chapters/11）
 - 优化方案：.planning/requirements/llm-security-optimization/llm_security_optimization_plan.md（v0.10.1，架构语义
   已吸收至 docs/architecture 增补区标"待实施"，本文为需求级留档与工单细节出处）
@@ -32,7 +33,7 @@
 - 进度真源：.planning/execution_status.md（双机状态 / 决策日志 / 待拍板队列 / handoff）
 - 编排：.planning/requirements/llm-security-optimization/automated_execution_master_control.md（v1.11；状态机 + 自动门
   + §九 双机/CI-CD 协议自包含）
-- 上下文：AGENTS.md（核心规则/扩展规则/资产索引；plan:v7.4；含"架构 SSOT: docs/architecture/INDEX.md"
+- 上下文：AGENTS.md（核心规则/扩展规则/资产索引；plan:v7.5；含"架构 SSOT: docs/architecture/INDEX.md"
   指针行）
 - 流程技能：.planning/skills/dev-workflow/SKILL.md（唯一流程编排入口；含文档联动门，规格仍以 SSOT 为准）+ .planning/skills/framework-review/SKILL.md（维护期/季度复核）
 

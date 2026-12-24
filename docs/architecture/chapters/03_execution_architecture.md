@@ -408,7 +408,7 @@ engines:
 
 **配套工具链（本需求治理四件套）**
 
-| 文档 | 路径（`.planning/requirements/llm-security-optimization/`） | 职责 |
+| 文档 | 路径（`.planning/` 需求级；活跃需求经 execution_status.md 头部 `active_requirement_slug` 定位） | 职责 |
 |---|---|---|
 | 本方案（唯一事实源） | `llm_security_optimization_plan.md` | 全部规格权威；一切实施只引用本方案章节号 |
 | 实施对齐与验证提示词模板 | `implementation_alignment_prompt_template.md` | P1–P5 提示词块 + 《方案-实施覆盖矩阵》（H/AG/Gate/WP/X/O/R/S/UC/FV/M/T/C/P 共 191 行，0.10.0 增 M1×4/M2×1）；实施工具，非第二事实源 |

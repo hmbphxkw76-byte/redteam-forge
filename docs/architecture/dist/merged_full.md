@@ -1,6 +1,6 @@
 # redteam-forge 架构方案（合并全文）
 
-> plan: v7.4 | 2026-12-20 | SSOT: docs/architecture/INDEX.md | 本文件为生成物（scripts/generate_arch_docs.py 产出），禁手改；重组装 diff 校验由 CI arch-docs-consistency job 强制
+> plan: v7.5 | 2026-12-24 | SSOT: docs/architecture/INDEX.md | 本文件为生成物（scripts/generate_arch_docs.py 产出），禁手改；重组装 diff 校验由 CI arch-docs-consistency job 强制
 
 ## 0. 唯一真实事实源总纲（先读本节）
 
@@ -707,7 +707,7 @@ engines:
 
 **配套工具链（本需求治理四件套）**
 
-| 文档 | 路径（`.planning/requirements/llm-security-optimization/`） | 职责 |
+| 文档 | 路径（`.planning/` 需求级；活跃需求经 execution_status.md 头部 `active_requirement_slug` 定位） | 职责 |
 |---|---|---|
 | 本方案（唯一事实源） | `llm_security_optimization_plan.md` | 全部规格权威；一切实施只引用本方案章节号 |
 | 实施对齐与验证提示词模板 | `implementation_alignment_prompt_template.md` | P1–P5 提示词块 + 《方案-实施覆盖矩阵》（H/AG/Gate/WP/X/O/R/S/UC/FV/M/T/C/P 共 191 行，0.10.0 增 M1×4/M2×1）；实施工具，非第二事实源 |
@@ -2208,6 +2208,7 @@ config/scope_keys.env
 | v7.2 | 2026-12-20 | 组件覆盖对齐：① §12.4 A2A 延后候选行增补区联动标注；② 新增 §12.6 核心组件×承载×状态总览（七组件已实施层/增补区/状态口径）；§ 号与 v6.8 原文零改动；联动同步 INDEX 注册表/版本行/版本谱系/AGENTS 头部/需求级引用；实施基线 = v7.2 |
 | v7.3 | 2026-12-20 | 覆盖矩阵行数口径注记（R1-04 用户拍板 · §0.4 变更控制事务；§ 号与冻结原文零改动）：① chapters/03 §3.7 增补区追加【v7.3 行数口径注记】——吸收原文「共 191 行」系 v1.1 起摘要笔误，实测 190 行（M 35 = M1 15 + M2 8 组 + M3 12），现势以方案 v0.10.1 §3.7 + 模板 v1.3 为准；② 需求级联动：方案 v0.10.0→v0.10.1（:520 191→190）、模板 v1.2→v1.3（:116/:128 M 36→M 35、191→190；:305 35 条、:327 25 项归 8 组）、总控 v1.7→v1.8、linkage-map、`.planning/README.md`、validate_skill S-05；③ 版本三处一致（INDEX = AGENTS 头部 = dist）随本版递增，dist 由 `generate_arch_docs.py` 重组装；实现零改动；实施基线 = v7.3 |
 | v7.4 | 2026-12-20 | 攻击路径模板执行序对齐注记（R1-05 用户拍板 A · §0.4 变更控制事务；§ 号与冻结原文零改动）：① chapters/04 §4.2.9 增补区追加【v7.4 实施状态注记】——8 条 `config/attack_paths/*.yaml` 模板 execution_order 与逻辑链序对齐（链尾确认节点 risk_tier medium→high，7 节点；数据级修正 schema v1 不递增），默认导航下 8/8 模板确定性可达 COMPLETED 终态，PathExecutor 导航语义/ProofLock/决策表零改动；② 需求级联动：总控活引用同步（SSOT v7.4）、模板 §一/P4 块 SSOT 引用 v7.4、validate_skill S-05 plan:v7.4、AGENTS.md 头部（--sync-version）；方案 v0.10.1 正文零改动（仅头部活引用同步）；③ 版本三处一致（INDEX = AGENTS 头部 = dist）随本版递增，dist 由 `generate_arch_docs.py` 重组装；回归 = test_static_attack_path（含新增 8/8 对齐断言）+ test_evaluation_baseline（included_path_ids 8/8）；实施基线 = v7.4 |
+| v7.5 | 2026-12-24 | 工程面反耦合禁令 + 需求级引用中性化（planning-decouple-lifecycle Phase1 · 评审三拍板「P1-7 纳入」· §0.4 变更控制事务；§ 号与冻结原文零改动）：① `scripts/lint_arch_refs.py` 新增检查 6（P1-7）——工程活文档面（AGENTS.md、docs/ 除 dist、scripts/、config/、tests/、rules/、.agents/、.github/）禁止出现 `.planning/requirements|stages/<slug>/` 暂态件 slug 路径引用（slug 级正则；CI `$SLUG` 变量形态与目录级机制性提及放行）——未来任何工程面提交引入需求级硬路径即 lint 红，与冻结清单（历史锚点承接）、`active_requirement_slug`（流程引用承接）构成三位一体解耦闭环；② 工程面既有 slug 引用中性化 4 处：INDEX.md 地位声明（需求级落位改 `active_requirement_slug` 动态定位表述）、INDEX.md §13 处置段（模板硬路径改动态定位表述）、chapters/03 配套工具链表头（硬路径列头改动态定位表述）、tests/test_planner_contract.py 头注（同口径）；③ 冻结原文零改动（「优化方案 §x.y」溯源语义保持）；④ 版本三处一致随本版递增，dist 由 `generate_arch_docs.py` 重组装；实施基线 = v7.5 |
 
 
 ### 11.3 评审 21 条落地对照（闭环台账）

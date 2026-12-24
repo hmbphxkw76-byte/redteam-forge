@@ -27,7 +27,7 @@
 角色：本阶段实施负责人。
 输入（唯一权威，只引用章节号）：
 - 优化方案：.planning/requirements/llm-security-optimization/llm_security_optimization_plan.md（v0.10.1）
-- SSOT（执行层架构与治理权威）：docs/architecture/INDEX.md（v7.4；§ 号与 v6.8 冻结一致，ARCH-SSOT-001 P3 迁移 + v7.2 组件覆盖对齐 + v7.3 行数口径注记）
+- SSOT（执行层架构与治理权威）：docs/architecture/INDEX.md（v7.5；§ 号与 v6.8 冻结一致，ARCH-SSOT-001 P3 迁移 + v7.2 组件覆盖对齐 + v7.3 行数口径注记）
 - 本模板（覆盖矩阵与技能映射所在）：.planning/requirements/llm-security-optimization/implementation_alignment_prompt_template.md
 - 总控（状态机与自动门）：.planning/requirements/llm-security-optimization/automated_execution_master_control.md
 填空：
@@ -91,7 +91,7 @@
 ```text
 【llm-security-optimization 实施对齐 · P4 方案偏差处理】
 触发条件（满足其一即触发）：优化方案内部矛盾；优化方案与 SSOT 冲突；矩阵条目无法落到任何 §3.3 模块图工件；与上游实测不符（如 PyRIT 1.2.1 场景缺失、目标 schema 不匹配、Mock target 不支持）；两类文档之间冲突；对 0.9.0 架构裁决（glue 落位/禁 redteam_forge）的挑战。
-输入：优化方案 v0.10.1 + SSOT v7.4（docs/architecture/INDEX.md）+ 本模板 + 偏差现象记录。
+输入：优化方案 v0.10.1 + SSOT v7.5（docs/architecture/INDEX.md）+ 本模板 + 偏差现象记录。
 执行口径：本模板 P4 块 + 总控 §四 R1（偏差编号 p4-<编号>、回滚方案为冻结必填项）。
 
 执行步骤：
