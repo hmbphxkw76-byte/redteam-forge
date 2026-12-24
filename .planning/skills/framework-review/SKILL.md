@@ -1,6 +1,6 @@
 ---
 name: framework-review
-version: "1.0"
+version: "1.1"
 description: redteam-forge 框架映射季度复核技能——季度复核、上游框架版本发布或映射条目变更时使用：核对版本/来源/快照哈希/ATLAS release、禁 latest，更新映射并输出复核报告。
 ---
 
