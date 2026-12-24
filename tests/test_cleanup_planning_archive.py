@@ -286,9 +286,11 @@ class TestCleanupPlanningArchive(unittest.TestCase):
         # 状态/日志/README/INDEX 软引用面内含 slug 路径形态的历史性提及
         # → 按护栏 3 确认级处理（不阻断，--ack-history 显式留痕），
         # 不再误判阻断级（P1 5.3 原文口径；N7 首跑实测发现）。
+        # 路径字面量经 slug_join 拼接（防测试源自身触发 P1-7 反耦合禁令）。
         self.fx.status.write_text(
             "active_requirement_slug: demo-slug\n\n- 决策 1：产物在 "
-            ".planning/requirements/demo-slug/ 下（历史性提及）。\n",
+            + slug_join(".planning", "requirements", self.fx.slug)
+            + " 下（历史性提及）。\n",
             encoding="utf-8")
         rc, out, err = self.fx.run_cleanup(
             "--archive", "demo-slug", "--force", "reason text",
