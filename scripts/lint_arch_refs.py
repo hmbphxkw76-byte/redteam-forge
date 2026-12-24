@@ -44,6 +44,8 @@ OPT010 = os.path.join(REQ_DIR, "llm_security_optimization_plan.md")
 PYOPT = os.path.join(REQ_DIR, "python_dir_structure_module_split_plan.md")
 SNAPSHOT68 = os.path.join(ARCHIVE_DIR, "final_plan_ssot_snapshot.md")
 TASK_SPEC = os.path.join(REQ_DIR, "architecture_doc_rebuild_execution_prompt.md")
+# P1-1 冻结锚点清单（工程侧永久登记；需求目录缺失时的兜底锚点源）
+FREEZE = os.path.join(REPO, "scripts", "arch_anchor_freeze.txt")
 
 TEXT_EXTS = {".md", ".py", ".yaml", ".yml", ".txt"}
 PLANNING_EXCLUDE_DIRS = {"archive", "spike"}
@@ -129,10 +131,28 @@ def parse_frontmatter(text):
 
 
 # ---- 检查 1：§ 引用可解析（双源规则，实现 = 并集判可解析） ----
+def freeze_anchors():
+    """冻结锚点清单（裸数字逐行；# 注释行忽略；清单缺失 → 空集）。
+
+    P1-1 兜底语义：OPT010/PYOPT 在位时优先读原文（现状不变）；缺失时回退
+    本清单（= 原两文件锚点集并值的逐字节等价快照）。清单位于 scripts/ 属活
+    文档扫描面 —— 裸数字无 § 前缀，REF_RE 不匹配，天然不触发自引检查。
+    """
+    if not os.path.isfile(FREEZE):
+        return set()
+    out = set()
+    for ln in read_text(FREEZE).split("\n"):
+        ln = ln.strip()
+        if ln and not ln.startswith("#"):
+            out.add(ln)
+    return out
+
+
 def check_refs(problems):
     a68 = v68_anchors()
-    a010 = collect_anchors(OPT010) if os.path.isfile(OPT010) else set()
-    apy = collect_anchors(PYOPT) if os.path.isfile(PYOPT) else set()
+    fz = freeze_anchors()
+    a010 = collect_anchors(OPT010) if os.path.isfile(OPT010) else fz
+    apy = collect_anchors(PYOPT) if os.path.isfile(PYOPT) else fz
     union = set(a68) | a010 | apy
     dup = {k: v for k, v in a68.items() if len(v) > 1}
     if dup:
