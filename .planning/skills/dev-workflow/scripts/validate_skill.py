@@ -11,7 +11,7 @@
 退出码：0 = 全部通过；1 = 存在失败；2 = 环境缺失（如 PyYAML 不可用）。
 
 ARCH-SSOT-001 P3 + 四层结构收编（v1.5 随技能迁移）：权威路径 = 架构 SSOT docs/architecture/
-（INDEX.md + chapters/）+ 需求级模板/总控（requirements/llm-security-optimization/）；
+（INDEX.md + chapters/）+ 需求级模板/总控（已归档件——archive/topics 下，路径随 N7 归档中性化）；
 根级数据文件 execution_status.md / execution_log.jsonl；F-09 = 文档联动门（R-03 半自动）就位断言。
 """
 

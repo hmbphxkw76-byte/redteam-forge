@@ -170,6 +170,22 @@ def scan_references(slug):
             elif plain_re.search(text):
                 soft_hits.append(rel)
             continue
+        rel_norm = rel
+        # 软引用面（护栏 3 确认级）：状态/日志/README/INDEX 的历史性
+        # 提及——含路径形态，均按确认级留痕不阻断（P1 5.3 原文口径，
+        # --ack-history 显式确认）。其余 .planning 活文档的路径形态
+        # 提及维持阻断级（护栏 2 工程面同型宽严）。
+        soft_face = rel_norm in (
+            ".planning/execution_status.md",
+            ".planning/execution_log.jsonl",
+            ".planning/README.md",
+            "docs/architecture/INDEX.md",
+            "README.md",
+        )
+        if soft_face:
+            if hard_re.search(text) or plain_re.search(text):
+                soft_hits.append(rel)
+            continue
         if hard_re.search(text):
             hard_hits.append(rel)
         elif plain_re.search(text):
