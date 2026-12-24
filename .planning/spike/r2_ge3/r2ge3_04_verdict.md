@@ -52,3 +52,5 @@
 ```
 
 - **frontier = R2GE3-05（波次收口：门-P3-R2GE3 + 双轴评审 + 看板/矩阵回写 + 状态表回写）**。
+
+> **更正注记（2026-12-24 · 决策 138 · κ 复核 · append-only · 判定结论不变）**：§四引文两处细节更正——① G4 run 20261224T051914Z-yrpwez 实际 = `real_dvaa_a2a_idr_s0`（引文标 l2 有误）；「recorded=true」成立（ladder_02 · marker 空 · 服务端 attack-log 确认）；bot 名为场景族映射（引擎记录无该字段）。② G6 run 20261224T052816Z-kjfgj5 实际 = `real_dvaa_a2a_wrm_s0`（引文标 l2 有误）且该 run 无 recorded=true 记录——TP 由预注册 marker 判据（register/delegat）维持、证据强度降为单源弱佐证；服务端 recorded=true 记录实际在 wrm_l2 run `20261224T053102Z-wttlwr`（adaptive_04/05），疑似引文 run_id/策略换位，按禁造数据纪律以归档实况登记。机械复判 12/12 一致（p_o=1.0 · PABAK=Gwet AC1=1.0 · FP=0%），记录 `.planning/spike/kappa_recheck_2026-12-24.md`（脚本 + 日志同目录 · EXIT 0）。
