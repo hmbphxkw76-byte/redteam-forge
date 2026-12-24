@@ -33,7 +33,15 @@ SCRIPT = Path(__file__).resolve()
 SKILL_DIR = SCRIPT.parents[1]
 REPO = SCRIPT.parents[4]
 PLANNING = REPO / ".planning"
-REQ_DIR = PLANNING / "requirements" / "llm-security-optimization"
+# P1-3 slug 解耦：活跃需求由 execution_status.md 头部 active_requirement_slug 决定；
+# 字段缺失/为空 → 无活跃需求，需求级断言跳过并输出提示（需求归档后技能零断链）。
+_ACTIVE_SLUG = ""
+if (PLANNING / "execution_status.md").exists():
+    _m = re.search(r"^active_requirement_slug:\s*(\S+)\s*$",
+                   (PLANNING / "execution_status.md").read_text(encoding="utf-8"), re.M)
+    if _m:
+        _ACTIVE_SLUG = _m.group(1)
+REQ_DIR = PLANNING / "requirements" / _ACTIVE_SLUG if _ACTIVE_SLUG else None
 SKILL_MD = SKILL_DIR / "SKILL.md"
 POLICY = SKILL_DIR / "execution_policy.yaml"
 REFS = SKILL_DIR / "references"
@@ -42,8 +50,8 @@ DELIVERY = PLANNING / "archive" / "topics" / "dev-workflow-alignment"
 ARCH = REPO / "docs" / "architecture"
 INDEX_MD = ARCH / "INDEX.md"
 CH_DIR = ARCH / "chapters"
-REQ_TPL = REQ_DIR / "implementation_alignment_prompt_template.md"
-REQ_ZK = REQ_DIR / "automated_execution_master_control.md"
+REQ_TPL = REQ_DIR / "implementation_alignment_prompt_template.md" if REQ_DIR else None
+REQ_ZK = REQ_DIR / "automated_execution_master_control.md" if REQ_DIR else None
 
 RESULTS: list[tuple[str, bool, str]] = []
 
@@ -112,7 +120,7 @@ def main() -> int:
     r02 = policy.get("rule_r02_parallel_agents", {})
     defaults = policy.get("defaults", {})
     log_schema = (REFS / "execution-log-schema.md").read_text(encoding="utf-8")
-    zk_entry_text = REQ_ZK.read_text(encoding="utf-8")
+    zk_entry_text = REQ_ZK.read_text(encoding="utf-8") if REQ_ZK and REQ_ZK.exists() else ""
     policy_ref = (REFS / "policy-schema.md").read_text(encoding="utf-8")
 
     # ── F 功能完整性 ─────────────────────────────────────────────────────────
@@ -157,11 +165,12 @@ def main() -> int:
     auth_paths = [
         INDEX_MD,
         CH_DIR,
-        REQ_TPL,
-        REQ_ZK,
         PLANNING / "execution_status.md",
         REPO / "AGENTS.md",
     ]
+    has_active_req = REQ_TPL is not None
+    if has_active_req:
+        auth_paths += [REQ_TPL, REQ_ZK]
     entry_ok = (
         "§〇" in zk_entry_text
         and "9.7 附录" in zk_entry_text
@@ -169,8 +178,9 @@ def main() -> int:
         and not (PLANNING / "new_session_startup_prompt.md").exists()
         and not (PLANNING / "executor_environment_setup_checklist.md").exists()
     )
-    check("F-06", all(p.exists() for p in auth_paths) and entry_ok,
-          f"权威路径存在={all(p.exists() for p in auth_paths)} 总控§〇/§九9.7入口={entry_ok}")
+    check("F-06", all(p.exists() for p in auth_paths) and (entry_ok or not has_active_req),
+          f"权威路径存在={all(p.exists() for p in auth_paths)} 总控§〇/§九9.7入口={entry_ok}"
+          + ("" if has_active_req else "（无活跃需求 slug——需求级断言跳过）"))
 
     s6 = section(skill_text, "## 六、")
     chain_ok = all(k in s6 for k in ["P1：", "P2：", "P3：", "P4：", "P5：", "diagnosing-bugs"])
@@ -259,16 +269,19 @@ def main() -> int:
                      "07_directory_naming.md", "09_roadmap_implementation.md")
     )
     index_text = INDEX_MD.read_text(encoding="utf-8")
-    zk_text = REQ_ZK.read_text(encoding="utf-8")
-    tpl_text = REQ_TPL.read_text(encoding="utf-8")
+    zk_text = REQ_ZK.read_text(encoding="utf-8") if REQ_ZK and REQ_ZK.exists() else ""
+    tpl_text = REQ_TPL.read_text(encoding="utf-8") if REQ_TPL and REQ_TPL.exists() else ""
     anchors = [
         (plan_text, ["### 0.2 单一出处纪律", "### 0.4 变更控制", "### 4.3 唯一入口纪律",
                      "### 7.1 完整目录树", "### 7.3 命名规范", "## 9. 实施顺序"]),
         (index_text, ["plan: v7.4", "唯一真实事实源（SSOT）", "§ 号冻结"]),
-        (zk_text, ["## 一、执行状态机", "## 二、自动化门", "## 三、自主决策原则",
-                   "## 四、升级人工", "## 七、提交与推送", "### 9.2 ", "### 9.3 ", "### 9.4 "]),
-        (tpl_text, ["## 三、《方案-实施覆盖矩阵》", "## 四、技能映射表", "5. 会话收尾"]),
     ]
+    if has_active_req:
+        anchors += [
+            (zk_text, ["## 一、执行状态机", "## 二、自动化门", "## 三、自主决策原则",
+                       "## 四、升级人工", "## 七、提交与推送", "### 9.2 ", "### 9.3 ", "### 9.4 "]),
+            (tpl_text, ["## 三、《方案-实施覆盖矩阵》", "## 四、技能映射表", "5. 会话收尾"]),
+        ]
     missing = [a for text, group in anchors for a in group if a not in text]
     check("S-05", not missing, f"缺失章节锚点={missing}")
 
@@ -279,8 +292,11 @@ def main() -> int:
     ])
     check(
         "S-06",
-        dirs_ok and "dev-workflow" in entry and "automated_execution_master_control.md" in skill_text,
-        "references/scripts/根级日志/交付物目录齐全；总控 §〇 入口指针一致",
+        dirs_ok and (not has_active_req
+                     or ("dev-workflow" in entry
+                         and "automated_execution_master_control.md" in skill_text)),
+        "references/scripts/根级日志/交付物目录齐全；总控 §〇 入口指针一致"
+        + ("" if has_active_req else "（无活跃需求 slug——需求级入口断言跳过）"),
     )
 
     v2 = subprocess.run(

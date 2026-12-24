@@ -1,6 +1,6 @@
 """glue/planner.py — Planner 决策面（L1 建议型 · WP-09 · plan §5.2.6 + §5.1）。
 
-规格出处：.planning/requirements/llm-security-optimization/llm_security_optimization_plan.md
+规格出处：《LLM 安全优化方案》v0.10.1（锚点冻结登记于 scripts/arch_anchor_freeze.txt；路径解耦 P1-4）
 §5.2.6（Planner 决策面八面：digest/只读查询/模型适配/提案解析/失败分类/调度/Rule/Scripted）
 + §5.1（L1 建议型：模型只建议/解释/优先级，动作决定权在规则 · plan:350）+ §3.3 X-02（plan:285）
 + §5.2.11（O-03 失败分类熔断 / O-04 超时档案 / O-05 隔离投影 / O-06 上下文保真 /
