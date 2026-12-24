@@ -14,7 +14,7 @@
    - `generate_index.py --check` → `V2 CHECK OK: generated index matches the tree.` EXIT 0
 2. `mv .planning/requirements/llm-security-optimization .planning/requirements/.tmp-drill-n3-llso`（仓内同层改名，git 无感知中性位）。
 3. 三闸复跑（目录移走态）：三闸输出与基线逐字一致，全部 EXIT 0。
-4. `mv` 复原 → `git status --porcelain` 仅余账本追加件（本单已写 workorder_start），目录本体零残留；账本改动经 `git stash push/pop` 验证其余树态完全干净。
+2. `mv` 复原 → `git status --porcelain` 完全干净（零残留）；演练期间账本处于 03:21 追加态时曾以 `git stash push/pop` 验证树态隔离（stash 亦经演练分支消耗后 pop 复原，见下述账本实录）。
 
 判据勾稽：rename（等价于归档 git mv 之后的「目录不在原位」状态）后 lint 锚点解析、dist 重组装、索引生成均不依赖该目录物理在位——**解耦标志（Phase1 T5 探针在 Phase2 复证）成立**。
 
@@ -33,7 +33,8 @@
    - 基线对齐：T8 留档 1508/1508（决策 147 Phase1 验收口径）——**本演练 1508/1508 与留档基线一致**（较决策 143 的 1503 口径 +5，为 N2 后 tests 面零增删的既定现势基线，`git log tests/` N2 收口后零改动已核）。
    - 日志保真：全量 stdout 已存 `.workbuddy/n3_full_suite_drill.log`（106 行 · 8804 字节 · SHA-256 `9de32556326137838a54605f60a8a0f6e7975e712bad488cc35690c93d1c2abc`；`.workbuddy/` gitignored，证据以本文件摘录 + 哈希留档）。
    - 已知非阻断噪声（基线固有）：unittest 进度行内夹带 `test_planner_contract.py` HTTP stub 的 `ConnectionAbortedError [WinError 10053]` 堆栈（客户端先断开、socketserver 线程侧打印，属既有全量日志同型噪声，判定以 `Ran 1508 tests / OK / EXIT 0` 为权威）。
-5. 弃分支复原：`git checkout auto/PDL-N3 && git branch -D drill/PDL-N3` → 主工作树 `git status --porcelain` 仅账本改动（预期在档）；`ls .planning/requirements/llm-security-optimization | wc -l` = 9（九文件全部复原在位）。
+5. 弃分支复原：`git checkout auto/PDL-N3 && git branch -D drill/PDL-N3` → 主工作树 `git status --porcelain` 完全干净（零改动）；`ls .planning/requirements/llm-security-optimization | wc -l` = 9（九文件全部复原在位）。
+6. 账本实录（诚实登记）：演练二步骤 1 曾将本单 workorder_start 事件同批 commit 进演练分支 a346d71——`branch -D` 销毁演练分支时该事件随之离开主线（机械损耗，非漏写）。处置 = 在工作分支 auto/PDL-N3 上重新追加 workorder_start 事件（detail 注明重录与原因），随本单收口提交入主线；时间序上 start（03:21 首记 / 03:4x 重录）仍先于全部演练执行（03:2x–03:37）与 workorder_done。
 
 ## P1 §4.3 Phase2 验收判据勾稽（解耦成功的最终标志）
 
