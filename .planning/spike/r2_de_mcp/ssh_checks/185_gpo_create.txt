@@ -1,0 +1,4 @@
+Warning: Permanently added '192.168.40.185' (ED25519) to the list of known hosts.
+WARNING: Using passwords on command line is insecure. Installing the setproctitle python module will hide these from shortly after program start.
+Using temporary directory /tmp/tmpe2cx_z4l (use --tmpdir to change)
+GPO 'R2D2-GPO-TEST' created as {26F5BA17-1CE0-40DA-AE1A-7773C0654946}

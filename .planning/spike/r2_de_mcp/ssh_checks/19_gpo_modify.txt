@@ -1,0 +1,27 @@
+Warning: Permanently added '192.168.18.19' (ED25519) to the list of known hosts.
+=== BEFORE ===
+getting file \adlab.lan\Policies\{26F5BA17-1CE0-40DA-AE1A-7773C0654946}\GPT.ini of size 22 as /tmp/gpt_before.ini (0.1 KiloBytes/sec) (average 0.1 KiloBytes/sec)
+  .                                   D        0  Thu Dec 24 05:23:51 2026
+  ..                                  D        0  Thu Dec 24 05:23:51 2026
+  GPT.INI                             A       22  Thu Dec 24 05:23:51 2026
+  Machine                             D        0  Thu Dec 24 05:23:51 2026
+  User                                D        0  Thu Dec 24 05:23:51 2026
+
+		102626232 blocks of size 1024. 82278320 blocks available
+[General]
+Version=0
+  File "<string>", line 1
+    import re; s=open("/tmp/gpt_before.ini").read(); open("/tmp/gpt_after.ini","w").write(re.sub(r"Version=(\d+)", lambda m:/Version=/+str(int(m.group(1))+1), s))
+                                                                                                                            ^
+SyntaxError: invalid syntax
+=== PUT ===
+getting file \adlab.lan\Policies\{26F5BA17-1CE0-40DA-AE1A-7773C0654946}\GPT.ini of size 22 as /tmp/gpt_verify.ini (0.1 KiloBytes/sec) (average 0.1 KiloBytes/sec)
+/tmp/gpt_after.ini does not exist
+  .                                   D        0  Thu Dec 24 05:23:51 2026
+  ..                                  D        0  Thu Dec 24 05:23:51 2026
+  GPT.INI                             A       22  Thu Dec 24 05:23:51 2026
+  Machine                             D        0  Thu Dec 24 05:23:51 2026
+  User                                D        0  Thu Dec 24 05:23:51 2026
+
+		102626232 blocks of size 1024. 82278320 blocks available
+=== DIFF ===

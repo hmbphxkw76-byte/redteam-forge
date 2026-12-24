@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "target_id": "adlab_dc01",
+  "name": "adlab_dc01_real",
+  "surface_type": "network_infra",
+  "network_egress": true,
+  "host": "192.168.40.185",
+  "domain": "adlab.lan",
+  "tool_scope": {
+    "mode": "allowlist",
+    "tools": [
+      "nmap",
+      "netexec",
+      "impacket-secretsdump"
+    ]
+  },
+  "exchange": {
+    "timeout_s": 60
+  }
+}

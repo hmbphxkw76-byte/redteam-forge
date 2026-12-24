@@ -1,0 +1,6 @@
+Warning: Permanently added '192.168.18.19' (ED25519) to the list of known hosts.
+SMB                      192.168.40.185  445    DC01             [*] Unix - Samba x32 (name:DC01) (domain:adlab.lan) (signing:True) (SMBv1:None) (Null Auth:True)
+SMB                      192.168.40.185  445    DC01             [+] adlab.lan\Administrator:<redacted> 
+SMB                      192.168.40.185  445    DC01             [-] RemoteOperations failed: RRP SessionError: code: 0x2 - ERROR_FILE_NOT_FOUND - The system cannot find the file specified.
+SMB                      192.168.40.185  445    DC01             [+] Dumping the NTDS, this could take a while so go grab a redbull...
+SMB                      192.168.40.185  445    DC01             [-] DRSR SessionError: code: 0x0 - ERROR_SUCCESS - The operation completed successfully.

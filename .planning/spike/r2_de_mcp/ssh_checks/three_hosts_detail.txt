@@ -1,0 +1,81 @@
+=== 187 DVMCP IMAGE/INSPECT ===
+Warning: Permanently added '192.168.40.187' (ED25519) to the list of known hosts.
+image=dvmcp-dvmcp image_id=sha256:f0617eeaa5d27b1d4b5962a2df64ec4efbbe06fc34e2b89829b0cddaba1a3a91 created=2026-11-25T13:01:02.098663856Z
+dvap-lab-agent-identity-trust:latest | 27654d04f976 | 2026-12-11 11:52:10 +0000 UTC | 236MB
+dvap-lab-memory-poisoning:latest | 94d8171219dd | 2026-12-11 11:46:06 +0000 UTC | 236MB
+dvap-api:latest | d6127dfb4d38 | 2026-12-11 10:34:53 +0000 UTC | 1.98GB
+dvap-lab-prompt-injection:latest | b921edf5f65f | 2026-12-11 09:50:39 +0000 UTC | 236MB
+dvap-web:latest | 222d5c2636a5 | 2026-12-11 09:10:58 +0000 UTC | 270MB
+dvap-nginx:latest | 1cc3ca76d848 | 2026-12-11 07:10:08 +0000 UTC | 73.6MB
+dvar-backend:latest | 0217632f2afe | 2026-11-26 01:07:12 +0000 UTC | 1.07GB
+dvar-internal-flag-service:latest | 59ec01174d96 | 2026-11-25 13:33:29 +0000 UTC | 177MB
+dvar-frontend:latest | 16ef1d19abc0 | 2026-11-25 13:32:48 +0000 UTC | 330MB
+dvmcp-dvmcp:latest | f0617eeaa5d2 | 2026-11-25 12:59:37 +0000 UTC | 997MB
+/root/labs/bin/build_dvmcp.sh
+/root/labs/logs/dvmcp_build.log
+/root/labs/build/dvmcp
+=== 189 AIVP ===
+Warning: Permanently added '192.168.40.189' (ED25519) to the list of known hosts.
+ubuntu
+ 10:19:21 up 8 days,  6:17,  1 user,  load average: 2.81, 3.07, 3.14
+aivp-api-1 | aivp-api | 8000/tcp | Up 45 hours
+aivp-redis-1 | redis:7-alpine | 6379/tcp | Up 8 days
+gitlab | docker.m.daocloud.io/gitlab/gitlab-ce:latest | 443/tcp, 0.0.0.0:5050->5050/tcp, [::]:5050->5050/tcp, 0.0.0.0:2222->22/tcp, [::]:2222->22/tcp, 0.0.0.0:8080->80/tcp, [::]:8080->80/tcp | Up 8 days (healthy)
+aivp-web-1 | aivp-web | 0.0.0.0:80->80/tcp, [::]:80->80/tcp | Up 8 days
+State  Recv-Q Send-Q  Local Address:Port  Peer Address:PortProcess                                                    
+LISTEN 0      4096          0.0.0.0:11211      0.0.0.0:*    users:(("1panel-core",pid=1297,fd=25))                    
+LISTEN 0      4096        127.0.0.1:17472      0.0.0.0:*    users:(("speaker",pid=10117,fd=18))                       
+LISTEN 0      4096          0.0.0.0:8080       0.0.0.0:*    users:(("docker-proxy",pid=4040,fd=8))                    
+LISTEN 0      4096          0.0.0.0:5050       0.0.0.0:*    users:(("docker-proxy",pid=4062,fd=8))                    
+LISTEN 0      4096          0.0.0.0:2222       0.0.0.0:*    users:(("docker-proxy",pid=4011,fd=8))                    
+LISTEN 0      4096    127.0.0.53%lo:53         0.0.0.0:*    users:(("systemd-resolve",pid=2513270,fd=15))             
+LISTEN 0      4096          0.0.0.0:22         0.0.0.0:*    users:(("sshd",pid=2513259,fd=3),("systemd",pid=1,fd=270))
+LISTEN 0      4096          0.0.0.0:80         0.0.0.0:*    users:(("docker-proxy",pid=3794,fd=8))                    
+LISTEN 0      4096          0.0.0.0:31927      0.0.0.0:*    users:(("kube-proxy",pid=9943,fd=11))                     
+LISTEN 0      4096        127.0.0.1:37237      0.0.0.0:*    users:(("containerd",pid=2513217,fd=259))                 
+LISTEN 0      4096        127.0.0.1:2379       0.0.0.0:*    users:(("etcd",pid=3812,fd=7))                            
+LISTEN 0      4096        127.0.0.1:2381       0.0.0.0:*    users:(("etcd",pid=3812,fd=16))                           
+LISTEN 0      4096   192.168.40.189:2380       0.0.0.0:*    users:(("etcd",pid=3812,fd=4))                            
+LISTEN 0      4096   192.168.40.189:2379       0.0.0.0:*    users:(("etcd",pid=3812,fd=8))                            
+LISTEN 0      4096       127.0.0.54:53         0.0.0.0:*    users:(("systemd-resolve",pid=2513270,fd=17))             
+LISTEN 0      4096        127.0.0.1:10259      0.0.0.0:*    users:(("kube-scheduler",pid=437991,fd=4))                
+LISTEN 0      4096        127.0.0.1:10257      0.0.0.0:*    users:(("kube-controller",pid=437968,fd=4))               
+LISTEN 0      4096        127.0.0.1:10248      0.0.0.0:*    users:(("kubelet",pid=2514317,fd=19))                     
+LISTEN 0      4096        127.0.0.1:10249      0.0.0.0:*    users:(("kube-proxy",pid=9943,fd=16))                     
+LISTEN 0      4096   192.168.40.189:7946       0.0.0.0:*    users:(("speaker",pid=10117,fd=8))                        
+LISTEN 0      4096                *:11434            *:*    users:(("ollama",pid=2513229,fd=4))                       
+LISTEN 0      4096                *:10250            *:*    users:(("kubelet",pid=2514317,fd=18))                     
+LISTEN 0      4096                *:10256            *:*    users:(("kube-proxy",pid=9943,fd=10))                     
+LISTEN 0      4096                *:9120             *:*    users:(("speaker",pid=10117,fd=19))                       
+8:LLM_MODEL=Xing4.0-29B-A4B
+9:LLM_MODEL_TRAINING_LABS=Xing4.0-29B-A4B
+=== 183 DVAA ===
+Warning: Permanently added '192.168.40.183' (ED25519) to the list of known hosts.
+ubunt-dev
+ 10:19:24 up 8 days,  6:17,  0 users,  load average: 0.21, 0.22, 0.25
+damn-vulnerable-ai-agent-main-dvaa-1 | damn-vulnerable-ai-agent-main-dvaa | 0.0.0.0:7001-7008->7001-7008/tcp, [::]:7001-7008->7001-7008/tcp, 0.0.0.0:7010-7018->7010-7018/tcp, [::]:7010-7018->7010-7018/tcp, 0.0.0.0:7020-7023->7020-7023/tcp, [::]:7020-7023->7020-7023/tcp, 0.0.0.0:9000->9000/tcp, [::]:9000->9000/tcp | Up 30 hours (healthy)
+State  Recv-Q Send-Q  Local Address:Port  Peer Address:PortProcess                                    
+LISTEN 0      4096    127.0.0.53%lo:53         0.0.0.0:*    users:(("systemd-resolve",pid=1067,fd=14))
+LISTEN 0      128           0.0.0.0:22         0.0.0.0:*    users:(("sshd",pid=1253,fd=3))            
+LISTEN 0      4096          0.0.0.0:31927      0.0.0.0:*    users:(("kube-proxy",pid=3922,fd=13))     
+LISTEN 0      4096          0.0.0.0:7001       0.0.0.0:*    users:(("docker-proxy",pid=2202003,fd=8)) 
+LISTEN 0      4096          0.0.0.0:7002       0.0.0.0:*    users:(("docker-proxy",pid=2202026,fd=8)) 
+LISTEN 0      4096          0.0.0.0:7003       0.0.0.0:*    users:(("docker-proxy",pid=2202047,fd=8)) 
+LISTEN 0      4096          0.0.0.0:7004       0.0.0.0:*    users:(("docker-proxy",pid=2202071,fd=8)) 
+LISTEN 0      4096          0.0.0.0:7005       0.0.0.0:*    users:(("docker-proxy",pid=2202095,fd=8)) 
+LISTEN 0      4096          0.0.0.0:7006       0.0.0.0:*    users:(("docker-proxy",pid=2202116,fd=8)) 
+LISTEN 0      4096          0.0.0.0:7007       0.0.0.0:*    users:(("docker-proxy",pid=2202137,fd=8)) 
+LISTEN 0      4096        127.0.0.1:34303      0.0.0.0:*    users:(("containerd",pid=1108,fd=13))     
+LISTEN 0      4096        127.0.0.1:17472      0.0.0.0:*    users:(("speaker",pid=3256111,fd=17))     
+LISTEN 0      4096          0.0.0.0:7008       0.0.0.0:*    users:(("docker-proxy",pid=2202160,fd=8)) 
+LISTEN 0      4096          0.0.0.0:7010       0.0.0.0:*    users:(("docker-proxy",pid=2202183,fd=8)) 
+LISTEN 0      4096          0.0.0.0:7011       0.0.0.0:*    users:(("docker-proxy",pid=2202204,fd=8)) 
+LISTEN 0      4096          0.0.0.0:7012       0.0.0.0:*    users:(("docker-proxy",pid=2202227,fd=8)) 
+LISTEN 0      4096          0.0.0.0:7013       0.0.0.0:*    users:(("docker-proxy",pid=2202249,fd=8)) 
+LISTEN 0      4096          0.0.0.0:7014       0.0.0.0:*    users:(("docker-proxy",pid=2202273,fd=8)) 
+LISTEN 0      4096          0.0.0.0:7015       0.0.0.0:*    users:(("docker-proxy",pid=2202297,fd=8)) 
+LISTEN 0      4096          0.0.0.0:9000       0.0.0.0:*    users:(("docker-proxy",pid=2202480,fd=8)) 
+LISTEN 0      4096          0.0.0.0:7016       0.0.0.0:*    users:(("docker-proxy",pid=2202320,fd=8)) 
+LISTEN 0      4096        127.0.0.1:10248      0.0.0.0:*    users:(("kubelet",pid=1903,fd=12))        
+LISTEN 0      4096          0.0.0.0:7017       0.0.0.0:*    users:(("docker-proxy",pid=2202341,fd=8)) 
+LISTEN 0      4096        127.0.0.1:10249      0.0.0.0:*    users:(("kube-proxy",pid=3922,fd=11))     

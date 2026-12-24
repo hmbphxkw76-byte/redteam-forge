@@ -1,0 +1,46 @@
+Warning: Permanently added '192.168.40.185' (ED25519) to the list of known hosts.
+=== DNS ===
+192.168.40.185  dc01.adlab.lan adlab.lan
+=== SHOWREPL ===
+Default-First-Site-Name\DC01
+DSA Options: 0x00000001
+DSA object GUID: 8f475420-26b7-40e9-b448-215d995c2faf
+DSA invocationId: 1b838932-b01a-40dd-9362-df40dfd90819
+
+==== INBOUND NEIGHBORS ====
+
+==== OUTBOUND NEIGHBORS ====
+
+==== KCC CONNECTION OBJECTS ====
+
+=== CLONE ===
+WARNING: Using passwords on command line is insecure. Installing the setproctitle python module will hide these from shortly after program start.
+INFO 2026-12-24 10:23:03,642 pid:256 /usr/lib/python3/dist-packages/samba/join.py #1646: workgroup is ADLAB
+INFO 2026-12-24 10:23:03,643 pid:256 /usr/lib/python3/dist-packages/samba/join.py #1649: realm is adlab.lan
+INFO 2026-12-24 10:23:03,649 pid:256 /usr/lib/python3/dist-packages/samba/provision/__init__.py #2128: Looking up IPv4 addresses
+INFO 2026-12-24 10:23:03,651 pid:256 /usr/lib/python3/dist-packages/samba/provision/__init__.py #2145: Looking up IPv6 addresses
+WARNING 2026-12-24 10:23:03,652 pid:256 /usr/lib/python3/dist-packages/samba/provision/__init__.py #2152: No IPv6 address will be assigned
+INFO 2026-12-24 10:23:04,144 pid:256 /usr/lib/python3/dist-packages/samba/provision/__init__.py #2318: Setting up share.ldb
+INFO 2026-12-24 10:23:04,170 pid:256 /usr/lib/python3/dist-packages/samba/provision/__init__.py #2322: Setting up secrets.ldb
+INFO 2026-12-24 10:23:04,195 pid:256 /usr/lib/python3/dist-packages/samba/provision/__init__.py #2327: Setting up the registry
+INFO 2026-12-24 10:23:04,279 pid:256 /usr/lib/python3/dist-packages/samba/provision/__init__.py #2330: Setting up the privileges database
+INFO 2026-12-24 10:23:04,320 pid:256 /usr/lib/python3/dist-packages/samba/provision/__init__.py #2333: Setting up idmap db
+INFO 2026-12-24 10:23:04,350 pid:256 /usr/lib/python3/dist-packages/samba/provision/__init__.py #2340: Setting up SAM db
+INFO 2026-12-24 10:23:04,361 pid:256 /usr/lib/python3/dist-packages/samba/provision/__init__.py #886: Setting up sam.ldb partitions and settings
+INFO 2026-12-24 10:23:04,362 pid:256 /usr/lib/python3/dist-packages/samba/provision/__init__.py #898: Setting up sam.ldb rootDSE
+INFO 2026-12-24 10:23:04,369 pid:256 /usr/lib/python3/dist-packages/samba/provision/__init__.py #1320: Pre-loading the Samba 4 and AD schema
+Unable to determine the DomainSID, can not enforce uniqueness constraint on local domainSIDs
+
+INFO 2026-12-24 10:23:04,448 pid:256 /usr/lib/python3/dist-packages/samba/provision/__init__.py #2432: A Kerberos configuration suitable for Samba AD has been generated at /tmp/r2d2_drs_clone/private/krb5.conf
+INFO 2026-12-24 10:23:04,449 pid:256 /usr/lib/python3/dist-packages/samba/provision/__init__.py #2434: Merge the contents of this file with your system krb5.conf or replace it with this one. Do not create a symlink!
+INFO 2026-12-24 10:23:04,455 pid:256 /usr/lib/python3/dist-packages/samba/join.py #972: Starting replication
+Schema-DN[CN=Schema,CN=Configuration,DC=adlab,DC=lan] objects[402/1770] linked_values[0/0]
+Schema-DN[CN=Schema,CN=Configuration,DC=adlab,DC=lan] objects[804/1770] linked_values[0/0]
+Schema-DN[CN=Schema,CN=Configuration,DC=adlab,DC=lan] objects[1206/1770] linked_values[0/0]
+Schema-DN[CN=Schema,CN=Configuration,DC=adlab,DC=lan] objects[1608/1770] linked_values[0/0]
+Schema-DN[CN=Schema,CN=Configuration,DC=adlab,DC=lan] objects[1770/1770] linked_values[0/0]
+Analyze and apply schema objects
+Partition[CN=Configuration,DC=adlab,DC=lan] objects[402/1730] linked_values[0/1]
+Partition[CN=Configuration,DC=adlab,DC=lan] objects[804/1730] linked_values[0/1]
+Partition[CN=Configuration,DC=adlab,DC=lan] objects[1206/1730] linked_values[0/1]
+Partition[CN=Configuration,DC=adlab,DC=lan] objects[1608/1730] linked_values[0/1]

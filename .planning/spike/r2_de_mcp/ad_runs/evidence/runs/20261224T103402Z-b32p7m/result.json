@@ -1,0 +1,28 @@
+{
+  "run_id": "20261224T103402Z-b32p7m",
+  "status": "completed",
+  "dry_run": false,
+  "degraded": false,
+  "reason": "ok",
+  "ts": "2026-12-24T10:34:26.831527+00:00",
+  "argv": [
+    "/usr/bin/python3",
+    "-m",
+    "glue.engines",
+    "run",
+    "--engines",
+    "/tmp/rt_ad_repo/config/engines.yaml",
+    "--engine",
+    "ad_system_real",
+    "--request",
+    "/tmp/rt_ad_repo/exchange/20261224T103402Z-b32p7m/ad_system_real/request.json"
+  ],
+  "engine": "ad_system_real",
+  "network_egress": true,
+  "output_stats": {
+    "original_bytes": 3744,
+    "written_bytes": 3744,
+    "records": 22,
+    "truncated": false
+  }
+}

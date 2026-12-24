@@ -1,0 +1,10 @@
+Warning: Permanently added '192.168.18.19' (ED25519) to the list of known hosts.
+192.168.40.185  dc01.adlab.lan adlab.lan
+=== DCSYNC HOSTNAME ===
+Impacket v0.13.1 - Copyright Fortra, LLC and its affiliated companies 
+
+[*] Dumping Domain Credentials (domain\uid:rid:lmhash:nthash)
+[*] Using the DRSUAPI method to get NTDS.DIT secrets
+[-] DRSR SessionError: code: 0x0 - ERROR_SUCCESS - The operation completed successfully.
+[*] Something went wrong with the DRSUAPI approach. Try again with -use-vss parameter
+[*] Cleaning up... 

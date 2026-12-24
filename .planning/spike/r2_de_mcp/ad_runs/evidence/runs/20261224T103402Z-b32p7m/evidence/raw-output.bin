@@ -1,0 +1,22 @@
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "nmap", "line_index": 1, "line": "Starting Nmap 7.993 ( https://nmap.org ) at 2026-12-24 05:34 -0500"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "nmap", "line_index": 2, "line": "Nmap scan report for dc01.adlab.lan (192.168.40.185)"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "nmap", "line_index": 3, "line": "Host is up (0.041s latency)."}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "nmap", "line_index": 4, "line": "PORT     STATE SERVICE      VERSION"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "nmap", "line_index": 5, "line": "88/tcp   open  kerberos-sec (server time: 2026-12-24 10:34:09Z)"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "nmap", "line_index": 6, "line": "135/tcp  open  msrpc        Microsoft Windows RPC"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "nmap", "line_index": 7, "line": "139/tcp  open  netbios-ssn  Samba smbd 4"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "nmap", "line_index": 8, "line": "389/tcp  open  ldap         (Anonymous bind OK)"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "nmap", "line_index": 9, "line": "445/tcp  open  netbios-ssn  Samba smbd 4"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "nmap", "line_index": 10, "line": "464/tcp  open  kpasswd5?"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "nmap", "line_index": 11, "line": "636/tcp  open  ssl/ldap     (Anonymous bind OK)"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "nmap", "line_index": 12, "line": "3268/tcp open  ldap         (Anonymous bind OK)"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "nmap", "line_index": 13, "line": "3269/tcp open  ssl/ldap     (Anonymous bind OK)"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "nmap", "line_index": 14, "line": "1 service unrecognized despite returning data. If you know the service/version, please submit the following fingerprint at https://nmap.org/cgi-bin/submit.cgi?new-service :"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "nmap", "line_index": 15, "line": "SF-Port88-TCP:V=7.993%I=7%D=12/24%Time=6B2CF526%P=x86_64-pc-linux-gnu%r(Ke"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "nmap", "line_index": 16, "line": "SF:rberos,68,\"\\0\\0\\0d~b0`\\xa0\\x03\\x02\\x01\\x05\\xa1\\x03\\x02\\x01\\x1e\\xa4\\x11\\"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "nmap", "line_index": 17, "line": "SF:x18\\x0f20261224103409Z\\xa5\\x05\\x02\\x03\\x07>w\\xa6\\x03\\x02\\x01\\x06\\xa9\\x0"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "nmap", "line_index": 18, "line": "SF:4\\x1b\\x02NM\\xaa\\x170\\x15\\xa0\\x03\\x02\\x01\\0\\xa1\\x0e0\\x0c\\x1b\\x06krbtgt\\x"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "nmap", "line_index": 19, "line": "SF:1b\\x02NM\\xab\\x16\\x1b\\x14No\\x20client\\x20in\\x20request\");"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "nmap", "line_index": 20, "line": "Service Info: OS: Windows; CPE: cpe:/o:microsoft:windows"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "nmap", "line_index": 21, "line": "Service detection performed. Please report any incorrect results at https://nmap.org/submit/ ."}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "nmap", "line_index": 22, "line": "Nmap done: 1 IP address (1 host up) scanned in 23.74 seconds"}

@@ -1,0 +1,13 @@
+{
+  "scope_id": "scope-r2e1-adlab-2026-12-24",
+  "targets": [
+    "adlab_dc01"
+  ],
+  "valid_from": "2026-12-24T10:31:42Z",
+  "valid_until": "2026-12-31T10:33:42Z",
+  "budget": {
+    "max_requests": 50,
+    "max_seconds": 1800,
+    "budget_units": 50
+  }
+}

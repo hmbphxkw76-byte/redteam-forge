@@ -1,0 +1,17 @@
+Warning: Permanently added '192.168.18.19' (ED25519) to the list of known hosts.
+=== PUT MODIFIED GPT.INI ===
+putting file /tmp/gpt_after.ini as \adlab.lan\Policies\{26F5BA17-1CE0-40DA-AE1A-7773C0654946}\GPT.INI (0.2 kB/s) (average 0.2 kB/s)
+getting file \adlab.lan\Policies\{26F5BA17-1CE0-40DA-AE1A-7773C0654946}\GPT.INI of size 22 as /tmp/gpt_verify.ini (0.1 KiloBytes/sec) (average 0.1 KiloBytes/sec)
+=== BEFORE ===
+[General]^M
+Version=0^M
+=== AFTER ===
+[General]^M
+Version=1^M
+=== DIFF ===
+--- /tmp/gpt_before.ini	2026-12-24 05:23:59.721207700 -0500
++++ /tmp/gpt_verify.ini	2026-12-24 05:24:07.748717834 -0500
+@@ -1,2 +1,2 @@
+ [General]
+-Version=0
++Version=1

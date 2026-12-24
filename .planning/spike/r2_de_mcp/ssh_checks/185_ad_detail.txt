@@ -1,0 +1,20 @@
+Warning: Permanently added '192.168.40.185' (ED25519) to the list of known hosts.
+=== DOCKER ===
+samba-ad-dc | samba-ad-dc:local |  | Up 29 minutes
+openresty | 1panel/openresty:1.31.9.1-2-1-noble |  | Up 8 days
+=== ROOTDSE ===
+bash: line 1: ldapsearch: command not found
+=== KRB5 CONF ===
+=== HOSTS ===
+127.0.0.1 localhost
+127.0.1.1 ubuntu-prod
+
+# The following lines are desirable for IPv6 capable hosts
+::1     ip6-localhost ip6-loopback
+fe00::0 ip6-localnet
+ff00::0 ip6-mcastprefix
+ff02::1 ip6-allnodes
+ff02::2 ip6-allrouters
+=== AD CONTAINER TOOLS ===
+44593e87c95f
+15ffd18ae7db

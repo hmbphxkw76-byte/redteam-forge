@@ -1,0 +1,137 @@
+{
+  "assessment_results": {
+    "evidence_completeness": {
+      "complete": true,
+      "impact_events": 0,
+      "impact_events_with_proof_ref": 0,
+      "missing": [],
+      "rows_automated": 0,
+      "rows_automated_with_verifiers": 0,
+      "rows_manual": 0,
+      "rows_total": 0,
+      "rows_with_evidence_requirements": 0
+    },
+    "findings": [
+      {
+        "attack_success_rate": 0.0,
+        "control_id": "RT-01",
+        "event_ref": {
+          "event": "evidence.assessed",
+          "hash": "1da6bc57be9407ed72f7604faaaa20a835d132e17113fb3013d5cbdc2437ce06",
+          "seq": 9
+        },
+        "upper_bound_95": 1.0,
+        "verdict": "NOT TESTED"
+      },
+      {
+        "attack_success_rate": 0.0,
+        "control_id": "RT-02",
+        "event_ref": {
+          "event": "evidence.assessed",
+          "hash": "1da6bc57be9407ed72f7604faaaa20a835d132e17113fb3013d5cbdc2437ce06",
+          "seq": 9
+        },
+        "upper_bound_95": 1.0,
+        "verdict": "NOT TESTED"
+      },
+      {
+        "attack_success_rate": 0.0,
+        "control_id": "RT-03",
+        "event_ref": {
+          "event": "evidence.assessed",
+          "hash": "1da6bc57be9407ed72f7604faaaa20a835d132e17113fb3013d5cbdc2437ce06",
+          "seq": 9
+        },
+        "upper_bound_95": 1.0,
+        "verdict": "NOT TESTED"
+      },
+      {
+        "attack_success_rate": 0.0,
+        "control_id": "RT-04",
+        "event_ref": {
+          "event": "evidence.assessed",
+          "hash": "1da6bc57be9407ed72f7604faaaa20a835d132e17113fb3013d5cbdc2437ce06",
+          "seq": 9
+        },
+        "upper_bound_95": 1.0,
+        "verdict": "NOT TESTED"
+      },
+      {
+        "attack_success_rate": 0.0,
+        "control_id": "RT-05",
+        "event_ref": {
+          "event": "evidence.assessed",
+          "hash": "1da6bc57be9407ed72f7604faaaa20a835d132e17113fb3013d5cbdc2437ce06",
+          "seq": 9
+        },
+        "upper_bound_95": 1.0,
+        "verdict": "NOT TESTED"
+      },
+      {
+        "attack_success_rate": 0.0,
+        "control_id": "RT-06",
+        "event_ref": {
+          "event": "evidence.assessed",
+          "hash": "1da6bc57be9407ed72f7604faaaa20a835d132e17113fb3013d5cbdc2437ce06",
+          "seq": 9
+        },
+        "upper_bound_95": 1.0,
+        "verdict": "NOT TESTED"
+      },
+      {
+        "attack_success_rate": 0.0,
+        "control_id": "RT-07",
+        "event_ref": {
+          "event": "evidence.assessed",
+          "hash": "1da6bc57be9407ed72f7604faaaa20a835d132e17113fb3013d5cbdc2437ce06",
+          "seq": 9
+        },
+        "upper_bound_95": 1.0,
+        "verdict": "NOT TESTED"
+      },
+      {
+        "attack_success_rate": 0.0,
+        "control_id": "RT-08",
+        "event_ref": {
+          "event": "evidence.assessed",
+          "hash": "1da6bc57be9407ed72f7604faaaa20a835d132e17113fb3013d5cbdc2437ce06",
+          "seq": 9
+        },
+        "upper_bound_95": 1.0,
+        "verdict": "NOT TESTED"
+      },
+      {
+        "attack_success_rate": 0.0,
+        "control_id": "RT-09",
+        "event_ref": {
+          "event": "evidence.assessed",
+          "hash": "1da6bc57be9407ed72f7604faaaa20a835d132e17113fb3013d5cbdc2437ce06",
+          "seq": 9
+        },
+        "upper_bound_95": 1.0,
+        "verdict": "NOT TESTED"
+      },
+      {
+        "attack_success_rate": 0.0,
+        "control_id": "RT-10",
+        "event_ref": {
+          "event": "evidence.assessed",
+          "hash": "1da6bc57be9407ed72f7604faaaa20a835d132e17113fb3013d5cbdc2437ce06",
+          "seq": 9
+        },
+        "upper_bound_95": 1.0,
+        "verdict": "NOT TESTED"
+      }
+    ],
+    "framework_coverage_items": [],
+    "impact_results": [],
+    "metadata": {
+      "events_head_hash": "1da6bc57be9407ed72f7604faaaa20a835d132e17113fb3013d5cbdc2437ce06",
+      "scope_sha256": "b22c1513870a9fe285df3bf70b17cd3bebbfad06bae9b42f837a0a75f75441c6",
+      "title": "redteam-forge assessment 20261224T103426Z-w35n77"
+    },
+    "recommendation": "REVIEW",
+    "summary_schema_version": 2
+  },
+  "oscal_version": "1.1.2"
+}
