@@ -3,7 +3,7 @@ section: "4"
 status: 已实施
 source: 定稿方案v6.8 §4
 supplement: LLM优化v0.10.0 §4
-supplement_status: 待实施
+supplement_status: 已实施
 ---
 
 ## 4. 授权门与安全控制（AR-3 修复，恢复强制控制）

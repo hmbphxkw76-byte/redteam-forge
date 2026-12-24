@@ -3,7 +3,7 @@ section: "0"
 status: 已实施
 source: 定稿方案v6.8 §0
 supplement: LLM优化v0.10.0 §0
-supplement_status: 待实施
+supplement_status: 已实施
 ---
 
 ## 0. 唯一真实事实源总纲（先读本节）

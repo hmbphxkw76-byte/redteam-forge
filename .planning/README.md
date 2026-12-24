@@ -1,6 +1,6 @@
 # `.planning/` 编排层目录说明
 
-> version: 1.0 | 2026-12-20 | 定位：本目录属编排层 bookkeeping（入 git、不入分发面），**不是事实源**。架构事实源 = `docs/architecture/INDEX.md`（plan: v7.5）+ `chapters/`；需求事实源 = `requirements/llm-security-optimization/llm_security_optimization_plan.md`（v0.10.1）。本目录结构变更不升 SSOT plan 版本（无架构语义变更，`chapters/`/`INDEX.md` 仅机械路径迁移）。
+> version: 1.0 | 2026-12-20 | 定位：本目录属编排层 bookkeeping（入 git、不入分发面），**不是事实源**。架构事实源 = `docs/architecture/INDEX.md`（plan: v7.6）+ `chapters/`；需求事实源 = `requirements/llm-security-optimization/llm_security_optimization_plan.md`（v0.10.1）。本目录结构变更不升 SSOT plan 版本（无架构语义变更，`chapters/`/`INDEX.md` 仅机械路径迁移）。
 
 ## 1. 四层结构（唯一事实标准）
 
