@@ -196,6 +196,18 @@ class TestLintArchRefs(unittest.TestCase):
         self.assertTrue(any("正文引用" in p for p in problems))
         self.assertEqual(1, lint.main())
 
+    def test_archive_allow_by_basename_for_task_spec(self):
+        # P1-1 解耦标志测试配套：任务规格文件经本地 rename 后（路径变、文件名不变）
+        # 其归档历史引用仍按文件名放行——否则 rename 探针必假红。
+        moved = self.fx.planning / "req_moved"
+        moved.mkdir()
+        (moved / "架构文档重构执行提示词.md").write_text(
+            "# 任务规格\n\n权威来源见 " + ARCHIVE_PATH_MARK + "归档样例.md\n",
+            encoding="utf-8")
+        problems = []
+        lint.check_archive(problems)
+        self.assertFalse(problems)
+
     def test_freeze_fallback_resolves_plan_refs(self):
         # P1-1 冻结兜底：需求目录缺失（本地移走/归档清除）时，「优化方案 §x.y」与
         # 一般 § 引用经 scripts/arch_anchor_freeze.txt（裸数字逐行）仍可解析；
