@@ -257,6 +257,9 @@ def check_archive(problems):
     allow = {os.path.normcase(INDEX_PATH),
              os.path.normcase(os.path.join(PLANNING, "execution_status.md")),
              os.path.normcase(TASK_SPEC)}
+    # 任务规格按文件名放行：P1-1 解耦标志测试经本地 rename 验证（路径变、文件名不变）；
+    # 语义不变 —— 该文件无论落位何处，其归档历史引用均为受准许的溯源引用。
+    allow_names = {os.path.normcase(os.path.basename(TASK_SPEC))}
     for name in sorted(os.listdir(ARCHIVE_DIR)):
         full = os.path.join(ARCHIVE_DIR, name)
         if not os.path.isfile(full):
@@ -266,6 +269,8 @@ def check_archive(problems):
             problems.append("归档文件 %s 缺指针头（已归档 · 权威去向）" % name)
     for f in live_files():
         if os.path.normcase(f) in allow:
+            continue
+        if os.path.normcase(os.path.basename(f)) in allow_names:
             continue
         if os.path.normcase(f) == os.path.normcase(DIST_PATH):
             continue
