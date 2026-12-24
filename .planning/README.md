@@ -1,6 +1,6 @@
 # `.planning/` 编排层目录说明
 
-> version: 1.0 | 2026-12-20 | 定位：本目录属编排层 bookkeeping（入 git、不入分发面），**不是事实源**。架构事实源 = `docs/architecture/INDEX.md`（plan: v7.3）+ `chapters/`；需求事实源 = `requirements/llm-security-optimization/llm_security_optimization_plan.md`（v0.10.1）。本目录结构变更不升 SSOT plan 版本（无架构语义变更，`chapters/`/`INDEX.md` 仅机械路径迁移）。
+> version: 1.0 | 2026-12-20 | 定位：本目录属编排层 bookkeeping（入 git、不入分发面），**不是事实源**。架构事实源 = `docs/architecture/INDEX.md`（plan: v7.5）+ `chapters/`；需求事实源 = `requirements/llm-security-optimization/llm_security_optimization_plan.md`（v0.10.1）。本目录结构变更不升 SSOT plan 版本（无架构语义变更，`chapters/`/`INDEX.md` 仅机械路径迁移）。
 
 ## 1. 四层结构（唯一事实标准）
 
@@ -11,7 +11,7 @@
 ├── execution_log.jsonl              # 数据层：append-only 事件链
 └── archive/topics/            # 归档区（topics/planning-dir-restructure/ = 第一轮英文化重构映射账，原貌保留）
 ├── requirements/                    # 需求层：一需求一目录
-│   └── llm-security-optimization/   #   方案 / 模板 / 总控 v1.8 / 核验报告 / 降级留档 / 非编排面验证总控 v2.0
+│   └── llm-security-optimization/   #   方案 / 模板 / 总控 v1.12 / 核验报告 / 降级留档 / 非编排面验证总控 v2.0
 ├── stages/                          # 产物层：阶段 A 开跑后落 stages/<slug>/<stage>/
 │   └── .gitkeep
 ├── archive/                         # 历史层：只读

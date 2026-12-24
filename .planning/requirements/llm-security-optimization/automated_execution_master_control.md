@@ -11,7 +11,7 @@
 > v1.4 增补（SSOT v7.1 实施状态对齐）：阶段 A 前置基线由 v6.7→v6.8 升版更正为 v7.0 已闭环 + v7.1 注记基线；头部 SSOT 引用随 SSOT 升版同步至 v7.1（CI 版本一致步骤依赖）；frontier 快照（历史）曾指向 llm-security-optimization 阶段 A P1。
 > v1.3 增补（.planning 四层结构收编）：原独立入口《new_session_startup_prompt.md》提示词正文全文并入本文 §〇（续跑入口），原《executor_environment_setup_checklist.md》全文并入本文 §九 9.7 附录。
 > 历史：v1.2（ARCH-SSOT-001 · P3）：自包含化——顶层《automated_execution_master_control.md》v1.1 归档，其 §四/§五 通用协议已由本文需求适配版承载、§九 双机与 CI/CD 协议全文并入本文 §九；头部修正（模板引用 v1.0→v1.1 漂移；SSOT 引用迁移 docs/architecture/INDEX.md v7.0）
-> **地位声明**：本文件是执行编排工具，不是事实源。规格只引用《llm_security_optimization_plan.md》v0.10.1（下称"优化方案"，路径 `.planning/requirements/llm-security-optimization/llm_security_optimization_plan.md`）；执行层架构与治理以 `docs/architecture/INDEX.md`（v7.4，下称"SSOT"——INDEX.md + chapters/ 为架构唯一事实源，§ 号与 v6.8 一致冻结）为准；流程只引用本需求《implementation_alignment_prompt_template.md》v1.3 的 P1–P5 块（下称"模板"）。冲突以优化方案/SSOT 原文为准，发现方案问题一律走 P4，禁止就地私改。
+> **地位声明**：本文件是执行编排工具，不是事实源。规格只引用《llm_security_optimization_plan.md》v0.10.1（下称"优化方案"，路径 `.planning/requirements/llm-security-optimization/llm_security_optimization_plan.md`）；执行层架构与治理以 `docs/architecture/INDEX.md`（v7.5，下称"SSOT"——INDEX.md + chapters/ 为架构唯一事实源，§ 号与 v6.8 一致冻结）为准；流程只引用本需求《implementation_alignment_prompt_template.md》v1.3 的 P1–P5 块（下称"模板"）。冲突以优化方案/SSOT 原文为准，发现方案问题一律走 P4，禁止就地私改。
 > **续跑方式**：任意新会话输入"继续执行 LLM 安全优化总控"（或引用本文件）→ 读 `.planning/execution_status.md` 的 llm-security-optimization 段 → 按本文状态机定位当前工单续行；无该段则按 §五 初始化。
 
 ## 〇、续跑入口（新会话提示词正文 · 原独立入口全文并入 · v1.3）

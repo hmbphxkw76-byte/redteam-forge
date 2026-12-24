@@ -70,10 +70,10 @@ CI grep 动态化 + 动态 slug）经实测验证语义等价。实测 12 项核
 |---|---|---|
 | T0 | 前置收口提交（决策 144/145 + skill-driven 目录，25b674f） | ✅ done |
 | T1 | 立项登记：本文件 v0.1.0 + 决策 146 + log 事件 + active_requirement_slug（P1-5） | ✅ done |
-| T2 | P1-1 TDD 红→绿：freeze fallback 用例 → lint 改造 + arch_anchor_freeze.txt + lint 测试联动 + generate_index --write | ⏳ 执行中 |
-| T3 | P1-3 + P1-4：SKILL×2 相对化 + validator 动态断言 + glue 注释×2 | ⏸ 待执行 |
-| T4 | P1-2 ci.yml 动态化（fail-closed） | ⏸ 待执行 |
-| T5 | 解耦标志测试：本地 rename 需求目录 → lint + generate --check 全绿 → 复原 | ⏸ 待执行 |
+| T2 | P1-1 TDD 红→绿：freeze fallback 用例 → lint 改造 + arch_anchor_freeze.txt + lint 测试联动 + generate_index --write | ✅ done（红 5c0b1ed → 绿 54b232f · 决策 147） |
+| T3 | P1-3 + P1-4：SKILL×2 相对化 + validator 动态断言 + glue 注释×2 | ✅ done（81ba808 · 决策 147） |
+| T4 | P1-2 ci.yml 动态化（fail-closed） | ✅ done（ea91f97 · 决策 147） |
+| T5 | 解耦标志测试：本地 rename 需求目录 → lint + generate --check 全绿 → 复原 | ✅ done（探针缺口修复 红 b152550 → 绿 00b5c07 · 解耦标志 PASS · 决策 147） |
 | T6 | P1-7 TDD：红（INDEX:54 真实触发）→ INDEX 中性化（R-03 联动清单 = §三.1，随评审确认一次过）→ 绿 + §0.4 升版 v7.5 三处一致 + linkage-map §六 4 行 append | ✅ done（lint 检查 6 + 中性化 4 处 + SSOT v7.5 三处一致 + MC v1.12/模板/validate_skill/budget-test 联动 + linkage-map v1.3） |
 | T7 | P1-6：git mv 归档 + 指针头 + README 3 处联动 + P1 边界文档 §5.3 同步 | ✅ done（8b19c39 · .planning 根级收敛两文件） |
 | T8 | 验收：全量 1503 串行单发 + 三闸 + 解耦标志 + CI 四 job → 收口 PR（rebase merge） | ✅ done（全量 1508/1508 OK 945.06s · 解耦标志 PASS · PR #174 merge b1ab64a） |
@@ -88,3 +88,6 @@ P1 边界文档 §3.4/§八 原五项全保（基线 1503 口径），新增三�
 
 - 2026-12-24 v0.1.0：执行前评审落盘（12 项实测核验 + 3 补正 + 2 强化 + 三拍板）；T0-T8
   执行序锁定并随执行推进回填状态列。
+- 2026-12-24 状态列补正（决策 149 会话 · S-01）：§六 T2–T5 状态列回填 ✅ done
+  （与决策 147 执行账逐项对齐：T2 5c0b1ed/54b232f · T5 b152550/00b5c07 · T3 81ba808 ·
+  T4 ea91f97——此前 ⏳/⏸ 为漏回填，非未执行）。
