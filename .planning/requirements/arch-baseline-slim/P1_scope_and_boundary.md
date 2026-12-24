@@ -1,7 +1,7 @@
 # P1 范围与边界 — 架构基线精简之增补区去重（arch-baseline-slim）
 
-> version: 0.1.0 | 2026-12-24 | slug: `arch-baseline-slim`
-> 状态: P1 立项边界（方案定稿 + 分析器已落盘并通过冒烟/lint 双验证；依赖①主需求 P5 已兑现（决策 137）、③执行序已拍板（决策 145：decouple → 本需求 → skill-platform → glue-refactor）；执行动作仍等依赖②planning-decouple-lifecycle Phase2 冻结清单转正；2026-12-24 全面审阅四闸全绿 + 7 候选复核全驳回，见记录）
+> version: 0.1.1 | 2026-12-25 | slug: `arch-baseline-slim`
+> 状态: P1 已收口（2026-12-25 PDL-N6：动作 3 正式试跑完成 + 动作 4 零删改收口——7 exact 候选维持全驳回，增补区已达最精简稳定面判定成立；依赖①②③全兑现；全历史见记录节）
 > 优先级: P2（治理质量类；不直接增益 ASR，排期让位于主需求）
 > 依赖: ①主需求（llm-security-optimization）P5 终验闭环 ②planning-decouple-lifecycle Phase2 冻结清单转正 ③两需求启动前拍板一次执行序（默认「先收敛后精简」）
 > 决策优先序: ASR > 执行效率 > 最佳实践（本需求不触碰任何运行时组件，零 ASR 影响）
@@ -51,8 +51,8 @@
 |---|---|---|---|
 | 1 | 分析器落盘 + 冒烟 + lint 双绿 | ✅ 已完成（本立项随附） | scripts/dedup_supplement_report.py（新增） |
 | 2 | AGENTS.md 资产索引联动（scripts 5→6） | ✅ 已完成（随 planning-decouple P1-1 提交 54b232f 索引登记 6→7 一并收口，generate_index --check 全绿） | 仅生成区块（`python scripts/generate_index.py --write`） |
-| 3 | 正式试跑报告（stdout 或 --out） | ⏸ 待用户手工 | 零触达（Windows 控制台建议 `python -X utf8` 前缀） |
-| 4 | 按章去重执行 | ⏸ 依赖 ①②③ 全满足 + 拍板 | chapters 逐章纯文字压缩 |
+| 3 | 正式试跑报告（stdout 或 --out） | ✅ 已完成（2026-12-25 PDL-N6 · `stages/arch-baseline-slim/dedup_official_report_2026-12-25.md` · exact 7 段 7 行/near 0 与 12-24 复核逐字一致；语料基线 371→374 = 夜链自身 §0.4 记录行〔ch11 v7.5/v7.6 + ch07 v7.6 注记〕计入基线区所致，7 候选行与行号零变化，git replay 历史复验成立） | `.planning/stages/arch-baseline-slim/dedup_official_report_2026-12-25.md`（新增） |
+| 4 | 按章去重执行 | ✅ 已收口（2026-12-25 PDL-N6 · 零删改裁定收口：7 候选维持全驳回〔12-24 逐行判读结论不因语料 +3 行失效，全部仍为增补区↔增补区结构性假阳性〕，无删改执行——增补区已达最精简稳定面目标判定维持成立） | chapters 零触碰（零删改） |
 
 执行循环（动作 4，逐章串行）：报告核对该章候选 → 用户一次确认 → 纯文字压缩 →
 lint_arch_refs.py + generate_arch_docs.py --check 双绿 → 下一章。全章完成 → dist 重组装 → CI 四 job。
@@ -86,3 +86,5 @@ lint_arch_refs.py + generate_arch_docs.py --check 双绿 → 下一章。全章�
   预期零删改，「增补区已达最精简稳定面」目标判定达成（如需更深压缩须另行立项人工语义
   压缩事务，不在本方案机械去重边界内）。动作 2 状态订正为已完成（54b232f）；依赖①③
   兑现情况同步订正（决策 137/145）。
+
+- 2026-12-25 收口（PDL-N6 · 决策 150 派发 · 工单 N6 step 3）：动作 3 正式试跑完成——报告落盘 `stages/arch-baseline-slim/dedup_official_report_2026-12-25.md`，候选集与 12-24 复核逐字一致（exact 7 段 7 行 / near 0 / 增补区 1064 不变）；语料基线 371→374 的 +3 行经 git 历史复验（d2f1b46 复跑 = 371）定位为夜链 §0.4 变更控制提交自身新增的基线区记录行（ch11 v7.5 行 + ch11 v7.6 行 + ch07 §7.1 v7.6 注记），非分析器口径漂移；7 候选行与行号零变化 → 12-24 全驳回裁定不失效。动作 4 按「零删改」收口（上表状态行更新），本需求 P1 全部动作完成，SSOT chapters 零触碰。
