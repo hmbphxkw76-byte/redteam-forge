@@ -51,7 +51,9 @@ description: redteam-forge 框架映射季度复核技能——季度复核、�
 
 - 复核清单与字段要求：`references/review-checklist.md`
 - 自动验证：`.venvs/pyrit/Scripts/python.exe .planning/skills/framework-review/scripts/validate_skill.py`（退出码 0 为通过）
+- 确定性复核执行：`.venvs/pyrit/Scripts/python.exe .planning/skills/framework-review/scripts/run_quarterly_review.py [--date YYYY-MM-DD]`（复用 `glue/evidence.py` 生产函数 · 快照哈希重验 + 到期判定 fail-closed · 记录追加 `spike/wp14_ops/quarterly_review.jsonl` · overdue 时退出码 1）
 
 ## 记录
 
+- 2026-12-24 v1.1（LLM-F-03 · 决策 125）：§六补确定性复核执行载体 `run_quarterly_review.py`（工具层落位 · PZ-F-03 择优 · 复用 WP-14 生产函数，零生产代码改动）。
 - 2026-12-19 v1.0 创建：框架映射季度复核技能，对齐 dev-workflow 规范。
