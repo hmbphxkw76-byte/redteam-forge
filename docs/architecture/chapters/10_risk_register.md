@@ -3,7 +3,7 @@ section: "10"
 status: 已实施
 source: 定稿方案v6.8 §10
 supplement: LLM优化v0.10.0 §11
-supplement_status: 待实施
+supplement_status: 已实施
 ---
 
 ## 10. 风险登记簿

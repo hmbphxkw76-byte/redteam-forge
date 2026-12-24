@@ -1,5 +1,6 @@
 # 自动化执行总控（llm-security-optimization · 配套优化方案 v0.10.1 + 模板 v1.3）
 
+> 版本：v1.13｜日期：2026-12-25｜v1.13 增补（SSOT 升版 v7.6 引用同步 · planning-decouple-lifecycle Phase2 · 决策 150 夜跑预授权）：SSOT 活引用同步 v7.6（§一 上下文行/§〇 状态行——增补区翻转 8 章 supplement_status 已实施 + 冻结清单转正 T1 + lint 单源化 T2 + 归档处置行改判 T3）；状态机结构、门判据、红线零改动；v1.12 及此前记录保留。
 > 版本：v1.12｜日期：2026-12-24｜v1.12 增补（SSOT 升版 v7.5 引用同步 · planning-decouple-lifecycle Phase1 · 决策 146）：SSOT 活引用同步 v7.5（§一 上下文行/§〇 状态行——lint 检查 6 工程面反耦合禁令 + 工程面 slug 引用中性化 4 处，INDEX/chapters/03/INDEX §13 处置段/测试头注）；状态机结构、门判据、红线零改动；v1.11 及此前记录保留。
 > 版本：v1.11｜日期：2026-12-21｜v1.11 增补（§一 阶段归属派生表对齐方案 §9.2 · 决策 83/84）：阶段 C 行移除「→ WP-12（人机协同治理）∥ WP-13（框架深度补齐）」尾段（与阶段 C P1 条目清单 11 项、矩阵 WP-12/13 空行不符）；阶段 E 行 WP-11 之后追加 WP-12 ∥ WP-13（§9.2 静态主线尾段锚注）；阶段 D 行 WP-14 补跨阶段依赖注记（完成态收口依赖 WP-13）。归属审计依据 `.planning/spike/matrix_row_attribution_audit.md`；方案/模板/SSOT 零改动（§0.4 未触发）；状态机结构、门判据、红线零改动；v1.10 及此前记录保留。
 > 版本：v1.10｜日期：2026-12-21｜v1.10 增补（合并策略迁移 rebase merge + 分支保护两项启用 · 决策 80）：合并方式 **merge commit（非 squash）→ rebase merge（linear history）**——required_linear_history + required_conversation_resolution 两项保护启用（用户拍板「走 B，修订条款后把这两项启用」+ 合并方式改 rebase 拍板），线性历史强制下 merge commit 合并被禁；落地提交 SHA 相对分支被重写，追溯锚点 = PR 编号 + 落地提交消息（含工单号），小步提交轨迹以 rebase 后线性链保留；§〇/§七/§9.3 联动（gh pr merge --auto --rebase；分支保护三条扩为五条含 enforce_admins；bookkeeping main 直推口径改为 PR 通道）；SSOT 零改动（chapters 无合并策略文字，§0.4 未触发）；状态机结构、门判据、红线零改动；v1.9 及此前记录保留。
@@ -11,7 +12,7 @@
 > v1.4 增补（SSOT v7.1 实施状态对齐）：阶段 A 前置基线由 v6.7→v6.8 升版更正为 v7.0 已闭环 + v7.1 注记基线；头部 SSOT 引用随 SSOT 升版同步至 v7.1（CI 版本一致步骤依赖）；frontier 快照（历史）曾指向 llm-security-optimization 阶段 A P1。
 > v1.3 增补（.planning 四层结构收编）：原独立入口《new_session_startup_prompt.md》提示词正文全文并入本文 §〇（续跑入口），原《executor_environment_setup_checklist.md》全文并入本文 §九 9.7 附录。
 > 历史：v1.2（ARCH-SSOT-001 · P3）：自包含化——顶层《automated_execution_master_control.md》v1.1 归档，其 §四/§五 通用协议已由本文需求适配版承载、§九 双机与 CI/CD 协议全文并入本文 §九；头部修正（模板引用 v1.0→v1.1 漂移；SSOT 引用迁移 docs/architecture/INDEX.md v7.0）
-> **地位声明**：本文件是执行编排工具，不是事实源。规格只引用《llm_security_optimization_plan.md》v0.10.1（下称"优化方案"，路径 `.planning/requirements/llm-security-optimization/llm_security_optimization_plan.md`）；执行层架构与治理以 `docs/architecture/INDEX.md`（v7.5，下称"SSOT"——INDEX.md + chapters/ 为架构唯一事实源，§ 号与 v6.8 一致冻结）为准；流程只引用本需求《implementation_alignment_prompt_template.md》v1.3 的 P1–P5 块（下称"模板"）。冲突以优化方案/SSOT 原文为准，发现方案问题一律走 P4，禁止就地私改。
+> **地位声明**：本文件是执行编排工具，不是事实源。规格只引用《llm_security_optimization_plan.md》v0.10.1（下称"优化方案"，路径 `.planning/requirements/llm-security-optimization/llm_security_optimization_plan.md`）；执行层架构与治理以 `docs/architecture/INDEX.md`（v7.6，下称"SSOT"——INDEX.md + chapters/ 为架构唯一事实源，§ 号与 v6.8 一致冻结）为准；流程只引用本需求《implementation_alignment_prompt_template.md》v1.3 的 P1–P5 块（下称"模板"）。冲突以优化方案/SSOT 原文为准，发现方案问题一律走 P4，禁止就地私改。
 > **续跑方式**：任意新会话输入"继续执行 LLM 安全优化总控"（或引用本文件）→ 读 `.planning/execution_status.md` 的 llm-security-optimization 段 → 按本文状态机定位当前工单续行；无该段则按 §五 初始化。
 
 ## 〇、续跑入口（新会话提示词正文 · 原独立入口全文并入 · v1.3）
@@ -24,7 +25,7 @@
 工作目录：D:\文档\GitHub\redteam-forge
 
 一、唯一权威（只引用路径与章节号，禁止凭记忆复述规格）
-- 架构 SSOT：docs/architecture/INDEX.md（v7.5；chapters 00–12 为架构唯一事实源，§ 号与 v6.8 冻结一致；
+- 架构 SSOT：docs/architecture/INDEX.md（v7.6；chapters 00–12 为架构唯一事实源，§ 号与 v6.8 冻结一致；
   变更控制 = chapters/00 §0.4；文档治理 = chapters/11）
 - 优化方案：.planning/requirements/llm-security-optimization/llm_security_optimization_plan.md（v0.10.1，架构语义
   已吸收至 docs/architecture 增补区标"待实施"，本文为需求级留档与工单细节出处）
@@ -33,7 +34,7 @@
 - 进度真源：.planning/execution_status.md（双机状态 / 决策日志 / 待拍板队列 / handoff）
 - 编排：.planning/requirements/llm-security-optimization/automated_execution_master_control.md（v1.11；状态机 + 自动门
   + §九 双机/CI-CD 协议自包含）
-- 上下文：AGENTS.md（核心规则/扩展规则/资产索引；plan:v7.5；含"架构 SSOT: docs/architecture/INDEX.md"
+- 上下文：AGENTS.md（核心规则/扩展规则/资产索引；plan:v7.6；含"架构 SSOT: docs/architecture/INDEX.md"
   指针行）
 - 流程技能：.planning/skills/dev-workflow/SKILL.md（唯一流程编排入口；含文档联动门，规格仍以 SSOT 为准）+ .planning/skills/framework-review/SKILL.md（维护期/季度复核）
 

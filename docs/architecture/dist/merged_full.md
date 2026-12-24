@@ -1,6 +1,6 @@
 # redteam-forge 架构方案（合并全文）
 
-> plan: v7.5 | 2026-12-24 | SSOT: docs/architecture/INDEX.md | 本文件为生成物（scripts/generate_arch_docs.py 产出），禁手改；重组装 diff 校验由 CI arch-docs-consistency job 强制
+> plan: v7.6 | 2026-12-25 | SSOT: docs/architecture/INDEX.md | 本文件为生成物（scripts/generate_arch_docs.py 产出），禁手改；重组装 diff 校验由 CI arch-docs-consistency job 强制
 
 ## 0. 唯一真实事实源总纲（先读本节）
 
@@ -1795,6 +1795,8 @@ redteam-forge/                            # 完全自包含：运行期不读取
 
 > 【v7.1 实施状态注记（2026-12-20 · 决策 57）】上方目录树为 v6.8 冻结基线，以下三处为现势补登记（不改冻结原文与 § 号）：① `scripts/` 现含 `generate_index.py` + `generate_arch_docs.py` + `lint_arch_refs.py`（后两者为 v7.0 治理脚本，CI `arch-docs-consistency` job 依赖）；② `config/targets/` 现含 `mcp_server.schema.yaml` 与 `network_infra.schema.yaml`（承接 §3.2 策略矩阵「按 surface_type 一 schema」与 §7.3 规则 5）；③ `.planning/` 已完成两轮结构收编，四层骨架（requirements / stages / archive / 根级数据文件）+ skills / spike 以 `.planning/README.md` §1 为唯一说明，本树注「中文文档允许」为 v6.8 历史口径（allow 非 require，不与英文 snake_case 现势冲突）。
 
+> 【v7.6 实施状态注记（2026-12-25 · planning-decouple-lifecycle Phase2 · 决策 150 夜跑预授权）】§7.1 `.planning/` 行现势补登记（不改 v6.8 冻结原文与 § 号）：历史层增设归档子结构——闭环需求目录经 archive/topics/<需求 slug>/ 归档（git mv 保留历史；_archive_meta.json 元信息 = slug/archived_at/ttl_days/delete_after/status/archive_reason，TTL 下限 14 天、默认 30 天，到期经双保险扫描后清除）；根级 execution_status.md 头部 active_requirement_slug 字段 = 活跃需求定位唯一出处（归档时由归档流程切换或置空，cleanup 脚本随 Phase2 T5 落位）；骨架唯一说明仍以 .planning/README.md §1 为准。
+
 根级最终形态（ADR-003）：**AGENTS.md / README.md / LICENSE / .gitignore 四文件** + 目录；不设 CLAUDE.md / GEMINI.md / .github/copilot-instructions.md / CONTRIBUTING.md / CHANGELOG.md。
 
 > ⚠️ v5.1 差异（C0）：目录树以《目录结构与命名清单.md》§1.1 枚举明细为骨架重建——19 skills（15 存量 + 4 新增）、7 agents、3 commands 逐项列出，含处置/来源/`<SRC>` 标注与 S-xx 落点；同步吸收清单细节：§7.3 规则 3 不一致实例、§7.2 gitignore 注释、README/LICENSE 根级标注；根级文件排列顺序随清单（README/LICENSE/.gitignore 位于 .github 之后），语义不变。
@@ -2209,6 +2211,7 @@ config/scope_keys.env
 | v7.3 | 2026-12-20 | 覆盖矩阵行数口径注记（R1-04 用户拍板 · §0.4 变更控制事务；§ 号与冻结原文零改动）：① chapters/03 §3.7 增补区追加【v7.3 行数口径注记】——吸收原文「共 191 行」系 v1.1 起摘要笔误，实测 190 行（M 35 = M1 15 + M2 8 组 + M3 12），现势以方案 v0.10.1 §3.7 + 模板 v1.3 为准；② 需求级联动：方案 v0.10.0→v0.10.1（:520 191→190）、模板 v1.2→v1.3（:116/:128 M 36→M 35、191→190；:305 35 条、:327 25 项归 8 组）、总控 v1.7→v1.8、linkage-map、`.planning/README.md`、validate_skill S-05；③ 版本三处一致（INDEX = AGENTS 头部 = dist）随本版递增，dist 由 `generate_arch_docs.py` 重组装；实现零改动；实施基线 = v7.3 |
 | v7.4 | 2026-12-20 | 攻击路径模板执行序对齐注记（R1-05 用户拍板 A · §0.4 变更控制事务；§ 号与冻结原文零改动）：① chapters/04 §4.2.9 增补区追加【v7.4 实施状态注记】——8 条 `config/attack_paths/*.yaml` 模板 execution_order 与逻辑链序对齐（链尾确认节点 risk_tier medium→high，7 节点；数据级修正 schema v1 不递增），默认导航下 8/8 模板确定性可达 COMPLETED 终态，PathExecutor 导航语义/ProofLock/决策表零改动；② 需求级联动：总控活引用同步（SSOT v7.4）、模板 §一/P4 块 SSOT 引用 v7.4、validate_skill S-05 plan:v7.4、AGENTS.md 头部（--sync-version）；方案 v0.10.1 正文零改动（仅头部活引用同步）；③ 版本三处一致（INDEX = AGENTS 头部 = dist）随本版递增，dist 由 `generate_arch_docs.py` 重组装；回归 = test_static_attack_path（含新增 8/8 对齐断言）+ test_evaluation_baseline（included_path_ids 8/8）；实施基线 = v7.4 |
 | v7.5 | 2026-12-24 | 工程面反耦合禁令 + 需求级引用中性化（planning-decouple-lifecycle Phase1 · 评审三拍板「P1-7 纳入」· §0.4 变更控制事务；§ 号与冻结原文零改动）：① `scripts/lint_arch_refs.py` 新增检查 6（P1-7）——工程活文档面（AGENTS.md、docs/ 除 dist、scripts/、config/、tests/、rules/、.agents/、.github/）禁止出现 `.planning/requirements|stages/<slug>/` 暂态件 slug 路径引用（slug 级正则；CI `$SLUG` 变量形态与目录级机制性提及放行）——未来任何工程面提交引入需求级硬路径即 lint 红，与冻结清单（历史锚点承接）、`active_requirement_slug`（流程引用承接）构成三位一体解耦闭环；② 工程面既有 slug 引用中性化 4 处：INDEX.md 地位声明（需求级落位改 `active_requirement_slug` 动态定位表述）、INDEX.md §13 处置段（模板硬路径改动态定位表述）、chapters/03 配套工具链表头（硬路径列头改动态定位表述）、tests/test_planner_contract.py 头注（同口径）；③ 冻结原文零改动（「优化方案 §x.y」溯源语义保持）；④ 版本三处一致随本版递增，dist 由 `generate_arch_docs.py` 重组装；实施基线 = v7.5 |
+| v7.6 | 2026-12-25 | 增补区翻转 + 冻结清单转正（planning-decouple-lifecycle Phase2 · 硬停点①预授权 + 事后审计 · §0.4 变更控制事务；§ 号与冻结原文零改动，仅 frontmatter 状态字段 + 记录行 + §7.1 注记）：① 8 章（00/01/03/04/05/06/08/10）frontmatter supplement_status 待实施→已实施（依据 = P5 宣布〔决策 137〕实施对齐成立）+ INDEX §一 8 行 status 联动 + INDEX §三汇总行已实施口径；② scripts/arch_anchor_freeze.txt 头注补转正登记行（§0.4 依据）——冻结清单由兜底夹具转正为永久锚点登记（append-only 纪律不变）；③ scripts/lint_arch_refs.py 单源化（锚点集 = a68 ∪ 冻结清单；REQ_DIR 依赖移除；TASK_SPEC 保留）+ tests/test_arch_refs_lint.py 断言联动；④ INDEX §二 §2/§9/§13 处置行→「已归档清除，锚点由冻结清单登记」+ glue/planner.py:3、glue/context.py:3 注释 2 处（可选降级）；⑤ ch07 §7.1 v7.6 注记（archive/topics/<slug>/ + _archive_meta.json + active_requirement_slug 登记面，S-07）；⑥ 版本三处一致随本版递增，dist 由 generate_arch_docs.py 重组装；实施基线 = v7.6 |
 
 
 ### 11.3 评审 21 条落地对照（闭环台账）

@@ -3,6 +3,7 @@
 # discipline: append-only; one bare anchor number per line (no section-sign prefix - this file is
 #   inside the lint live-doc scan face, a prefixed line would self-reference and go dangling);
 #   regenerate from the source plans whenever they gain a revised edition (archive flow step).
+# formalized: 2026-12-25 | chapters/00 §0.4 变更控制（SSOT v7.6 · planning-decouple-lifecycle Phase2 T1 转正）：本清单由 P1-1 兜底夹具转正为永久锚点登记——清单生命周期 = 永久登记 append-only（后续需求新增「优化方案 §」引用时先 §0.4 登记再追加锚点）；arch-baseline-slim 精简不触本清单（R-1 审计项纪律行）。
 0
 0.0
 0.1

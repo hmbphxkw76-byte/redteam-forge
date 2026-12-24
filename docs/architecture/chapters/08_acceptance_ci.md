@@ -3,7 +3,7 @@ section: "8"
 status: 已实施
 source: 定稿方案v6.8 §8
 supplement: LLM优化v0.10.0 §10+§12
-supplement_status: 待实施
+supplement_status: 已实施
 ---
 
 ## 8. 验收体系（唯一出处：V1-V16 全量内联 + G1-G8）
