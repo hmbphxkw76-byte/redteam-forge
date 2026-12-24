@@ -1,0 +1,62 @@
+Warning: Permanently added '192.168.40.185' (ED25519) to the list of known hosts.
+=== DOMAIN INFO ===
+ERROR: Invalid IP address '127.0.0.1'!
+=== LEVEL ===
+Domain and forest function level for domain 'DC=adlab,DC=lan'
+
+Forest function level: (Windows) 2008 R2
+Domain function level: (Windows) 2008 R2
+Lowest function level of a DC: (Windows) 2008 R2
+=== USERS ===
+Administrator
+krbtgt
+Guest
+=== GROUPS ===
+IIS_IUSRS
+Incoming Forest Trust Builders
+Protected Users
+Print Operators
+Performance Monitor Users
+Certificate Service DCOM Access
+Server Operators
+Users
+Domain Controllers
+DnsUpdateProxy
+Enterprise Admins
+Performance Log Users
+Terminal Server License Servers
+Domain Users
+Backup Operators
+Enterprise Read-only Domain Controllers
+Distributed COM Users
+Pre-Windows 2000 Compatible Access
+Cryptographic Operators
+Domain Computers
+Cert Publishers
+Denied RODC Password Replication Group
+Remote Desktop Users
+RAS and IAS Servers
+Administrators
+Event Log Readers
+Account Operators
+Replicator
+Allowed RODC Password Replication Group
+Group Policy Creator Owners
+Network Configuration Operators
+Windows Authorization Access Group
+DnsAdmins
+Domain Admins
+Read-only Domain Controllers
+Guests
+Domain Guests
+Schema Admins
+=== GPO ===
+ERROR(runtime): uncaught exception - ('Could not find a DC for domain', NTSTATUSError(3221225524, 'The object name is not found.'))
+  File "/usr/lib/python3/dist-packages/samba/netcmd/__init__.py", line 279, in _run
+    return self.run(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3/dist-packages/samba/netcmd/gpo.py", line 452, in run
+    self.url = dc_url(self.lp, self.creds, H)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3/dist-packages/samba/netcmd/gpo.py", line 144, in dc_url
+    raise RuntimeError("Could not find a DC for domain", e)

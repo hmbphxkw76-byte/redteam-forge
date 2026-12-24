@@ -1,0 +1,26 @@
+Warning: Permanently added '192.168.18.19' (ED25519) to the list of known hosts.
+=== NXC LDAP MODULES ===
+usage: netexec ldap [-h] [--version] [-t THREADS] [--timeout TIMEOUT]
+netexec ldap: error: the following arguments are required: target
+=== NXC DCSYNC ===
+usage: netexec [-M MODULE] [-o MODULE_OPTION [MODULE_OPTION ...]]
+               [-L [LIST_MODULES]] [--options]
+netexec: error: argument -M/--module: invalid choice: 'dcsync' (choose from 'adcs', 'add-computer', 'aws-credentials', 'backup_operator', 'badsuccessor', 'bitlocker', 'certipy-find', 'change-password', 'coerce_plus', 'daclread', 'dfscoerce', 'dns-nonsecure', 'dpapi_hash', 'drop-library-ms', 'drop-sc', 'dump-computers', 'efsr_spray', 'empire_exec', 'enable_cmdshell', 'entra-id', 'enum_av', 'enum_ca', 'enum_dns', 'enum_impersonate', 'enum_interfaces', 'enum_links', 'enum_logins', 'enum_trusts', 'eventlog_creds', 'exec_on_link', 'find-computer', 'firefox', 'get-desc-users', 'get-info-users', 'get-network', 'get-unixUserPassword', 'get-userPassword', 'get_netconnections', 'gpp_autologin', 'gpp_password', 'gpp_privileges', 'group-mem', 'groupmembership', 'handlekatz', 'hash_spider', 'hyperv-host', 'iis', 'impersonate', 'install_elevated', 'ioxidresolver', 'keepass_discover', 'keepass_trigger', 'laps', 'ldap-checker', 'link_enable_cmdshell', 'link_xpcmd', 'lockscreendoors', 'lsassy', 'maq', 'masky', 'met_inject', 'mobaxterm', 'mremoteng', 'ms17-010', 'msol', 'mssql_coerce', 'mssql_priv', 'nanodump', 'nopac', 'notepad', 'notepad++', 'ntds-dump-raw', 'ntdsutil', 'ntlm_reflection', 'ntlmv1', 'obsolete', 'petitpotam', 'pi', 'powershell_history', 'pre2k', 'presence', 'printerbug', 'printnightmare', 'procdump', 'pso', 'putty', 'raisechild', 'rdcman', 'rdp', 'recent_files', 'recyclebin', 'reg-query', 'reg-winlogon', 'remote-uac', 'remove-mic', 'runasppl', 'sccm', 'sccm-recon6', 'schtask_as', 'scuffy', 'security-questions', 'shadowcoerce', 'shadowrdp', 'slinky', 'smbghost', 'snipped', 'spider_plus', 'spooler', 'subnets', 'teams_localdb', 'test_connection', 'timeroast', 'uac', 'user-desc', 'veeam', 'vnc', 'wam', 'wcc', 'wdigest', 'web_delivery', 'webdav', 'whoami', 'wifi', 'winscp', 'zerologon')
+=== IMPACKET DEBUG ===
+Impacket v0.13.1 - Copyright Fortra, LLC and its affiliated companies 
+
+[+] Impacket Library Installation Path: /usr/lib/python3/dist-packages/impacket
+[*] Dumping Domain Credentials (domain\uid:rid:lmhash:nthash)
+[*] Using the DRSUAPI method to get NTDS.DIT secrets
+[+] Calling DRSCrackNames for krbtgt 
+Traceback (most recent call last):
+  File "/usr/share/doc/python3-impacket/examples/secretsdump.py", line 336, in dump
+    self.__NTDSHashes.dump()
+    ~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3/dist-packages/impacket/examples/secretsdump.py", line 3363, in dump
+    if crackedName['pmsgOut']['V1']['pResult']['cItems'] == 1:
+       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+TypeError: byte indices must be integers or slices, not str
+[-] byte indices must be integers or slices, not str
+[*] Something went wrong with the DRSUAPI approach. Try again with -use-vss parameter
+[*] Cleaning up... 

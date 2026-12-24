@@ -181,7 +181,8 @@ class TestExpandArgvListPlaceholder(unittest.TestCase):
 
     def test_list_placeholder_expands_to_argv_elements(self):
         entry = {"cli_template": "{tool} {scenario_argv} --exchange {exchange_dir}"}
-        request = {"scenario": "real_ad_dc_recon_nmap", "target_ref": "adlab_dc01",
+        request = {"run_id": "20261224T100000Z-abcdef", "scenario": "real_ad_dc_recon_nmap",
+                   "target_ref": "adlab_dc01", "target_path": "/tmp/t.local.yaml",
                    "exchange_dir": "/tmp/ex"}
         extra = {"tool": "/usr/bin/nmap",
                  "scenario_argv": ["-Pn", "-sV", "-p", "88,445", "192.168.40.185"]}
@@ -191,7 +192,9 @@ class TestExpandArgvListPlaceholder(unittest.TestCase):
 
     def test_list_placeholder_rejects_unsafe_token(self):
         entry = {"cli_template": "{tool} {scenario_argv}"}
-        request = {"scenario": "s", "target_ref": "t"}
+        request = {"run_id": "20261224T100000Z-abcdef", "scenario": "s",
+                   "target_ref": "t", "target_path": "/tmp/t.local.yaml",
+                   "exchange_dir": "/tmp/ex"}
         with self.assertRaises(engines_mod.EnginesError):
             engines_mod.expand_argv(entry, request, 60,
                                     extra_context={"tool": "nmap",
@@ -261,8 +264,10 @@ class TestAdSystemRealFullChainFixture(PathBTestBase):
             "install_spec": str(lock_path),
             "scenario_tools": {SCENARIOS[0]: "nmap"},
             "scenario_argv": {SCENARIOS[0]: ["--host", "{host}"]},
-            "cli_template": "{tool} {scenario_argv} --exchange {exchange_dir}",
-            "output_format": "jsonl", "license": "NPSL",
+            "tool_script": str(STUB),
+            "cli_template": "{tool} {tool_script} {scenario_argv} --exchange {exchange_dir}",
+            "output_format": "jsonl", "normalize_text_output": True,
+            "license": "NPSL",
             "maturity": "in-repo stub（R2-E-1 CI 安全载体）", "invocation": "oneshot",
             "provenance": {"reviewed_at": "2026-12-24", "license_verified": True},
         }

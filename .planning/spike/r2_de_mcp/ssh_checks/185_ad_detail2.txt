@@ -1,0 +1,22 @@
+Warning: Permanently added '192.168.40.185' (ED25519) to the list of known hosts.
+=== ENV KEYS ===
+ADMIN_PASS=<redacted>
+DC_HOSTNAME=<redacted>
+DNS_FORWARDER=<redacted>
+DOMAIN=<redacted>
+HOST_IP=<redacted>
+REALM=<redacted>
+PATH=<redacted>
+DEBIAN_FRONTEND=<redacted>
+
+=== DOMAIN INFO ===
+Forest           : adlab.lan
+Domain           : adlab.lan
+Netbios domain   : ADLAB
+DC name          : dc01.adlab.lan
+DC netbios name  : DC01
+Server site      : Default-First-Site-Name
+Client site      : Default-First-Site-Name
+=== DRS SHOWREPL ===
+ERROR(<class 'samba.drs_utils.drsException'>): DRS connection to dc01.adlab.lan failed - drsException: DRS connection to dc01.adlab.lan failed: (3221225524, 'The object name is not found.')
+=== LAB SETUP FILES ===

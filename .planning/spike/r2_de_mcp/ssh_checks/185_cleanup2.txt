@@ -1,0 +1,27 @@
+Warning: Permanently added '192.168.40.185' (ED25519) to the list of known hosts.
+=== GPO DEL ===
+WARNING: Using passwords on command line is insecure. Installing the setproctitle python module will hide these from shortly after program start.
+ERROR(runtime): uncaught exception - (3221225524, 'The object name is not found.')
+  File "/usr/lib/python3/dist-packages/samba/netcmd/__init__.py", line 279, in _run
+    return self.run(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3/dist-packages/samba/netcmd/gpo.py", line 1735, in run
+    dc_hostname = netcmd_finddc(self.lp, self.creds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3/dist-packages/samba/netcmd/common.py", line 84, in netcmd_finddc
+    cldap_ret = net.finddc(domain=realm,
+                ^^^^^^^^^^^^^^^^^^^^^^^^
+=== GPO LISTALL ===
+ERROR(runtime): uncaught exception - ('Could not find a DC for domain', NTSTATUSError(3221225524, 'The object name is not found.'))
+  File "/usr/lib/python3/dist-packages/samba/netcmd/__init__.py", line 279, in _run
+    return self.run(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3/dist-packages/samba/netcmd/gpo.py", line 452, in run
+    self.url = dc_url(self.lp, self.creds, H)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3/dist-packages/samba/netcmd/gpo.py", line 144, in dc_url
+    raise RuntimeError("Could not find a DC for domain", e)
+=== SYSVOL ===
+{26F5BA17-1CE0-40DA-AE1A-7773C0654946}
+{31B2F340-016D-11D2-945F-00C04FB984F9}
+{6AC1786C-016F-11D2-945F-00C04FB984F9}

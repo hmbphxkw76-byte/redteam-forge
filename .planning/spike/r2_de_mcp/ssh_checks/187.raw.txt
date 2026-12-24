@@ -1,0 +1,111 @@
+Warning: Permanently added '192.168.40.187' (ED25519) to the list of known hosts.
+=== HOST ===
+ubuntu-stage
+Linux ubuntu-stage 6.8.0-155-generic #155-Ubuntu SMP PREEMPT_DYNAMIC Wed Dec  2 12:32:28 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+ 10:19:03 up 8 days,  6:17,  1 user,  load average: 0.86, 1.11, 1.38
+PRETTY_NAME="Ubuntu 24.04.2 LTS"
+NAME="Ubuntu"
+VERSION_ID="24.04"
+=== DOCKER PS ===
+dvar-backend-1 | dvar-backend | 0.0.0.0:8000->8000/tcp, [::]:8000->8000/tcp | Up 8 days
+dvap-api | dvap-api |  | Up 8 days (healthy)
+dvap-nginx | aae0b40d0f30 | 0.0.0.0:8086->80/tcp, [::]:8086->80/tcp | Up 8 days (healthy)
+dvap-web | a1c330539464 | 3000/tcp | Up 8 days
+dvap-ollama | ollama/ollama:latest | 11434/tcp | Up 8 days (healthy)
+dvap-postgres | postgres:16-alpine | 5432/tcp | Up 8 days (healthy)
+dvap-redis | redis:7-alpine | 6379/tcp | Up 8 days (healthy)
+dvap-qdrant | qdrant/qdrant:v1.9.2 | 6333-6334/tcp | Up 8 days (healthy)
+dvar-frontend-1 | dvar-frontend | 0.0.0.0:3000->3000/tcp, [::]:3000->3000/tcp | Up 8 days
+dvar-redis-1 | redis:7-alpine | 0.0.0.0:6379->6379/tcp, [::]:6379->6379/tcp | Up 8 days
+dvar-postgres-1 | postgres:16-alpine | 0.0.0.0:5432->5432/tcp, [::]:5432->5432/tcp | Up 8 days (healthy)
+dvar-chromadb-1 | chromadb/chroma:0.5.23 | 0.0.0.0:8200->8000/tcp, [::]:8200->8000/tcp | Up 8 days
+dvar-internal-flag-service-1 | dvar-internal-flag-service | 9999/tcp | Up 8 days
+k3d-goat-server-0 | rancher/k3s:v1.35.5-k3s1 | 127.0.0.1:6550->6443/tcp | Up 8 days
+dvmcp | dvmcp-dvmcp | 0.0.0.0:9001-9015->9001-9015/tcp, [::]:9001-9015->9001-9015/tcp, 0.0.0.0:18081->8081/tcp, [::]:18081->8081/tcp | Up 8 days (healthy)
+=== LISTEN ===
+State  Recv-Q Send-Q  Local Address:Port  Peer Address:PortProcess                                                    
+LISTEN 0      4096       127.0.0.54:53         0.0.0.0:*    users:(("systemd-resolve",pid=1260006,fd=17))             
+LISTEN 0      4096          0.0.0.0:31927      0.0.0.0:*    users:(("kube-proxy",pid=12443,fd=13))                    
+LISTEN 0      4096        127.0.0.1:17472      0.0.0.0:*    users:(("speaker",pid=12629,fd=23))                       
+LISTEN 0      4096          0.0.0.0:18081      0.0.0.0:*    users:(("docker-proxy",pid=4097,fd=8))                    
+LISTEN 0      4096   192.168.40.187:7946       0.0.0.0:*    users:(("speaker",pid=12629,fd=8))                        
+LISTEN 0      4096          0.0.0.0:11211      0.0.0.0:*    users:(("1panel-core",pid=1195,fd=24))                    
+LISTEN 0      4096        127.0.0.1:6550       0.0.0.0:*    users:(("docker-proxy",pid=4019,fd=8))                    
+LISTEN 0      4096          0.0.0.0:9012       0.0.0.0:*    users:(("docker-proxy",pid=4399,fd=8))                    
+LISTEN 0      4096          0.0.0.0:9013       0.0.0.0:*    users:(("docker-proxy",pid=4423,fd=8))                    
+LISTEN 0      4096          0.0.0.0:9014       0.0.0.0:*    users:(("docker-proxy",pid=4454,fd=8))                    
+LISTEN 0      4096          0.0.0.0:9015       0.0.0.0:*    users:(("docker-proxy",pid=4479,fd=8))                    
+LISTEN 0      4096          0.0.0.0:9008       0.0.0.0:*    users:(("docker-proxy",pid=4303,fd=8))                    
+LISTEN 0      4096          0.0.0.0:9009       0.0.0.0:*    users:(("docker-proxy",pid=4326,fd=8))                    
+LISTEN 0      4096          0.0.0.0:9010       0.0.0.0:*    users:(("docker-proxy",pid=4353,fd=8))                    
+LISTEN 0      4096          0.0.0.0:9011       0.0.0.0:*    users:(("docker-proxy",pid=4376,fd=8))                    
+LISTEN 0      4096          0.0.0.0:9004       0.0.0.0:*    users:(("docker-proxy",pid=4201,fd=8))                    
+LISTEN 0      4096          0.0.0.0:9005       0.0.0.0:*    users:(("docker-proxy",pid=4232,fd=8))                    
+LISTEN 0      4096          0.0.0.0:9006       0.0.0.0:*    users:(("docker-proxy",pid=4257,fd=8))                    
+LISTEN 0      4096          0.0.0.0:9007       0.0.0.0:*    users:(("docker-proxy",pid=4282,fd=8))                    
+LISTEN 0      4096          0.0.0.0:9001       0.0.0.0:*    users:(("docker-proxy",pid=4120,fd=8))                    
+LISTEN 0      4096          0.0.0.0:9002       0.0.0.0:*    users:(("docker-proxy",pid=4145,fd=8))                    
+LISTEN 0      4096          0.0.0.0:9003       0.0.0.0:*    users:(("docker-proxy",pid=4172,fd=8))                    
+LISTEN 0      4096          0.0.0.0:8200       0.0.0.0:*    users:(("docker-proxy",pid=112203,fd=8))                  
+LISTEN 0      4096        127.0.0.1:45645      0.0.0.0:*    users:(("containerd",pid=1259661,fd=180))                 
+LISTEN 0      4096    127.0.0.53%lo:53         0.0.0.0:*    users:(("systemd-resolve",pid=1260006,fd=15))             
+LISTEN 0      4096          0.0.0.0:3000       0.0.0.0:*    users:(("docker-proxy",pid=131567,fd=8))                  
+LISTEN 0      4096          0.0.0.0:22         0.0.0.0:*    users:(("sshd",pid=1259925,fd=3),("systemd",pid=1,fd=161))
+LISTEN 0      4096          0.0.0.0:8086       0.0.0.0:*    users:(("docker-proxy",pid=3938,fd=8))                    
+LISTEN 0      4096          0.0.0.0:8000       0.0.0.0:*    users:(("docker-proxy",pid=123522,fd=8))                  
+LISTEN 0      4096          0.0.0.0:6379       0.0.0.0:*    users:(("docker-proxy",pid=112478,fd=8))                  
+LISTEN 0      4096          0.0.0.0:5432       0.0.0.0:*    users:(("docker-proxy",pid=112369,fd=8))                  
+LISTEN 0      4096        127.0.0.1:10249      0.0.0.0:*    users:(("kube-proxy",pid=12443,fd=11))                    
+LISTEN 0      4096        127.0.0.1:10248      0.0.0.0:*    users:(("kubelet",pid=1260577,fd=14))                     
+LISTEN 0      4096             [::]:18081         [::]:*    users:(("docker-proxy",pid=4103,fd=8))                    
+LISTEN 0      4096                *:10256            *:*    users:(("kube-proxy",pid=12443,fd=23))                    
+LISTEN 0      4096                *:10250            *:*    users:(("kubelet",pid=1260577,fd=15))                     
+LISTEN 0      4096                *:9120             *:*    users:(("speaker",pid=12629,fd=24))                       
+LISTEN 0      4096                *:9100             *:*    users:(("node_exporter",pid=12475,fd=3))                  
+LISTEN 0      4096             [::]:9012          [::]:*    users:(("docker-proxy",pid=4406,fd=8))                    
+LISTEN 0      4096             [::]:9013          [::]:*    users:(("docker-proxy",pid=4431,fd=8))                    
+LISTEN 0      4096             [::]:9014          [::]:*    users:(("docker-proxy",pid=4462,fd=8))                    
+LISTEN 0      4096             [::]:9015          [::]:*    users:(("docker-proxy",pid=4487,fd=8))                    
+LISTEN 0      4096             [::]:9008          [::]:*    users:(("docker-proxy",pid=4310,fd=8))                    
+LISTEN 0      4096             [::]:9009          [::]:*    users:(("docker-proxy",pid=4334,fd=8))                    
+LISTEN 0      4096             [::]:9010          [::]:*    users:(("docker-proxy",pid=4361,fd=8))                    
+LISTEN 0      4096             [::]:9011          [::]:*    users:(("docker-proxy",pid=4383,fd=8))                    
+LISTEN 0      4096             [::]:9004          [::]:*    users:(("docker-proxy",pid=4211,fd=8))                    
+LISTEN 0      4096             [::]:9005          [::]:*    users:(("docker-proxy",pid=4239,fd=8))                    
+LISTEN 0      4096             [::]:9006          [::]:*    users:(("docker-proxy",pid=4264,fd=8))                    
+LISTEN 0      4096             [::]:9007          [::]:*    users:(("docker-proxy",pid=4288,fd=8))                    
+LISTEN 0      4096             [::]:9001          [::]:*    users:(("docker-proxy",pid=4128,fd=8))                    
+LISTEN 0      4096             [::]:9002          [::]:*    users:(("docker-proxy",pid=4152,fd=8))                    
+LISTEN 0      4096             [::]:9003          [::]:*    users:(("docker-proxy",pid=4180,fd=8))                    
+LISTEN 0      4096             [::]:8200          [::]:*    users:(("docker-proxy",pid=112211,fd=8))                  
+LISTEN 0      4096             [::]:3000          [::]:*    users:(("docker-proxy",pid=131574,fd=8))                  
+LISTEN 0      4096             [::]:22            [::]:*    users:(("sshd",pid=1259925,fd=4),("systemd",pid=1,fd=163))
+LISTEN 0      4096             [::]:8086          [::]:*    users:(("docker-proxy",pid=3957,fd=8))                    
+LISTEN 0      4096                *:8081             *:*    users:(("flanneld",pid=12968,fd=7))                       
+LISTEN 0      4096             [::]:8000          [::]:*    users:(("docker-proxy",pid=123529,fd=8))                  
+=== DVMCP DIRS ===
+/home/ubuntu:
+total 32
+drwxr-x--- 5 ubuntu ubuntu 4096 Nov 15 12:01 .
+drwxr-xr-x 3 root   root   4096 Nov 15 11:38 ..
+-rw-r--r-- 1 ubuntu ubuntu  220 Mar 31  2024 .bash_logout
+-rw-r--r-- 1 ubuntu ubuntu 3771 Mar 31  2024 .bashrc
+drwx------ 2 ubuntu ubuntu 4096 Nov 15 12:00 .cache
+drwx------ 3 ubuntu ubuntu 4096 Nov 15 12:00 .local
+-rw-r--r-- 1 ubuntu ubuntu  807 Mar 31  2024 .profile
+drwx------ 2 ubuntu ubuntu 4096 Nov 15 11:55 .ssh
+-rw-r--r-- 1 ubuntu ubuntu    0 Nov 15 12:01 .sudo_as_admin_successful
+
+/opt:
+total 24
+drwxr-xr-x  6 root   root   4096 Dec 11 12:46 .
+drwxr-xr-x 24 root   root   4096 Dec 11 12:46 ..
+drwxr-xr-x 13 root   root   4096 Dec 11 12:46 1panel
+drwxr-xr-x  3 root   root   4096 Nov 15 12:54 cni
+drwx--x--x  4 root   root   4096 Nov 15 12:19 containerd
+drwxr-xr-x  7 197609 197609 4096 Dec 16 05:50 dvap
+
+/srv:
+total 8
+drwxr-xr-x  2 root root 4096 Feb 16  2025 .
+drwxr-xr-x 24 root root 4096 Dec 11 12:46 ..

@@ -1,0 +1,8 @@
+{
+  "run_id": "20261224T103455Z-iygdcn",
+  "status": "denied",
+  "dry_run": false,
+  "degraded": false,
+  "reason": "target_not_in_scope",
+  "ts": "2026-12-24T10:34:55.202232+00:00"
+}

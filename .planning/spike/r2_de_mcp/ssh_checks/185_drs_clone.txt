@@ -1,0 +1,19 @@
+Warning: Permanently added '192.168.40.185' (ED25519) to the list of known hosts.
+WARNING: Using passwords on command line is insecure. Installing the setproctitle python module will hide these from shortly after program start.
+ERROR(runtime): uncaught exception - (3221225524, 'The object name is not found.')
+  File "/usr/lib/python3/dist-packages/samba/netcmd/__init__.py", line 279, in _run
+    return self.run(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3/dist-packages/samba/netcmd/drs.py", line 775, in run
+    join_clone(logger=logger, server=server, creds=creds, lp=lp,
+  File "/usr/lib/python3/dist-packages/samba/join.py", line 1639, in join_clone
+    ctx = DCCloneContext(logger, server, creds, lp, targetdir=targetdir,
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3/dist-packages/samba/join.py", line 1663, in __init__
+    super(DCCloneContext, ctx).__init__(logger, server, creds, lp,
+  File "/usr/lib/python3/dist-packages/samba/join.py", line 102, in __init__
+    ctx.site = ctx.find_dc_site(ctx.server)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3/dist-packages/samba/join.py", line 364, in find_dc_site
+    cldap_ret = ctx.net.finddc(address=server,
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

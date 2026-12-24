@@ -1,0 +1,31 @@
+{
+  "run_id": "20261224T103402Z-b32p7m",
+  "status": "finalized",
+  "history": [
+    "planned",
+    "running",
+    "finalized"
+  ],
+  "intent": "ctf",
+  "engine": "ad_system_real",
+  "scenario": "real_ad_dc_recon_nmap",
+  "params": {
+    "intent": "ctf",
+    "scenario": "real_ad_dc_recon_nmap",
+    "target": "config/targets/adlab_dc01.local.yaml",
+    "scope": "scope.signed.json",
+    "dry_run": false,
+    "payload_dir": "",
+    "payload_variant": "",
+    "payload_param": [],
+    "baseline": ""
+  },
+  "stages": {
+    "scope_verify": "ok",
+    "coverage_registry": "ok",
+    "dispatch": "done",
+    "parse": "ok"
+  },
+  "created_at": "2026-12-24T10:34:02.953139+00:00",
+  "updated_at": "2026-12-24T10:34:26.831373+00:00"
+}

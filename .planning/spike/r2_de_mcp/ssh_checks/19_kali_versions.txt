@@ -1,0 +1,48 @@
+Warning: Permanently added '192.168.18.19' (ED25519) to the list of known hosts.
+=== VERSIONS ===
+Nmap version 7.993 ( https://nmap.org )
+[*] Creating missing folder screenshots
+[*] Creating missing folder logs/sam
+[*] Creating missing folder logs/lsa
+[*] Creating missing folder logs/ntds
+[*] Creating missing folder logs/dpapi
+[*] Creating default workspace
+[*] Initializing SMB protocol database
+[*] Initializing SSH protocol database
+ii  bloodhound.py                                                                     1.9.0-0kali1                              all          ingestor for BloodHound, based on Impacket (Python 3)
+ii  impacket-scripts                                                                  1.10                                      all          Links to useful impacket scripts examples
+ii  netexec                                                                           1.5.1-0kali2                              all          Network Execution Tool
+ii  nmap                                                                              7.993+dfsg-1kali1                         amd64        The Network Mapper
+ii  nmap-common                                                                       7.993+dfsg-1kali1                         all          Architecture independent files for nmap
+ii  python3-impacket                                                                  0.13.1-1                                  all          Python3 module to easily build and dissect network protocols
+ii  python3-libnmap                                                                   0.7.3-1                                   all          Python 3 NMAP library
+ii  zenmap                                                                            7.993+dfsg-1kali1                         all          The Network Mapper Front End
+=== PYTHON YAML ===
+6.0.3
+=== GIT/RSYNC ===
+/usr/bin/git
+/usr/bin/rsync
+/usr/bin/unzip
+/usr/bin/tar
+=== KALI HOME ===
+total 236
+drwx------ 39 kali kali  4096 Dec 24 05:11 .
+drwxr-xr-x  3 root root  4096 Nov 28 05:22 ..
+-rw-r--r--  1 kali kali   220 Nov 28 05:22 .bash_logout
+-rw-r--r--  1 kali kali  5578 Nov 28 05:22 .bashrc
+-rw-r--r--  1 kali kali  3526 Nov 28 05:22 .bashrc.original
+drwx------  8 kali kali  4096 Nov 28 07:25 .BurpSuite
+drwxrwxr-x 18 kali kali  4096 Dec 15 08:09 .cache
+drwx------  5 kali kali  4096 Nov 28 09:44 .claude
+-rw-------  1 kali kali   384 Nov 28 09:44 .claude.json
+drwxrwxr-x  2 kali kali  4096 Nov 28 22:38 clawgod
+drwxrwxr-x  4 kali kali  4096 Dec  9 03:17 .codebuddy
+drwxrwxr-x  3 kali kali  4096 Nov 28 09:14 Codes
+drwxr-xr-x 26 kali kali  4096 Dec 14 06:57 .config
+drwx------  6 kali kali  4096 Nov 28 07:18 .copilot
+drwxr-xr-x  2 kali kali  4096 Dec 14 06:57 Desktop
+-rw-r--r--  1 kali kali    35 Nov 28 05:28 .dmrc
+drwx------  3 kali kali  4096 Nov 28 21:55 .docker
+drwxr-xr-x  2 kali kali  4096 Nov 28 05:28 Documents
+drwxrwxr-x  3 kali kali  4096 Nov 28 07:34 .dotnet
+=== KRB5 ===
