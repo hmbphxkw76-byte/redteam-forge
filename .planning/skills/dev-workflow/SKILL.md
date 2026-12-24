@@ -19,8 +19,8 @@ description: redteam-forge 开发流程总入口——续跑（继续执行 LLM 
 | 角色 | 路径 | 用途 |
 |---|---|---|
 | 架构 SSOT | `docs/architecture/INDEX.md`（§ 号冻结，正文 = chapters/） | 规格/决策/验收/目录命名的唯一出处；只引章节号 |
-| 模板（需求级） | `.planning/requirements/llm-security-optimization/implementation_alignment_prompt_template.md` | P1–P5 提示词块 + §三《方案-实施覆盖矩阵》 |
-| 总控（需求级） | `.planning/requirements/llm-security-optimization/automated_execution_master_control.md` | 状态机、自动门、自主决策、升级人工、续跑、双机/PR 协议（§九 自包含） |
+| 模板（需求级） | `requirements/<active_requirement_slug>/implementation_alignment_prompt_template.md`（slug 由 `.planning/execution_status.md` 头部字段决定，路径相对 `.planning/`） | P1–P5 提示词块 + §三《方案-实施覆盖矩阵》 |
+| 总控（需求级） | `requirements/<active_requirement_slug>/automated_execution_master_control.md`（同上；无活跃 slug 时本行悬置，历史需求归档后技能零断链） | 状态机、自动门、自主决策、升级人工、续跑、双机/PR 协议（§九 自包含） |
 | 进度真源 | `.planning/execution_status.md` | 当前阶段/工单、决策日志、待拍板、人工验证、环境依赖、双机状态、handoff |
 | 上下文 | `AGENTS.md` | 核心规则/扩展规则/生成区资产索引（生成区禁手改） |
 

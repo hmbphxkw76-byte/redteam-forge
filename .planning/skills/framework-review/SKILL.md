@@ -20,8 +20,8 @@ description: redteam-forge 框架映射季度复核技能——季度复核、�
 | 角色 | 路径 | 用途 |
 |---|---|---|
 | 架构 SSOT | `docs/architecture/INDEX.md`（§ 号冻结，正文 = chapters/） | §6.3 版本表与机制、§12.2 审计对齐、§5.2 RT-xx 对照、§8.1 V5 |
-| 模板（需求级） | `.planning/requirements/llm-security-optimization/implementation_alignment_prompt_template.md` | §三 矩阵 M33 等对应条目 |
-| 总控（需求级） | `.planning/requirements/llm-security-optimization/automated_execution_master_control.md` | §三 自主决策、§四 R1 升级人工 |
+| 模板（需求级） | 活跃需求目录 `requirements/<active_requirement_slug>/` 下同名模板（slug 由 `.planning/execution_status.md` 头部字段决定；历史需求归档后本行悬置，季度复核唯一数据源 = 映射文件，不依赖需求级文件） | §三 矩阵 M33 等对应条目（历史口径） |
+| 总控（需求级） | 活跃需求目录下同名总控（同上；`run_quarterly_review.py` 零需求级依赖） | §三 自主决策、§四 R1 升级人工（历史口径） |
 | 映射文件 | `rules/framework-mapping.yaml` | 复核对象（元数据 + RT-xx 对照表） |
 
 ## 三、核心流程（每步带完成判据）

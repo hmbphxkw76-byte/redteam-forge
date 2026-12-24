@@ -1,6 +1,6 @@
 """glue/context.py — Planner 上下文窗口管理：snip 惰性回收（WP-16 · O-06 · plan §5.2.10）。
 
-规格出处：.planning/requirements/llm-security-optimization/llm_security_optimization_plan.md
+规格出处：《LLM 安全优化方案》v0.10.1（锚点冻结登记于 scripts/arch_anchor_freeze.txt；路径解耦 P1-4）
 §5.2.10（snip 惰性回收七点）+ §5.2.11 O-06（上下文保真与防溢出）+ §3.3 模块图 X-03（plan:286）。
 纪律（本单 LLM-D-WP16-01 · 决策 90）：
 - 纯逻辑模块、零生产接线（glue/planner.py / glue/orchestrate.py 零改动——运行时启用随 WP-09/AG 门；
