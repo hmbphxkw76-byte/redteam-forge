@@ -19,7 +19,7 @@ CI grep 动态化 + 动态 slug）经实测验证语义等价。实测 12 项核
 | 1 | P1-1 lint 双源 | ✓ `lint_arch_refs.py` L42-46 常量 + L131-164 双源并集精确命中；fallback 语义等价成立（"优化方案"上下文引用判 a010∪apy，冻结集=同源快照）；裸数字红线成立（REF_RE 只匹配带 § 前缀文本，裸数字天然零匹配）；tests fixture 经 mock.patch.object 注入常量，FREEZE 用例可平滑加入 |
 | 2 | P1-2 CI grep | ✓ `ci.yml:118` 为全 .github 唯一 slug 引用；`execution_status.md` 头部现无 header，字段插 line 1 后 `grep '^active_requirement_slug:'` 解析可行 |
 | 3 | P1-3 技能解耦 | ✓ dev-workflow validator L36/45/46（REQ_TPL+REQ_ZK 两断言）；framework-review validator 零 slug 引用无需改（优于文档预期）；SKILL.md ≤120 行硬断言需控行数；§五 multi_need 关键词断言不受影响 |
-| 4 | P1-4 glue 头注 | ✓ planner.py:3 / context.py:3 确认；另 `evidence.py:10` 指向 `.planning/archive/pyrit_rtxx_field_mapping_spec.md`——永久留档非暂态件，不在失效路径范畴，保留 |
+| 4 | P1-4 glue 头注 | ✓ planner.py:3 / context.py:3 确认；另 `evidence.py:10` 指向 `.planning/archive/` 下 pyrit_rtxx 字段映射规格留档（决策 23）——永久留档非暂态件，不在失效路径范畴，保留 |
 | 5 | P1-5 状态字段 | ✓ 可行；lint 扫描该文件无新增 § 引用风险 |
 | 6 | P1-6 散件归档 | ✓ README L12/L41/L67 三处确认；归档至 `archive/topics/` 子路径不被 ARCHIVE_REF_RE 命中（正则不含 `/`）→ 无需 allow-list；指针头断言只扫 archive 顶层文件，不冲突 |
 | 7 | quarterly review | ✓ `run_quarterly_review.py` 仅读 `rules/framework-mapping.yaml`，零需求级依赖 → SKILL.md 表格改历史表述零功能影响 |
@@ -28,7 +28,8 @@ CI grep 动态化 + 动态 slug）经实测验证语义等价。实测 12 项核
 ## 三、评审发现与方案修订
 
 1. **【补正】第 6 处耦合（盘点遗漏）**：`INDEX.md` §13 处置段落（L52-54）含硬路径
-   `.planning/requirements/llm-security-optimization/implementation_alignment_prompt_template.md`。
+   `requirements/llm-security-optimization/implementation_alignment_prompt_template.md`
+   （带 `.planning/` 目录前缀）。
    处置：随 P1-7 同批中性化为相对表述。
 2. **【补正】generate_index 联动缺失**：scripts 资产索引按 rglob 收全部非隐藏文件（不限
    .py）→ `arch_anchor_freeze.txt` 入库后 AGENTS.md 生成区 scripts 6→7，须同 PR 跑
