@@ -78,9 +78,9 @@
 | `.planning/README.md` | L12/L41/L67（活依赖：映射账单点出处） | 联动改归档路径 |
 | `ssot_compliance_audit_report.md` | L140/142/152（审计证据引用） | 不动（lint `§5` 解析不受影响） |
 | `execution_status.md`/`execution_log.jsonl` | 历史日志提及 | 不动（append-only 冻结） |
-| 本文件 §5.3 软引用清单 | 口径行 | P1-6 执行时同步转入"已归档件" |
+| 本文件 §3.5 软引用清单 | 口径行 | ✅ 已转"已归档件"（2026-12-24 P1-6 执行） |
 
-**执行清单（Phase1 后执行，待后续时机操作）**：
+**执行清单（✅ 2026-12-24 P1-6 执行完毕）**：
 1. `git mv .planning/00_directory_restructure_record.md → .planning/archive/topics/planning-dir-restructure/`（保留 git 历史；按归档惯例补指针头「已归档 · 权威去向」）
 2. `README.md` L12/L41/L67 路径改指归档新位置，措辞「根级历史记录」→「归档历史记录」
 3. 本文件 §5.3 软引用清单同步（该文件转入已归档件口径）

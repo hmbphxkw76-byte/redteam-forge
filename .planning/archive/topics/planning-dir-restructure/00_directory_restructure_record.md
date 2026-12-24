@@ -1,3 +1,6 @@
+> 已归档 · 权威去向 = 无（一次性重构历史账本；其描述的 01~04 编号结构已被 dev-workflow v1.5 四层收编取代，现势结构以 `.planning/README.md` 为准）
+> 归档日期：2026-12-24（planning-decouple-lifecycle Phase1 P1-6 · git mv 保留历史）
+
 > version: 1.0 | 2026-12-20 | branch: chore/planning-dir-restructure | base: main@6ebd173
 
 # `.planning/` 目录英文化重构 · 调整说明
