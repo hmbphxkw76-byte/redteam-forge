@@ -127,6 +127,7 @@ class TestLintArchRefs(unittest.TestCase):
             "REQ_DIR": str(fx.planning / "req"),
             "OPT010": str(fx.planning / "req" / "最终LLM安全优化方案.md"),
             "PYOPT": str(fx.planning / "req" / "Python目录结构与模块拆分优化方案.md"),
+            "FREEZE": str(fx.planning / "arch_anchor_freeze.txt"),
             "SNAPSHOT68": str(fx.archive_dir / "最终定稿方案-唯一真实事实源.md"),
             "TASK_SPEC": str(fx.planning / "req" / "架构文档重构执行提示词.md"),
         })
@@ -194,6 +195,36 @@ class TestLintArchRefs(unittest.TestCase):
         lint.check_archive(problems)
         self.assertTrue(any("正文引用" in p for p in problems))
         self.assertEqual(1, lint.main())
+
+    def test_freeze_fallback_resolves_plan_refs(self):
+        # P1-1 冻结兜底：需求目录缺失（本地移走/归档清除）时，「优化方案 §x.y」与
+        # 一般 § 引用经 scripts/arch_anchor_freeze.txt（裸数字逐行）仍可解析；
+        # 清单文件本身属活文档扫描面（fixture 中位于 .planning/），裸数字
+        # 无 § 前缀 → 不得自引悬空。
+        freeze = self.fx.planning / "arch_anchor_freeze.txt"
+        freeze.write_text(
+            "# generated header line（注释行忽略）\n5.2.6\n3.3\n", encoding="utf-8")
+        self.fx.live_doc.write_text(
+            "# 活文档\n\n见 【原优化方案 %s5.2.6】 与 %s3.3 的规格定义。\n" % (SEC, SEC),
+            encoding="utf-8")
+        problems = []
+        lint.check_refs(problems)
+        self.assertFalse(problems)
+        self.assertEqual(0, lint.main())
+
+    def test_freeze_fallback_not_used_when_plans_present(self):
+        # 原文在位时兜底不参与（现状语义不变）：原文锚点集与冻结清单不一致时
+        # 仍以原文为准 —— 清单缺 9.9、原文含 9.9 → 引用经原文解析通过
+        req = self.fx.planning / "req"
+        req.mkdir()
+        (req / "最终LLM安全优化方案.md").write_text(
+            "## 5\n\n### 5.2\n\n#### 9.9 冻结外锚点\n", encoding="utf-8")
+        self.fx.live_doc.write_text(
+            "# 活文档\n\n见 【原优化方案 %s9.9】 与 %s9.9 的规格定义。\n" % (SEC, SEC),
+            encoding="utf-8")
+        problems = []
+        lint.check_refs(problems)
+        self.assertFalse(problems)
 
 
 if __name__ == "__main__":
