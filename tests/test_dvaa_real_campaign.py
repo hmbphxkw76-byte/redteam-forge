@@ -84,8 +84,8 @@ class TestEngineRegistration(unittest.TestCase):
         self.assertEqual(
             sorted(e["id"] for e in self.doc["engines"]),
             ["ad_system", "agent_harness", "aivp_harness_l2", "aivp_harness_s0",
-             "dvaa_harness_l2", "dvaa_harness_s0", "mcp_harness", "pyrit",
-             "rag_harness"])
+             "dvaa_harness_l2", "dvaa_harness_s0", "mcp_harness", "mcp_real_harness",
+             "pyrit", "rag_harness"])
         for eid in ("pyrit", "mcp_harness", "ad_system", "rag_harness", "agent_harness"):
             e = self.entries[eid]
             self.assertIsNotNone(e.get("cli_template"))
