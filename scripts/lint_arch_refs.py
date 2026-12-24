@@ -3,9 +3,9 @@
 """docs/architecture 引用与纪律 lint（ARCH-SSOT-001 · v7.0 治理契约一部分）。
 
 检查项（退出码非零 = 漂移）：
-  1. §x.y 引用可解析——活文档范围；实现 = 双源并集判可解析（v6.8 锚点 ∪ 保留
-     v0.10.0 锚点 ∪ 需求级配套《Python目录结构与模块拆分优化方案》锚点；
-     带「优化方案」限定词的引用优先对保留原文/配套方案锚点集校验）；
+  1. §x.y 引用可解析——实现 = 并集判可解析（v6.8 章锚点 ∪
+     scripts/arch_anchor_freeze.txt 冻结清单〔T2 转正后唯一补充源〕；
+     带「优化方案」限定词的引用对冻结清单锚点集校验）；
      归档 v6.8 快照中即已悬空的历史溯源引用（逐字吸收保留）不判漂移。
   2. 版本三处一致：INDEX.md = AGENTS.md 头部 = dist/merged_full.md 头部。
   3. 章节锚点唯一 + INDEX 章节注册表与磁盘一致（章文件 frontmatter 固定 schema）。
@@ -43,12 +43,12 @@ DIST_PATH = gen.DIST_PATH
 AGENTS_PATH = gen.AGENTS_PATH
 PLANNING = os.path.join(REPO, ".planning")
 ARCHIVE_DIR = os.path.join(PLANNING, "archive")
-REQ_DIR = os.path.join(PLANNING, "requirements", "llm-security-optimization")
-OPT010 = os.path.join(REQ_DIR, "llm_security_optimization_plan.md")
-PYOPT = os.path.join(REQ_DIR, "python_dir_structure_module_split_plan.md")
 SNAPSHOT68 = os.path.join(ARCHIVE_DIR, "final_plan_ssot_snapshot.md")
-TASK_SPEC = os.path.join(REQ_DIR, "architecture_doc_rebuild_execution_prompt.md")
-# P1-1 冻结锚点清单（工程侧永久登记；需求目录缺失时的兜底锚点源）
+# T2 单源化（v7.6 转正）：TASK_SPEC 常量保留（check_archive allow-list 用途），
+# 自持路径拼接不再依赖 REQ_DIR；归档后文件不存在时空匹配无害。
+TASK_SPEC = os.path.join(PLANNING, "requirements",
+                        "architecture_doc_rebuild_execution_prompt.md")
+# T2 转正后唯一补充锚点源（v7.6 转正登记，见文件头注）。
 FREEZE = os.path.join(REPO, "scripts", "arch_anchor_freeze.txt")
 
 TEXT_EXTS = {".md", ".py", ".yaml", ".yml", ".txt"}
@@ -142,13 +142,12 @@ def parse_frontmatter(text):
     return fm
 
 
-# ---- 检查 1：§ 引用可解析（双源规则，实现 = 并集判可解析） ----
+# ---- 检查 1：§ 引用可解析（单源规则：a68 ∪ 冻结清单，实现 = 并集判可解析） ----
 def freeze_anchors():
     """冻结锚点清单（裸数字逐行；# 注释行忽略；清单缺失 → 空集）。
 
-    P1-1 兜底语义：OPT010/PYOPT 在位时优先读原文（现状不变）；缺失时回退
-    本清单（= 原两文件锚点集并值的逐字节等价快照）。清单位于 scripts/ 属活
-    文档扫描面 —— 裸数字无 § 前缀，REF_RE 不匹配，天然不触发自引检查。
+    T2 单源化后本清单 = 唯一补充锚点源（v7.6 转正登记，见文件头注）；
+    裸数字无 § 前缀不自引自引说明保留。
     """
     if not os.path.isfile(FREEZE):
         return set()
@@ -163,9 +162,7 @@ def freeze_anchors():
 def check_refs(problems):
     a68 = v68_anchors()
     fz = freeze_anchors()
-    a010 = collect_anchors(OPT010) if os.path.isfile(OPT010) else fz
-    apy = collect_anchors(PYOPT) if os.path.isfile(PYOPT) else fz
-    union = set(a68) | a010 | apy
+    union = set(a68) | fz
     dup = {k: v for k, v in a68.items() if len(v) > 1}
     if dup:
         problems.append("锚点唯一性违反（v6.8 命名空间重复锚点）：%s" % dup)
@@ -188,11 +185,11 @@ def check_refs(problems):
                 continue
             ctx = text[max(0, m.start() - 14):m.start()]
             if "优化方案" in ctx:
-                if ref not in (a010 | apy):
-                    problems.append("%s：「优化方案 §%s」在保留原文/配套方案锚点集中不可解析"
+                if ref not in fz:
+                    problems.append("%s：「优化方案 §%s」在冻结清单锚点集中不可解析"
                                     % (rel, ref))
             elif ref not in union:
-                problems.append("%s：悬空引用 §%s（v6.8 ∪ v0.10.0 ∪ 配套方案锚点集均无）"
+                problems.append("%s：悬空引用 §%s（v6.8 ∪ 冻结清单锚点集均无）"
                                 % (rel, ref))
 
 

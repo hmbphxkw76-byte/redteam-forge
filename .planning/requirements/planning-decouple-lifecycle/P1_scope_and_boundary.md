@@ -20,7 +20,7 @@
 
 | # | 依赖点 | 位置（实测行号） | 性质 | 解耦动作 |
 |---|---|---|---|---|
-| 1 | lint 双源锚点硬读需求文件 | `scripts/lint_arch_refs.py:42-46`（`REQ_DIR`/`OPT010`/`PYOPT`/`TASK_SPEC`）+ `:131-164`（`check_refs` 双源并集） | CI `arch-docs-consistency` 依赖；删文件不崩（有 `isfile` 守卫）但锚点集变空 → 全库「优化方案 §x.y」判悬空 → CI 红 | Phase1 冻结清单兜底；Phase2 单源化 |
+| 1 | lint 双源锚点硬读需求文件 | `scripts/lint_arch_refs.py:46-52（常量区）+ :163-196（check_refs）——T2 单源化后常量区缩为 FREEZE/TASK_SPEC`（12-23 立项时点原记 :42-46/:131-164，Phase1 改造后移位，F-03 订正） | CI `arch-docs-consistency` 依赖；删文件不崩（有 `isfile` 守卫）但锚点集变空 → 全库「优化方案 §x.y」判悬空 → CI 红 | Phase1 冻结清单兜底；Phase2 单源化 |
 | 2 | CI grep 总控文件 | `.github/workflows/ci.yml:118`（`grep -q "v$VER" .planning/requirements/llm-security-optimization/automated_execution_master_control.md`） | 版本一致性校验（`check_versions` 覆盖三处）**兼带"三配套联动升版"机械守卫** | Phase1 **动态化（非删除）**：解析 `active_requirement_slug` 动态 grep 当前总控，slug 空则跳过 |
 | 3 | dev-workflow 硬编码 slug | `.planning/skills/dev-workflow/SKILL.md` §二权威输入表 + `scripts/validate_skill.py`（2 处路径断言） | 流程权威输入 | 改读 `active_requirement_slug` |
 | 4 | glue 头注路径引用 | `glue/planner.py:3`、`glue/context.py:3` | 注释溯源（零运行时影响，但属活文档被 lint 扫描） | 改描述性引用 |
@@ -171,7 +171,7 @@ git rm -r .planning/requirements/llm-security-optimization/
 - dev-workflow 收尾步骤（P5 后）提示执行 `--archive <slug>`
 - CI 可选独立非阻断 job（weekly `--scan` 输出到期报告，失败不影响主流水线）
 
-## 六、linkage-map 待追加行（草稿，R-03 门确认后 append——本文件只登记不写入）
+## 六、linkage-map 待追加行（已随 T6 append（linkage-map v1.3 §一 L29-32）；本节草稿保留为登记留痕）
 
 | 架构章节（chapters/） | 主题 | 需联动核对的活文档 | 联动动作 |
 |---|---|---|---|

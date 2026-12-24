@@ -257,7 +257,11 @@ class TestLintArchRefs(unittest.TestCase):
             encoding="utf-8")
         problems = []
         lint.check_refs(problems)
-        self.assertTrue(any("悬空引用" in p and "9.9" in p for p in problems))
+        # 两条 9.9 引用（首条显式限定词；次条 14 字符上下文窗回溯至首条
+        # 的「原优化方案」字样）均按「优化方案」口径对冻结清单校验 →
+        # 清单不含 9.9 → 判不可解析（v6.8 ∪ 冻结清单均无）。
+        self.assertEqual(2, sum(1 for p in problems if "不可解析" in p and "9.9" in p))
+        self.assertFalse(any("悬空引用" in p and "9.9" in p for p in problems))
 
 
 if __name__ == "__main__":
