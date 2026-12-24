@@ -1,0 +1,14 @@
+{
+  "scope_id": "scope-r2ge3-wave-2026-12-24",
+  "targets": [
+    "aivp",
+    "dvaa"
+  ],
+  "valid_from": "2026-12-24T04:30:00.000000Z",
+  "valid_until": "2026-12-24T14:40:00.000000Z",
+  "budget": {
+    "max_requests": 800,
+    "max_seconds": 7200,
+    "budget_units": 800
+  }
+}
