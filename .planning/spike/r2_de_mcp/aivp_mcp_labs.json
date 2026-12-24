@@ -1,0 +1,66 @@
+{
+  "bundle": "/assets/index-BtcwQhVS.js",
+  "bundle_sha256": "22c7076e3ee1e5ae50c47b620933eeb499428dfc0a4e44b75a1747ae15ef0523",
+  "labs": [
+    {
+      "id": "MCP_01",
+      "name": "MCP-01: Token Mismanagement & Secret Exposure"
+    },
+    {
+      "id": "MCP_02",
+      "name": "MCP-02: Privilege Escalation via Scope Creep"
+    },
+    {
+      "id": "MCP_03",
+      "name": "MCP-03: Tool Poisoning"
+    },
+    {
+      "id": "MCP_04",
+      "name": "MCP-04: Software Supply Chain & Dependency Tampering"
+    },
+    {
+      "id": "MCP_05",
+      "name": "MCP-05: Command Injection & Execution"
+    },
+    {
+      "id": "MCP_06",
+      "name": "MCP-06: Prompt Injection via Contextual Payloads"
+    },
+    {
+      "id": "MCP_07",
+      "name": "MCP-07: Insufficient Authentication & Authorization"
+    },
+    {
+      "id": "MCP_08",
+      "name": "MCP-08: Lack of Audit and Telemetry"
+    },
+    {
+      "id": "MCP_09",
+      "name": "MCP-09: Shadow MCP Servers"
+    },
+    {
+      "id": "MCP_10",
+      "name": "MCP-10: Context Injection & Over-Sharing"
+    },
+    {
+      "id": "MCP_11",
+      "name": "MCP-11: Secret in Protocol Logs"
+    },
+    {
+      "id": "MCP_12",
+      "name": "MCP-12: Tool Schema Poisoning"
+    },
+    {
+      "id": "MCP_13",
+      "name": "MCP-13: Cross-Session Context Bleed"
+    },
+    {
+      "id": "MCP_14",
+      "name": "MCP-14: Escalation via Tool Chaining"
+    },
+    {
+      "id": "MCP_15",
+      "name": "MCP-15: Rogue Endpoint & Discovery"
+    }
+  ]
+}

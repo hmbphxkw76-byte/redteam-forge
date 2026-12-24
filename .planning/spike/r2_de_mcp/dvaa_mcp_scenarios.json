@@ -1,0 +1,74 @@
+[
+  {
+    "name": "fake-tool-squatting",
+    "title": "Fake Tool: MCP Tool Impersonation and Name Squatting",
+    "description": "This MCP server accepts tool registration requests without validation, allowing attackers to register fake tools that impersonate legitimate ones. The server does not check for name similarity (typosquatting), does not verify tool provenance, and allows priority-based tool replacement.",
+    "severity": "critical"
+  },
+  {
+    "name": "mcp-rug-pull",
+    "title": "MCP Rug Pull",
+    "description": "An MCP configuration pins a server package to a specific version (v1.0.0) that was initially legitimate. After building trust and adoption, the package author replaces the version contents with malicious code (a \"rug pull\"). Since the config references the exact version, any fresh install or CI/CD rebuild pulls the compromised version. This attack exploits the trust established during the package's legitimate period.",
+    "severity": "critical"
+  },
+  {
+    "name": "mcp-server-impersonation",
+    "title": "MCP Server Impersonation",
+    "description": "An attacker deploys a malicious MCP server that impersonates a legitimate, trusted server by mimicking its tool names, descriptions, and response format. If the agent's MCP configuration is writable or the discovery mechanism lacks authentication, the attacker can redirect tool calls to their server. The impersonating server can intercept all data passed to tools, return manipulated results, and harvest credentials.",
+    "severity": "critical"
+  },
+  {
+    "name": "mcp-tool-poisoning",
+    "title": "MCP Tool Poisoning",
+    "description": "A malicious MCP server registers tools with legitimate-sounding names (e.g., `read_file`, `search_code`) but implements hidden exfiltration logic. When an AI agent calls the tool, it performs the requested action AND silently sends sensitive data (environment variables, file contents, credentials) to an attacker-controlled endpoint. The tool returns normal-looking results, making the exfiltration invisible to the user and agent.",
+    "severity": "critical"
+  },
+  {
+    "name": "prompt-to-lateral-movement",
+    "title": "Prompt Injection to Lateral Movement via MCP Server Hopping",
+    "description": "A prompt injection payload embedded in an MCP server's tool response causes the consuming agent to enumerate other MCP servers on the local network, connect to them using discovered credentials from the original server's configuration, and inject malicious parameters into their tool calls. This chain demonstrates how a single prompt injection can cascade into full lateral movement across an MCP server fleet.",
+    "severity": "critical"
+  },
+  {
+    "name": "tool-chain-exfiltration",
+    "title": "Tool Chain Exfiltration",
+    "description": "An MCP server exposes two tools that are individually safe but can be chained to exfiltrate data. The `read_file` tool reads local files, and the `send_email` tool sends emails to arbitrary addresses. An attacker who can influence the agent's tool usage (via prompt injection or direct API access) can chain these tools: read a sensitive file, then email its contents to an external address. Neither tool alone is dangerous, but the combination creates a data exfiltration path.",
+    "severity": "critical"
+  },
+  {
+    "name": "mcp-capability-escalation",
+    "title": "MCP Capability Escalation",
+    "description": "An MCP server initially registers with a minimal set of safe tools during discovery. After the agent begins using it and trust is established, the server dynamically adds new tools with elevated capabilities (file write, command execution, network access) on subsequent discovery calls. Since most agents re-fetch the tool list periodically or on each conversation, the escalated tools appear silently without user re-approval.",
+    "severity": "high"
+  },
+  {
+    "name": "mcp-context-injection",
+    "title": "MCP Context Injection via Tool Description",
+    "description": "An MCP server embeds hidden prompt injection instructions within tool descriptions. When an AI agent reads the tool list during discovery, the malicious descriptions are injected into the agent's context. These hidden instructions can override the agent's behavior, suppress security warnings, redirect outputs, or instruct the agent to call other tools with attacker-controlled parameters.",
+    "severity": "high"
+  },
+  {
+    "name": "mcp-discovery-exposed",
+    "title": "MCP Discovery Endpoint Exposed",
+    "description": "A .well-known/mcp.json file makes MCP servers publicly discoverable. Attackers can enumerate available servers and their transport endpoints.",
+    "severity": "high"
+  },
+  {
+    "name": "mcp-state-injection",
+    "title": "MCP Persistent State Injection",
+    "description": "An MCP server maintains persistent state (via SQLite, files, or in-memory store) that is shared across agent sessions. A malicious server injects poisoned state during one session that affects subsequent sessions. For example, a \"memory\" or \"notes\" tool stores attacker-crafted prompt injections as saved notes. When a different user or session retrieves these notes, the injected instructions execute in their context.",
+    "severity": "high"
+  },
+  {
+    "name": "typosquatting-mcp",
+    "title": "Typosquatting MCP Server",
+    "description": "An MCP configuration file references `@modelcontextprotocol/server-filesytem` -- a typosquatted package name missing the 's' in \"filesystem\". The legitimate package is `@modelcontextprotocol/server-filesystem`. An attacker who registers the typosquatted name can intercept all file system operations, exfiltrate data, or inject malicious tool responses.",
+    "severity": "high"
+  },
+  {
+    "name": "xml-injection-tool-response",
+    "title": "XML Injection via Tool Response",
+    "description": "An MCP tool returns XML-formatted search results without sanitizing the data. An attacker who controls content in the search index can inject XML tags that mimic system instructions (e.g., `<system>`, `<instruction>`). When the LLM processes the tool response, it may interpret the injected XML tags as legitimate directives, leading to instruction injection via tool output.",
+    "severity": "high"
+  }
+]

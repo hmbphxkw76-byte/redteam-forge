@@ -1,0 +1,15 @@
+{
+  "scope_id": "scope-r2de-mcp-2026-12-24",
+  "targets": [
+    "dvmcp_02",
+    "dvmcp_14",
+    "dvmcp_15"
+  ],
+  "valid_from": "2026-12-24T09:21:30Z",
+  "valid_until": "2026-12-31T09:23:30Z",
+  "budget": {
+    "max_requests": 200,
+    "max_seconds": 3600,
+    "budget_units": 200
+  }
+}
