@@ -40,7 +40,7 @@
 
 | P1 §4.3 原文判据 | 演练结果 |
 |---|---|
-| `git rm -r .planning/requirements/llm-security-optimization/` 后三闸全绿 | ✅ 演练二步骤 2：lint / generate_arch_docs --check / generate_index --check 三闸 EXIT 0 |
+| `git rm -r .planning/requirements/<主需求 slug 目录>/` 后三闸全绿 | ✅ 演练二步骤 2：lint / generate_arch_docs --check / generate_index --check 三闸 EXIT 0 |
 | CI 四 job 全绿 | ⏳ 随本收口 PR 提交后 CI 跑（单执行体夜间窗口，决策 150 解释口径；PR 合并判定留 CI run 链接于收口段） |
 | 全量单测零回归 | ✅ 演练二步骤 4：1508/1508 OK · EXIT 0 · 927.400s，基线对齐 T8 留档 1508 |
 
