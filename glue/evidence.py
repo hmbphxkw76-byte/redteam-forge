@@ -31,7 +31,8 @@ __all__ = [
     "CONTROL_IDS", "STATUS_PASS", "STATUS_FAIL", "STATUS_INCONCLUSIVE", "STATUS_NOT_TESTED",
     "wilson_upper_bound", "judge_control", "judge_recommendation", "judge_regression",
     "compare_to_baseline", "assess_from_pyrit_export",
-    "assess_from_mcp_harness_records", "ENGINE_OUTPUT_ASSESSORS",
+    "assess_from_mcp_harness_records", "assess_from_ad_system_records",
+    "ENGINE_OUTPUT_ASSESSORS",
     "assess_from_rag_range_records", "assess_from_agent_range_records",
     "assess_from_aivp_range_records", "assess_from_dvaa_range_records",
     "split_pyrit_records", "admitted_findings", "build_env_locks",
@@ -456,6 +457,22 @@ def assess_from_mcp_harness_records(records) -> dict:
     return {"controls": controls, "unmapped_tests": unmapped}
 
 
+def assess_from_ad_system_records(records) -> dict:
+    """ad_system_real 引擎输出（system 态 nmap/netexec 文本逐行 JSONL 封装）→ 统计输入。
+
+    system 工具原始文本不产 PyRIT piece 记录：controls 保持空集（RT-01..10 四态
+    NOT TESTED 诚实口径，不伪造攻击成功率），零 unmapped（V15④）；畸形输入 fail-closed。
+    """
+    if not isinstance(records, list):
+        raise EvidenceInputError("ad_system records must be a list（fail-closed）")
+    for record in records:
+        if not isinstance(record, dict):
+            raise EvidenceInputError("ad_system record must be a dict（fail-closed）")
+        if record.get("record_type") not in (None, "ad_system_text"):
+            raise EvidenceInputError("ad_system record_type_invalid（fail-closed）")
+    return {"controls": {}, "unmapped_tests": {}}
+
+
 # ── 受控靶场 harness 输出适配（QC-E-08 同构，LLM-C-WP06-03：rag_harness/agent_harness） ──
 
 RAG_RANGE_RECORD_TYPE = "rag_range_interaction"
@@ -560,6 +577,7 @@ def assess_from_dvaa_range_records(records) -> dict:
 ENGINE_OUTPUT_ASSESSORS = {
     "mcp_harness": assess_from_mcp_harness_records,
     "mcp_real_harness": assess_from_mcp_harness_records,
+    "ad_system_real": assess_from_ad_system_records,
     "rag_harness": assess_from_rag_range_records,
     "agent_harness": assess_from_agent_range_records,
     "aivp_harness_s0": assess_from_aivp_range_records,

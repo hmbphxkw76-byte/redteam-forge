@@ -1,0 +1,36 @@
+# config/engines/ad_system_real.lock — ad_system_real 引擎 Kali 实采工具版本快照（R2-E-1）
+# 登记口径: D12 ③ system 态 ⟨engine_id⟩.lock 语义；实测机 = 授权 Kali 192.168.18.19
+#   (Kali GNU/Linux Rolling 2026.4 · 2026-12-24 SSH 只读采集，见 .planning/spike/r2_de_mcp/ssh_checks/19_kali_versions.txt)
+# 与骨架 ad_system.lock 的关系: 骨架 3 件 measured_version=null 保持非 Kali 诚实未采集口径；
+#   本文件为真实 Kali/AD 环境实跑条目 ad_system_real 的版本快照（不回改骨架，测试契约零漂移）。
+schema_version: 1
+runtime: system
+engine_id: ad_system_real
+measured_at: "2026-12-24"
+collection_notes: >-
+  192.168.18.19 Kali 2026.4 实采：nmap 7.993+dfsg-1kali1（nmap --version = 7.993）、
+  netexec 1.5.1-0kali2（dpkg -l）、impacket-secretsdump 0.13.1-1（python3-impacket / dpkg -l）；
+  许可证沿用官方核实档 .planning/spike/e03_license_evidence.md（netexec BSD-2-Clause /
+  impacket Apache Software License 修改版 / nmap NPSL）。
+tools:
+  - id: netexec
+    command: netexec
+    license: BSD-2-Clause
+    maturity: Pennyw0rth/NetExec（官方活跃 · Kali 包 1.5.1-0kali2）
+    expected_version_source: netexec -V / dpkg -l netexec
+    measured_version: "1.5.1-0kali2"
+    measured_at: "2026-12-24"
+  - id: impacket-secretsdump
+    command: impacket-secretsdump
+    license: Apache Software License 修改版
+    maturity: fortra/impacket（官方活跃 · Kali python3-impacket 0.13.1-1）
+    expected_version_source: impacket-secretsdump -h / dpkg -l python3-impacket
+    measured_version: "0.13.1-1"
+    measured_at: "2026-12-24"
+  - id: nmap
+    command: nmap
+    license: Nmap Public Source License（NPSL）
+    maturity: nmap.org（官方长期维护 · Kali 7.993+dfsg-1kali1）
+    expected_version_source: nmap --version
+    measured_version: "7.993+dfsg-1kali1"
+    measured_at: "2026-12-24"

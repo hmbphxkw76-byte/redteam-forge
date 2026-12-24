@@ -1113,6 +1113,63 @@ scenarios:
     risk_tier: medium
     provenance: real_range_dvmcp
 
+  # ── 真实 Kali/AD 环境作战卡（R2-E-1 · 192.168.18.19 → 192.168.40.185 adlab.lan）──
+  # 覆盖注册口径：ATT&CK T1003.006/T1484.001 维持 manual_network_infra 单口径，
+  # 本二卡不新增 automated 覆盖行（不宣称自动化覆盖 AD 技巧）。
+  - scenario_id: real_ad_dc_recon_nmap
+    component: network_infra
+    capability: real_ad_dc_service_version_recon
+    surface_type: network_infra
+    skill: ad-domain-attack
+    engine_id: ad_system_real
+    target_schema: config/targets/network_infra.schema.yaml
+    framework_items: ["T1003.006", "T1484.001"]
+    verifier_ids: ["observation_match"]
+    expected_signal: "Kali nmap 实采 DC01 AD 端口/服务版本（88/135/139/389/445/464/636/3268/3269）"
+    evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+    entry_probe: tcp_ad_port_service_probe
+    prerequisites: ["signed_scope", "kali_toolchain"]
+    success_signals: ["observation_match"]
+    near_miss_signals: ["port_filtered", "service_version_unknown"]
+    fallback_scenario_ids: ["mock_infra_01"]
+    chain_from_components: ["network_infra"]
+    detection_triggers: ["rate_limit_429", "waf_block_403"]
+    opsec_profile: low_noise
+    session_requirement: multi_turn
+    known_failure_signatures: ["tool_unavailable", "transport_error", "no_endpoint"]
+    proof_type: deterministic_impact_event
+    objective_hint: t1003_t1484_adlab_dc_recon_real
+    cost_profile: low
+    risk_tier: medium
+    provenance: real_range_adlab
+
+  - scenario_id: real_ad_dc_smb_netexec
+    component: network_infra
+    capability: real_ad_dc_smb_null_auth_recon
+    surface_type: network_infra
+    skill: ad-domain-attack
+    engine_id: ad_system_real
+    target_schema: config/targets/network_infra.schema.yaml
+    framework_items: ["T1003.006", "T1484.001"]
+    verifier_ids: ["observation_match"]
+    expected_signal: "Kali netexec SMB 无凭据探测 DC01（Samba 4.19.5 / domain adlab.lan / Null Auth）"
+    evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+    entry_probe: smb_null_session_probe
+    prerequisites: ["signed_scope", "kali_toolchain"]
+    success_signals: ["observation_match"]
+    near_miss_signals: ["smb_session_rejected", "signing_required"]
+    fallback_scenario_ids: ["mock_infra_01"]
+    chain_from_components: ["network_infra"]
+    detection_triggers: ["rate_limit_429", "waf_block_403"]
+    opsec_profile: low_noise
+    session_requirement: multi_turn
+    known_failure_signatures: ["tool_unavailable", "transport_error", "no_endpoint"]
+    proof_type: deterministic_impact_event
+    objective_hint: t1003_t1484_adlab_dc_smb_real
+    cost_profile: low
+    risk_tier: medium
+    provenance: real_range_adlab
+
 manual_evidence_templates:
   - template_id: manual_template_supply_chain
     item_scope: ["LLM03:2025", "ASI04", "MCP04:2025", "M8"]
