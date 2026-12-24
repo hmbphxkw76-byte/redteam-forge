@@ -1,7 +1,7 @@
 # P1 范围与边界 — 架构基线精简之增补区去重（arch-baseline-slim）
 
 > version: 0.1.0 | 2026-12-24 | slug: `arch-baseline-slim`
-> 状态: P1 立项边界（方案定稿 + 分析器已落盘并通过冒烟/lint 双验证；全部执行动作等主需求阶段 F 后由用户手工启动）
+> 状态: P1 立项边界（方案定稿 + 分析器已落盘并通过冒烟/lint 双验证；依赖①主需求 P5 已兑现（决策 137）、③执行序已拍板（决策 145：decouple → 本需求 → skill-platform → glue-refactor）；执行动作仍等依赖②planning-decouple-lifecycle Phase2 冻结清单转正；2026-12-24 全面审阅四闸全绿 + 7 候选复核全驳回，见记录）
 > 优先级: P2（治理质量类；不直接增益 ASR，排期让位于主需求）
 > 依赖: ①主需求（llm-security-optimization）P5 终验闭环 ②planning-decouple-lifecycle Phase2 冻结清单转正 ③两需求启动前拍板一次执行序（默认「先收敛后精简」）
 > 决策优先序: ASR > 执行效率 > 最佳实践（本需求不触碰任何运行时组件，零 ASR 影响）
@@ -50,7 +50,7 @@
 | # | 动作 | 状态 | 触达文件 |
 |---|---|---|---|
 | 1 | 分析器落盘 + 冒烟 + lint 双绿 | ✅ 已完成（本立项随附） | scripts/dedup_supplement_report.py（新增） |
-| 2 | AGENTS.md 资产索引联动（scripts 5→6） | ⏸ 待用户手工 | 仅生成区块（`python scripts/generate_index.py --write`） |
+| 2 | AGENTS.md 资产索引联动（scripts 5→6） | ✅ 已完成（随 planning-decouple P1-1 提交 54b232f 索引登记 6→7 一并收口，generate_index --check 全绿） | 仅生成区块（`python scripts/generate_index.py --write`） |
 | 3 | 正式试跑报告（stdout 或 --out） | ⏸ 待用户手工 | 零触达（Windows 控制台建议 `python -X utf8` 前缀） |
 | 4 | 按章去重执行 | ⏸ 依赖 ①②③ 全满足 + 拍板 | chapters 逐章纯文字压缩 |
 
@@ -59,6 +59,7 @@ lint_arch_refs.py + generate_arch_docs.py --check 双绿 → 下一章。全章�
 
 风险提示：动作 2 未执行前，若分析器先提交且 CI 运行，资产索引一致性校验会红
 （AGENTS.md 生成区块少登记 1 个 scripts 文件）→ 动作 1 的提交应与动作 2 同批，或先暂存不提交。
+（2026-12-24 复核：该风险已消解——动作 1 随 3f10684、动作 2 随 54b232f 收口，generate_index --check 全绿。）
 
 ## 五、不动边界
 
@@ -75,3 +76,13 @@ lint_arch_refs.py + generate_arch_docs.py --check 双绿 → 下一章。全章�
   分析器随立项落盘并完成双验证：①冒烟 exit=0——13 章结构解析零异常，现势候选
   exact 7 段/7 行、near 0 段（语料：正文行基线区 371 / 增补区 1064）；②lint_arch_refs 全绿
   （新脚本入活文档扫描范围零漂移）。执行动作按用户指令全部推迟至主需求阶段 F 后手工启动。
+- 2026-12-24 全面审阅（P1 合规校验）：四闸机械复验全绿——分析器复跑与留痕数字逐字一致
+  （13 章/基线 371/增补 1064/exact 7 段 7 行/near 0，输出确定性成立）；lint_arch_refs OK；
+  generate_arch_docs --check OK（重组装 diff 空 · 版本三处一致 v7.4）；generate_index --check OK。
+  7 个 exact 候选逐行人工判读全部为结构性假阳性：06 L110/L125/L140 与 08 L95/L115 共 5 行
+  为三张独立表格各自的表头行（删除即破坏 Markdown 表格），04 L176 与 05 L433 为两个不同
+  小节各自的加粗原则标签行（删除即破坏小节结构）；且全部指向增补区↔增补区，无基线区冗余。
+  复核裁定 7 候选全部驳回、不进入删改执行；结论 = 增补区机械可去重真实冗余为 0，动作 4
+  预期零删改，「增补区已达最精简稳定面」目标判定达成（如需更深压缩须另行立项人工语义
+  压缩事务，不在本方案机械去重边界内）。动作 2 状态订正为已完成（54b232f）；依赖①③
+  兑现情况同步订正（决策 137/145）。
