@@ -140,3 +140,5 @@ R2-GE-3 最低门槛满足（k ≥ 3）。
 - 后续波次输入（登记不阻塞）：① 目标级 n≥20 扩充战役（拉平 +15pp 主口径正式验收）；
   ② DVAA 分层反向信号的样本扩充与词面耦合分析；③ AIVP validated 敏感性的
   服务端复核（answer 提取精确化）。
+
+> **κ 复核收口注记（2026-12-24 · 决策 138 · append-only）**：§三「judge 一致性 κ 待用户复核后可算」项已执行收口——本组 F1–F6 与 R2GE3-04 G1–G6 共 12 条统一机械复判 **12/12 一致（p_o=1.0）· Cohen κ 全阳性退化 UNDEFINED（Feinstein–Cicchetti 悖论 · 如实登记）· PABAK=Gwet AC1=1.0 · 复判 FP 0/12=0% ≤5%**；严口径敏感性 6/12=50%（AIVP validated=false · 保留项延续）。引文核对 F1–F6 全部 action 命中、无更正项。记录 `.planning/spike/kappa_recheck_2026-12-24.md`（确定性脚本 + 日志同目录 · EXIT 0）；复判口径 = agent 机械复判（非独立第二人 · 如实标注），用户侧复放脚本复验为可选增强。
