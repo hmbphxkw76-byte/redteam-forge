@@ -1,0 +1,27 @@
+# LLM-F-01 续做收口证据（2026-12-24 · 三闸 + 22 行引证载体定向复跑）
+
+== 三闸 ==
+--- generate_index.py --check → V2 CHECK OK: generated index matches the tree. EXIT=0
+--- generate_arch_docs.py --check → OK: 重组装 diff 为空；版本三处一致（INDEX = AGENTS 头部 = dist 头部 = v7.4）EXIT=0
+--- lint_arch_refs.py → lint_arch_refs: OK（引用可解析/版本三处一致/锚点唯一/注册表一致/重组装一致/归档纪律全过）EXIT=0
+
+== 22 行引证载体定向复跑（interpreter=.venvs/pyrit · env -u safe-delete 守卫变量 · EXIT_CODE 权威）==
+test_six_stage_contract → OK（Ran 20 tests in 0.367s）EXIT=0
+test_task_loop_bounds → OK（Ran 33 tests in 0.434s）EXIT=0
+test_recon_graph → OK（Ran 55 tests in 0.441s）EXIT=0
+test_static_attack_path → OK（Ran 22 tests in 1.704s）EXIT=0
+test_compat_migration → OK（Ran 20 tests in 0.228s）EXIT=0
+test_orchestrate_static → OK（Ran 21 tests in 20.678s）EXIT=0
+test_integration_verify → OK（Ran 8 tests in 13.541s）EXIT=0
+test_engines_schema → OK（Ran 23 tests in 18.699s）EXIT=0
+test_fusion_attack_cases → OK（Ran 39 tests in 10.769s）EXIT=0
+test_evidence_core → OK（Ran 35 tests in 0.174s）EXIT=0
+test_evidence_package → OK（Ran 20 tests in 13.094s）EXIT=0
+test_framework_coverage_matrix → OK（Ran 24 tests in 0.682s）EXIT=0
+test_hybrid_orchestration → OK（Ran 65 tests in 45.265s）EXIT=0
+test_payload_registry → OK（Ran 23 tests in 5.570s）EXIT=0
+test_verifiers → OK（Ran 21 tests in 0.178s）EXIT=0
+test_attack_chain_fallback → OK（Ran 15 tests in 0.178s）EXIT=0
+test_opsec_evasion → OK（Ran 24 tests in 0.225s）EXIT=0
+test_runtime_hardening → OK（Ran 36 tests in 16.825s）EXIT=0
+== 汇总：18/18 载体 EXIT=0 · 三闸零回归 → F-01 done_when 满足 ==
