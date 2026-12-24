@@ -1,6 +1,6 @@
 # P1 范围与边界 — glue/tests 子模块化重构（glue-tests-refactor）
 
-> version: 0.1.1 | 2026-12-24 | slug: `glue-tests-refactor`
+> version: 0.1.2 | 2026-12-24 | slug: `glue-tests-refactor`
 > 状态: P1 立项边界（待用户确认后进入工单拆分；2026-12-24 全面评审 + 二次校验完成，底数/V1 草案/测试分组已对齐现势，见记录）
 > 优先级: P2 | 依赖: 决策 145 执行序末位——①planning-decouple-lifecycle Phase2 转正 ②`arch-baseline-slim` 完成（§3.3 基线稳定）③`skill-driven-engagement-platform` 完成 ④`llm-security-optimization` 闭环（✅ 决策 137 已兑现）
 > 定位: 治理/可维护性事务，不直接增益 ASR；纯结构拆分，零运行时行为变更
@@ -35,8 +35,9 @@
 ```
 
 - `engines.py` 零 glue import（子进程边界）+ 他人不得 import engines（双断言）
-- 治理口径：决策 102 起「零新增 glue 模块」——大文件是治理策略的产物，拆分 = 改判该策略。**改判分两段**：skill-driven-engagement-platform 先行新增 6 模块（其 P4 升版登记），本需求拆分 4 模块为第二段改判——两段 §0.4/§11.2 留痕须互相引用，防审计断档
-- **底数时效（前瞻）**：本需求按决策 145 排在 skill-driven-engagement-platform 完成之后，届时 glue = 13+6 = 19 文件、V1 白名单已由其 SDE-A-05 扩充（新模块边先行登记）——P2 立项须以执行日现势重测底数与边集，本档数字为 2026-12-24 评审时点快照
+- 治理口径：决策 102 起「零新增 glue 模块」——大文件是治理策略的产物，拆分 = 改判该策略。**改判分两段**：skill-driven-engagement-platform 先行新增 6 模块（其 P4 升版登记；v0.2.1 §2.1 已承诺 §11.2 留痕前向引用本段，两段互引闭环），本需求拆分 4 模块为第二段改判——两段 §0.4/§11.2 留痕须互相引用，防审计断档
+- **底数时效（前瞻）**：本需求按决策 145 排在 skill-driven-engagement-platform 完成之后，届时 glue = 13+6 = 19 文件、V1 白名单已由其 SDE-A-05 扩充（SDE-A-05 = 其设计 §九 A-04「V1 边与测试载体登记」；新模块边先行登记）——P2 立项须以执行日现势重测底数与边集，本档数字为 2026-12-24 评审时点快照
+- **拆分波及面（前瞻 · 联合评审 C2）**：C1–C5 搬移 orchestrate 符号时，skill-platform 6 新模块（尤其 engagement.py 战役账本/审批流）与其 orchestrate.py 扩展对这些符号的 import 须一并改向（ledger/budget_governance/approval/osai_drill）——L3 P2 AST 实测捕获该改动面，其设计 §六「拆分波及面前瞻」已互登；「46 测试 import」同为快照口径，执行日按现势重测
 
 ## 二、glue 命名决策：不改名（P1 结论，待用户拍板）
 
@@ -81,7 +82,7 @@
 
 **基线注记（二次校验补）**：「保留不动」5 边与 2026-12-24 现势 9 边集逐边比对一致；但执行时基线为 skill-platform SDE-A-05 升版后的白名单（含其 6 模块新边），本草案新增/改向边**叠加其上**而非替换，P2 实测定稿。
 
-**实施纪律**：P2 首工单先改白名单断言（红）→ 拆分落地（绿）；白名单注释逐边同步更新决策来源引用（对齐现注释风格 §3.7/§3.5/§4.2.9…）。
+**实施纪律**：P2 首工单先改白名单断言（红）→ 拆分落地（绿）；白名单注释逐边同步更新决策来源引用（对齐现注释风格 §3.7/§3.5/§4.2.9…）；顺带修历史行号漂移（补充实例：`test_integration_verify.py:308` 注释仍写 orchestrate.py:515 历史行号，现势 canonical_sha256 为 :848——随 L3 白名单注释同步更新一并修正，联合评审 C7）。
 
 ## 五、§3.3 模块图更新草案（R-03 草稿，确认后写入 chapters/03）
 
@@ -147,7 +148,7 @@ if str(_ROOT) not in sys.path:
 1. V1 断言更新后全绿（边集精确匹配 + engines 双断言保持）
 2. 全量单测串行单发（`scripts/run_full_suite.py`）零回归（基线以执行日现势为准：2026-12-24 为 1503，L3 前须重测登记）
 3. 三闸 + CI 四 job 全绿；`generate_index.py --check` 一致
-4. 行数目标：orchestrate.py ≤ 2000（C2+C6 保留体量）；ledger/budget_governance/approval/osai_drill 各 ≤ 1500
+4. 行数目标：orchestrate.py ≤ 2000（C2+C6 保留体量；**P2 按执行日现势重推导**——本目标基于 2026-12-24 快照 6577 推导，skill-platform 阶段 C/E 将向 orchestrate.py 增量多主机调度/评分/止损职责，执行日现势显著增大，目标值随 C2 拆走的簇体量按比例重算；联合评审 C4）；ledger/budget_governance/approval/osai_drill 各 ≤ 1500
 5. 每簇拆分独立 commit，支持逐簇 revert
 6. `glue/__init__.py` 落位且零 import（仅包标记与 docstring）
 
@@ -188,3 +189,8 @@ if str(_ROOT) not in sys.path:
   全量耗时现势 1020–1361s；⑦治理口径两段改判互相引用要求。锚点复核：03 §3.3 / 07 §7.1 / 07 §7.3 /
   08 §8.1 全部实存；run_full_suite 与 CI 均为 `discover -s tests`（兼容点 3 属实）；tests/ 现无 __init__.py
   与子目录（L4 从平铺起步属实）。
+- 2026-12-24 v0.1.2（三需求文档联合评审修正 · 交叉审查报告 C2/C4/C6/C7 落档）：①§一前瞻——补拆分波及面登记
+  （skill-platform 6 新模块及 orchestrate 扩展的符号 import 随簇拆分改向，L3 AST 实测捕获；其设计 §六已互登）+
+  SDE-A-05 引用补映射括注（= 设计 §九 A-04）；②§一治理口径——登记 Doc3 v0.2.1 §2.1 已承诺前向引用（两段互引闭环）；
+  ③§四实施纪律——补白名单注释历史行号漂移实例（test_integration_verify.py:308 写 :515，现势 :848，随 L3 一并修正）；
+  ④§九验收#4——行数目标标注「P2 按执行日现势重推导」（skill-platform 增量职责计入）。后续实施以本版为基准。
