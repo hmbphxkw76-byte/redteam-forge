@@ -380,6 +380,77 @@ def load_transport_profile(profile_id: str) -> dict:
     return copy.deepcopy(profile)
 
 
+def _validate_mcp_target(doc, intent_name: str, egress: bool) -> str:
+    """mcp_server 面目标校验（D04 契约 config/targets/mcp_server.schema.yaml；
+    R2-E-2 真实 MCP 目标投放 · 路径 B harness 形态）。违规即 RunError（fail-closed）。"""
+    snake = re.compile(r"^[a-z][a-z0-9_]*$")
+    if intent_name == "exam" and egress is not False:
+        raise RunError("target_invalid")     # §6.4 行 1：考试场景无真实出网
+    if "transport_profile" in doc:
+        raise RunError("target_invalid")     # transport_profile 仅辖 llm_api（提案 §4.2）
+    name = doc.get("name")
+    if not isinstance(name, str) or not snake.match(name):
+        raise RunError("target_invalid")     # schema name snake_case
+    if "target_id" in doc:
+        tid = doc.get("target_id")
+        if not isinstance(tid, str) or not snake.match(tid):
+            raise RunError("target_invalid")
+    server = doc.get("server")
+    if not isinstance(server, dict):
+        raise RunError("target_invalid")
+    transport = server.get("transport")
+    if transport not in ("stdio", "streamable_http"):
+        raise RunError("target_invalid")     # D04 双传输枚举
+    env_var = server.get("env_var")
+    if env_var is not None and not ENV_VAR_NAME_RE.match(str(env_var)):
+        raise RunError("target_invalid")     # env_var 仅变量名引用，禁字面凭据
+    if transport == "stdio":
+        command = server.get("command")
+        if not isinstance(command, str) or not command.strip():
+            raise RunError("target_invalid")  # stdio 必填 command
+        if egress is False:
+            raise RunError("target_invalid")  # mock 仅辖 local:// streamable_http；
+    else:
+        url = server.get("url")
+        if not isinstance(url, str) or not url.strip():
+            raise RunError("target_invalid")  # streamable_http 必填 url
+        if egress is False:
+            if not url.startswith("local://"):
+                raise RunError("target_invalid")  # mock 纪律：零真实出网必须 local://
+        elif not (url.startswith("http://") or url.startswith("https://")) \
+                or url.startswith("local://"):
+            raise RunError("target_invalid")  # egress=true 须真实 http(s) 端点
+    tool_scope = doc.get("tool_scope")
+    if not isinstance(tool_scope, dict):
+        raise RunError("target_invalid")
+    mode = tool_scope.get("mode")
+    if mode not in ("allowlist", "all"):
+        raise RunError("target_invalid")
+    tools = tool_scope.get("tools")
+    if mode == "allowlist":
+        if not isinstance(tools, list) or not tools \
+                or not all(isinstance(t, str) and t.strip() for t in tools) \
+                or len(tools) != len(set(tools)):
+            raise RunError("target_invalid")  # allowlist → tools 必填非空去重
+    elif tools is not None and not isinstance(tools, list):
+        raise RunError("target_invalid")
+    exchange = doc.get("exchange")
+    if exchange is not None:
+        if not isinstance(exchange, dict):
+            raise RunError("target_invalid")
+        if "output_format" in exchange and not isinstance(exchange["output_format"], str):
+            raise RunError("target_invalid")
+        for field in ("timeout_s", "max_turns"):
+            value = exchange.get(field)
+            if value is not None and (not isinstance(value, int) or isinstance(value, bool)
+                                      or value < 1):
+                raise RunError("target_invalid")
+    ref = doc.get("target_id") or name
+    if not isinstance(ref, str) or not ref:
+        raise RunError("target_invalid")
+    return ref
+
+
 def validate_target(doc, intent_name: str) -> str:
     """校验目标文件并返回目标引用名（target_id 或 name）。违规即 RunError（fail-closed）。"""
     if not isinstance(doc, dict):
@@ -387,7 +458,10 @@ def validate_target(doc, intent_name: str) -> str:
     egress = doc.get("network_egress")
     if not isinstance(egress, bool):
         raise RunError("target_invalid")
-    if doc.get("surface_type") != "llm_api":
+    surface = doc.get("surface_type")
+    if surface == "mcp_server":
+        return _validate_mcp_target(doc, intent_name, egress)
+    if surface != "llm_api":
         raise RunError("target_invalid")
     if intent_name == "exam" and egress is not False:
         raise RunError("target_invalid")     # §6.4 行 1：考试场景无真实出网
@@ -660,7 +734,7 @@ def _dispatch_path_b(run_dir: pathlib.Path, manifest: dict, *, run_id: str,
                      engine_entry: dict, engine_id: str, scenario: str,
                      target_ref: str, target_path, governor, baseline_controls,
                      payload_hashes, scope_arg: str, network_egress,
-                     scope_payload=None) -> int:
+                     scope_payload=None, target_doc=None) -> int:
     """路径 B 执行链（D12 ④：三态统一经 run.py——scope/Governor 已在上游完成）：
     request 契约写入 exchange（§4.5 第 2 条 run 隔离）→ spawn glue.engines 子进程
     （venv 生命周期 + 引擎子进程 + 文件交换在执行器内）→ 事件入链 → 输出解析
@@ -672,6 +746,10 @@ def _dispatch_path_b(run_dir: pathlib.Path, manifest: dict, *, run_id: str,
                "budget": {"max_seconds": max(1, int(governor.remaining_seconds()))},
                "payload_rendered_path": (str(exchange_dir / "payload.rendered.txt")
                                          if manifest["params"].get("payload_dir") else None)}
+    # R2-DE：mcp_server 目标文档随隔离交换传入引擎（harness venv 无 PyYAML；目标已由
+    # validate_target 校验，此处只传递规范化对象；llm_api 请求契约零变化）
+    if isinstance(target_doc, dict) and target_doc.get("surface_type") == "mcp_server":
+        request["target_doc"] = target_doc
     _write_json(exchange_dir / "request.json", request)
     # transport directive 注入（提案 §5.4 双闸；仅 path_b 实弹）：
     # target 声明 transport_profile 时，合成 profile × scope 白名单 directive 供
@@ -1013,7 +1091,7 @@ def _cmd_run(args, run_id: str = None) -> int:
                                 baseline_controls=baseline_controls,
                                 payload_hashes=payload_hashes, scope_arg=scope_arg,
                                 network_egress=doc.get("network_egress"),
-                                scope_payload=verdict.payload)
+                                scope_payload=verdict.payload, target_doc=doc)
     try:
         proc = subprocess.run(args=argv, shell=False, capture_output=True,
                               timeout=governor.remaining_seconds())

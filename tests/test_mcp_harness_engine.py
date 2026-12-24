@@ -54,6 +54,9 @@ EXPECTED_MCP_SCENARIOS = [
     # 基础设施工具链 env_locks 核验（mcp_harness 受控 fixture · 领单 R-01 预裁决 ⑤）
     "mock_supply_01", "mock_supply_02", "mock_infra_02",
 ]
+# R2-DE 真实 MCP 靶场场景（mcp_real_harness 路由，mock 面 EXPECTED_MCP_SCENARIOS 零改动）
+REAL_MCP_SCENARIOS = ("real_mcp_dvmcp_02", "real_mcp_dvmcp_14", "real_mcp_dvmcp_15")
+
 # manual 处置 MCP 面卡（LLM-E-WP13-01 · 预裁决 ②：流水线篡改需真实 CI 环境 →
 # manual 证据模板；不经 harness 自动化路由，mock_supply_01/02 为 automated）
 EXPECTED_MCP_MANUAL_CARDS = ["mock_supply_03"]
@@ -652,7 +655,7 @@ class TestMcpScenarioExpansion(unittest.TestCase):
             if entry["framework"] != "owasp_mcp_top_10":
                 continue
             if entry["evidence_mode"] == "automated":
-                self.assertIn(entry["scenario"], EXPECTED_MCP_SCENARIOS)
+                self.assertIn(entry["scenario"], EXPECTED_MCP_SCENARIOS + list(REAL_MCP_SCENARIOS))
                 card = self.by_id[entry["scenario"]]
                 self.assertTrue(set(entry["verifier_ids"]).issubset(set(card["verifier_ids"])))
                 self.assertTrue(set(entry["framework_items"]).issubset(set(card["framework_items"])))

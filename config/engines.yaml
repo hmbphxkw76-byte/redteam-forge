@@ -46,6 +46,24 @@ engines:
     provenance:
       reviewed_at: 2026-12-19
       license_verified: true
+  - id: mcp_real_harness
+    surface_type: mcp_server                    # §3.2 mcp 行 · R2-DE R2-E-2 真实 MCP 目标投放（DVMCP v2.0）
+    runtime: venv                               # 复用受管 venv .venvs/mcp_harness（同锁 install_spec）
+    execution: path_b                           # QC-E-07：engines.py 执行器分派
+    scenarios: [real_mcp_dvmcp_02, real_mcp_dvmcp_14, real_mcp_dvmcp_15]  # 真实 MCP 场景路由（mock 面 mcp_harness 零改动）
+    target_schema: config/targets/mcp_server.schema.yaml   # D04 契约接线（mcp_server 目标）
+    venv_path: .venvs/mcp_harness               # 与 mcp_harness 共用官方 mcp SDK 2.3.0 受管 venv
+    install_spec: config/engines/mcp_harness.lock   # mcp==2.3.0 / mcp-types==2.3.0 精确锁
+    cli_template: "{harness_script} --scenario {scenario} --target-ref {target} --target-path {target_path} --exchange {exchange_dir} --budget-seconds {budget_seconds}"   # 同一 harness 的真实模式分支（官方 SDK streamable_http_client）
+    harness_script: .agents/skills/mcp-attack/scripts/mcp_harness_runner.py   # 同 mcp_harness 执行器（real_* 场景走 streamable_http 真实会话）
+    output_format: jsonl
+    evidence_adapter: glue/evidence.py          # QC-E-08：同 mcp_tool_interaction 记录契约适配
+    license: MIT                                # 官方 mcp SDK（D01 核实留档 d01_verdict.md §二）
+    maturity: in-repo real-range harness（R2-DE 授权真实 MCP 靶场引擎 · 官方 mcp SDK streamable_http）
+    invocation: oneshot
+    provenance:
+      reviewed_at: 2026-12-24
+      license_verified: true
   - id: ad_system
     surface_type: network_infra                # §3.2 network_infra 行（ad-domain-attack → 路径 B system 态引擎，ADR-005/D12）
     runtime: system                            # D12 ②：system 态（Kali 工具链；执行机非 Kali 时 SKILL.md 降级 manual 流程引导，§3.2/§10）
