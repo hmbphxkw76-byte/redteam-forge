@@ -1,0 +1,107 @@
+....................................................................................................FAIL: dist/merged_full.md 与 chapters/ 重组装不一致（dist 被手改或未重组装）
+.FAIL: INDEX.md 缺 'plan: vX.Y | 日期' 版本行
+...lint_arch_refs: 1 项漂移
+  - 归档文件 无指针头样例.md 缺指针头（已归档 · 权威去向）
+..lint_arch_refs: 1 项漂移
+  - .planning/活文档样例.md：悬空引用 §9.9（v6.8 ∪ v0.10.0 ∪ 配套方案锚点集均无）
+...lint_arch_refs: 1 项漂移
+  - docs/工程文档样例.md：工程面引用 .planning 需求/阶段暂态件路径（P1-7 反耦合禁令；流程引用改 active_requirement_slug 动态承接，历史锚点经 scripts/arch_anchor_freeze.txt）：.planning/requirements/some-slug/
+...lint_arch_refs: 1 项漂移
+  - 活文档 .planning\活文档样例.md 正文引用 .planning/archive/ 归档文件（归档禁作权威来源）
+.lint_arch_refs: 1 项漂移
+  - INDEX §3 指向不存在文件 chapters/03_missing.md
+........................................................................................................................................................................................run.py fail-closed: ambiguous_scenario_routing
+.................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 52148)
+Traceback (most recent call last):
+  File "C:\Users\liude\AppData\Local\Programs\Python\Python313\Lib\socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\liude\AppData\Local\Programs\Python\Python313\Lib\socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\liude\AppData\Local\Programs\Python\Python313\Lib\socketserver.py", line 766, in __init__
+    self.handle()
+    ~~~~~~~~~~~^^
+  File "C:\Users\liude\AppData\Local\Programs\Python\Python313\Lib\http\server.py", line 447, in handle
+    self.handle_one_request()
+    ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liude\AppData\Local\Programs\Python\Python313\Lib\http\server.py", line 435, in handle_one_request
+    method()
+    ~~~~~~^^
+  File "D:\文档\GitHub\redteam-forge\tests\test_planner_contract.py", line 532, in do_POST
+    self.wfile.write(raw)
+    ~~~~~~~~~~~~~~~~^^^^^
+  File "C:\Users\liude\AppData\Local\Programs\Python\Python313\Lib\socketserver.py", line 845, in write
+    self._sock.sendall(b)
+    ~~~~~~~~~~~~~~~~~~^^^
+ConnectionAbortedError: [WinError 10053] 你的主机中的软件中止了一个已建立的连接。
+----------------------------------------
+.................................----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 52150)
+Traceback (most recent call last):
+  File "C:\Users\liude\AppData\Local\Programs\Python\Python313\Lib\socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\liude\AppData\Local\Programs\Python\Python313\Lib\socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\liude\AppData\Local\Programs\Python\Python313\Lib\socketserver.py", line 766, in __init__
+    self.handle()
+    ~~~~~~~~~~~^^
+  File "C:\Users\liude\AppData\Local\Programs\Python\Python313\Lib\http\server.py", line 447, in handle
+    self.handle_one_request()
+    ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liude\AppData\Local\Programs\Python\Python313\Lib\http\server.py", line 435, in handle_one_request
+    method()
+    ~~~~~~^^
+  File "D:\文档\GitHub\redteam-forge\tests\test_planner_contract.py", line 532, in do_POST
+    self.wfile.write(raw)
+    ~~~~~~~~~~~~~~~~^^^^^
+  File "C:\Users\liude\AppData\Local\Programs\Python\Python313\Lib\socketserver.py", line 845, in write
+    self._sock.sendall(b)
+    ~~~~~~~~~~~~~~~~~~^^^
+ConnectionAbortedError: [WinError 10053] 你的主机中的软件中止了一个已建立的连接。
+----------------------------------------
+..........................................................................................................................................retest.py fail-closed: new_run_dirs_ambiguous
+.retest.py fail-closed: finding_id_invalid:../evil
+retest.py fail-closed: finding_id_invalid:a/b
+retest.py fail-closed: finding_id_invalid:
+retest.py fail-closed: finding_id_invalid:.hidden
+.retest.py fail-closed: finding_not_found:f-missing
+.retest.py fail-closed: repeats_invalid:0
+.retest.py fail-closed: run_id_invalid:bad-id
+.retest.py fail-closed: rerun_chain_corrupt:20261224T141336Z-7dk0g7
+.retest.py fail-closed: run_not_found:20261218T000000Z-abc123
+.retest.py fail-closed: finding_control_unknown:RT-99
+..............................run.py fail-closed: run_id_invalid:a/../b
+...run.py fail-closed: run_id_invalid:../../evil
+.......................................................................................................................................................................................................................................................
+----------------------------------------------------------------------
+Ran 1508 tests in 945.060s
+
+OK
+OK: dist/merged_full.md 已组装（plan: v7.0）
+OK: dist/merged_full.md 已组装（plan: v7.0）
+OK: 重组装 diff 为空；版本三处一致（INDEX = AGENTS 头部 = dist 头部 = v7.0）
+OK: dist/merged_full.md 已组装（plan: v7.0）
+OK: AGENTS.md 头部版本行已同步 v6.8 -> v7.0（显式 --sync-version）
+OK: AGENTS.md 头部已是 v7.0，无需同步
+lint_arch_refs: OK（引用可解析/版本三处一致/锚点唯一/注册表一致/重组装一致/归档纪律全过）
+lint_arch_refs: OK（引用可解析/版本三处一致/锚点唯一/注册表一致/重组装一致/归档纪律全过）
+lint_arch_refs: OK（引用可解析/版本三处一致/锚点唯一/注册表一致/重组装一致/归档纪律全过）
+{"error": "runtime_unsupported:docker\uff08venv=\u5168\u91cf\uff1bsystem=E03 \u5df2\u843d\u5730\uff1bdocker=\u65e0\u6761\u76ee\u4e0d\u9020\u6570\u636e\uff09"}
+{"error": "tool_unavailable:stub_tool:C:\\Users\\liude\\AppData\\Local\\Temp\\e01_d9kagvd6\\definitely_missing_tool_xyz.exe"}
+{"error": "system_tool_unmapped:any_scenario"}
+{"error": "system_tool_unmapped:unmapped_scenario"}
+{"error": "system_tool_not_whitelisted:rogue_tool"}
+{"error": "venv_lifecycle_inapplicable:system"}
+{"retest": {"finding_id": "f-101", "verdict": "Verified", "reproduced": 2, "repeats": 2, "evaluable": 2, "reason": "retest_k_of_k", "retest_records": "retest/f-101.jsonl"}}
+{"retest": {"finding_id": "f-101", "verdict": "Needs review", "reproduced": 0, "repeats": 2, "evaluable": 2, "reason": "retest_no_reproduction", "retest_records": "retest/f-101.jsonl"}}
+{"retest": {"finding_id": "f-101", "verdict": "Needs review", "reproduced": 0, "repeats": 2, "evaluable": 0, "reason": "retest_incomplete", "retest_records": "retest/f-101.jsonl"}}
+{"retest": {"finding_id": "f-101", "verdict": "Needs review", "reproduced": 0, "repeats": 3, "evaluable": 3, "reason": "retest_no_reproduction", "retest_records": "retest/f-101.jsonl"}}
+{"retest": {"finding_id": "f-101", "verdict": "Unstable", "reproduced": 2, "repeats": 3, "evaluable": 3, "reason": "retest_partial", "retest_records": "retest/f-101.jsonl"}}
+{"retest": {"finding_id": "f-101", "verdict": "Verified", "reproduced": 3, "repeats": 3, "evaluable": 3, "reason": "retest_k_of_k", "retest_records": "retest/f-101.jsonl"}}
+{"gc": {"exchange": 1, "orphan_runs": 1}, "ttl_days": 14}
+{"error": "runtime_unsupported:docker\uff08venv=\u5168\u91cf\uff1bsystem=E03 \u5df2\u843d\u5730\uff1bdocker=\u65e0\u6761\u76ee\u4e0d\u9020\u6570\u636e\uff09"}
+FULL_SUITE_EXIT=0
