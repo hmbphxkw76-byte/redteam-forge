@@ -150,8 +150,16 @@ def scan_references(slug):
         elif os.path.isdir(p):
             for f in _iter_dir(p):
                 eng_faceset.add(os.path.normcase(os.path.abspath(f)))
+    self_ref_prefixes = (
+        ".planning/requirements/%s/" % slug,
+        ".planning/stages/%s/" % slug,
+    )
     for path in live_files():
         rel = os.path.relpath(path, REPO).replace("\\", "/")
+        if rel.startswith(self_ref_prefixes):
+            continue  # 被归档对象自身目录内文件的自指性提及：随步骤 ⑤
+            # 整体迁入 archive/topics/<slug>/（archive/ 不在活文档扫描面），
+            # 自指不算外部引用，不应阻断自身归档（N7 实测发现口径）
         if os.path.normcase(os.path.abspath(path)) == os.path.normcase(
                 os.path.abspath(FREEZE_PATH)):
             continue  # 冻结清单自身为重生成对象（regenerated 头注携带 slug
