@@ -92,8 +92,9 @@ intent_to_cli.yaml 调度引擎；禁止任何组件/文档/SKILL.md 出现绕�
 ### rules/ (1)
 - rules/framework-mapping.yaml
 
-### scripts/ (7)
+### scripts/ (8)
 - scripts/arch_anchor_freeze.txt
+- scripts/cleanup_planning_archive.py
 - scripts/dedup_supplement_report.py
 - scripts/evidence_quarantine.py
 - scripts/generate_arch_docs.py

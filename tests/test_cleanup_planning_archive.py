@@ -27,10 +27,6 @@ PY = REPO_ROOT / ".venvs" / "pyrit" / "Scripts" / "python.exe"
 if not PY.exists():  # 非 Windows 宿主回退
     PY = pathlib.Path(sys.executable)
 
-SEC = "\u00a7"  # 引用字符（§），转义构造防自触发
-REQ_MARK = "requirements" + "/"
-STG_MARK = "stages" + "/"
-
 
 def slug_join(*parts):
     """拼接构造 slug 路径字面量，防测试源自身触发工程面反耦合禁令。"""
@@ -38,13 +34,22 @@ def slug_join(*parts):
 
 
 class CleanupFixture:
-    """临时仓库：.planning 骨架（requirements/stages/archive/topics + 账本）。"""
+    """临时仓库：.planning 骨架（requirements/stages/archive/topics + 账本）。
+
+    脚本以副本方式落临时仓库 scripts/ 目录（保持其 REPO 自解析语义指向
+    临时根，真实仓库零触碰——首次实跑污染教训的修复）。
+    """
 
     def __init__(self, slug="demo-slug"):
         self.root = pathlib.Path(tempfile.mkdtemp(prefix="cleanup_test_"))
         self.planning = self.root / ".planning"
         self.planning.mkdir()
         self.slug = slug
+        # 脚本副本（REPO 自解析 → 临时根）
+        self.scripts = self.root / "scripts"
+        self.scripts.mkdir()
+        self.script_copy = self.scripts / "cleanup_planning_archive.py"
+        shutil.copyfile(str(SCRIPT), str(self.script_copy))
         # requirements/<slug>/ 最小需求文档（含编号标题锚点 1.1/2.2）
         self.req_dir = self.planning / "requirements" / slug
         self.req_dir.mkdir(parents=True)
@@ -63,8 +68,6 @@ class CleanupFixture:
             "> 已归档 · 权威去向 = docs/architecture/chapters/00_charter.md\n"
             "\n# 旧档\n\n历史正文。\n", encoding="utf-8")
         # 冻结锚点清单（scripts/ 活文档扫描面；裸数字逐行）
-        self.scripts = self.root / "scripts"
-        self.scripts.mkdir()
         self.freeze = self.scripts / "arch_anchor_freeze.txt"
         self.freeze.write_text(
             "# frozen anchors\n1.1\n2.2\n", encoding="utf-8")
@@ -92,7 +95,8 @@ class CleanupFixture:
 
     def run_cleanup(self, *args):
         proc = subprocess.run(
-            [str(PY), "-X", "utf8", str(SCRIPT)] + [str(a) for a in args],
+            [str(PY), "-X", "utf8", str(self.script_copy)]
+            + [str(a) for a in args],
             cwd=str(self.root), capture_output=True, text=True,
             encoding="utf-8", errors="replace")
         return proc.returncode, proc.stdout, proc.stderr
@@ -110,9 +114,11 @@ class TestCleanupPlanningArchive(unittest.TestCase):
     # ---- 三模式骨架正例 ----
 
     def test_scan_mode_reports_ok(self):
+        # --scan：无归档 topic（meta 管辖对象为空）→ 空清单口径 OK；
+        # legacy-doc.md 无 meta → 列为「非管辖对象，不触碰」。
         rc, out, err = self.fx.run_cleanup("--scan")
         self.assertEqual(0, rc, err)
-        self.assertIn("demo-slug", out)
+        self.assertIn("legacy-doc.md", out)  # 无 meta 对象入扫描报告
 
     def test_purge_without_apply_dry_run_only(self):
         # --purge 不带 --apply 仅打印不删：到期归档 topics/legacy-doc.md
@@ -152,9 +158,12 @@ class TestCleanupPlanningArchive(unittest.TestCase):
                          self.fx.status.read_text(encoding="utf-8").split("\n")[0])
         # 步骤 3：冻结清单重生成（plan.md 锚点 1.1/2.2 已在位不变）
         self.assertIn("1.1", self.fx.freeze.read_text(encoding="utf-8"))
-        # 步骤 5：双目录已迁移至 archive/topics/<slug>/
-        self.assertTrue((self.fx.topics / "demo-slug" / "plan.md").exists())
-        self.assertTrue((self.fx.topics / "demo-slug" / "ticket.md").exists())
+        # 步骤 5：双目录已迁移至 archive/topics/<slug>/（结构保持
+        # requirements/<slug> + stages/<slug> 子目录形态，git mv 语义）
+        self.assertTrue((self.fx.topics / "demo-slug" / "requirements"
+                         / "plan.md").exists())
+        self.assertTrue((self.fx.topics / "demo-slug" / "stages"
+                         / "ticket.md").exists())
         self.assertFalse(self.fx.req_dir.exists())
         self.assertFalse(self.fx.stg_dir.exists())
         # 步骤 6：_archive_meta.json 落位
@@ -169,6 +178,7 @@ class TestCleanupPlanningArchive(unittest.TestCase):
         log_lines = [l for l in self.fx.log.read_text(
             encoding="utf-8").splitlines() if l.strip()]
         self.assertTrue(any("archive" in l for l in log_lines))
+        self.assertEqual(2, len(log_lines))  # force_used + archived
 
     # ---- 负例：假 slug 路径引用 → exit 1 且列位置 ----
 
@@ -177,7 +187,8 @@ class TestCleanupPlanningArchive(unittest.TestCase):
         # 形态）→ --archive 扫描命中 → exit 1 并列出位置。
         probe = self.fx.tests_dir / "tmp_probe.py"
         probe.write_text(
-            "SPEC = %r + %r %% ()\n" % (".planning/" + REQ_MARK, "demo-slug/plan.md"),
+            "SPEC = " + repr(".planning/" + "requirements" + "/"
+                            + "demo-slug" + "/plan.md") + "\n",
             encoding="utf-8")
         rc, out, err = self.fx.run_cleanup("--archive", "demo-slug",
                                            "--force", "reason text")
@@ -244,8 +255,9 @@ class TestCleanupPlanningArchive(unittest.TestCase):
             "--ack-history")
         self.assertEqual(0, rc, err)
         log_text = self.fx.log.read_text(encoding="utf-8")
-        self.assertIn("ack-history", log_text)
-        self.assertTrue((self.fx.topics / "demo-slug" / "plan.md").exists())
+        self.assertIn("archive.ack_history", log_text)
+        self.assertTrue((self.fx.topics / "demo-slug" / "requirements"
+                         / "plan.md").exists())
 
     def test_soft_reference_without_ack_still_proceeds_with_trace(self):
         # 软引用（历史性提及）不阻断（append-only 预期），但不带
@@ -256,7 +268,8 @@ class TestCleanupPlanningArchive(unittest.TestCase):
                                             "--force", "reason text")
         self.assertEqual(0, rc, err)
         self.assertIn(self.fx.slug, out)  # 软引用列入扫描报告
-        self.assertTrue((self.fx.topics / "demo-slug" / "plan.md").exists())
+        self.assertTrue((self.fx.topics / "demo-slug" / "requirements"
+                         / "plan.md").exists())
 
     # ---- 默认 dry-run（--archive 无 --apply 同样仅执行安全序；护栏演示见上） ----
 
