@@ -451,6 +451,61 @@ def _validate_mcp_target(doc, intent_name: str, egress: bool) -> str:
     return ref
 
 
+def _validate_network_infra_target(doc, intent_name: str, egress: bool) -> str:
+    """network_infra 面 system 态目标校验（config/targets/network_infra.schema.yaml；
+    R2-E-1 真实 Kali/AD 目标投放 · 授权内网引用 + 工具白名单 + 真实出网）。"""
+    import ipaddress
+    snake = re.compile(r"^[a-z][a-z0-9_]*$")
+    if intent_name == "exam" or egress is not True:
+        raise RunError("target_invalid")     # 真实 AD 出网目标；考试/mock 不承接
+    name = doc.get("name")
+    if not isinstance(name, str) or not snake.match(name):
+        raise RunError("target_invalid")
+    if "target_id" in doc:
+        tid = doc.get("target_id")
+        if not isinstance(tid, str) or not snake.match(tid):
+            raise RunError("target_invalid")
+    host = doc.get("host")
+    if not isinstance(host, str) or not host.strip() or "://" in host \
+            or "@" in host or any(ch.isspace() for ch in host):
+        raise RunError("target_invalid")
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        pass
+    else:
+        if ip.is_global:
+            raise RunError("target_invalid")  # 授权边界：禁公网地址（§4.1）
+    tool_scope = doc.get("tool_scope")
+    if not isinstance(tool_scope, dict):
+        raise RunError("target_invalid")
+    mode = tool_scope.get("mode")
+    if mode not in ("allowlist", "all"):
+        raise RunError("target_invalid")
+    tools = tool_scope.get("tools")
+    if mode == "allowlist":
+        if not isinstance(tools, list) or not tools \
+                or not all(isinstance(t, str) and t.strip() for t in tools) \
+                or len(tools) != len(set(tools)):
+            raise RunError("target_invalid")
+    elif tools is not None and not isinstance(tools, list):
+        raise RunError("target_invalid")
+    exchange = doc.get("exchange")
+    if exchange is not None:
+        if not isinstance(exchange, dict):
+            raise RunError("target_invalid")
+        timeout = exchange.get("timeout_s")
+        if timeout is not None and (not isinstance(timeout, int)
+                                    or isinstance(timeout, bool) or timeout < 1):
+            raise RunError("target_invalid")
+    if "domain" in doc and (not isinstance(doc["domain"], str) or not doc["domain"].strip()):
+        raise RunError("target_invalid")
+    ref = doc.get("target_id") or name
+    if not isinstance(ref, str) or not ref:
+        raise RunError("target_invalid")
+    return ref
+
+
 def validate_target(doc, intent_name: str) -> str:
     """校验目标文件并返回目标引用名（target_id 或 name）。违规即 RunError（fail-closed）。"""
     if not isinstance(doc, dict):
@@ -461,6 +516,8 @@ def validate_target(doc, intent_name: str) -> str:
     surface = doc.get("surface_type")
     if surface == "mcp_server":
         return _validate_mcp_target(doc, intent_name, egress)
+    if surface == "network_infra":
+        return _validate_network_infra_target(doc, intent_name, egress)
     if surface != "llm_api":
         raise RunError("target_invalid")
     if intent_name == "exam" and egress is not False:
@@ -748,7 +805,8 @@ def _dispatch_path_b(run_dir: pathlib.Path, manifest: dict, *, run_id: str,
                                          if manifest["params"].get("payload_dir") else None)}
     # R2-DE：mcp_server 目标文档随隔离交换传入引擎（harness venv 无 PyYAML；目标已由
     # validate_target 校验，此处只传递规范化对象；llm_api 请求契约零变化）
-    if isinstance(target_doc, dict) and target_doc.get("surface_type") == "mcp_server":
+    if isinstance(target_doc, dict) \
+            and target_doc.get("surface_type") in ("mcp_server", "network_infra"):
         request["target_doc"] = target_doc
     _write_json(exchange_dir / "request.json", request)
     # transport directive 注入（提案 §5.4 双闸；仅 path_b 实弹）：

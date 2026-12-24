@@ -81,6 +81,29 @@ engines:
     provenance:
       reviewed_at: 2026-12-19
       license_verified: true
+  - id: ad_system_real
+    surface_type: network_infra                # R2-E-1 真实 Kali/AD 环境实跑（adlab.lan · 192.168.40.185）
+    runtime: system                            # D12 ②：system 态（Kali 工具链白名单 fail-closed）
+    execution: path_b                          # QC-E-07：engines.py 执行器分派
+    scenarios: [real_ad_dc_recon_nmap, real_ad_dc_smb_netexec]  # 真实 AD 场景路由（ad_system 骨架零改动）
+    target_schema: config/targets/network_infra.schema.yaml   # system 态目标契约
+    install_spec: config/engines/ad_system_real.lock   # Kali 192.168.18.19 实采版本快照（2026-12-24）
+    cli_template: "{tool} {scenario_argv}"     # V14 配置单源：工具旗标声明在 entry.scenario_argv，argv 数组整元素展开零 shell
+    scenario_tools:                            # 场景→白名单工具 id（∈ ad_system_real.lock）
+      real_ad_dc_recon_nmap: nmap
+      real_ad_dc_smb_netexec: netexec
+    scenario_argv:                             # 场景→argv 旗标（{host}/{domain} 来自目标文档；禁凭据字面量）
+      real_ad_dc_recon_nmap: ["-Pn", "-sV", "-p", "88,135,139,389,445,464,636,3268,3269", "{host}"]
+      real_ad_dc_smb_netexec: ["smb", "{host}", "--no-bruteforce"]
+    output_format: jsonl
+    normalize_text_output: true                # 真实工具原始文本 → JSONL 逐行封装（§4.4④；原文逐字保留）
+    evidence_adapter: glue/evidence.py          # QC-E-08：system 文本专属适配器（零 unmapped）
+    license: "netexec: BSD-2-Clause | impacket: Apache Software License 修改版 | nmap: Nmap Public Source License ——逐项官方核实 2026-12-19（.planning/spike/e03_license_evidence.md）"
+    maturity: in-repo real-range system engine（R2-E-1 授权 Kali/AD 环境实跑 · 版本快照见 ad_system_real.lock）
+    invocation: oneshot
+    provenance:
+      reviewed_at: 2026-12-24
+      license_verified: true
   - id: rag_harness
     surface_type: llm_api                       # §3.2 llm_api 行（RAG/Embedding 攻击面受控靶场，WP06-03）
     runtime: venv                               # ADR-005：受管 venv .venvs/rag_harness（ensure_venv 首跑自动创建，零外部安装）

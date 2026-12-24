@@ -312,14 +312,21 @@ def expand_argv(entry: dict, request: dict, budget_seconds: int,
         "session_state": _check_value("session_state", str(exchange_dir / "session_state.json")),
     }
     for name, value in (extra_context or {}).items():
-        context[name] = _check_value(name, str(value))
+        if isinstance(value, list):
+            context[name] = [_check_value(f"{name}[]", str(item)) for item in value]
+        else:
+            context[name] = _check_value(name, str(value))
     argv = []
     for element in shlex.split(str(entry.get("cli_template") or "")):
         matched = PLACEHOLDER_RE.match(element)
         if matched:
             token = matched.group(1)
             if token in context:
-                argv.append(context[token])
+                value = context[token]
+                if isinstance(value, list):
+                    argv.extend(value)   # 列表值占位符：argv 数组整元素展开（零 shell 拼接）
+                else:
+                    argv.append(value)
             elif token in entry and isinstance(entry[token], (str, int, float, bool)):
                 argv.append(_check_value(token, str(entry[token])))
             else:
@@ -504,6 +511,7 @@ def cmd_run(args) -> int:
     result_extra = {}
     venv_python = None
     tool_command = None
+    system_tool_id = None
     if runtime == "venv":
         venv_info = ensure_venv(entry, events)
         result_extra["venv"] = venv_info
@@ -513,6 +521,7 @@ def cmd_run(args) -> int:
         # 工具白名单 fail-closed + 非 Kali 诚实降级（V9 reason 真实口径）
         tools_registry = load_system_tools(entry)
         tool_id = resolve_system_tool(entry, request, tools_registry)
+        system_tool_id = tool_id
         tool_command = ensure_tool_available(tool_id, tools_registry[tool_id])
         events.append({"ts": _now_iso(), "event": "engine.tool.resolved",
                        "tool": tool_id, "command": tool_command})
@@ -520,6 +529,32 @@ def cmd_run(args) -> int:
     session_state_path = exchange_dir / "session_state.json"
     payload_path = request.get("payload_rendered_path")
     base_context = {"tool": tool_command} if tool_command else {}
+    target_doc = request.get("target_doc")
+    if isinstance(target_doc, dict):
+        if target_doc.get("host") is not None:
+            base_context["host"] = str(target_doc["host"])
+        if target_doc.get("domain") is not None:
+            base_context["domain"] = str(target_doc["domain"])
+    # system 态场景旗标（V14 配置单源 = engines.yaml entry.scenario_argv）：
+    # 仅替换目标文档注入的 {host}/{domain}，未解析占位符 fail-closed，禁凭据字面量。
+    if runtime == "system" and "scenario_argv" in entry:
+        table = entry["scenario_argv"]
+        if not isinstance(table, dict):
+            raise EnginesError("system_scenario_argv_invalid")
+        tokens = table.get(str(request["scenario"]))
+        if not isinstance(tokens, list) or not tokens:
+            raise EnginesError(f"system_scenario_argv_unmapped:{request['scenario']}")
+        resolved = []
+        for token in tokens:
+            if not isinstance(token, str) or not token.strip():
+                raise EnginesError("system_scenario_argv_invalid")
+            value = token
+            for key in ("host", "domain"):
+                value = value.replace("{" + key + "}", str(base_context.get(key, "")))
+            if "{" in value and "}" in value:
+                raise EnginesError("system_scenario_argv_unresolved")
+            resolved.append(value)
+        base_context["scenario_argv"] = resolved
 
     status, returncode = "ok", 0
     raw_parts = []
@@ -582,6 +617,17 @@ def cmd_run(args) -> int:
             break
     raw = b"".join(raw_parts)
     stderr = b"".join(stderr_parts)
+    # R2-E-1：system 态真实工具（nmap/netexec）原始文本 → JSONL 逐行封装
+    # （§4.4④ 输出解析 fail-closed 单一契约；原文逐字保留在 line 字段；
+    # 专属证据适配器按 ad_system_text 消费，零 unmapped、零伪造统计）
+    if entry.get("normalize_text_output") is True and runtime == "system" and raw.strip():
+        lines = [ln for ln in raw.decode("utf-8", errors="replace").splitlines()
+                 if ln.strip()]
+        raw = b"".join(
+            (json.dumps({"record_type": "ad_system_text", "engine": entry.get("id"),
+                         "tool": system_tool_id, "line_index": idx, "line": ln},
+                        ensure_ascii=False) + "\n").encode("utf-8")
+            for idx, ln in enumerate(lines, start=1))
     if is_session:
         state_exists = session_state_path.is_file()
         state_bytes = session_state_path.read_bytes() if state_exists else b""
