@@ -75,6 +75,7 @@
 - SSOT §4.1 scope 契约新增“授权信封”可选段（v1 兼容）；§4.2/§5 事件与 Proof Card 扩展；§8.1 V 项新增验收载体；
 - V1 依赖边白名单更新（新模块只允许单向依赖，禁环）；
 - `AGENTS.md` 生成区只经 `scripts/generate_index.py --write` 回填。
+- **治理口径改判显式登记**：本次新增 glue 模块（skillspec/skillbook/actions/engagement/proof/report_export）构成对「决策 102 零新增 glue 模块」治理口径的改判；决策 145 已确认执行序兼容（glue-tests-refactor 以含新 6 模块的最终结构为 AST 底数），P4 升版时须在 §11.2 变更记录中显式登记该改判，防审计断档。
 
 ---
 
@@ -316,7 +317,7 @@ engage init(scope_envelope, objectives/weights, timebox)
 
 - **Proof capture 唯一入口**：`glue/operator.py proof-capture` 子命令（设计新增；由 `run.py` 结束钩子或操作者在证实时调用，经 operator append-only 账本），不存在独立可执行或手工直写路径；采集/接收的屏幕截图原件入 `evidence/quarantine/<run_id>/`、脱敏件入 run 目录 → 两者 SHA-256 入账与 Proof Card；禁止无源图片与未入账截图。
 - 叙事：报告模板的每段（执行摘要、方法、逐目标利用、复现步骤、修复建议）由数据绑定 + 可选人工填写；生成时校验所有 `{{evidence:...}}` 引用存在，缺失即 fail-closed。
-- 导出：`report.md` → 模板渲染 → PDF；文件名 `OSAI-OS-<OSID>-Exam-Report.pdf`（OSID 由参数填入，不写死）；`.7z` 打包；`report.exported` 记 hash 与文件清单。依赖（PDF 引擎/7z 打包库）必须过 license/maturity 评审并锁进 `.venvs/pyrit` 或独立 venv 锁定文件，首选纯 Python 可审计依赖；此项列为待拍板项。
+- 导出：`report.md` → 模板渲染 → PDF；文件名 `OSAI-OS-<OSID>-Exam-Report.pdf`（OSID 由参数填入，不写死）；`.7z` 打包；`report.exported` 记 hash 与文件清单。依赖（PDF 引擎/7z 打包库）必须过 license/maturity 评审并锁进**独立 venv 锁定文件**（D-05 拍板口径；`.venvs/pyrit` 为 ADR-004 pyrit 精确锁专仓，禁混装其它依赖），首选纯 Python 可审计依赖；此项列为待拍板项。
 
 ### 5.4 经验回灌闭环
 
@@ -351,8 +352,8 @@ engage init(scope_envelope, objectives/weights, timebox)
 | scope 绕过/发现后越界扫描 | engagement 资产发现 | 信封 matcher 默认拒绝；排除项优先；每次网络动作前 `scope_check`；扩张需人工审批/签名 addendum；越界事件与审计 |
 | 伪造截图/证据 | Proof Card | 截图原件入 quarantine + SHA-256；capture 工具记录来源；人工确认提交状态；报告门阻断缺失 |
 | 凭据泄露到日志/证据包 | 会话/凭据 | 仅存 secret_ref；argv/transcript 统一脱敏（值与引用分离）；原始敏感件隔离存储；k/n 脱敏审批 |
-| 新动作/供应链风险 | runtime/依赖 | 新动作 T1 沙箱 probation + provenance + 人工批准入 T0；每个 runtime venv 锁文件；license/maturity 评审（沿用 §3.4/§3.6 渠道）；不直接调用系统 shell |
-| 报告造假/夸大 | 模板与叙事 | 报告字段绑定 evidence ref；反幻觉规则（M19）扩展到逐目标断言；四态与 official_success 分列；NOT TESTED 不得宣称有效 |
+| 新动作/供应链风险 | runtime/依赖 | 新动作 T1 沙箱 probation + provenance + 人工批准入 T0；每个 runtime venv 锁文件；license/maturity 评审（沿用 §3.5/§3.6 渠道：依赖锁定与载荷注册表溯源）；不直接调用系统 shell |
+| 报告造假/夸大 | 模板与叙事 | 报告字段绑定 evidence ref；反幻觉规则（SSOT §5 反幻觉规则节：verbatim quote/canary/平台与官方判定分列）扩展到逐目标断言；四态与 official_success 分列；NOT TESTED 不得宣称有效 |
 
 ---
 
@@ -368,7 +369,7 @@ engage init(scope_envelope, objectives/weights, timebox)
 | AC-04 scope 信封 | 信封内主机允许/排除/超 max_hosts/非法发现 100% 正确拒绝；旧 scope v1 零回归 | 负例测试 + 旧测试 |
 | AC-05 多主机链 | 3 主机链（入口→pivot→内网）在模拟靶场完成；会话与凭据引用入图；证据完整 | 演练证据包 |
 | AC-06 Proof Card | 每目标双证缺一 `blocked_incomplete`；完整卡通过门并导出 PDF+7z 命名合规 | 单测 + 导出件校验 |
-| AC-07 兼容 | 旧 42 场景与既有 1503 测试全绿；旧证据包重建一致；AGENTS 索引与三闸一致 | 全量套件 + CI 四 job |
+| AC-07 兼容 | 旧 42 场景与既有全量测试全绿（基线以执行日现势为准：2026-12-24 为 1503）；旧证据包重建一致；AGENTS 索引与三闸一致 | 全量套件 + CI 四 job |
 | AC-08 OSAI 同构基准 | 10 主机实验室（双链×3+独立 AI+DC+2 诱饵）模拟得分 ≥75；双证 100%；诱饵耗时占比记录在案 | 基准报告（证据包 + 评分表） |
 | AC-09 经验回灌 | procedure 新版本 T1 回放一致并过人工审批；无 provenance 的升级被拒 | 流程测试 |
 
@@ -437,3 +438,4 @@ engage init(scope_envelope, objectives/weights, timebox)
 - 2026-12-24 v0.2.0：用户拍板 D-01–D-06（决策 144，全部采纳推荐项）；阶段 A P1 条目清单与门-P1-A 记录落盘。
 
 - 2026-12-24 决策 145 注记：四需求执行序锁定为 planning-decouple-lifecycle → arch-baseline-slim → skill-driven-engagement-platform → glue-tests-refactor；本需求阶段 A 排在 arch-baseline-slim 之后，避免 SSOT 二次精简与 R-03 冲突。
+- 2026-12-24 全面技术评估与架构审查订正（对照现势逐项实测，见审查报告）：①§5.3 依赖锁定口径对齐 D-05 拍板与 ADR-004——删除「锁进 .venvs/pyrit」选项（pyrit 精确锁专仓禁混装），统一独立 venv lock（SDE-A-04 工单口径本已正确）；②§七供应链行 §3.4→§3.5 引用失准订正（§3.4 为 engines.yaml schema 冻结，依赖锁定渠道为 §3.5；§3.6 载荷注册表不变）；③§七「M19」悬空标识（全库 grep 不可解析）改为 SSOT §5 反幻觉规则节实名引用；④AC-07 基线改动态口径（现势 1503）；⑤§2.1 补治理口径改判显式登记要求（决策 102 零新增模块 → 新 6 模块，P4/§11.2 留痕）。机械核验全过：§1.1 现状基线声明逐项实证（osai profile 键位/42 作战卡/双源偏离 G1：runner L66 硬编码 `_P_MM_LADDER` 且 CLI 无 attack-category 参数 vs SKILL.md L13-21 三参数声明）；R9 引用真实（主方案 L316）；阶段 A 产物与设计 §九 1:1；零实现漂移（skill.yaml 与 6 新模块均未落盘，符合设计阶段定位）。
