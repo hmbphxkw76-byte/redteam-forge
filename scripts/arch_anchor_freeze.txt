@@ -1,5 +1,5 @@
 # arch_anchor_freeze.txt - frozen anchor registry (lint_arch_refs P1-1 fallback)
-# regenerated: 2026-12-25T06:47:35 | source: requirements/llm-security-optimization/ plan docs (archive flow step 3)
+# regenerated: 2026-12-25T06:48:08 | source: requirements/llm-security-optimization/ plan docs (archive flow step 3)
 # discipline: bare anchor numbers, one per line (no section-sign prefix - live-doc scan face self-reference guard).
 0
 0.0
