@@ -194,11 +194,12 @@ class SessionInvocationTest(SessionHarnessTestBase):
         doc = yaml.safe_load(ENGINES_PATH.read_text(encoding="utf-8"))
         ids = [e["id"] for e in doc["engines"]]
         self.assertNotIn("session_harness", ids)
-        # R2-DE 后现势 10 引擎：pyrit 主条目 + mcp_harness + ad_system + rag_harness/agent_harness（受控靶场）+ aivp_harness_s0/l2 + dvaa_harness_s0/l2（真实靶场对照）+ mcp_real_harness（DVMCP 真实 MCP 传输）
-        self.assertEqual(sorted(ids), ["ad_system", "agent_harness", "aivp_harness_l2",
-                                       "aivp_harness_s0", "dvaa_harness_l2",
-                                       "dvaa_harness_s0", "mcp_harness",
-                                       "mcp_real_harness", "pyrit", "rag_harness"])
+        # R2-DE 后现势 11 引擎：pyrit 主条目 + mcp_harness + ad_system + rag_harness/agent_harness（受控靶场）+ aivp_harness_s0/l2 + dvaa_harness_s0/l2（真实靶场对照）+ mcp_real_harness（DVMCP）+ ad_system_real（AD/Kali 真实实跑）
+        self.assertEqual(sorted(ids), ["ad_system", "ad_system_real", "agent_harness",
+                                       "aivp_harness_l2", "aivp_harness_s0",
+                                       "dvaa_harness_l2", "dvaa_harness_s0",
+                                       "mcp_harness", "mcp_real_harness",
+                                       "pyrit", "rag_harness"])
         self.assertEqual(doc["schema_version"], 2, "R9：本单不改生产注册表结构")
 
 
