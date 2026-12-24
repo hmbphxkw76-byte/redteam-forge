@@ -115,11 +115,23 @@ jobs:
             echo "FAIL: 架构 SSOT INDEX.md 版本行与 AGENTS.md plan:v$VER 漂移"
             exit 1
           }
-          grep -q "v$VER" .planning/requirements/llm-security-optimization/automated_execution_master_control.md || {
-            echo "FAIL: 需求总控 SSOT 版本引用与 AGENTS.md plan:v$VER 漂移"
-            exit 1
-          }
-          echo "版本一致 OK: AGENTS.md plan:v$VER = INDEX.md = 需求总控 SSOT 引用"
+          # P1-2 需求总控 grep 动态化（planning-decouple-lifecycle）：slug 由 execution_status.md
+          # 头部 active_requirement_slug 决定，消除逐需求硬路径；三配套联动升版机械守卫保留。
+          SLUG=$(grep -m1 '^active_requirement_slug:' .planning/execution_status.md | sed 's/^active_requirement_slug:[[:space:]]*//' | tr -d '\r')
+          if [ -n "$SLUG" ]; then
+            MC=".planning/requirements/$SLUG/automated_execution_master_control.md"
+            if [ ! -f "$MC" ]; then
+              echo "FAIL: active_requirement_slug=$SLUG 总控文件缺失（fail-closed，防 slug 拼写错误静默放行）"
+              exit 1
+            fi
+            grep -q "v$VER" "$MC" || {
+              echo "FAIL: 需求总控（$SLUG）SSOT 版本引用与 AGENTS.md plan:v$VER 漂移"
+              exit 1
+            }
+            echo "版本一致 OK: AGENTS.md plan:v$VER = INDEX.md = 需求总控（$SLUG）SSOT 引用"
+          else
+            echo "版本一致 OK: AGENTS.md plan:v$VER = INDEX.md（无活跃需求 slug——需求总控校验跳过）"
+          fi
 
       - name: 治理技能自校验（validate_skill）
         run: |
