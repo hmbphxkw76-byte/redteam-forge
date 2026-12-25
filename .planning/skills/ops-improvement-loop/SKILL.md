@@ -1,0 +1,79 @@
+---
+name: ops-improvement-loop
+version: "1.0"
+description: redteam-forge 运维治理闭环技能——发现运维问题、机制缺口或实战经验需要「问题→优化→实施→验证→沉淀」全流程处置时使用：七相闭环（P0 现势核查→P1 缺口分析→P2 拍板→P3 隔离实施→P4 验证对齐→P5 收口迁移→P6 沉淀晋升），载体五级分级表（会话记忆→决策表→恒量→prompt→ADR），晋升触发判定（≥2 执行体复用必晋升恒量），终态机械化核验（terminal_state_check.py fail-closed），先分析后动手纪律。
+---
+
+# ops-improvement-loop 运维治理闭环技能
+
+> 定位：bookkeeping 层流程技能，治理迭代的元循环载体——夜跑排障（night-relay-ops）、开发状态机（dev-workflow）、SSOT 治理（arch-ssot-governance）解决各自领域问题，本技能解决「问题被修复后如何可靠落地、验证并沉淀为长效机制」。不是事实源；晋升为恒量的内容唯一出处 = 目标协议文档本体。
+> 落点：`.planning/skills/ops-improvement-loop/`；不得复制到 `.agents/skills/`（攻击面资产体系，运维技能禁混入）。
+> 调用：运维问题复盘 / 机制缺口分析 / 经验沉淀决策 / 终态一致性核验时；由显式输入「治理闭环」「闭环处置此问题」触发。
+
+## 一、何时用
+
+- 实战中暴露问题（收口被拒 / 目录残留 / 双发 / 丢更新 / 版本代差）需形成长效修复时
+- 修复完成后需验证「对齐原始问题 + 无回归 + 本地远程一致」时
+- 修复经验需决策沉淀载体（进决策表还是晋升恒量）时
+- 任何会话结束后需机械化核验终态时（禁凭印象宣布完成）
+
+## 二、七相闭环（P0–P6）
+
+**P0 现势核查（只读，禁改）**：PR 状态 + main 尾部 + 锁/心跳 + 台账 + worktree list + 主树 porcelain——中断恢复禁凭记忆续步，第一步必须全面核查（12-25 #212 恢复实录）。
+**P1 缺口分析（只读，禁改）**：对照协议文档逐节核对，输出缺口清单；每缺口标注时效性（是否阻塞在飞链路）与建议载体。**先分析后动手是硬纪律**（用户确认此流程）。
+**P2 拍板**：红线项（协议语义/阈值/scope/预算/证据规则）→ AskUserQuestion 留痕；预确认项（架构调整/高影响不可逆）→ 推荐选项呈报；其余自主执行 + 事后审计。
+**P3 隔离实施**：按 2.5 节写面所有权表认领写面 → 与在飞执行体零交集时 worktree 隔离（`git worktree add ../<repo>-<topic> -b chore/<topic> origin/main`）→ 实施修订。
+**P4 验证对齐（多层闸门）**：① 组件自测（validate_skill / 单测）② 集成闸（lint_arch_refs + generate_arch_docs --check + generate_index --check）③ **回归原始问题**（修复是否真的解决 P0 暴露的问题——禁只测组件不管原始症状）④ 无回归（现有测试全绿）。
+**P5 收口迁移**：PR → CI 全绿 → base 核验 → merge（rebase 优先 / 拒则树等价核验后 squash）→ 主目录 pull → **terminal_state_check.py 真仓实跑 exit 0** → worktree 清理（porcelain 空才 remove，禁盲 force）。
+**P6 沉淀晋升**：按载体分级表定级 → 决策表行必附实测先例 → 达晋升触发即改恒量 → 跨会话记忆（MemoryUpdate）与项目日志兜底。
+
+## 三、载体分级与晋升管线
+
+| 级 | 载体 | 适用 | 晋升触发 |
+|---|---|---|---|
+| L1 | 会话记忆（MemoryUpdate / 日志） | 单会话便利、环境级细节 | 跨会话仍需要 → L2 |
+| L2 | skill 故障决策表行 | 跨会话排障知识，附实测先例列 | ≥2 执行体复用 → L3 |
+| L3 | 协议恒量（手册节） | 跨执行体强制行为 | 改变部署 go/no-go → 配 L4 自测项 |
+| L4 | preflight 自测项（机械化） | 部署门槛判据 | 架构级语义 → L5 |
+| L5 | ADR / AGENTS.md | 架构调整 | 变更控制流程 |
+
+- **硬规则：同一变通被 ≥2 个执行体复用 = 必须晋升 L3**（12-25 实录：bookkeeping-PR 收口被 7+ 执行体临场变通、直推死路径空转 4+ 次 → v2.5 恒定化）。
+- 反向降级：恒量中实测失效的死路径必须剪枝（同 v2.5 对直推 main 的处理）。
+
+## 四、终态机械化核验（P5 收口门禁）
+
+```bash
+python .planning/skills/ops-improvement-loop/scripts/terminal_state_check.py --repo <repo_root> [--expect "关键词1,关键词2"]
+```
+
+核验五组判据，任一 FAIL 即 exit 1（fail-closed）：
+1. local main == origin main；2. 主树 porcelain 净；3. worktree 唯一（仅主树）；4. 无主分支扫描（auto/* chore/* wip/* 逐一 `git cherry main` 核验——0 独有提交方可保留为清理候选，**关联开放 PR 的分支豁免**）；5. `--expect` 关键词在指定文件 grep 命中（交付物在位断言）。
+
+## 五、故障模式决策表（实测先例）
+
+| 症状 | 根因 | 处置 | 实测先例 |
+|---|---|---|---|
+| 会话中断后凭记忆续步误判现势 | 前会话上下文丢失，期间他方可能已推进 | P0 全面核查后才可动作；PR 已推送+开放则续收口，未推送则重估 | 12-25 #212 BEHIND+四绿→update-branch→merge 续步正确 |
+| 修复只验证了组件自测，未回归原始症状 | 验证闸门缺「回归原始问题」层 | P4 必含原始问题复验；决策表行优先于通用判断 | 12-25 v2.3 预检首跑自抓 4 实现缺陷（组件测试全绿仍漏） |
+| bookkeeping 直推 main 反复被拒 | main 保护分支钩子恒拒（死路径） | 恒定走 PR；死路径剪枝入恒量禁再试 | v2.5 恒定化（4+ 次空转晋升） |
+| rebase merge 被 GitHub 拒（非 mergeable） | merge-commit 拓扑源分支不可 rebase | `git diff origin/main <branch> --stat` 空 = 树等价 → `--squash`（同树不变）；不等价 → update-branch | PR #207（树等价 squash dee3916 成功） |
+| 手册升版后在飞 prompt 仍旧版，行为代差 | 无版本对齐检查（v2.5 前缺口） | S4 版本对齐：不一致则重注册或队列头部显式声明代差窗，禁静默代差 | v2.4 与在飞 v2.3 prompt 代差（12-25 发现） |
+| worktree remove --force 丢未提交工作 | 清理无 porcelain 防线 | remove 前 porcelain 必须为空，非空中止上报（手册 2.1.B v2.5） | 12-25 nru 清理实录（侥幸合规→防线入册） |
+| 并发会话互相踩写面 | 写面所有权靠临场判断，未成文 | 按 2.5 节写面所有权表认领；零交集方可并行；新角色进场先查表 | 12-25 三方并发零冲突实录恒量化 |
+
+## 六、与现有技能分工
+
+| 技能 | 领域 | 本技能不碰的 |
+|---|---|---|
+| night-relay-ops | 夜跑验收门 + 调度排障 | 夜跑调度语义本身 |
+| dev-workflow | 开发状态机 A→F+P5 | 功能开发流程 |
+| arch-ssot-governance | SSOT 升版治理 | 架构内容判断 |
+| 本技能 | 治理迭代元循环（问题→优化→实施→验证→沉淀） | 各领域专业判断 |
+
+## 七、自动验证
+
+```bash
+python .planning/skills/ops-improvement-loop/scripts/validate_skill.py
+```
+
+退出码 0 = 通过（落位/结构/七相/分级表/决策表 ≥7 行/终态脚本五组判据在位/发布面零复制）。

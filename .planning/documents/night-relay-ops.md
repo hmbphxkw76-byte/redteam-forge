@@ -1,6 +1,6 @@
 # 夜跑与定时自动化实例化手册（night-relay-ops）
 
-> 版本：v2.4 | 2026-12-25 | 泛化改版：适配任意开发需求的夜跑与周期性自动任务 campaign，不绑定特定队列或日期；v2.1 增决策自主权原则（§一）；v2.2 增首触发规则与 nextRunAt 核验（§四/§五）；v2.3 增机制验收自测恒量（2.4 节，S4/§五 联动）；v2.4 增无人值守特别规则（§一 + 2.3.D 预确认清单 + 2.1.E unconfirmed-blocked + 2.4 节 G 项）。
+> 版本：v2.5 | 2026-12-25 | 泛化改版：适配任意开发需求的夜跑与周期性自动任务 campaign，不绑定特定队列或日期；v2.1 增决策自主权原则（§一）；v2.2 增首触发规则与 nextRunAt 核验（§四/§五）；v2.3 增机制验收自测恒量（2.4 节，S4/§五 联动）；v2.4 增无人值守特别规则（§一 + 2.3.D 预确认清单 + 2.1.E unconfirmed-blocked + 2.4 节 G 项）；v2.5 增闭环治理（2.1.F 收口路径恒定化 + 2.1.B worktree 清理防线 + 2.5 节写面所有权 + S4 版本对齐 + §五 晋升管线）。
 > 定位：仓库级运维手册，入 git、不入发布面。两层事实源：**协议恒量**（§二，跨实例禁改）→ **每夜实例**（automation prompt 原文 + 队列台账，运行时唯一依据）。本文 = 实例化的生成源；实例与本文冲突时，先核 prompt 原文再修本文。
 > 边界：dev-workflow 管开发状态机 A→F+P5；必清（repo-sync-clean.md）管仓库同步清理；本文只管定时自动化 campaign（夜跑 = 默认形态；周期性扫描类任务同构适配）。三者互不触发、互不代行。
 
@@ -23,7 +23,7 @@
 
 A. **锁互斥与心跳（第一动作；仅动 .workbuddy/ 下 gitignored 文件）**：原子建锁 `set -C; echo relay-<HHMMSS> > .workbuddy/night-relay.lock`；锁在且 mtime≤90min → 心跳记 yield-mutex 退出（本轮零仓内动作）；>90min → 覆盖接管记 takeover-stale-lock。每次触发无论结果必向 .workbuddy/night-relay-heartbeat.log 追加一行（ISO 时间 + 本轮结果 + 首个 pending 单号）。退出前仅当锁属本方才 rm。
 
-B. **开工四闸（任一不过 → 心跳记 abort+原因终止，零仓内改动）**：① git fetch origin；② 主树净检查（脏 → `git worktree add ../<repo>-wd -b auto/<prefix>-<单号> origin/main` 隔离操作，用完 remove）；③ 新鲜让行（ledger 尾事件 <5min 且非本方所写 → yield-fresh 退出，防双发）；④ 长时在飞让行（首个 pending 单有 workorder_start 无终态且 <150min → yield-inflight 退出；超 150min 视为遗弃，接管重派）。
+B. **开工四闸（任一不过 → 心跳记 abort+原因终止，零仓内改动）**：① git fetch origin；② 主树净检查（脏 → `git worktree add ../<repo>-wd -b auto/<prefix>-<单号> origin/main` 隔离操作；**worktree 清理防线（v2.5）**：remove 前必须 `git status --porcelain` 为空——非空 = 有未提交工作，中止清理、心跳记 worktree-dirty-suspended 并留待处置，**禁 force**，防丢失工作；空则常规 remove，Windows 下 Permission denied 时 git 已注销引用、物理目录可二次删除）；③ 新鲜让行（ledger 尾事件 <5min 且非本方所写 → yield-fresh 退出，防双发）；④ 长时在飞让行（首个 pending 单有 workorder_start 无终态且 <150min → yield-inflight 退出；超 150min 视为遗弃，接管重派）。
 
 C. **幂等闸门**：台账全 done → all-done 退出；当前单 in_progress（PR 已建未并）→ 续收（CI 绿 + base 核验 → rebase merge）→ collect 退出；blocked → blocked-standby 退出。
 
@@ -31,7 +31,7 @@ D. **单会话单工单纪律**：一次运行至多一个工单，完成或受�
 
 E. **停链协议**：任一判据不满足/命令非零/CI 红 → 该单标 blocked + ledger 追加 workorder_blocked（含失败摘要与已完成子步骤）→ 同批把台账下游全部标 deferred → 退出不重试。**含无人值守确认点判定**：工单执行中遇未预确认的确认点（架构调整类/高影响不可逆，且队列头部无对应确认记录）→ 心跳记 unconfirmed-blocked → 按本协议停链（夜间禁等待人工、禁再问；链上其他单不受阻，后续由调度/接力照常派发）。
 
-F. **收口协议（并发安全）**：commit（信息含工单号）→ push（ssh 失败轮询 gh → git，各至多一次，同任务内禁重试已失败方式）→ gh pr create → CI 全绿 → merge 前核 checks 存在且 main==PR base（陈旧 → 等 ≤10min 复检一次，仍陈旧 gh pr update-branch 非 force → CI 复验 → 再核后 merge）→ 他方先并（MERGED）→ collect-done-by-other 幂等退出按成功口径 → merge 后 ledger merge 事件 + bookkeeping 提交直推 main（非 FF 被拒 → fetch + rebase 后同方式重推一次，仍拒走 PR）→ 树净 → 清锁。
+F. **收口协议（并发安全 · v2.5 路径恒定化）**：commit（信息含工单号）→ push（ssh 失败轮询 gh → git，各至多一次，同任务内禁重试已失败方式）→ **gh pr create 收口（恒定路径——main 已启用保护分支钩子，bookkeeping 直推 main 恒拒，禁再尝试直推；12-25 实测 4+ 执行体各空转一轮后晋升为恒量）** → CI 全绿 → merge 前核 checks 存在且 main==PR base（陈旧 → 等 ≤10min 复检一次，仍陈旧 gh pr update-branch 非 force → CI 复验 → 再核后 merge）→ **merge 策略：rebase merge 优先；被 GitHub 拒收（非 mergeable）时，`git diff origin/main <pr-branch> --stat` 树等价核验（空 = 内容已全在 main）后改 `--squash`（同树 squash 树不变，12-25 PR #207 实测）；树不等价 → update-branch 复验后再试** → 他方先并（MERGED）→ collect-done-by-other 幂等退出按成功口径 → merge 后 ledger merge 事件 + bookkeeping 分支建 PR 收口（同恒定路径）→ 树净 → 清锁。
 
 G. **账本写序列化**：写队列台账/execution_log/execution_status 前必 git fetch + 重读最新副本落笔 + 与本批产物同 commit 最小写窗；发现他方已标终态（superseded）→ 退出不覆盖不重复收口。
 
@@ -70,6 +70,20 @@ E. **兜底链在位实测**：追踪器 prompt 含停滞判定确定性口径�
 F. **调度锚点实测**：注册后逐一核验 nextRunAt == 目标首发（首触发 = validFrom+1h，§五）；recurring validUntil 与部署单 once 时刻衔接无间隙无重叠；主树干净、无非设计内野分支/残锁。
 G. **预确认完备性实测（v2.4 无人值守规则联动）**：队列文件确认点标注 100% 兑现——每条「确认点:」行必须带「预确认: <记录>」或「留晨间」；未获确认的预确认项不得在队列 pending 工单中出现；无任何标注的队列记 PASS(有保留)（向后兼容 v2.3 前队列）。机械化载体 = night-relay-ops skill preflight G 项。
 
+### 2.5 写面所有权（v2.5 · 并发会话纪律恒量化）
+
+多会话/多角色并发时，写面按本表认领；**零交集方可并行**，交集方让行或隔离（worktree 分支）。新角色进场先查本表认领写面，禁临场自行判断：
+
+| 角色 | 独占写面 | 只读面 | 并行条件 |
+|---|---|---|---|
+| 执行层（派发机/接力） | 队列台账 status 列 + 工单代码面 + ledger workorder 事件 | 全仓 | 持锁期间独占 |
+| 监控层（追踪器） | 仅 `.workbuddy/` 快照（append） | 全仓 | 恒可并行（纯只读+快照） |
+| 部署层（晨间部署单） | 晨报 + 次夜队列 + ledger deployment/decision 事件 | 全仓 | 夜链全 done 后独占 |
+| 维护会话（文档/技能/治理修订） | `.planning/documents/` + `.planning/skills/` + tests 载体 | 全仓 | 与执行层写面零交集 + worktree 隔离，收口走 PR |
+
+- 12-25 实录：三方并发（执行层 M1–M4 + 维护会话 v2.3/v2.4 修订 + 他会话 PR #222）全程零冲突，写面认领 + 隔离验证有效——本节即该实录恒量化。
+- 2.4 节七项自测对维护会话同等适用（改手册/技能后复跑 preflight + validate）。
+
 ## 三、每夜参数表（实例化必填）
 
 | 参数 | 默认值 | 说明 |
@@ -103,7 +117,7 @@ G. **预确认完备性实测（v2.4 无人值守规则联动）**：队列文�
 - 部署单：once · scheduledAt={{date+1}}T{{deploy_time}}
 - prompt 生成：§2.x 恒量条款逐字复制 + §三参数注入 + 队列文件原文条款引用（禁凭记忆复述）；name 带仓库名、relay 版本、日期、单数（辨识与对账用）。
 
-**S4 预检清单（go/no-go）**：队列五节齐备且红线逐字、授权依据留痕（用户下指令即授权；架构调整类须显式确认后方可部署）/ **预确认清单完备且确认记录入队列头部（2.3.D；未确认项不得 pending）** / 主树干净且 .workbuddy/ 经 git check-ignore 实测 / 四件套数量、锚点、窗口、once 时刻逐一核对，注册后 nextRunAt 实测 == 目标首发（首触发 = validFrom+1h，见 §五；错峰 = validFrom 锚点近似错位，真隔离靠锁互斥+让行闸）/ main CI 基线绿 / 停滞判定与看门狗口径已入追踪器 prompt（防监控静默）/ **机制验收自测（2.4 节）七项逐一实测全过**（锁原子性 / gitignore 隔离 / 账本完整性 / 收口路径 / 兜底链 / 调度锚点 / 预确认完备性）。
+**S4 预检清单（go/no-go）**：队列五节齐备且红线逐字、授权依据留痕（用户下指令即授权；架构调整类须显式确认后方可部署）/ **预确认清单完备且确认记录入队列头部（2.3.D；未确认项不得 pending）** / **版本对齐检查（v2.5）**：在飞/将注册 automation prompt 的恒量版本标记 == 手册现版本；不一致二选一——重注册 prompt（automation_update 改 prompt 属允许操作）或队列头部显式声明代差窗（写明「本队列按 vN 恒量运行，vN+1 差异点 = …」），禁静默代差 / 主树干净且 .workbuddy/ 经 git check-ignore 实测 / 四件套数量、锚点、窗口、once 时刻逐一核对，注册后 nextRunAt 实测 == 目标首发（首触发 = validFrom+1h，见 §五；错峰 = validFrom 锚点近似错位，真隔离靠锁互斥+让行闸）/ main CI 基线绿 / 停滞判定与看门狗口径已入追踪器 prompt（防监控静默）/ **机制验收自测（2.4 节）七项逐一实测全过**（锁原子性 / gitignore 隔离 / 账本完整性 / 收口路径 / 兜底链 / 调度锚点 / 预确认完备性）。
 
 **S5 夜间运行**：派发机每小时触发 → 四闸 → 一单收口 → 接力；追踪器每小时巡检落快照，异常只记录；**全窗零人工介入（预授权 + 预确认记录范围内）**——夜间遇未预确认确认点按 2.1.E fail-closed blocked，禁等待禁再问。
 
@@ -120,6 +134,7 @@ G. **预确认完备性实测（v2.4 无人值守规则联动）**：队列文�
 - **错峰锚点的滑动语义**：recurring 修改 validFrom 后 nextRunAt = 更新时刻 +1h（非新锚点整点）；日间提前启动场景推荐 once 首发单（prompt = 派发机全文逐字）+ recurring 转后备触发，三源并发（首发单/接力链/recurring）由锁互斥 + 四闸让行兜底，属设计内冗余而非缺陷。
 - **文档内部节引用勿用 §数字形态**：§数字引用在带全局锚点校验的仓库（lint_arch_refs：v6.8 章锚点 ∪ 冻结清单并集判可解析）会被判悬空——本文档既有 2.1–2.3 节引用可解析纯属与 SSOT 锚点撞号，内部节交叉引用一律用「N.N 节」或名称形态（12-25 实录：v2.3 四处 2.4 节引用被 CI 锚点 lint 拦截后改写）。
 - 载体选型：本文档 = documents 契约模式而非 skill（操作逻辑已活体化于 automation prompt，skill 教操作冗余；`.agents/skills/` 为攻击面资产体系，运维文档禁混入）。升级触发：跨仓库复用 → 用户级 skill；巡检/解析脚本化 → `.planning/skills/` 形态（参照 framework-review）。
+- **实测先例 → 决策表 → 恒量晋升管线（v2.5）**：变通/经验的载体分级 = 会话记忆（单会话便利）→ skill 决策表行（跨会话排障，附实测先例）→ 协议恒量（跨执行体强制）。**晋升触发：同一变通被 ≥2 个执行体复用 = 必须晋升恒量**（12-25 实录：bookkeeping-PR 收口被 7+ 执行体各临场变通、直推死路径空转 4+ 次 → v2.5 恒定化）；影响部署 go/no-go 的判据 = 必须进 2.4 节自测项机械化（载体 = night-relay-ops skill preflight）；治理迭代全流程载体 = `ops-improvement-loop` skill（七相闭环 P0–P6 + 终态机械化核验 terminal_state_check.py）。
 - prompt 与本文冲突 → 先核 prompt 原文（运行时事实源）再修本文；口径修订随队列迭代进新 prompt，不改在飞旧 prompt。
 
 ## 六、实例台账（单行/夜）
@@ -129,6 +144,8 @@ G. **预确认完备性实测（v2.4 无人值守规则联动）**：队列文�
 - 2026-12-25（日间）：用户指令提前首发 11:30（once 首发单 = 派发机全文逐字 · recurring 转后备触发）· 首发前机制验收自测六项全过（锁双建 EEXIST / check-ignore 全命中 / ledger 253 行 0 损坏 / CI 基线绿 / 兜底链在位 / nextRunAt=11:30 实测）· 11:33:20 心跳 dispatch M1 成功 · 验收方法泛化入册（v2.3）。
 
 ## 记录
+
+- 2026-12-25 v2.5：闭环治理（用户拍板全量闭环包）——2.1.F 收口路径恒定化（bookkeeping 直推 main 死路径剪枝：保护分支钩子下恒拒 4+ 次空转实测晋升恒量；merge 策略 rebase 优先/拒则树等价核验 squash #207 先例）+ 2.1.B worktree 清理防线（porcelain 非空禁 force）+ 2.5 节写面所有权恒量化（12-25 三方并发实录成文）+ S4 版本对齐检查（在飞 prompt 代差显式声明，禁静默代差）+ §五 晋升管线（≥2 执行体复用必晋升恒量）+ 载体增补 ops-improvement-loop skill（七相闭环）。
 
 - 2026-12-25 v2.4：用户拍板无人值守特别规则——目标 = 夜跑全程零人工介入、任务有序完成、数据完整无缺；机制 = 确认点前移（部署时预确认清单含推荐选项 → 确认记录入队列头部 → 夜间照记录执行禁再问）+ 夜间未预确认确认点 fail-closed blocked（2.1.E，不阻塞链上其他单）+ 2.4 节增 G 项预确认完备性实测 + S2 头部增预确认记录段 + S4 六项→七项 + S5/S6 口径更新；择优判据维持高攻击成功率居首（AI red team offender 实战口径）。
 
