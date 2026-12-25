@@ -319,7 +319,15 @@ class TestV1ImportGraph(_IntegrationBase):
                          f" + skillbook→skillspec + skillspec→payloads"
                          f"〔SDE-A-02 白名单：四契约校验器与 D13 载荷注册表勾稽"
                          f"（设计 §三 3.1/§四 4.1 · item_list §二 SDE-A-02 ·"
-                         f" 2026-12-26E 队列工单 E1），单向无反向边〕）；"
+                         f" 2026-12-26E 队列工单 E1），单向无反向边〕"
+                         f" + proof→∅ + scope→∅ 增量"
+                         f"〔SDE-A-03 白名单：scope 信封 engagement 段校验与 Proof Card"
+                         f" 骨架均为零 glue import 模块（设计 §四 4.3/4.5 ·"
+                         f" item_list §二 SDE-A-03 · 2026-12-26E 队列工单 E2）——"
+                         f" scope.py 仅 stdlib 增量（ipaddress 标准库），proof.py 骨架"
+                         f" 仅 Card 校验不采集、零采集 API 暴露；精确边集登记为"
+                         f" 零新增边（fail-closed：未来任何 glue import 必须先行"
+                         f" 变更本白名单），单向无反向边〕）；"
                          f"实际 {sorted(edges)}")
         self.assertEqual(glue_imports.get("engines"), set(),
                          "E01/QC-E-06：engines.py 自含实现——零 glue import（子进程边界，"
