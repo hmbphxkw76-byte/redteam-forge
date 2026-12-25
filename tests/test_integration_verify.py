@@ -298,7 +298,8 @@ class TestV1ImportGraph(_IntegrationBase):
         self.assertEqual(edges, {("run", "scope"), ("run", "payloads"), ("run", "evidence"),
                                  ("retest", "evidence"), ("orchestrate", "opsec"),
                                  ("operator", "orchestrate"), ("context", "orchestrate"),
-                                 ("planner", "context"), ("orchestrate", "planner")},
+                                 ("planner", "context"), ("orchestrate", "planner"),
+                                 ("skillbook", "skillspec"), ("skillspec", "payloads")},
                          f"V1：glue import 面必须为单向无反向（run→scope/payloads/evidence"
                          f" + retest→evidence + orchestrate→opsec〔B-WP02-01 白名单：共享"
                          f" ProofLock/FallbackLadder 底座，§3.7/§3.5/§4.2.9〕"
@@ -314,7 +315,11 @@ class TestV1ImportGraph(_IntegrationBase):
                          f" plan:350/plan:771），单向无反向——ContextWindowManager 由 planner"
                          f" 自建（planner→context 单边），orchestrate 不导入 context，"
                          f" 亦不导入 scope（scope payload 经 verify CLI 子进程 stdout 原子"
-                         f" 通道，R-01 ③）〕）；"
+                         f" 通道，R-01 ③）〕"
+                         f" + skillbook→skillspec + skillspec→payloads"
+                         f"〔SDE-A-02 白名单：四契约校验器与 D13 载荷注册表勾稽"
+                         f"（设计 §三 3.1/§四 4.1 · item_list §二 SDE-A-02 ·"
+                         f" 2026-12-26E 队列工单 E1），单向无反向边〕）；"
                          f"实际 {sorted(edges)}")
         self.assertEqual(glue_imports.get("engines"), set(),
                          "E01/QC-E-06：engines.py 自含实现——零 glue import（子进程边界，"

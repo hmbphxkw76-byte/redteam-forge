@@ -1,0 +1,7 @@
+# config/actions/action_registry.yaml — 执行动作注册表 schema v1（SDE-A-02 空注册表占位）
+# 规格出处：设计 §四 4.2（schema v1 草案）；与 config/orchestration/action_catalog.yaml
+#   分文件、互不替代（设计 §三 3.1 尾注：planner 只看 policy 面，经 policy_action_id 映射）。
+# 纪律：动作只能通过 argv_template 声明调用；占位符整元素；不允许自由 shell 字符串；
+#   新动作 T1 仅隔离靶场，T1→T0 需达标次数 + provenance + 人工一次批准（§四 4.2 约束）。
+schema_version: 1
+actions: []
