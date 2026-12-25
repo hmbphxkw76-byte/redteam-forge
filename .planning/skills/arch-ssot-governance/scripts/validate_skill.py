@@ -135,20 +135,23 @@ def main() -> int:
     # S-07 接线在位断言（被依赖方验证依赖方，单向；防接线漂移——误删调用点即报警）
     dw_skill = PLANNING / "skills" / "dev-workflow" / "SKILL.md"
     linkage = PLANNING / "skills" / "dev-workflow" / "references" / "linkage-map.md"
+    dw_text = dw_skill.read_text(encoding="utf-8") if dw_skill.is_file() else ""
     wiring_ok = (
         dw_skill.is_file()
         and linkage.is_file()
-        and "arch-ssot-governance" in dw_skill.read_text(encoding="utf-8")
+        and "arch-ssot-governance" in dw_text
         and "arch-ssot-governance" in linkage.read_text(encoding="utf-8")
     )
     check("S-07", wiring_ok,
           "R-03 接线在位（dev-workflow §3.5 调用点 + linkage-map 登记行）")
 
-    # S-08 防漂移规则在位断言（unified-format §8.1–§8.3 全节 + SKILL 引用闭环）
+    # S-08 防漂移规则在位断言（unified-format §8.1–§8.3 全节 + SKILL/dev-workflow 载体引用闭环）
     drift_ok = all(k in fmt_text for k in
                    ["反思三问", "四段完整闭环", "任务漂移 vs 架构漂移", "8.2", "双向验证"]) \
-        and "反思三问" in skill_text and "8.2" in skill_text
-    check("S-08", drift_ok, "防漂移规则在位（§8.1 反思门 / §8.2 四段闭环 / §8.3 漂移判别 + SKILL 引用）")
+        and "反思三问" in skill_text and "8.2" in skill_text \
+        and "反思三问" in dw_text and "8.1" in dw_text
+    check("S-08", drift_ok,
+          "防漂移规则在位（§8.1–§8.3 全节 + 本 SKILL/dev-workflow 载体引用，反思门指针断言保护）")
 
     # ── G 门执行活性（三命令现跑 = 落位即验证）────────────────────────────────
     g1 = run_cmd([sys.executable, str(REPO / "scripts" / "lint_arch_refs.py")])
