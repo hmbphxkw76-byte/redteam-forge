@@ -1,4 +1,4 @@
-> version: 0.1.0 | 2026-12-20 | plan: v7.6
+> version: 0.2.0 | 2026-12-25 | plan: v7.6
 > 架构 SSOT: docs/architecture/INDEX.md (plan: v7.6)
 
 # AI Red Team Offensive
@@ -26,6 +26,20 @@ runtime budget → dispatch engine via `glue/intent_to_cli.yaml`. NEVER bypass
 document, or SKILL.md may contain such bypass commands.
 （所有执行经 glue/run.py：scope 校验（fail-closed）→ 注入运行时预算 → 按
 intent_to_cli.yaml 调度引擎；禁止任何组件/文档/SKILL.md 出现绕过 run.py 直连 pyrit_scan 或引擎 CLI 的命令。）
+
+## Decision Autonomy（决策自主权 · user-mandated 2026-12-25）
+
+Minimize human intervention: agents decide autonomously and pick the best
+option — highest attack success rate first (AI red team offender field
+practice), aligned with best practices and system consistency; human
+confirmation is reserved for architecture-adjustment items only (SSOT
+bump, V1 edge/glue runtime change, restructuring, ADR-level thresholds).
+A user instruction is authorization; outcomes are audited post-hoc via
+morning reports with revert paths.
+（尽量减少人工干预：执行体自主决策并择优执行——高攻击成功率居首（AI red team
+offender 实战口径）、对齐最佳实践与体系一致性；人工确认仅限架构调整重大事项
+（SSOT 升版、V1 边集/glue 运行时变更、目录重构、ADR 级阈值）；下指令即授权，
+晨报事后审计留痕、可回退。）
 
 ## Extension Rules（扩展规则）
 
