@@ -1,52 +1,114 @@
-# 夜跑接力运维契约（night-relay-ops）
+# 夜跑与定时自动化实例化手册（night-relay-ops）
 
-> 版本：v1.0 | 2026-12-25 | 依据 2026-12-25 夜跑全链成功经验落盘（relay v1.4/v1.4.1 · 七单队列）。
-> 定位：仓库级夜跑运维契约，入 git、不入发布面，**不是事实源**。事实源 = 各 automation prompt 原文 + 队列台账（`.planning/stages/night-relay/<日期>_queue.md`）；本文固化体系设计与已验证经验，供跨夜复制、人工接管与口径核对时对齐。
-> 与既有入口边界：dev-workflow 管开发状态机 A→F+P5；必清（repo-sync-clean.md）管仓库同步清理；本文只管夜跑三层体系。三者互不触发、互不代行。
+> 版本：v2.0 | 2026-12-25 | 泛化改版：适配任意开发需求的夜跑与周期性自动任务 campaign，不绑定特定队列或日期。
+> 定位：仓库级运维手册，入 git、不入发布面。两层事实源：**协议恒量**（§二，跨实例禁改）→ **每夜实例**（automation prompt 原文 + 队列台账，运行时唯一依据）。本文 = 实例化的生成源；实例与本文冲突时，先核 prompt 原文再修本文。
+> 边界：dev-workflow 管开发状态机 A→F+P5；必清（repo-sync-clean.md）管仓库同步清理；本文只管定时自动化 campaign（夜跑 = 默认形态；周期性扫描类任务同构适配）。三者互不触发、互不代行。
 
 ## 一、三层体系与权责（观察权 / 处置权分离）
 
-| 层 | 载体 | 权责 | 节奏 |
+| 层 | 载体 | 权责 | 节奏（参数见 §三） |
 |---|---|---|---|
-| 执行层 | 派发机 automation（recurring） | 锁互斥+心跳 → 幂等闸门 → 单工单派发 → 并发安全收口 → 链式接力 | validFrom 锚 00:20 + HOURLY |
-| 监控层 | 追踪器 automation（recurring） | 七项旁证只读采集 → 交叉判定 → 停滞判定 → 有界看门狗 → 快照落盘 | validFrom 锚 00:50 + HOURLY |
-| 部署层 | 部署单 automation（once） | 晨间按台账终态部署明晚队列（残单排前） | 08:30 一次性 |
+| 执行层 | 派发机 automation（recurring） | 锁互斥+心跳 → 开工四闸 → 幂等闸门 → 单工单派发 → 并发安全收口 → 链式接力 | validFrom 锚 {{dispatch_anchor}} + HOURLY |
+| 监控层 | 追踪器 automation（recurring） | 七项旁证只读采集 → 交叉判定 → 停滞判定 → 有界看门狗 → 快照落盘 | validFrom 锚 {{patrol_anchor}} + HOURLY |
+| 部署层 | 部署单 automation（once） | 晨间按台账终态产晨报 + 部署次夜队列（残单排前） | {{deploy_time}} 一次性 |
 
-- 夜窗有界：00:20 / 00:50 → validUntil 07:59，之后由晨间 08:30 部署单接管。
-- **观察权与处置权分离**：监控层默认零干预（只记录不处置），处置权归晨间部署单与用户；唯一例外 = 看门狗有界补派（§三）。
+- 夜窗有界：recurring 全部设 validUntil={{window_end}}，此后由部署层接管。
+- **观察权与处置权分离**：监控默认零干预（只记录不处置），处置权归部署单与用户；唯一例外 = 看门狗有界补派（§2.2.E）。
 
-## 二、监控层七项旁证与判定（纯只读）
+## 二、协议恒量（跨实例禁改，实例化时逐字复制进 prompt）
 
-1. **七项旁证**：a 台账 status 列 / b `execution_log.jsonl` 新事件 / c `auto/*` 分支 + worktree / d 树态（main 且脏 = 异常；auto/* 或 worktree 脏 = 在飞正常）/ e 开放 PR / f 心跳日志 tail（调度层存活确定性证据）/ g 锁 + mtime（≤90 分钟 = 在飞正常）。
-2. **交叉判定**：台账-证据一致性（如标 done 但无 workorder_done 事件/PR → 不一致）；在飞证据链 = ledger 新事件 ∨ auto/* 分支 ∨ open PR ∨ 新鲜锁 ∨ 首个 pending 单存在无终态 start，任一存在即非停滞。
-3. **停滞判定（确定性口径）**：连续两轮满足六条件（ledger 零新事件 + 心跳零新增 + 无 auto/* 分支 + 无 open PR + 锁缺失或陈旧>90min + 台账零变化）且队列未全 done 且无 blocked/deferred → ⚠️ 报警。**单轮无变化不报**；只读生产单前半程零 ledger 痕迹但锁在/心跳在 = 在飞正常。
-4. **快照落盘**：追加 3–8 行至 `.workbuddy/night_relay_monitor_<日期>.md`（`== HH:MM 巡检 ==` 格式）；写入前 `git check-ignore` 复验，未忽略则只输出报告不落盘（严禁弄脏工作树）。
+### 2.1 执行层恒量（派发机）
 
-## 三、看门狗有界补派（零干预红线的唯一例外）
+A. **锁互斥与心跳（第一动作；仅动 .workbuddy/ 下 gitignored 文件）**：原子建锁 `set -C; echo relay-<HHMMSS> > .workbuddy/night-relay.lock`；锁在且 mtime≤90min → 心跳记 yield-mutex 退出（本轮零仓内动作）；>90min → 覆盖接管记 takeover-stale-lock。每次触发无论结果必向 .workbuddy/night-relay-heartbeat.log 追加一行（ISO 时间 + 本轮结果 + 首个 pending 单号）。退出前仅当锁属本方才 rm。
 
-- 触发仅限停滞判定成立；用 automation_update 建 once 补派单（scheduledAt = 当前+3min），prompt = 补派规约**逐字复制**（含锁互斥/让行/幂等闸门/停链/收口全协议）。
-- 有界纪律：同一停滞期至多 1 次；全晚累计 ≤2 次；补派后下一轮仍零痕迹 → 记「深度停滞（补派无效）」并停止补派，留晨间处置；每次补派必记入快照。
+B. **开工四闸（任一不过 → 心跳记 abort+原因终止，零仓内改动）**：① git fetch origin；② 主树净检查（脏 → `git worktree add ../<repo>-wd -b auto/<prefix>-<单号> origin/main` 隔离操作，用完 remove）；③ 新鲜让行（ledger 尾事件 <5min 且非本方所写 → yield-fresh 退出，防双发）；④ 长时在飞让行（首个 pending 单有 workorder_start 无终态且 <150min → yield-inflight 退出；超 150min 视为遗弃，接管重派）。
 
-## 四、运行机制实录（跨夜复制的硬约束）
+C. **幂等闸门**：台账全 done → all-done 退出；当前单 in_progress（PR 已建未并）→ 续收（CI 绿 + base 核验 → rebase merge）→ collect 退出；blocked → blocked-standby 退出。
 
-- **错峰实现**：调度器 RRULE 仅小时级（BYMINUTE 无效），:20/:50 错峰靠 **validFrom 锚点**（派发 00:20 / 巡检 00:50）+ `FREQ=HOURLY;INTERVAL=1` 实现近似整点错位，非调度器精确保证。
-- **执行层防双发四闸**：锁互斥（`set -C` 原子建锁；锁在 mtime≤90min 让行、>90min 接管）+ 新鲜让行（ledger 尾事件 <5min 且非本方）+ 长时在飞让行（无终态 start <150min；超时视为遗弃接管）+ 幂等闸门（台账终态直退）。
-- **账本写序列化**：写台账/账本/execution_status 前必 `git fetch` + 重读最新副本落笔 + 与本批产物同 commit 最小写窗；发现他方已标终态（superseded）→ 退出不覆盖不重复收口。
-- **收口协议**：PR → CI 四绿 → merge 前核 checks 存在 + main==PR base（陈旧 → 等 ≤10min 复检 / `gh pr update-branch` 非 force → 复验后再并）→ rebase merge → ledger merge 事件 + bookkeeping 提交直推 main（非 FF 被拒 → rebase 后同方式重推一次，仍拒走 PR）。
-- **链式接力**：merge 收口后队列有 pending 且 <07:40 → once +10min 接力单（prompt 全文复制；每链节全新单会话，保单会话单工单纪律）。
-- **prompt 全自包含**：队列路径、日期、窗口边界逐字入 prompt；跨夜口径修订（如 PR #193 设计内遗留除外标注）随队列迭代写入新 prompt，不改旧 prompt。
+D. **单会话单工单纪律**：一次运行至多一个工单，完成或受阻即退，禁开下一单；测试只在持锁且经四闸确认无他方在飞时执行；全量仅队列明文允许的单可跑，且必须 scripts/run_full_suite.py 串行单发禁并行。
+
+E. **停链协议**：任一判据不满足/命令非零/CI 红 → 该单标 blocked + ledger 追加 workorder_blocked（含失败摘要与已完成子步骤）→ 同批把台账下游全部标 deferred → 退出不重试。
+
+F. **收口协议（并发安全）**：commit（信息含工单号）→ push（ssh 失败轮询 gh → git，各至多一次，同任务内禁重试已失败方式）→ gh pr create → CI 全绿 → merge 前核 checks 存在且 main==PR base（陈旧 → 等 ≤10min 复检一次，仍陈旧 gh pr update-branch 非 force → CI 复验 → 再核后 merge）→ 他方先并（MERGED）→ collect-done-by-other 幂等退出按成功口径 → merge 后 ledger merge 事件 + bookkeeping 提交直推 main（非 FF 被拒 → fetch + rebase 后同方式重推一次，仍拒走 PR）→ 树净 → 清锁。
+
+G. **账本写序列化**：写队列台账/execution_log/execution_status 前必 git fetch + 重读最新副本落笔 + 与本批产物同 commit 最小写窗；发现他方已标终态（superseded）→ 退出不覆盖不重复收口。
+
+H. **链式接力**：merge 收口后队列有 pending 且 (now+10min) < {{relay_deadline}} → automation_update 建 once +10min 接力单，prompt = 本规约全文逐字复制（每链节全新单会话，保单工单纪律；锁互斥防与整点触发碰撞，后到者让行）。
+
+I. **防堆积四因子免疫**：单会话单工单（防上下文耗尽）/ 工单外零写作（防范围蔓延）/ 全量单发（防并行互踩）/ 锁+写序列化（防双发丢更新）。
+
+### 2.2 监控层恒量（追踪器）
+
+A. **七项旁证（纯只读，禁 fetch/pull/checkout/commit/push/建删任何文件）**：a 读队列台账 status 列 / b tail execution_log 提取上轮快照后新事件（workorder_start/done/blocked、decision、merge 等）/ c 当前分支 + auto/* 分支 + worktree list / d git status --porcelain（main 且脏 = 异常；auto/* 或 worktree 脏 = 在飞正常）/ e gh pr list --state open（网络失败重试一次，仍失败记 gh_unavailable 不算异常）/ f 心跳日志 tail（调度层存活确定性证据）/ g 锁 + mtime（在且 ≤90min = 在飞正常；缺失或陈旧 >90min 记录之）。
+
+B. **交叉判定（写进快照）**：台账-证据一致性（如标 done 但无对应 workorder_done 事件/PR → 不一致）；在飞证据链 = ledger 新事件 ∨ auto/* 分支 ∨ open PR ∨ 新鲜锁 ∨ 首个 pending 单存在无终态 start，任一存在即非停滞；全 done → ✅ 夜链全部完成；存在 blocked/deferred → 列残单号与失败摘要，注明晨间部署单按残单排前规则处置。
+
+C. **停滞判定（确定性口径）**：连续两轮满足六条件（ledger 零新事件 + 心跳零新增行 + 无 auto/* 分支 + 无 open PR + 锁缺失或陈旧>90min + 台账零变化）且队列未全 done 且无 blocked/deferred → ⚠️ 报警；**单轮无变化不报**；只读生产单前半程零 ledger 痕迹但锁在/心跳在/存在无终态 start = 在飞正常。
+
+D. **快照落盘**：追加 3–8 行至 .workbuddy/night_relay_monitor_{{date}}.md（`== HH:MM 巡检 ==` 格式：台账状态一行 + 新事件一行 + 判定一行 + 补派动作一行如有）；写入前 git check-ignore 复验，未忽略则跳过落盘只输出报告（严禁弄脏工作树）。
+
+E. **看门狗有界补派（零干预唯一例外）**：仅停滞判定成立时触发——automation_update 建 once 补派单（scheduledAt = 当前+3min），prompt = §2.1 执行层恒量全文 + 队列文件原文（第一动作心跳记 watchdog-fired；name 注 watchdog）；有界纪律：同一停滞期至多 1 次（自首次报警至出现新进展痕迹止）、全晚累计 ≤2 次、补派后下一轮仍零痕迹 → 记深度停滞停止补派留晨间处置；每次补派必记入快照。
+
+### 2.3 部署层恒量（晨间部署单 · once）
+
+A. 读前夜队列台账终态 + execution_log 夜间事件全集 + 追踪器快照，产**晨报五节**：台账总览 / 代表单执行实录 / 夜链审计项（异常与修复）/ 待晨间动作 / revert 指引。
+B. **部署次夜队列**：按晨间用户确认与残单排前规则写新队列文件（结构见 §四.S2）；授权依据（用户预授权留痕）与前夜实况逐字入头部；残单（blocked/deferred/待审计项）排晨间处置或在用户确认后排入新队列。
+C. **落账收口**：decision 行 + deployment 事件 + bookkeeping 提交直推 main，晨报与队列同 PR 收口（先例 fa7215b）。
+
+## 三、每夜参数表（实例化必填）
+
+| 参数 | 默认值 | 说明 |
+|---|---|---|
+| date | — | 队列日期 |
+| queue_path | `.planning/stages/night-relay/{{date}}_queue.md` | 唯一派发依据 |
+| workorder_prefix | PDL-N…（可自定义，如 1226-M…） | 分支/提交/台账命名 |
+| dispatch_anchor | 00:20 | 派发机 validFrom（错峰锚点） |
+| patrol_anchor | 00:50 | 追踪器 validFrom（巡在 :20 派发的工单中段；**RRULE 仅小时级，BYMINUTE 无效**） |
+| window_end | 07:59 | 全部 recurring 的 validUntil |
+| relay_deadline | window_end − 20min | 接力链上界 |
+| deploy_time | 08:30 | 部署单 once 的 scheduledAt |
+| slot_window | 队列头部明文 | 有效槽位（如 01:05–07:05，每小时一个） |
+| 红线 | 队列文件「全局纪律/红线」节 | 逐字引用禁改写；仓库级恒定红线（§四.S2 ③）每夜继承 |
+
+## 四、实例化手册（六步）
+
+**S1 需求拆解**：任意开发需求 → 工单序列：严格顺序、每单「单小时可完成、可独立收口（PR 可 merge）、判据可机械核验」；强依赖冲突单不排同夜；禁单夜堆积（经验上限 ≤7 单/夜）。
+
+**S2 写队列文件（唯一派发依据 · 五节）**：
+① 头部元信息（性质 / 派发契约 / 有效槽位 / 授权依据 / 前夜实况）；
+② 状态台账（表：# / 工单 / status ∈ {pending, in_progress, done, blocked}；blocked 不自动重试、下游标 deferred；PR 未并 = 未完成）；
+③ 全局纪律（每单适用：开工方式 / 单工单纪律 / 测试口径 / 账本 append-only / 收口 / 停链 / 红线）；
+④ 各工单明细（依据 = 引用路径+章节号禁复述规格 / 执行步骤 / 判据 / 特别红线）；
+⑤ 后续夜排队预告（跨夜排程，防堆积）。
+仓库级恒定红线每夜继承（现势）：chapters 正文与溯源括注禁改写 / 不动 spike 与既有 archive / skills 与根级两账本永久驻留 / 不改 glue 运行时逻辑与 V1 边集 / 禁 --purge --apply / 禁 force push 与 --no-verify / 账本 append-only 单写者。
+
+**S3 创建四件套**（automation_update；接力单由派发机自行链式创建，不手工建）：
+- 派发机：recurring · rrule=`FREQ=HOURLY;INTERVAL=1` · validFrom={{date}}T{{dispatch_anchor}} · validUntil={{date}}T{{window_end}} · cwds=<repo 绝对路径>
+- 追踪器：recurring · 同 rrule · validFrom={{date}}T{{patrol_anchor}} · validUntil 同派发机
+- 部署单：once · scheduledAt={{date+1}}T{{deploy_time}}
+- prompt 生成：§2.x 恒量条款逐字复制 + §三参数注入 + 队列文件原文条款引用（禁凭记忆复述）；name 带仓库名、relay 版本、日期、单数（辨识与对账用）。
+
+**S4 预检清单（go/no-go）**：队列五节齐备且红线逐字、授权依据留痕 / 主树干净且 .workbuddy/ 经 git check-ignore 实测 / 四件套数量、锚点、窗口、once 时刻逐一核对（错峰 = validFrom 锚点近似错位，真隔离靠锁互斥+让行闸）/ main CI 基线绿 / 停滞判定与看门狗口径已入追踪器 prompt（防监控静默）。
+
+**S5 夜间运行**：派发机每小时触发 → 四闸 → 一单收口 → 接力；追踪器每小时巡检落快照，异常只记录；全窗零人工介入（预授权范围内）。
+
+**S6 晨间闭环**：部署单 {{deploy_time}} 触发 → 晨报五节 + 残单排前 + 次夜队列部署 → 用户晨间处置待办（审计/评审/拍板）→ 下一夜循环或收束归档。
 
 ## 五、坑位与载体选型
 
-- 快照/心跳/锁仅限 `.workbuddy/`（整目录 gitignore，.gitignore:20）；任何落盘前必须 `git check-ignore` 复验。
-- 监控知识载体 = **documents 契约文档（本文）而非 skill**：操作逻辑已活体化于 automation prompt，skill 教操作是冗余；且 `.agents/skills/` 为攻击面资产体系（命名 10 硬规则 + CI），运维文档禁混入。skill 升级触发：跨仓库复用 → 用户级 skill；巡检/解析脚本化 → `.planning/skills/` 形态（参照 framework-review）。
-- 旁证口径以 prompt 原文为准（v1.4 五项 → v1.4.1 七项新增 heartbeat/lock 两项）；本文与 prompt 冲突时改本文。
-- 停滞判定勿用「盘上零活动时长」模糊口径，用六条件 + 连续两轮的确定性口径（12-24 版已废弃）。
+- 快照/心跳/锁仅限 `.workbuddy/`（整目录 gitignore，.gitignore:20）；任何落盘前 git check-ignore 复验。
+- 错峰靠 validFrom 锚点非 BYMINUTE（调度器不支持分钟级）；错峰只是近似整点错位，隔离的真保障 = 锁互斥 + 让行闸，不是时刻。
+- 停滞判定禁用「盘上零活动时长」模糊口径（12-24 版已废弃），用六条件 + 连续两轮确定性口径。
+- CI 轮询判定必须显式复核完整 statusCheckRollup，禁依赖简化计数脚本（12-25 实测简化 jq 误报全绿，merge 前复核拦住）。
+- 载体选型：本文档 = documents 契约模式而非 skill（操作逻辑已活体化于 automation prompt，skill 教操作冗余；`.agents/skills/` 为攻击面资产体系，运维文档禁混入）。升级触发：跨仓库复用 → 用户级 skill；巡检/解析脚本化 → `.planning/skills/` 形态（参照 framework-review）。
+- prompt 与本文冲突 → 先核 prompt 原文（运行时事实源）再修本文；口径修订随队列迭代进新 prompt，不改在飞旧 prompt。
 
-## 六、跨夜复制四件套
+## 六、实例台账（单行/夜）
 
-新夜 = 队列文件（`<日期>_queue.md`，含工单顺序+状态台账+全局纪律+红线+各单执行指令）+ 派发机（recurring · validFrom 00:20）+ 追踪器（recurring · validFrom 00:50）+ 部署单（once · 08:30）。四件套 prompt 全自包含，红线从队列文件原文逐字引用，禁凭记忆复述。
+- 2026-12-25：七单队列 PDL-N1–N7 · relay v1.4/v1.4.1 · 7/7 全 done · 全晚看门狗补派 0 次 · 本手册 v1.0 依据。
+- 2026-12-26：两单队列 1226-M1/M2 · 部署单 fa7215b 预授权落地 · 口径修订示例：PR #193（weekly-scan）设计内遗留除外标注随队列入新 prompt。
 
 ## 记录
 
-- 2026-12-25 v1.0：按当日夜跑全链成功经验落盘；口径核对钉死两处（五项 → 七项旁证；零干预红线 + 看门狗唯一例外）；错峰机制实录（validFrom 锚点，非 BYMINUTE）；载体选型 = documents 契约模式，双落（本文 + 云记忆方法论一条）。
+- 2026-12-25 v2.0：按用户泛化要求改版（「适配任意夜跑/自动任务」）——协议恒量/每夜参数分离、六步实例化手册、四件套模板采用「骨架+恒量全文」形态（用户拍板）、实例降为台账行、部署层恒量从产物证据重建（部署单为 once 已执行移除，晨报五节 + 队列五节结构实证）。
+- 2026-12-25 v1.0：初版体系契约；口径钉死（五项→七项旁证；零干预红线+看门狗唯一例外）；错峰机制实录；载体选型双落（本文 + 云记忆方法论一条）。
