@@ -1,6 +1,6 @@
 ---
 name: framework-review
-version: "1.1"
+version: "1.2"
 description: redteam-forge 框架映射季度复核技能——季度复核、上游框架版本发布或映射条目变更时使用：核对版本/来源/快照哈希/ATLAS release、禁 latest，更新映射并输出复核报告。
 ---
 
@@ -29,7 +29,7 @@ description: redteam-forge 框架映射季度复核技能——季度复核、�
 1. **盘点基线**：读取 `rules/framework-mapping.yaml` 各框架 `version`/`source_url`/`verified_at`/快照哈希与 ATLAS release 字段；列出到期、缺字段、疑似漂移项。完成判据：盘点清单逐项列出字段现状。
 2. **上游核实**：按官方来源核对现行版本与条目；LLM Top 10 按 `llm_top_10.edition` 参数化（现行 2025；2026 官方发布按 §0.4 追加 edition 快照与双版对照）。完成判据：每框架均有核实结论、来源与核实日期。
 3. **更新与固化**：按需更新映射字段/快照哈希/`verified_at`；结构或口径变更走 schema_version / P4（模板 P4 块 + 总控 §四 R1，§0.4），禁写 `latest`。完成判据：映射文件通过 lint（编号格式 `LLM\d\d` / `AML.T\d+` / AI RMF 函数-子类别 / 必填字段）且快照哈希一致。
-4. **影响面与回归**：grep 引用该框架版本/章节号的位置；跑 `.venvs/pyrit` 相关测试（V5/V12/映射 lint 与黄金样例）。完成判据：受影响位置清单与测试结果已记录。
+4. **影响面与回归**：grep 引用该框架版本/章节号的位置；跑 `.venvs/pyrit` 相关测试（V5/V12/映射 lint 与黄金样例）；触达 `docs/architecture/**` 的文档面一致性核验走 `arch-ssot-governance` 三命令（D-3 单一验证通道）。完成判据：受影响位置清单与测试结果已记录，文档面三命令全绿。
 5. **输出复核报告**：落 `.planning/requirements/framework-review/<YYYY-QN>.md`（多需求 slug 规则），含逐框架结论、变更项、待拍板项、下次复核时间。完成判据：报告落盘且待办清零或入《待拍板队列》。
 
 ## 四、红线（违者即停）
@@ -56,4 +56,5 @@ description: redteam-forge 框架映射季度复核技能——季度复核、�
 ## 记录
 
 - 2026-12-24 v1.1（LLM-F-03 · 决策 125）：§六补确定性复核执行载体 `run_quarterly_review.py`（工具层落位 · PZ-F-03 择优 · 复用 WP-14 生产函数，零生产代码改动）。
+- 2026-12-25 v1.2（D-3 单一验证通道接线 · 用户确认；同日因并发分支切换丢失后重放）：§三.4 补触达 `docs/architecture/**` 时走 arch-ssot-governance 三命令核验（全体技能生效条款，arch-ssot-governance references/unified-format.md §八为规则单一出处）；复核逻辑零改动。
 - 2026-12-19 v1.0 创建：框架映射季度复核技能，对齐 dev-workflow 规范。
