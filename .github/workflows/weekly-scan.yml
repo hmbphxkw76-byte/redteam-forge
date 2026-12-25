@@ -1,0 +1,30 @@
+# .github/workflows/weekly-scan.yml — 归档 TTL 周巡（planning-decouple-lifecycle
+# P1 §5.4 挂载点 · T7b · PDL-N6）：cleanup_planning_archive.py --scan 到期报告。
+# 非阻断口径（P1 原文「CI 可选独立非阻断 job」）：continue-on-error + 不进主流水线
+# needs 链，失败零影响主 PR 合并（分支保护 required checks 不含本 job）。
+# 状态：**待晨间人工评审（T7 独立评审口径）——创建后不合并**（决策 150 工单 N6 step 2）。
+name: weekly-archive-scan
+
+on:
+  schedule:
+    - cron: "23 21 * * 1" # 每周一 21:23 UTC（避开整点拥堵）
+  workflow_dispatch: {} # 手动触发口（评审期试用）
+
+concurrency:
+  group: weekly-archive-scan
+  cancel-in-progress: true
+
+jobs:
+  archive-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true # 非阻断：到期只报不删（删除须人工走 --purge --apply 双闸）
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: 归档 TTL 到期扫描（cleanup --scan，dry-run 只报不删）
+        run: python scripts/cleanup_planning_archive.py --scan
