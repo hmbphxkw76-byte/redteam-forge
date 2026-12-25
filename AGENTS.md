@@ -1,5 +1,5 @@
-> version: 0.2.0 | 2026-12-25 | plan: v7.6
-> 架构 SSOT: docs/architecture/INDEX.md (plan: v7.6)
+> version: 0.2.0 | 2026-12-25 | plan: v7.7
+> 架构 SSOT: docs/architecture/INDEX.md (plan: v7.7)
 
 # AI Red Team Offensive
 

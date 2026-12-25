@@ -1,6 +1,6 @@
 # 架构 SSOT 索引（INDEX · 元数据唯一真源）
 
-> plan: v7.6 | 2026-12-25 | 变更记录：chapters/11_document_governance.md §11.2（v7.6 行，增补区翻转 + 冻结清单转正〔planning-decouple-lifecycle Phase2〕）
+> plan: v7.7 | 2026-12-25 | 变更记录：chapters/11_document_governance.md §11.2（v7.7 行，skill 驱动作战平台 P4 升版写入〔SDE-A-01 · 决策 160① R-03 确认〕）
 >
 > **地位声明**：本文件 + `chapters/` 为 redteam-forge 架构**唯一真实事实源（SSOT）**。此前权威文档《最终定稿方案-唯一真实事实源.md》（v6.8）已全量吸收并删除（追溯快照：`.planning/archive/`，非权威）；《最终LLM安全优化方案》（v0.10.0）的架构语义已吸收进各章「LLM 优化增补区」，其需求级内容（§2/§9/§13）与执行产物留 `.planning/` 需求级（活跃需求经 `.planning/execution_status.md` 头部 `active_requirement_slug` 定位）。
 > **单一编辑点纪律**：版本号唯一出处 = 本文件版本行；章节内容唯一编辑点 = `chapters/`；`dist/merged_full.md` 为生成物禁手改（`scripts/generate_arch_docs.py` 产出）。AGENTS.md 头部版本行为同步镜像，三处一致（INDEX.md = AGENTS.md 头部 = dist 头部）由 CI `arch-docs-consistency` job 校验。
@@ -62,7 +62,7 @@
 ## 四、变更控制入口
 
 - 语义变更一律走 00 章 §0.4：版本递增（本 INDEX 版本行）→ 11 章 §11.2 变更记录追加 → AGENTS.md 头部版本行同步 → 影响面 grep → 三处一致由 CI 校验。变更记录唯一编辑点 = chapters/11_document_governance.md §11.2。
-- 版本谱系：v6.8（定稿方案，已吸收删除）→ **v7.0（ARCH-SSOT-001 两文档吸收合并，2026-12-19 用户拍板 R-A1 一章两源 + R-A2 ci carve-out + SSOT 目录边界）** → **v7.1（实施状态对齐注记：engines schema v2 / 路径 B 已落地 / §7.1 树补登记 / §7.2 缓存规则，2026-12-20 用户「对齐最佳实践/择优执行」授权，决策 57）** → **v7.2（组件覆盖对齐：§12.4 A2A 联动标注 + §12.6 组件总览，2026-12-20）** → **v7.3（覆盖矩阵行数口径注记：§3.7 增补区 191→190（M 35），2026-12-20 用户拍板 R1-04）** → **v7.4（攻击路径模板执行序对齐注记：§4.2.9 增补区 8 模板 execution_order = 逻辑链序，2026-12-20 用户拍板 R1-05 选项 A）** → **v7.5（工程面反耦合禁令 + 需求级引用中性化：lint 检查 6 P1-7 + 工程面 slug 引用中性化 4 处，2026-12-24 planning-decouple-lifecycle Phase1）** → **v7.6（增补区翻转 + 冻结清单转正：8 章 supplement_status 已实施 + lint 单源化 a68∪冻结 + 归档处置行改判，2026-12-25 planning-decouple-lifecycle Phase2〔决策 150 预授权〕）**；承接 v0.10.0 §13 第 1 项升版登记意图（其预期 v6.7→v6.8 登记位已被决策 48 的 §7.5 CLI 变更占用）。
+- 版本谱系：v6.8（定稿方案，已吸收删除）→ **v7.0（ARCH-SSOT-001 两文档吸收合并，2026-12-19 用户拍板 R-A1 一章两源 + R-A2 ci carve-out + SSOT 目录边界）** → **v7.1（实施状态对齐注记：engines schema v2 / 路径 B 已落地 / §7.1 树补登记 / §7.2 缓存规则，2026-12-20 用户「对齐最佳实践/择优执行」授权，决策 57）** → **v7.2（组件覆盖对齐：§12.4 A2A 联动标注 + §12.6 组件总览，2026-12-20）** → **v7.3（覆盖矩阵行数口径注记：§3.7 增补区 191→190（M 35），2026-12-20 用户拍板 R1-04）** → **v7.4（攻击路径模板执行序对齐注记：§4.2.9 增补区 8 模板 execution_order = 逻辑链序，2026-12-20 用户拍板 R1-05 选项 A）** → **v7.5（工程面反耦合禁令 + 需求级引用中性化：lint 检查 6 P1-7 + 工程面 slug 引用中性化 4 处，2026-12-24 planning-decouple-lifecycle Phase1）** → **v7.6（增补区翻转 + 冻结清单转正：8 章 supplement_status 已实施 + lint 单源化 a68∪冻结 + 归档处置行改判，2026-12-25 planning-decouple-lifecycle Phase2〔决策 150 预授权〕）** → **v7.7（skill 驱动作战平台 P4 升版写入：ch03 §3.3 六模块登记 + ch04 scope 信封/Proof Card gate + ch05 事件扩展 + ch07 三目录/skill.yaml 树注 + ch08 AC-01..09 载体映射 + 决策 102 改判登记与 glue-tests-refactor 前向互引，2026-12-25 SDE-A-01〔决策 160① R-03 确认〕）**；承接 v0.10.0 §13 第 1 项升版登记意图（其预期 v6.7→v6.8 登记位已被决策 48 的 §7.5 CLI 变更占用）。
 - 治理脚本：`scripts/generate_arch_docs.py`（chapters → dist 组装 + 版本一致检查）；`scripts/lint_arch_refs.py`（§ 引用可解析双源规则/版本三处一致/锚点唯一/注册表一致/归档指针纪律）。脚本行为 = 治理契约一部分，其语义变更同走 §0.4。
 
 ## 五、源文档头部留档（历史，非权威）
