@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import hmac
+import ipaddress
 import json
 import os
 import re
@@ -59,6 +60,40 @@ TRANSPORT_KEYS = ("allowed_path_templates", "allowed_methods")
 _HTTP_METHODS = ("GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS")
 _TRANSPORT_SEGMENT_RE = re.compile(r"^(?:\{[a-z][a-z0-9_]*\}|[A-Za-z0-9_\-]{1,64})$")
 
+# engagement 可选段（scope 信封，skill-driven-engagement-platform 设计 §四 4.3 :196-224；
+# 2026-12-26E 队列工单 E2 · SDE-A-03）：缺失即旧 scope 静态行为零变化（§6 兼容表口径：
+# 绝不强制旧 scope 提供新字段 = scope v1 零回归硬判据）；出现即严格 fail-closed。
+# 单一出处（§4.3）：计分权重/通过线/时间框/报告预留/诱饵止损阈值一律不复制进 scope，
+# 统一由 profile_id 引用 profile 资产；profile_sha256 钉定版本；objective_key 只引用
+# profile 既有对象键名，不携带权重数值。
+ENGAGEMENT_KEYS = ("envelope_id", "profile_id", "profile_sha256", "allowed_ranges",
+                   "exclusions", "max_hosts", "objective_assignments", "approval_rules")
+_ENGAGEMENT_FORBIDDEN_PROFILE_FIELDS = ("score_weights", "pass_line", "timebox_seconds",
+                                        "report_time_reserve_ratio",
+                                        "decoy_branch_time_cap_seconds")
+_ENGAGEMENT_HOST_OR_CLASS_RE = re.compile(r"^[A-Za-z0-9_\-.:]{1,128}$")
+_ENGAGEMENT_OBJECTIVE_KEY_RE = re.compile(r"^[a-z][a-z0-9_]{1,63}$")
+_ENGAGEMENT_RANGE_RE = re.compile(
+    r"^(?:\d{1,3}(?:\.\d{1,3}){3}(?:/\d{1,2})?"        # 精确 IP 或 CIDR
+    r"|[A-Za-z0-9](?:[A-Za-z0-9\-]*[A-Za-z0-9])?"      # 域名（无 scheme/路径/双点）
+    r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9\-]*[A-Za-z0-9])?)+)$")
+_ENGAGEMENT_MAX_HOSTS_CEILING = 4096
+
+# §4.6 证据事件扩展（追加，不改旧事件；schema 载体层——事件落盘归 engagement/scope
+# 后续接线工单）：字段清单入校验器（工单 E2 步骤 2）。
+SCOPE_OUT_OF_ENVELOPE = "SCOPE_OUT_OF_ENVELOPE"
+SCOPE_DENIED_REASON_CODES = (ACCESS_DENIED, SCOPE_OUT_OF_ENVELOPE)
+ENGAGEMENT_EVENT_FIELDS = {
+    "scope.denied": ("ip_host", "reason_code", "action_context"),
+    "scope.expansion.requested": ("envelope_id", "requested_range",
+                                  "approver_or_token_ref", "reason"),
+    "scope.expansion.approved": ("envelope_id", "requested_range",
+                                 "approver_or_token_ref", "reason"),
+    "scope.expansion.denied": ("envelope_id", "requested_range",
+                               "approver_or_token_ref", "reason"),
+    "profile.resolved": ("profile_id", "profile_sha256", "resolved_fields_hash"),
+}
+
 
 def _validate_transport_section(transport) -> Optional[str]:
     """transport 段校验；返回 None=通过，否则返回拒绝原因码（提案 §5.3 矩阵）。"""
@@ -90,12 +125,106 @@ def _is_nonempty_str(value: Any) -> bool:
     return isinstance(value, str) and bool(value.strip())
 
 
+def _validate_engagement_section(engagement) -> Optional[str]:
+    """engagement 段（scope 信封）校验；返回 None=通过，否则返回拒绝原因码。
+
+    规格：设计 §四 4.3 校验规则行——allowed_ranges 仅允许合法 CIDR/域名/精确 IP；
+    排除项优先；max_hosts 整数上界；未知字段拒绝；单一出处字段禁复制。
+    """
+    if not isinstance(engagement, dict):
+        return "ENGAGEMENT_INVALID"
+    unknown = [k for k in engagement if k not in ENGAGEMENT_KEYS]
+    if unknown:
+        return "ENGAGEMENT_UNKNOWN_FIELD"
+    if any(k not in engagement for k in ENGAGEMENT_KEYS):
+        return "ENGAGEMENT_INVALID"
+
+    envelope_id = engagement.get("envelope_id")
+    if not _is_nonempty_str(envelope_id) or len(envelope_id) > 128:
+        return "ENGAGEMENT_INVALID"
+
+    profile_id = engagement.get("profile_id")
+    if not isinstance(profile_id, str) or not _PROFILE_ID_RE.match(profile_id):
+        return "ENGAGEMENT_PROFILE_ID_INVALID"
+
+    profile_sha256 = engagement.get("profile_sha256")
+    if not isinstance(profile_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", profile_sha256):
+        return "ENGAGEMENT_PROFILE_SHA256_INVALID"
+
+    for section_key, value in engagement.items():
+        if section_key in _ENGAGEMENT_FORBIDDEN_PROFILE_FIELDS:
+            # §4.3 单一出处：计分/时间框/报告预留/诱饵止损数值一律不复制进 scope
+            # （键名层拦截：任何位置出现即拒；数值型字段禁以任何键名落地）
+            return "ENGAGEMENT_UNKNOWN_FIELD"
+
+    ranges = engagement.get("allowed_ranges")
+    if not isinstance(ranges, list) or not ranges:
+        return "ENGAGEMENT_RANGE_INVALID"
+    for item in list(ranges) + list(engagement.get("exclusions") or []):
+        if not isinstance(item, str) or not item or len(item) > 128:
+            return "ENGAGEMENT_RANGE_INVALID"
+        if "/" in item:
+            # CIDR：网络语义校验（ipaddress；八位组越界/前缀越界即拒——10.10.0.0/33 类）
+            try:
+                ipaddress.ip_network(item, strict=False)
+            except ValueError:
+                return "ENGAGEMENT_RANGE_INVALID"
+        elif item.count(".") == 3 and all(p.isdigit() for p in item.split(".")):
+            # 精确 IP：点分四段形态才走 ip 语义校验（防 10.10.0.256 类伪 IP）
+            try:
+                ipaddress.ip_address(item)
+            except ValueError:
+                return "ENGAGEMENT_RANGE_INVALID"
+        elif not _ENGAGEMENT_RANGE_RE.match(item):
+            # 域名形态
+            return "ENGAGEMENT_RANGE_INVALID"
+
+    max_hosts = engagement.get("max_hosts")
+    if isinstance(max_hosts, bool) or not isinstance(max_hosts, int) \
+            or not (1 <= max_hosts <= _ENGAGEMENT_MAX_HOSTS_CEILING):
+        return "ENGAGEMENT_MAX_HOSTS_INVALID"
+
+    assignments = engagement.get("objective_assignments")
+    if not isinstance(assignments, list) or not assignments:
+        return "ENGAGEMENT_OBJECTIVE_INVALID"
+    for assignment in assignments:
+        if not isinstance(assignment, dict) or set(assignment) != {"host_or_class", "objective_key"}:
+            return "ENGAGEMENT_OBJECTIVE_INVALID"
+        host_or_class = assignment.get("host_or_class")
+        objective_key = assignment.get("objective_key")
+        if not isinstance(host_or_class, str) or not _ENGAGEMENT_HOST_OR_CLASS_RE.match(host_or_class):
+            return "ENGAGEMENT_OBJECTIVE_INVALID"
+        # §4.3：objective_key 只引用 profile 既有对象键名，不携带权重数值
+        if not isinstance(objective_key, str) or not _ENGAGEMENT_OBJECTIVE_KEY_RE.match(objective_key):
+            return "ENGAGEMENT_OBJECTIVE_INVALID"
+
+    rules = engagement.get("approval_rules")
+    if not isinstance(rules, dict) or not rules:
+        return "ENGAGEMENT_APPROVAL_RULES_INVALID"
+    # §4.3 示例三键为必备 schema（scope_expansion / t0_actions / high_risk）；
+    # 缺键或键值形态非法即拒（fail-closed）。
+    for required_rule in ("scope_expansion", "t0_actions", "high_risk"):
+        if required_rule not in rules:
+            return "ENGAGEMENT_APPROVAL_RULES_INVALID"
+    for rule_key, rule_value in rules.items():
+        if not isinstance(rule_key, str) or not _is_nonempty_str(rule_key) or len(rule_key) > 64:
+            return "ENGAGEMENT_APPROVAL_RULES_INVALID"
+        if not isinstance(rule_value, str) or not _is_nonempty_str(rule_value) or len(rule_value) > 128:
+            return "ENGAGEMENT_APPROVAL_RULES_INVALID"
+    return None
+
+
 def validate_optional_sections(payload: Dict[str, Any]) -> Optional[str]:
     """校验可选段 autonomy / goal_contract / profile；返回 None=通过，否则返回拒绝原因码。"""
     if "profile" in payload:
         profile = payload["profile"]
         if not isinstance(profile, str) or not _PROFILE_ID_RE.match(profile):
             return "PROFILE_INVALID"
+
+    if "engagement" in payload:
+        engagement_error = _validate_engagement_section(payload["engagement"])
+        if engagement_error:
+            return engagement_error
 
     if "transport" in payload:
         transport_error = _validate_transport_section(payload["transport"])
