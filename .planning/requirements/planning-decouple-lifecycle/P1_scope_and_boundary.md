@@ -21,7 +21,7 @@
 | # | 依赖点 | 位置（实测行号） | 性质 | 解耦动作 |
 |---|---|---|---|---|
 | 1 | lint 双源锚点硬读需求文件 | `scripts/lint_arch_refs.py:46-52（常量区）+ :163-196（check_refs）——T2 单源化后常量区缩为 FREEZE/TASK_SPEC`（12-23 立项时点原记 :42-46/:131-164，Phase1 改造后移位，F-03 订正） | CI `arch-docs-consistency` 依赖；删文件不崩（有 `isfile` 守卫）但锚点集变空 → 全库「优化方案 §x.y」判悬空 → CI 红 | Phase1 冻结清单兜底；Phase2 单源化 |
-| 2 | CI grep 总控文件 | `.github/workflows/ci.yml:118`（`grep -q "v$VER" .planning/requirements/llm-security-optimization/automated_execution_master_control.md`） | 版本一致性校验（`check_versions` 覆盖三处）**兼带"三配套联动升版"机械守卫** | Phase1 **动态化（非删除）**：解析 `active_requirement_slug` 动态 grep 当前总控，slug 空则跳过 |
+| 2 | CI grep 总控文件 | `.github/workflows/ci.yml:118`（grep -q "v$VER" 于 requirements 下该 slug 总控——路径形态引用已随 N7 归档中性化，机制描述不变） | 版本一致性校验（`check_versions` 覆盖三处）**兼带"三配套联动升版"机械守卫** | Phase1 **动态化（非删除）**：解析 `active_requirement_slug` 动态 grep 当前总控，slug 空则跳过 |
 | 3 | dev-workflow 硬编码 slug | `.planning/skills/dev-workflow/SKILL.md` §二权威输入表 + `scripts/validate_skill.py`（2 处路径断言） | 流程权威输入 | 改读 `active_requirement_slug` |
 | 4 | glue 头注路径引用 | `glue/planner.py:3`、`glue/context.py:3` | 注释溯源（零运行时影响，但属活文档被 lint 扫描） | 改描述性引用 |
 | 5 | INDEX 留档设计 | `docs/architecture/INDEX.md:54`（「引用仍指向该留档原文（未删除）」） | 有意的溯源策略 | Phase2 拍板改判（§0.4） |
@@ -59,7 +59,7 @@
 
 ### 3.4 Phase1 验收（v0.1.1 修订）
 
-1. **解耦标志测试**：本地 rename（**非 git mv**，避免提交噪音）临时移走 `requirements/llm-security-optimization/` → `lint_arch_refs.py` + `generate_arch_docs.py --check` 全绿（冻结清单兜底生效）→ 复原。**硬门：禁止在夜跑/主控执行窗口操作**（execution_status frontier 活跃即顺延）
+1. **解耦标志测试**：本地 rename（**非 git mv**，避免提交噪音）临时移走主需求 requirements slug 目录 → `lint_arch_refs.py` + `generate_arch_docs.py --check` 全绿（冻结清单兜底生效）→ 复原。**硬门：禁止在夜跑/主控执行窗口操作**（execution_status frontier 活跃即顺延）
 2. `validate_skill.py` 本阶段全绿的前提 = 活跃需求目录在位（P1-3 后其正确依赖 `active_requirement_slug` 指向的文件——预期行为，非解耦目标）；「目录缺失仍全绿」的完整验证推迟至 Phase2（slug 清空后断言跳过）
 3. 全量单测串行单发（`scripts/run_full_suite.py`）零回归
 4. 同步核查并联动更新 `tests/test_arch_refs_lint.py` 断言面（其引用 OPT 相关路径/锚点集，须与 P1-1 同 PR）
@@ -111,7 +111,7 @@ INDEX.md 处置行 1 处（+ 可选 glue 注释 2 处）→ 单笔《联动更�
 ### 4.3 Phase2 验收（解耦成功的最终标志）
 
 ```
-git rm -r .planning/requirements/llm-security-optimization/
+git rm -r .planning/requirements/<主需求 slug 目录>/
 → 三闸全绿 + CI 四 job 全绿 + 全量单测零回归
 ```
 
@@ -192,7 +192,7 @@ git rm -r .planning/requirements/llm-security-optimization/
 ## 八、完成判据（总）
 
 1. Phase1：临时移走需求目录后三闸全绿（解耦标志测试）
-2. Phase2：物理删除 `requirements/llm-security-optimization/` 后三闸 + CI 四 job 全绿 + 全量单测零回归
+2. Phase2：物理删除主需求 requirements slug 目录 后三闸 + CI 四 job 全绿 + 全量单测零回归
 3. 归档机制：`--archive`/`--scan`/`--purge` 三模式实测 + 五道护栏负例验证（构造假引用 → 确认阻断）
 4. P1-6：`00_directory_restructure_record.md` 归档落位 + `README.md` 3 处联动 + lint/validate 双绿（归档机制首个实战验证用例）
 5. 每步决策留痕：决策追加 `execution_status.md`，事件追加 `execution_log.jsonl`

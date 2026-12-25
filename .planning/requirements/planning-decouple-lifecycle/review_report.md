@@ -189,3 +189,18 @@ Phase2 收敛 → arch-baseline-slim 收口（7 exact 候选全驳回 = 增补�
 ## 记录
 
 - 2026-12-24 v1.0 创建：五维评审（D1–D6）+ 闭环实施方案 + 夜跑排程一次成文；评审全程只读、机械校验全绿；三前置条件（S-01/S-02/S-03）同会话兑现；后续夜单 PDL-N1 与晨间确认流程由决策 149 锁定。
+
+## 整改兑现登记（2026-12-25 夜链 N7 归档收口时点 · S-01~S-08 勾稽）
+
+| # | 审计项 | 兑现状态 | 载体/证据 |
+|---|---|---|---|
+| S-01 | P1_review §六 T2–T5 状态列回填 | ✅ done（决策 149 会话兑现） | review_report §十 |
+| S-02 | 六处版本口径机械对齐 | ✅ done（决策 149 会话兑现） | review_report §十 |
+| S-03 | slug 口径锁定（归档步骤② 自动切换） | ✅ done（N7 步骤② slug → 空） | execution_status.md 头部字段 |
+| S-04 | validate_skill 头注中性化 + linkage-map 已归档件口径 | ✅ done（本单） | validate_skill.py:14 + linkage-map v1.4 |
+| S-05 | --force 无 reason → exit 2 | ✅ done（N4/T5 TDD 固化） | tests/test_cleanup_planning_archive.py |
+| S-06 | ttl_days < 14 → exit 2 | ✅ done（N4/T5 TDD 固化） | tests/test_cleanup_planning_archive.py |
+| S-07 | ch07 §7.1 目录树登记（archive/topics + meta + slug 字段说明） | ✅ done（N2 写入） | chapters/07 §7.1 v7.6 注记 |
+| S-08 | P1 文档 §六表注更新 | ✅ done（N2 同批） | P1_scope_and_boundary.md §六表注 |
+
+> 登记时点 = 主需求归档完成（决策 150 硬停点④预授权 · N7）；历史章节零改动，本节为新增。

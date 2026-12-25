@@ -280,6 +280,29 @@ class TestCleanupPlanningArchive(unittest.TestCase):
         self.assertTrue(self.fx.req_dir.exists())
         self.assertTrue((self.fx.topics / "legacy-doc.md").exists())
 
+    # ---- 护栏 3 软引用面路径形态历史提及（N7 实测发现回归固化） ----
+
+    def test_soft_face_path_form_history_mention_not_blocked(self):
+        # 状态/日志/README/INDEX 软引用面内含 slug 路径形态的历史性提及
+        # → 按护栏 3 确认级处理（不阻断，--ack-history 显式留痕），
+        # 不再误判阻断级（P1 5.3 原文口径；N7 首跑实测发现）。
+        # 路径字面量经 slug_join 拼接（防测试源自身触发 P1-7 反耦合禁令）。
+        self.fx.status.write_text(
+            "active_requirement_slug: demo-slug\n\n- 决策 1：产物在 "
+            + slug_join(".planning", "requirements", self.fx.slug)
+            + " 下（历史性提及）。\n",
+            encoding="utf-8")
+        rc, out, err = self.fx.run_cleanup(
+            "--archive", "demo-slug", "--force", "reason text",
+            "--ack-history")
+        self.assertEqual(0, rc, err)
+        self.assertIn("0 hard", out)
+        self.assertIn(self.fx.status.name, out)  # 软引用面列入报告
+        self.assertIn("archive.ack_history", self.fx.log.read_text(
+            encoding="utf-8"))
+        self.assertTrue((self.fx.topics / "demo-slug" / "requirements"
+                         / "plan.md").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

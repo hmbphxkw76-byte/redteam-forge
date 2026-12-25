@@ -1,6 +1,6 @@
 ---
 name: dev-workflow
-version: "1.7"
+version: "1.8"
 description: redteam-forge 开发流程总入口——续跑（继续执行 LLM 安全优化总控/继续开发）、启动阶段、领单实施、阶段验收、偏差处理或终验时使用：按 SSOT→模板→总控→执行状态 的状态机与自动门推进（含架构文档联动门），产出归档到 .planning 子目录约定位置（含多需求 slug 归属）。
 ---
 
@@ -36,7 +36,7 @@ description: redteam-forge 开发流程总入口——续跑（继续执行 LLM 
 4. **实施**（P2）：按工单三要素实施 → 关联 V 项先写 `tests/` 载体（红→绿）→ 门-T 判据按总控 §二，机械面以 CI 四 job 为准（不逐工单本地重跑全量）；扩展类工单（新 skill/引擎/载荷/映射）按 AGENTS.md 扩展规则 + SSOT §3.2/§3.4/§3.6/§7.3，跨面走 P4。完成判据：门-T 全过（机械面 CI 四 job 绿）。
 5. **验收与回写**：P3 按模板执行双轴评审（Standards + Spec）与覆盖率核对；矩阵三列回写模板 §三；门-P3 判据按总控 §二 + 真实证据包审计（仅真实 run，CI 已覆盖 fixture 机制面）；决策追加execution_status.md 决策日志。完成判据：门-P3 全过（含真实证据包审计），或已按 P4 升级。
 6. **交付**：工单粒度 commit（信息含方案章节号）→ push → PR → CI 四 job 全绿 auto-merge（总控 §九 9.3）；推送轮询 `ssh→gh→git`（总控 §七）。完成判据：PR 已并入 main 且execution_status.md 已回写。
-7. **收尾**：按模板 P2-5 调 handoff → 摘要写回execution_status.md → 追加execution_log.jsonl（按 `execution_policy.yaml` 字段）。完成判据：handoff 摘要与日志行落盘。
+7. **收尾**：按模板 P2-5 调 handoff → 摘要写回execution_status.md → 追加execution_log.jsonl（按 `execution_policy.yaml` 字段）；P5 终验闭环后提示执行 `scripts/cleanup_planning_archive.py --archive <slug>` 归档闭环需求（七步护栏由该脚本承载）。完成判据：handoff 摘要与日志行落盘。
 
 ### 3.2 R-01 自主决策闭环（参数：`rule_r01_autonomous_decision`）
 
@@ -117,4 +117,4 @@ description: redteam-forge 开发流程总入口——续跑（继续执行 LLM 
 - 2026-12-19 v1.4（ARCH-SSOT-001 P3）：权威输入迁移（方案 → `docs/architecture/INDEX.md` SSOT v7.0，§ 号冻结；模板/总控 → 需求级 v1.1/v1.2）；§三 增 3.5 文档联动门（R-03 半自动：`references/linkage-map.md` + `execution_policy.yaml` schema v3，人工确认后写入）；§五 根级清单同步归档事实；续跑指令改"继续执行 LLM 安全优化总控"。
 - 2026-12-20 v1.5（.planning 四层结构收编）：§五 落点表与多需求规则改四层骨架（requirements / stages / archive / 根级数据文件）；入口指针改指需求总控 §〇 与 §九 9.7（两独立文件已并入并删除）；权威输入路径迁 `requirements/llm-security-optimization/`；行数仍 ≤120。
 - 2026-12-20 v1.6（治理技能去重与接线 · 决策 60）：删除 5 个重复薄壳技能（门禁/资产接入/证据审计/P4 变更/状态维护薄壳）；§三.1 七步内联吸收被删职责（门-T 机械面 CI 四 job、扩展类工单按 AGENTS.md 扩展规则 + SSOT §3.2/§3.4/§3.6/§7.3、门-P3 含真实证据包审计）；§五 门禁记录改引总控 §二 模板；§六 补治理维护 framework-review + 唯一编排入口；治理技能仅剩 dev-workflow + framework-review；行数仍 ≤120。
-- 2026-12-20 v1.7（双层分工 + 完成声明纪律 · 工作方式约定）：§三 增补外层主控/内层子代理分工与完成声明三件套（判据勾稽/未测清单/独立复核 + P5 矩阵完整性复核）；不新增规则 ID 与参数，门判据/schema/断言不变，SKILL.md 仍 120 行。
+- 2026-12-20 v1.7（双层分工 + 完成声明纪律 · 工作方式约定）：§三 增补外层主控/内层子代理分工与完成声明三件套（判据勾稽/未测清单/独立复核 + P5 矩阵完整性复核）；不新增规则 ID 与参数，门判据/schema/断言不变，SKILL.md 仍 120 行。｜v1.8（2026-12-25 T7 挂载 · PDL-N6）：§三.1 步骤 7 追加 P5 闭环后 `--archive` 归档提示（挂载点 P1 §5.4）；零规则/参数/断言变化，行数仍 ≤120。

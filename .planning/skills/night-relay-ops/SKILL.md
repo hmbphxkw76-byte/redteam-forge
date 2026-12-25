@@ -1,0 +1,77 @@
+---
+name: night-relay-ops
+version: "1.0"
+description: redteam-forge 夜跑/定时自动化 campaign 技能——夜跑部署、实例化验收、调度排障或机制修订时使用：机制验收自测六项机械执行（锁原子性/隔离面/账本完整性/收口路径/兜底链/调度锚点），故障模式决策表（锚点滑动/保护分支钩子/锚点 lint/账本序列化），收口即验证。
+---
+
+# night-relay-ops 夜跑运维技能
+
+> 定位：bookkeeping 层流程技能（参照 dev-workflow / framework-review 形态），不是事实源。**协议恒量唯一出处 = `.planning/documents/night-relay-ops.md`（v2.3+）**；本技能 = 恒量的机械化验收器 + 排障决策表，不复制恒量原文（禁凭记忆复述）。
+> 落点：`.planning/skills/night-relay-ops/`；不得复制到 `.agents/skills/`（固定 20 攻击技能，受方案 §6.2 / V2 / G2 / G4 约束）。
+> 调用：夜跑部署前（S4 门槛）、触发/调度异常排障时、机制修订后复检时；由夜跑部署会话或显式输入「跑夜跑验收自测」触发。
+
+## 一、何时用
+
+- 实例化新夜跑 campaign（手册 §四.S4 门槛 = 本技能 2.1 节六项自测全过方部署）
+- 夜跑触发异常、双发疑虑、收口被拒、锚点漂移等调度层排障（2.2 节故障决策表）
+- 机制修订后复检（手册版本 bump 后跑 2.1 六项 + validate_skill）
+- 晨间部署单预检（读快照/心跳/账本前的机械面快速核验）
+
+## 二、权威输入（只引用，不复述规格）
+
+| 角色 | 路径 | 用途 |
+|---|---|---|
+| 协议恒量（SSOT） | `.planning/documents/night-relay-ops.md` | 恒量原文/参数表/实例化六步/坑位（§号冻结于手册） |
+| 队列台账 | `.planning/stages/night-relay/<date>_queue.md` | 状态台账/全局纪律/红线（派发唯一依据） |
+| 运行时证据 | `.workbuddy/night-relay-heartbeat.log` + `night-relay.lock` + `night_relay_monitor_<date>.md` | 心跳/锁/巡检快照（gitignored 运行面） |
+| 账本 | `.planning/execution_log.jsonl` | append-only 事件账本（写序列化协议对象） |
+
+## 三、机制验收自测（S4 门槛 · 六项机械执行）
+
+> 载体 = `scripts/preflight_check.py`（一键执行；`.venvs/pyrit/Scripts/python.exe` 运行，退出码 0 = 全过，非零 = 拦截部署）。判定细节以脚本实现为准（可机械复算，不依赖 LLM 复述）。
+
+### 3.1 六项实测（脚本化）
+
+| # | 项 | 判据（机械口径） | 脚本函数 |
+|---|---|---|---|
+| A | 锁原子性 | noclobber 双建：第二次 `set -C` 建锁必须失败（EEXIST）且首写内容未被覆盖；实验路径在 gitignore 面内、用后即删 | `check_lock_atomicity` |
+| B | 运行面隔离 | 锁/心跳/快照/实验残留路径逐一 `git check-ignore` 全命中（防弄脏工作树） | `check_gitignore_isolation` |
+| C | 账本完整性 | execution_log.jsonl 全量逐行 JSON 解析 invalid=0；decision_id 序列严格递增无回退（**允许多事件重引同 id**——12-25 实测 119/136/137/138/140 多事件同 id 属正常）；ts 墙钟乱序为 ADVISORY 非阻断（append-only 更正走追加事件，历史行不可改写——12-25 实测 3 处历史乱序 + 混合时区格式属正常特性） | `check_ledger_integrity` |
+| D | 收口路径就绪 | gh auth status 通过；origin/main 最近**已完成** CI run 全 success（in_progress/queued 属正常在飞不算失败）；PR base 核验命令可执行 | `check_closeout_path` |
+| E | 兜底链在位 | 派发机/追踪器/部署单 automation prompt 含恒量关键词（锁互斥/写序列化/停滞判定/看门狗有界/晨报五节）；stale-lock 接管 + 让行四闸口径在位 | `check_fallback_chain` |
+| F | 调度锚点 | （交互项）automation 注册后 nextRunAt 实测 == 目标首发（首触发 = validFrom+1h）；recurring validUntil 与部署单 once 衔接无间隙 | `check_schedule_anchor`（打印核验指令，人工/会话执行比对） |
+
+### 3.2 验收门
+
+- **任一项 FAIL = 不部署**（手册 v2.3 S4 门槛原文），排障后复跑直至六项 PASS。
+- 全过 → 心跳文件追加 `<ISO时间> preflight-6-6-pass` 留痕（运行面，不脏树）。
+
+## 四、故障模式决策表（每条 = 2026-12-25 实测在案）
+
+> 排障入口：按「症状」定位行 → 按「处置」执行 →「根因」栏供复盘归因。**处置后必须跑 3.1 六项自测复验。**
+
+| 症状 | 根因 | 处置 | 实测先例 |
+|---|---|---|---|
+| recurring 改 validFrom 后未按新锚点整点触发，nextRunAt = 更新时刻+1h | 调度器首触发 = validFrom+1h（BYMINUTE 无效） | validFrom = 目标首发−1h 注册；注册后核验 nextRunAt==目标首发；日间提前启动用 once 首发单（prompt=派发机全文逐字），recurring 转后备 | 决策 158（22:01→23:01 滑至）+ 12-25 日间 11:30 首发 |
+| 三源并发（首发单/接力链/recurring 整点）同时到点 | 调度层多源注册属设计内冗余 | 无需处置：锁互斥先到先得 + 四闸让行（fresh <5min / inflight <150min）兜底，后到者心跳记 yield-* 退出 | 12-25 日间窗三源无冲突实录 |
+| bookkeeping 直推 main 被 `remote rejected (protected branch hook declined)` | main 已启用保护分支钩子，直推恒拒 | 一律降级 PR 收口（建分支 → PR → CI 四绿 → rebase merge）；非传输失败，**不轮换推送方式** | PR #208（直推拒 → PR 收口成功） |
+| 新增文档节被 CI `arch-docs-consistency` 判「悬空引用」 | lint_arch_refs 全局锚点命名空间（v6.8 章 ∪ 冻结清单并集）判可解析；.planning 文档内部节引用用「§数字.数字」形态会撞 SSOT 命名空间（既有引用可解析纯属撞号） | .planning 文档内部节交叉引用一律「N.N 节」或名称形态；已入册手册 §五 坑位 | v2.3 四处 2.4 节引用被拦后改写转绿 |
+| ledger 追加时发现该单已被他方标终态 | 双写竞态，他方先收口 | 心跳记 superseded-<单号> 退出，不覆盖不重复收口（写序列化协议 §2.1.G） | 协议设计条款（运行时防线） |
+| 追踪器连续两轮零进展 | 调度层失效嫌疑 | 停滞判定六条件全满足才报警（单轮不报）；看门狗有界补派（同期 ≤1/全晚 ≤2/无效即停） | 手册 §2.2.C/E 口径 |
+| 台账 done 但无 workorder_done 事件/PR | 台账-证据不一致 | 按手册 §2.2.B 交叉判定记异常，处置权归晨间部署单与用户 | 监控层恒量条款 |
+| nextRunAt 与队列槽位行不一致 | 注册后未实测核验 | S4-F 项拦截：注册后逐一核验 nextRunAt == 目标首发，不一致即修锚 | 手册 §五（决策 158 实录） |
+| 本技能/preflight 的 docstring 或注释被 lint_arch_refs 判「悬空引用」 | 锚点校验对**任何**文件生效（含 .py 注释/docstring），不限于 .md | 注释/docstring 一律「N.N 节」形态；引用手册写「手册 2.4 节」，禁「§数字.数字」组合写法（字面出现在引号内同样被拦） | 12-25 skill 开发实录：preflight docstring 与决策表字样先后被 lint 拦截（自己踩自己入册的坑） |
+
+## 五、自动验证
+
+```bash
+.venvs/pyrit/Scripts/python.exe .planning/skills/night-relay-ops/scripts/validate_skill.py
+```
+
+退出码 0 = 通过。自校验含：落位（.planning/skills/ 非发布面）、结构（SKILL.md 四节 + 决策表 ≥7 行）、preflight 六项函数在位、决策表实测先例列非空、禁发布面复制（.agents/skills/ 无本技能）。
+
+## 六、与手册分工边界
+
+- 手册（documents/night-relay-ops.md）：协议恒量 + 每夜参数 + 实例化六步 + 实例台账（**变更走手册版本 bump，不私改本技能**）
+- 本技能：恒量的机械验收器（preflight_check.py）+ 排障决策表（实测先例沉淀）+ 结构自校验
+- automation prompt：运行时唯一执行依据（恒量逐字入 prompt；本技能只服务部署前验收与排障，不替代 prompt）
