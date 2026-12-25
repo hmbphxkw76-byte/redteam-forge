@@ -1,12 +1,12 @@
 ---
 name: night-relay-ops
-version: "1.2"
+version: "1.3"
 description: redteam-forge 夜跑/定时自动化 campaign 技能——夜跑部署、实例化验收、调度排障或机制修订时使用：机制验收自测七项机械执行（锁原子性/隔离面/账本完整性/收口路径/兜底链/调度锚点/预确认完备性），故障模式决策表（锚点滑动/保护分支钩子/锚点 lint/账本序列化/rebase 拒收 squash 回退/worktree 生命周期/中断恢复协议/夜间未预确认确认点 fail-closed），预确认清单操作流（无人值守特别规则），收口即验证。
 ---
 
 # night-relay-ops 夜跑运维技能
 
-> 定位：bookkeeping 层流程技能（参照 dev-workflow / framework-review 形态），不是事实源。**协议恒量唯一出处 = `.planning/documents/night-relay-ops.md`（v2.3+）**；本技能 = 恒量的机械化验收器 + 排障决策表，不复制恒量原文（禁凭记忆复述）。
+> 定位：bookkeeping 层流程技能（参照 dev-workflow / framework-review 形态），不是事实源。**协议恒量唯一出处 = `.planning/documents/night-relay-ops.md`（v2.5+）**；本技能 = 恒量的机械化验收器 + 排障决策表，不复制恒量原文（禁凭记忆复述）。
 > 落点：`.planning/skills/night-relay-ops/`；不得复制到 `.agents/skills/`（固定 20 攻击技能，受方案 §6.2 / V2 / G2 / G4 约束）。
 > 调用：夜跑部署前（S4 门槛）、触发/调度异常排障时、机制修订后复检时；由夜跑部署会话或显式输入「跑夜跑验收自测」触发。
 
@@ -44,7 +44,7 @@ description: redteam-forge 夜跑/定时自动化 campaign 技能——夜跑部
 
 ### 3.2 验收门
 
-- **任一项 FAIL = 不部署**（手册 v2.4 S4 门槛原文），排障后复跑直至七项 PASS。
+- **任一项 FAIL = 不部署**（手册 v2.5 S4 门槛原文），排障后复跑直至七项 PASS。
 - 全过 → 心跳文件追加 `<ISO时间> preflight-7-7-pass` 留痕（运行面，不脏树）。
 
 ### 3.3 预确认清单操作流（v2.4 无人值守规则 · 部署会话职责）
@@ -73,7 +73,7 @@ description: redteam-forge 夜跑/定时自动化 campaign 技能——夜跑部
 | 夜间工单中途要求人工确认（AskUserQuestion/等待输入），执行体会话挂起等回复 | 工单内含未预确认确认点（架构调整/高影响不可逆），无人值守下无人应答 | 按 2.1.E fail-closed：心跳记 unconfirmed-blocked → 该单标 blocked → 退出（禁等待禁再问）；晨间部署单按残单排前处置，用户补确认或改工单后重派；根因回溯 = 部署会话 3.3 预确认清单漏标 | v2.4 机制设计（12-25 拍板；夜间等待 = 会话挂起占锁 90min+ 触发接管链，最坏全链停摆——fail-closed 及时退出是唯一正确行为） |
 | 部署时发现工单含未确认预确认项混入 pending | 预确认完备性缺失（3.3 流程未走或走漏） | S4-G 项拦截不部署；两项修复路径：该项补确认后入队列头部记录，或改留晨间/降级自主执行工单后重新出清单 | v2.4 机制设计（2.4 节 G 项机械化载体 = preflight check_prefire_completeness） |
 | PR `gh pr merge --rebase` 被 GitHub 拒收（"this pull request is not mergeable"类），而 CI 全绿且树等价 | rebase-merge 对部分 merge-commit 拓扑源分支不可行（12-25 M1 实录：PR #207 源自 bookkeeping merge-commit 链） | 确认树等价（`git diff origin/main <pr-branch> --stat` 为空）后改 `gh pr merge --squash`（同树 squash = 树不变）；树不等价则先 update-branch 复验 | PR #207（rebase 拒 → 树等价核验 diff=0 → squash dee3916 成功 · 全晚 N 系 7 单同先例复用） |
-| 收口/部署后远端目录仍存在（如 redteam-forge-nru），用户疑代码未在主目录 | 会话级隔离 git worktree 未随收口清理（同一仓库的临时检出，非独立 repo；改动在分支里，不在目录里） | worktree 生命周期硬规则：**收口 merge 成功即清**（`git worktree remove ../<name> --force` → 树等价核验 → 删本地+远端 chore/auto 分支）；主目录 git status 核实干净后回到主目录工作；禁在 worktree 内收尾退出 | 12-25 下午用户问询实录（#212 收口时 nru 目录残留引发疑虑 → 本次修订入册） |
+| 收口/部署后远端目录仍存在（如 redteam-forge-nru），用户疑代码未在主目录 | 会话级隔离 git worktree 未随收口清理（同一仓库的临时检出，非独立 repo；改动在分支里，不在目录里） | worktree 生命周期硬规则：remove 前 `git status --porcelain` 必须为空（非空 = 未提交工作，禁 force，中止上报——手册 2.1.B v2.5 防线）；**收口 merge 成功即清**（remove → 树等价核验 → 删本地+远端分支）；主目录 git status 核实干净后回到主目录工作；禁在 worktree 内收尾退出（Windows Permission denied：git 已注销引用，物理目录可二次删除） | 12-25 下午用户问询实录（#212 收口时 nru 目录残留引发疑虑 → 本次修订入册；v2.5 防线恒量化） |
 | 会话中断后继续任务（compact/重启/接手他人半成品） | 前会话上下文丢失，凭记忆续步有误动作风险 | 禁凭记忆续步：第一步必须全面现势核查（PR 状态/main 尾部/锁/心跳/台账/worktree list/主树 status），按实测现势定续步；中断时的半成品 = 已推送分支+开放 PR 则续收口，未推送则重估 | 12-25 下午 #212 中断恢复实录（BEHIND+四绿 → update-branch → merge 续步正确） |
 
 ## 五、自动验证
