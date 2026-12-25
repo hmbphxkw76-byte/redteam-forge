@@ -1,0 +1,69 @@
+---
+name: arch-ssot-governance
+version: "1.2"
+description: redteam-forge 架构文档治理技能——修改/优化 docs/ 下任何文档、新增架构章节、SSOT 升版登记、排查文档漂移或 CI arch-docs-consistency 失败、执行前方案对齐预审（反思三问）时使用：执行三层检查（lint/重组装/索引一致）定位违规并给出对齐修复路径，承载四段闭环验证；规格只引用架构 SSOT 章节号，冲突以 SSOT 为准，禁止就地私改。
+---
+
+# 架构 SSOT 治理技能（arch-ssot-governance）
+
+> 定位：流程封装入口，不是事实源。规格只引用架构 SSOT（`docs/architecture/INDEX.md`，§ 号冻结于 chapters/）章节号；格式标准见 `references/unified-format.md`（全 docs/ 唯一格式依据；§七 决策自主权与架构确认门 = 用户拍板条款）。冲突以 SSOT 为准（§0.2），发现方案问题走 §0.4 变更控制，禁止就地私改。
+> 落点：`.planning/skills/arch-ssot-governance/`（bookkeeping 层，入 git、不入分发面）；不得复制到 `.agents/skills/`（该目录固定 20 个攻击技能，受 §6.2 / V2 / G2 / G4 约束）。调用：修改 `docs/**` 时显式输入「按 arch-ssot-governance 检查」，或经 dev-workflow P2/P3 环节联动调用（见 §四）。
+
+## 一、何时用
+
+- 修改/优化 docs/ 下任何文档（INDEX.md、chapters/、未来并列目录）
+- 新增架构章节或新文档目录（格式落盘 + 注册表登记）
+- SSOT 升版（语义变更走 §0.4：版本行递增 + §11.2 留痕 + 三处一致）
+- 排查文档漂移（引用悬空/状态残留/双源分歧）或 CI arch-docs-consistency 红
+- 执行前方案对齐预审（unified-format §8.1 反思三问）与任务/架构漂移判别（§8.3）；四段闭环完整性核验（§8.2）
+
+## 二、权威输入（只引用，不复述规格）
+
+| 角色 | 路径 | 用途 |
+|---|---|---|
+| 架构 SSOT | `docs/architecture/INDEX.md`（§ 号冻结，正文 = chapters/） | 规格/决策/验收唯一出处；只引章节号 |
+| 格式标准 | `references/unified-format.md` | 全 docs/ 唯一格式依据（R-GOV + D 规则全表） |
+| 冻结锚点集 | `scripts/arch_anchor_freeze.txt` | lint 校验数据源（引用不内嵌，防双源） |
+| 检查命令 | `scripts/lint_arch_refs.py` · `generate_arch_docs.py --check` · `generate_index.py --check` | 三命令 = 全部机械校验 |
+| 进度真源 | `.planning/execution_status.md` | 升版事务决策行登记（经 dev-workflow 单写者落盘） |
+| 自校验 | `scripts/validate_skill.py`（本技能） | 落位/范式/门活性三闸自证（运行命令见脚本头注） |
+
+## 三、核心执行流程（每步带完成判据）
+
+### 3.1 三层自动门
+
+| 层 | 机制 | 触发 | 内容 |
+|---|---|---|---|
+| L1 即时门 | agent hook 规则 | 编辑/写入 `docs/**` 后 | 三命令快检（秒级），红即停出修复路径 |
+| L2 提交门 | git pre-commit hook | staged 命中 `docs/**` | 三命令 + generate_index --check |
+| L3 权威门 | CI arch-docs-consistency job | push/PR | lint + 重组装 diff 空（合并后权威） |
+
+L1/L2 hook 安装配置见 `references/unified-format.md` §五（W17 工单一次性安装）。
+
+### 3.2 四步循环
+
+1. **触发定位与对齐预审**：识别场景（修改/新增/升版/漂移排查/CI 红修复）与触达文件清单；过 unified-format §8.1 反思三问（方案锚点可引用 / 触达面 ⊆ 方案边界 / 属当前方案任务）。完成判据：报出唯一场景、文件清单非空、三问全部通过（任一不过 → 停，入《待拍板队列》或回读方案，禁开工）。
+2. **机械检查**：跑三命令收集 R-GOV 违规（规则全表见 `references/unified-format.md` §四）。完成判据：逐条输出「规则 ID→文件→行→违规内容」；全绿则跳至步骤 4。
+3. **对齐修复**：格式违规 → 按 unified-format 模板修复；状态残留 → 删除动作；漂移 → 回归 SSOT 章节号；语义变更 → 走 §0.4 六步（影响面 grep → 章节单点编辑 → INDEX 版本行递增 → §11.2 追加 → 三命令 → CI）。完成判据：三命令全绿，或违规项转入《待拍板队列》并经 dev-workflow 登记决策行。
+4. **留痕收口**：升版事务核验 §11.2 变更记录行在位 + 版本三处一致（INDEX = AGENTS.md 头部 = dist 头部）；四段闭环判定按 unified-format §8.2（①架构→②方案→③实施→④验证 锚点链完整，双向勾稽）。完成判据：三处一致成立 + lint OK + 闭环四段产物在位且锚点链无断链。
+
+## 四、联动接口（过程性文件完全解耦）
+
+- dev-workflow → 本技能：P2 实施 / P3 验收触达 `docs/**` 时调用三命令与修复流程；**R-03 文档联动门（其 SKILL.md §3.5）写入后验证 = 本技能职责**——linkage-map 产出的《联动更新清单》经用户确认落盘后，本技能执行三命令 + 自校验完成漂移检测与对齐收口（分工：linkage-map 管「改了要联动谁」的前置影响面，本技能管「改完是否漂移」的后置验证；无职责重叠）。
+- 本技能 → dev-workflow：升版事务完成回执（变更记录行 + 版本号），决策行由 dev-workflow 落盘（保持其单写者纪律）。
+- 解耦保障：仅经两条引用接口联动；本技能不持有规格副本、不写 execution_status.md / execution_log.jsonl、references 不引用 dev-workflow 内部结构；《联动更新清单》草稿/修复记录等过程产物一律落 `.planning/`（stages/<slug>/ 或 requirements/<slug>/），docs/ 只收规格语义本身。
+- 全体技能生效条款（D-3 单一验证通道）：本节接口条款对 `.planning/skills/` 全体技能生效——任何触达 `docs/**` 的技能（现役 3 个：dev-workflow / framework-review / arch-ssot-governance）复用本技能三命令作为唯一文档面验证通道，禁各持私有检查逻辑。
+
+## 五、不动边界
+
+- chapters 正文语义零改写；§0–§12 编号与带编号锚点标题冻结；【原优化方案 §x.y】溯源括注禁改写。
+- `dist/merged_full.md` 与 AGENTS.md 生成区块为生成物，禁手改（一律经脚本 `--write`）。
+- 版本号唯一出处 = INDEX 版本行；章节内禁自版本声明（R-GOV-09）。
+- 本技能零运行时触达：不改 glue/config/engines/CI 结构；不注册 engines.yaml。
+- 每次调用产出可留痕结果（违规清单或全绿结论）；并发会话期间禁写共享账本（单写者纪律）。
+
+## 记录
+
+- 2026-12-25 v1.0：随 ssot-minimize 需求立项落位（用户拍板确认落 `.planning/skills/`）。承接统一格式标准（unified-format.md）与三层自动门设计；L1/L2 hook 配置随 W17 工单安装；R-GOV 断言集随 W12 落地（现行 lint 语义过渡期以 unified-format §四为准）。
+- 2026-12-25 v1.1（衔接一致性收口 · 用户确认）：①§四承接 dev-workflow §3.5 R-03 写入后验证职责（分工 = linkage-map 前置影响面 / 本技能后置验证）+ 过程产物落 .planning/ 解耦条款；②§四末补「接口条款对全体技能生效」声明（D-3 单一验证通道：任何触达 docs/** 的技能复用三命令，禁私有检查逻辑）；③validate_skill.py 增 S-07 接线在位断言（14→15 断言）；④unified-format §七增决策自主权与架构确认门条款（高 ASR 择优执行 + 架构调整须人工确认）。
+- 2026-12-25 v1.2（防漂移规则 + 四段闭环 · 用户确认）：①§一增执行前对齐预审与漂移判别触发面；②3.2 步骤 1 扩展为「触发定位与对齐预审」（反思三问：方案锚点/漂移风险/任务边界，任一不过即停）；③步骤 4 补四段闭环判定（①架构→②方案→③实施→④验证锚点链 + 双向勾稽）；④unified-format 增 §8.1 反思审查门（全体技能生效，dev-workflow R-01 四判据 = 流程层机械承载）/ §8.2 四段闭环表 / §8.3 架构漂移 vs 任务漂移判别处置表；⑤validate_skill.py 增 S-08 规则在位断言（15→16 断言）。

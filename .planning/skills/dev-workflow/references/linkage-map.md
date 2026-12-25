@@ -43,6 +43,7 @@
 | 执行机环境预置清单 | 需求总控 §九 9.7（原独立文件已并入并删除） | 双机协议以需求总控 §九 为准 |
 | execution_status.md | `.planning/` 根级 | 唯一进度真源（追加式） |
 | dev-workflow + framework-review（2 技能） | `.planning/skills/` | dev-workflow（唯一流程编排入口）/ framework-review（维护期/季度复核）；其余治理职责已并入模板/总控/CI 四 job |
+| arch-ssot-governance（第 3 技能） | `.planning/skills/arch-ssot-governance/` | 架构文档漂移检测与 docs/ 统一格式标准；与 dev-workflow §3.5 R-03 写入后验证接线（三命令 + 自校验 16 断言；分工 = linkage-map 前置影响面 / governance 后置验证）；落位与接线依据 = ssot-minimize 方案（用户 2026-12-25 拍板） |
 
 ## 三、使用协议（R-03 文档联动门 · 半自动）
 
@@ -50,7 +51,7 @@
 2. **比对**：按 §一 表逐行核对受影响章节（含增补区装饰标题对应的保留原文语义）。
 3. **产出**：《联动更新清单》——受影响章节 → 需更新条目 + 草稿补丁（仅清单与草稿，不落盘写入；草稿仅限受影响条目，禁顺手改写）。
 4. **人工门**：清单与草稿经用户「确认」后方可写入；未确认不得改任何配套文档。
-5. **写入后校验**：`validate_skill.py`（退出码 0）+ `scripts/lint_arch_refs.py`（退出码 0）双绿；涉 AGENTS.md 生成区改动须 `generate_index.py --write` 幂等回填。
+5. **写入后校验**：调用 `.planning/skills/arch-ssot-governance/` 执行三命令验证（lint_arch_refs / generate_arch_docs --check / generate_index --check）+ 其自校验（退出码 0）；漂移即出修复路径回归 SSOT；涉 AGENTS.md 生成区改动须 `generate_index.py --write` 幂等回填。
 6. **登记**：本表新配套文档接入时追加一行（append-only）；归档处置走 P4。
 
 ## 记录
@@ -60,3 +61,5 @@
 - 2026-12-20 v1.2（SSOT 升版 v7.3 联动 · R1-04 用户拍板）：§二 模板 v1.2→v1.3（§三矩阵 191→190 行）、总控 v1.7→v1.8、方案 v0.10.0→v0.10.1；既有映射行语义不变。
 - 2026-12-24 v1.3（planning-decouple Phase1 · 决策 146）：§一 append 4 行（§0.4 升版/§0.2 冻结兜底+P1-7/§7.1 slug 字段/§8.3 CI 动态化）；§二 模板/总控版本备注维持（总控 v1.12 活引用已同步 SSOT v7.5）；既有行语义不变。
 - 2026-12-25 v1.4（planning-decouple Phase2 N7 归档 · S-04 审计联动）：§二 归属速查 4 行转「已归档件」口径（archive/topics/llm-security-optimization/ · 决策 150 硬停点④预授权）；路径形态引用随之中性化（已归档件口径自然消除硬引用）；既有历史行语义不变。
+- 2026-12-25 v1.5（arch-ssot-governance 接线 · 用户确认；同日因并发分支切换丢失后重放）：dev-workflow SKILL §3.5 写入后校验升级为调用 `.planning/skills/arch-ssot-governance/`（三命令 + 漂移修复 + 自校验；分工 = linkage-map 前置 / governance 后置）；§三.5 同步；映射行零改动。
+- 2026-12-25 v1.6（P0 补登记 · 衔接一致性收口）：§二 归属速查 append arch-ssot-governance 登记行（第 3 技能 · 落位/接线依据 ssot-minimize 用户拍板）；既有行零改动，append-only 纪律不变。
