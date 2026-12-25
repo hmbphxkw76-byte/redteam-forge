@@ -191,5 +191,55 @@ class TestRealLedgerSanity(unittest.TestCase):
         self.assertTrue(ok, msg)
 
 
+class TestPrefireCompleteness(unittest.TestCase):
+    """G 项：预确认完备性三路（兑现 / 未兑现含 pending / 无标注向后兼容）。"""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="nro-prefire-")
+        self.qdir = os.path.join(self.tmp, ".planning", "stages", "night-relay")
+        os.makedirs(self.qdir)
+        self.q = os.path.join(self.qdir, "2026-12-26_queue.md")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _write(self, content):
+        with io.open(self.q, "w", encoding="utf-8") as f:
+            f.write(content)
+
+    def test_all_confirmed_passes(self):
+        self._write("| M1 | xx（确认点: SSOT 升版 · 预确认: 用户 12-25 拍板推荐选项A） | pending |\n")
+        mod = _load("pf_h1", PREFLIGHT)
+        ok, msg = mod.check_prefire_completeness(self.tmp)
+        self.assertTrue(ok, msg)
+        self.assertIn("G PASS", msg)
+        self.assertNotIn("有保留", msg)
+
+    def test_leftover_tag_passes(self):
+        self._write("| M2 | xx（确认点: 对外发布 · 留晨间） | pending |\n")
+        mod = _load("pf_h2", PREFLIGHT)
+        ok, msg = mod.check_prefire_completeness(self.tmp)
+        self.assertTrue(ok, msg)
+
+    def test_unfulfilled_with_pending_fails(self):
+        self._write("| M1 | xx（确认点: SSOT 升版） | pending |\n")
+        mod = _load("pf_h3", PREFLIGHT)
+        ok, msg = mod.check_prefire_completeness(self.tmp)
+        self.assertFalse(ok)
+        self.assertIn("G FAIL", msg)
+
+    def test_no_annotation_backcompat(self):
+        self._write("# queue v2.3-era, no annotations\n| M1 | xx | pending |\n")
+        mod = _load("pf_h4", PREFLIGHT)
+        ok, msg = mod.check_prefire_completeness(self.tmp)
+        self.assertTrue(ok, msg)
+        self.assertIn("有保留", msg)
+
+    def test_missing_queue_passes_reserved(self):
+        mod = _load("pf_h5", PREFLIGHT)
+        ok, msg = mod.check_prefire_completeness(self.tmp)  # 空目录 → 缺队列
+        self.assertTrue(ok, msg)
+
+
 if __name__ == "__main__":
     unittest.main()

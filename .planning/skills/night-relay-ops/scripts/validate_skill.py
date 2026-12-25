@@ -49,23 +49,23 @@ def main() -> int:
             problems.append("frontmatter version 缺失（需 \"N.N\" 形态）")
         if "description:" not in fm.group(1):
             problems.append("frontmatter description 缺失")
-    for heading in ["何时用", "权威输入", "验收自测", "故障模式决策表"]:
+    for heading in ["何时用", "权威输入", "验收自测", "故障模式决策表", "预确认清单操作流"]:
         if heading not in text:
             problems.append(f"SKILL.md 缺少「{heading}」节")
 
-    # 3. 决策表 ≥7 数据行 × 4 列，先例列非空
+    # 3. 决策表 ≥9 数据行 × 4 列，先例列非空
     rows = [ln for ln in text.splitlines() if ln.startswith("|") and not ln.startswith("|---")
             and "---" not in ln and not ln.startswith("| 症状") and not ln.startswith("| #")]
     decision_rows = [ln for ln in rows if ln.count("|") >= 5]
-    if len(decision_rows) < 7:
-        problems.append(f"故障决策表数据行不足 7（现 {len(decision_rows)}）")
+    if len(decision_rows) < 9:
+        problems.append(f"故障决策表数据行不足 9（现 {len(decision_rows)}）")
     else:
         empty_example = [i for i, ln in enumerate(decision_rows)
                          if ln.split("|")[-2].strip().rstrip("-") == ""]
         if empty_example:
             problems.append(f"决策表第 {empty_example} 行实测先例列为空")
 
-    # 4. preflight 六项 + fail-closed
+    # 4. preflight 七项 + fail-closed
     pf = os.path.join(here, "preflight_check.py")
     if not os.path.isfile(pf):
         problems.append("scripts/preflight_check.py 缺失")
@@ -73,7 +73,8 @@ def main() -> int:
         with io.open(pf, "r", encoding="utf-8") as f:
             pftext = f.read()
         for fn in ["check_lock_atomicity", "check_gitignore_isolation", "check_ledger_integrity",
-                   "check_closeout_path", "check_fallback_chain", "check_schedule_anchor"]:
+                   "check_closeout_path", "check_fallback_chain", "check_schedule_anchor",
+                   "check_prefire_completeness"]:
             if f"def {fn}" not in pftext:
                 problems.append(f"preflight 缺函数 {fn}")
         if "fail-closed" not in pftext:
@@ -93,7 +94,7 @@ def main() -> int:
         for p in problems:
             print("  -", p)
         return 1
-    print("validate OK: 落位/结构/决策表(7+)/preflight 六函数+fail-closed/发布面零复制/SSOT 分工 全过")
+    print("validate OK: 落位/结构(四节+预确认流)/决策表(9+)/preflight 七函数+fail-closed/发布面零复制/SSOT 分工 全过")
     return 0
 
 

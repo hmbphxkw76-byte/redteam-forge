@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""night-relay-ops 机制验收自测六项（手册 2.4 节 / S4 门槛机械化载体）。
+"""night-relay-ops 机制验收自测七项（手册 2.4 节 / S4 门槛机械化载体）。
 
 用法（宿主解释器即可，零第三方依赖）:
     python .planning/skills/night-relay-ops/scripts/preflight_check.py [--repo <repo_root>]
 
-退出码: 0 = 六项全 PASS（可部署）；1 = 任一项 FAIL（拦截部署）。
+退出码: 0 = 七项全 PASS（可部署）；1 = 任一项 FAIL（拦截部署）。
 项 F（调度锚点）为交互核验项：脚本打印核验指令与注册表读取方法，
 由会话/人工比对 nextRunAt == 目标首发后确认。
+项 G（预确认完备性）= 手册 v2.4 无人值守特别规则联动（确认点前移机制）。
 
 设计约束（对应 SKILL.md §3.1）:
 - 实验产物只落 gitignore 面内（.workbuddy/），用后即删，零树脏。
@@ -244,6 +245,49 @@ def check_schedule_anchor(repo: str) -> tuple[bool, str]:
     )
 
 
+def check_prefire_completeness(repo: str) -> tuple[bool, str]:
+    """G 项：预确认完备性（手册 v2.4 无人值守规则 · 2.4 节 G 项机械化）。
+
+    口径：队列文件中每条「确认点:」标注必须兑现——带「预确认: <记录>」或「留晨间」；
+    未获确认的预确认项不得出现在 pending 工单中；无任何标注的队列 = PASS(有保留)
+    （向后兼容 v2.4 前旧队列）。判定对象 = stages/night-relay/ 下最新队列文件。
+    """
+    queue = _resolve_queue(repo)
+    if not os.path.isfile(queue):
+        return True, "G PASS(有保留): 队列文件缺失（实例化前调用，项不阻断）"
+    with io.open(queue, "r", encoding="utf-8") as f:
+        lines = f.readlines()
+    confirmed = unfulfilled = 0
+    pending_with_unfulfilled = False
+    unfulfilled_detail = []
+    for ln in lines:
+        has_cp = ("确认点:" in ln) or ("确认点：" in ln)
+        if has_cp:
+            if ("预确认:" in ln) or ("预确认：" in ln) or ("留晨间" in ln):
+                confirmed += 1
+            else:
+                unfulfilled += 1
+                unfulfilled_detail.append(ln.strip()[:60])
+                if ln.lstrip().startswith("|") and "pending" in ln:
+                    pending_with_unfulfilled = True
+    if unfulfilled:
+        tag = "且混入 pending 工单" if pending_with_unfulfilled else ""
+        return False, ("G FAIL: 队列存在未兑现的「确认点:」标注" + tag +
+                       "（排障：补确认写入队头预确认记录，或改标留晨间）: "
+                       + " | ".join(unfulfilled_detail[:3]))
+    if confirmed == 0:
+        return True, "G PASS(有保留): 队列无确认点标注（向后兼容旧队列；新队列应走 3.3 预确认流）"
+    return True, f"G PASS: 确认点标注 {confirmed} 条全部兑现（预确认记录/留晨间）"
+
+
+def _resolve_queue(repo: str) -> str:
+    """队列文件解析：night-relay 目录下按文件名取最新（YYYY-MM-DD_queue.md）。"""
+    import glob
+    qdir = os.path.join(repo, ".planning", "stages", "night-relay")
+    cands = sorted(glob.glob(os.path.join(qdir, "*_queue.md")))
+    return cands[-1] if cands else os.path.join(qdir, "_missing_queue.md")
+
+
 CHECKS = [
     ("A 锁原子性", check_lock_atomicity),
     ("B 运行面隔离", check_gitignore_isolation),
@@ -251,6 +295,7 @@ CHECKS = [
     ("D 收口路径", check_closeout_path),
     ("E 兜底链在位", check_fallback_chain),
     ("F 调度锚点", check_schedule_anchor),
+    ("G 预确认完备性", check_prefire_completeness),
 ]
 
 
@@ -270,11 +315,11 @@ def main() -> int:
         print(f"[{'PASS' if ok else 'FAIL'}] {name}: {msg}")
     passed = sum(1 for _, ok, _ in results if ok)
     hard_fail = [n for n, ok, _ in results if not ok]
-    print(f"\n=== preflight {passed}/6 pass ===")
+    print(f"\n=== preflight {passed}/{len(results)} pass ===")
     if hard_fail:
         print("判定: 拦截部署（S4 门槛：任一项 FAIL = 不部署）—— 排障后复跑")
         return 1
-    print("判定: 六项全过 —— 可部署（建议心跳追加 preflight-6-6-pass 留痕）")
+    print("判定: 七项全过 —— 可部署（建议心跳追加 preflight-7-7-pass 留痕）")
     return 0
 
 

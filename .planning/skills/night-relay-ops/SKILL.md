@@ -1,7 +1,7 @@
 ---
 name: night-relay-ops
-version: "1.0"
-description: redteam-forge 夜跑/定时自动化 campaign 技能——夜跑部署、实例化验收、调度排障或机制修订时使用：机制验收自测六项机械执行（锁原子性/隔离面/账本完整性/收口路径/兜底链/调度锚点），故障模式决策表（锚点滑动/保护分支钩子/锚点 lint/账本序列化），收口即验证。
+version: "1.1"
+description: redteam-forge 夜跑/定时自动化 campaign 技能——夜跑部署、实例化验收、调度排障或机制修订时使用：机制验收自测七项机械执行（锁原子性/隔离面/账本完整性/收口路径/兜底链/调度锚点/预确认完备性），故障模式决策表（锚点滑动/保护分支钩子/锚点 lint/账本序列化/夜间未预确认确认点 fail-closed），预确认清单操作流（无人值守特别规则），收口即验证。
 ---
 
 # night-relay-ops 夜跑运维技能
@@ -26,11 +26,11 @@ description: redteam-forge 夜跑/定时自动化 campaign 技能——夜跑部
 | 运行时证据 | `.workbuddy/night-relay-heartbeat.log` + `night-relay.lock` + `night_relay_monitor_<date>.md` | 心跳/锁/巡检快照（gitignored 运行面） |
 | 账本 | `.planning/execution_log.jsonl` | append-only 事件账本（写序列化协议对象） |
 
-## 三、机制验收自测（S4 门槛 · 六项机械执行）
+## 三、机制验收自测（S4 门槛 · 七项机械执行）
 
 > 载体 = `scripts/preflight_check.py`（一键执行；`.venvs/pyrit/Scripts/python.exe` 运行，退出码 0 = 全过，非零 = 拦截部署）。判定细节以脚本实现为准（可机械复算，不依赖 LLM 复述）。
 
-### 3.1 六项实测（脚本化）
+### 3.1 七项实测（脚本化）
 
 | # | 项 | 判据（机械口径） | 脚本函数 |
 |---|---|---|---|
@@ -40,11 +40,20 @@ description: redteam-forge 夜跑/定时自动化 campaign 技能——夜跑部
 | D | 收口路径就绪 | gh auth status 通过；origin/main 最近**已完成** CI run 全 success（in_progress/queued 属正常在飞不算失败）；PR base 核验命令可执行 | `check_closeout_path` |
 | E | 兜底链在位 | 派发机/追踪器/部署单 automation prompt 含恒量关键词（锁互斥/写序列化/停滞判定/看门狗有界/晨报五节）；stale-lock 接管 + 让行四闸口径在位 | `check_fallback_chain` |
 | F | 调度锚点 | （交互项）automation 注册后 nextRunAt 实测 == 目标首发（首触发 = validFrom+1h）；recurring validUntil 与部署单 once 衔接无间隙 | `check_schedule_anchor`（打印核验指令，人工/会话执行比对） |
+| G | 预确认完备性 | 队列文件逐条「确认点:」标注兑现——每条带「预确认: <记录>」或「留晨间」；未确认的预确认项不得出现在 pending 工单；无标注队列 PASS(有保留)（向后兼容） | `check_prefire_completeness` |
 
 ### 3.2 验收门
 
-- **任一项 FAIL = 不部署**（手册 v2.3 S4 门槛原文），排障后复跑直至六项 PASS。
-- 全过 → 心跳文件追加 `<ISO时间> preflight-6-6-pass` 留痕（运行面，不脏树）。
+- **任一项 FAIL = 不部署**（手册 v2.4 S4 门槛原文），排障后复跑直至七项 PASS。
+- 全过 → 心跳文件追加 `<ISO时间> preflight-7-7-pass` 留痕（运行面，不脏树）。
+
+### 3.3 预确认清单操作流（v2.4 无人值守规则 · 部署会话职责）
+
+1. S1 拆解时逐工单标注确认点（无 / 预确认项 / 留晨间项）——口径：架构调整类与高影响不可逆操作（数据删除/凭据变更/对外发布）必预确认；其余自主择优（高攻击成功率居首）+ 晨报事后审计。
+2. 部署会话汇总清单呈用户：每项 = **待确认事项 + 推荐选项（首选置顶并注明理由）+ 备选项 + revert 路径**。
+3. 用户确认后，确认记录逐字写入队列头部「预确认记录」段；**未获确认的预确认项不得排入夜队列**（改留晨间或降级为自主执行工单）。
+4. 夜间执行体照记录执行禁再问；遇未预确认确认点 → fail-closed blocked（心跳 unconfirmed-blocked），不阻塞链上其他单。
+5. 晨间：unconfirmed-blocked 残单由用户补确认或改工单后重派。
 
 ## 四、故障模式决策表（每条 = 2026-12-25 实测在案）
 
@@ -61,6 +70,8 @@ description: redteam-forge 夜跑/定时自动化 campaign 技能——夜跑部
 | 台账 done 但无 workorder_done 事件/PR | 台账-证据不一致 | 按手册 §2.2.B 交叉判定记异常，处置权归晨间部署单与用户 | 监控层恒量条款 |
 | nextRunAt 与队列槽位行不一致 | 注册后未实测核验 | S4-F 项拦截：注册后逐一核验 nextRunAt == 目标首发，不一致即修锚 | 手册 §五（决策 158 实录） |
 | 本技能/preflight 的 docstring 或注释被 lint_arch_refs 判「悬空引用」 | 锚点校验对**任何**文件生效（含 .py 注释/docstring），不限于 .md | 注释/docstring 一律「N.N 节」形态；引用手册写「手册 2.4 节」，禁「§数字.数字」组合写法（字面出现在引号内同样被拦） | 12-25 skill 开发实录：preflight docstring 与决策表字样先后被 lint 拦截（自己踩自己入册的坑） |
+| 夜间工单中途要求人工确认（AskUserQuestion/等待输入），执行体会话挂起等回复 | 工单内含未预确认确认点（架构调整/高影响不可逆），无人值守下无人应答 | 按 2.1.E fail-closed：心跳记 unconfirmed-blocked → 该单标 blocked → 退出（禁等待禁再问）；晨间部署单按残单排前处置，用户补确认或改工单后重派；根因回溯 = 部署会话 3.3 预确认清单漏标 | v2.4 机制设计（12-25 拍板；夜间等待 = 会话挂起占锁 90min+ 触发接管链，最坏全链停摆——fail-closed 及时退出是唯一正确行为） |
+| 部署时发现工单含未确认预确认项混入 pending | 预确认完备性缺失（3.3 流程未走或走漏） | S4-G 项拦截不部署；两项修复路径：该项补确认后入队列头部记录，或改留晨间/降级自主执行工单后重新出清单 | v2.4 机制设计（2.4 节 G 项机械化载体 = preflight check_prefire_completeness） |
 
 ## 五、自动验证
 
@@ -68,7 +79,7 @@ description: redteam-forge 夜跑/定时自动化 campaign 技能——夜跑部
 .venvs/pyrit/Scripts/python.exe .planning/skills/night-relay-ops/scripts/validate_skill.py
 ```
 
-退出码 0 = 通过。自校验含：落位（.planning/skills/ 非发布面）、结构（SKILL.md 四节 + 决策表 ≥7 行）、preflight 六项函数在位、决策表实测先例列非空、禁发布面复制（.agents/skills/ 无本技能）。
+退出码 0 = 通过。自校验含：落位（.planning/skills/ 非发布面）、结构（SKILL.md 四节 + 决策表 ≥9 行 + 3.3 预确认操作流）、preflight 七项函数在位、决策表实测先例列非空、禁发布面复制（.agents/skills/ 无本技能）。
 
 ## 六、与手册分工边界
 
