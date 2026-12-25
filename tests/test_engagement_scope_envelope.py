@@ -5,7 +5,7 @@
 要点（引用 §4.3 行项）：
 - engagement 段引用 profile_id + profile_sha256，不复制计分/时间框/报告预留/诱饵止损数值；
 - allowed_ranges 仅允许合法 CIDR/域名/精确 IP；排除项优先；max_hosts 整数上界；未知字段拒绝；
-- engagement 段由 canonical JSON + HMAC 沿用同签名覆盖（scope v1 可选段口径，§6 兼容表：
+- engagement 段由 canonical JSON + HMAC 沿用同签名覆盖（scope v1 可选段口径，设计 §六 兼容表：
   无新段时按旧逻辑，绝不强制旧 scope 提供新字段 = scope v1 零回归硬判据）。
 运行：.venvs/pyrit/Scripts/python -m unittest discover -s tests -v（QA-B-02 stdlib unittest）
 """
@@ -190,7 +190,7 @@ class TestAllowedRangesAndMaxHosts(unittest.TestCase):
 
 
 class TestScopeV1ZeroRegression(unittest.TestCase):
-    """scope v1 零回归硬判据（设计 §6 兼容表：无新段时旧逻辑零变化）。"""
+    """scope v1 零回归硬判据（设计 §六 兼容表：无新段时旧逻辑零变化）。"""
 
     def test_payload_without_engagement_still_valid(self):
         payload = base_payload()
@@ -229,7 +229,7 @@ class TestScopeV1ZeroRegression(unittest.TestCase):
 
 
 class TestEventFieldConstants(unittest.TestCase):
-    """§4.6 事件字段清单入校验器（事件落盘归 engagement/scope 后续接线，本单为 schema 载体）。"""
+    """设计 §四 4.6 事件字段清单入校验器（事件落盘归 engagement/scope 后续接线，本单为 schema 载体）。"""
 
     def test_scope_event_names_registered(self):
         from glue.scope import ENGAGEMENT_EVENT_FIELDS
