@@ -55,12 +55,12 @@ description: redteam-forge 夜跑/定时自动化 campaign 技能——夜跑部
 | recurring 改 validFrom 后未按新锚点整点触发，nextRunAt = 更新时刻+1h | 调度器首触发 = validFrom+1h（BYMINUTE 无效） | validFrom = 目标首发−1h 注册；注册后核验 nextRunAt==目标首发；日间提前启动用 once 首发单（prompt=派发机全文逐字），recurring 转后备 | 决策 158（22:01→23:01 滑至）+ 12-25 日间 11:30 首发 |
 | 三源并发（首发单/接力链/recurring 整点）同时到点 | 调度层多源注册属设计内冗余 | 无需处置：锁互斥先到先得 + 四闸让行（fresh <5min / inflight <150min）兜底，后到者心跳记 yield-* 退出 | 12-25 日间窗三源无冲突实录 |
 | bookkeeping 直推 main 被 `remote rejected (protected branch hook declined)` | main 已启用保护分支钩子，直推恒拒 | 一律降级 PR 收口（建分支 → PR → CI 四绿 → rebase merge）；非传输失败，**不轮换推送方式** | PR #208（直推拒 → PR 收口成功） |
-| 新增文档节被 CI `arch-docs-consistency` 判「悬空引用 §N.N」 | lint_arch_refs 全局 §锚点命名空间（v6.8 ∪ 冻结清单并集）判可解析；.planning 文档内部节引用用 §数字形态会撞 SSOT 命名空间（既有引用可解析纯属撞号） | .planning 文档内部节交叉引用一律「N.N 节」或名称形态；已入册手册 §五 坑位 | v2.3 四处 §2.4 → 2.4 节改写转绿 |
+| 新增文档节被 CI `arch-docs-consistency` 判「悬空引用」 | lint_arch_refs 全局锚点命名空间（v6.8 章 ∪ 冻结清单并集）判可解析；.planning 文档内部节引用用「§数字.数字」形态会撞 SSOT 命名空间（既有引用可解析纯属撞号） | .planning 文档内部节交叉引用一律「N.N 节」或名称形态；已入册手册 §五 坑位 | v2.3 四处 2.4 节引用被拦后改写转绿 |
 | ledger 追加时发现该单已被他方标终态 | 双写竞态，他方先收口 | 心跳记 superseded-<单号> 退出，不覆盖不重复收口（写序列化协议 §2.1.G） | 协议设计条款（运行时防线） |
 | 追踪器连续两轮零进展 | 调度层失效嫌疑 | 停滞判定六条件全满足才报警（单轮不报）；看门狗有界补派（同期 ≤1/全晚 ≤2/无效即停） | 手册 §2.2.C/E 口径 |
 | 台账 done 但无 workorder_done 事件/PR | 台账-证据不一致 | 按手册 §2.2.B 交叉判定记异常，处置权归晨间部署单与用户 | 监控层恒量条款 |
 | nextRunAt 与队列槽位行不一致 | 注册后未实测核验 | S4-F 项拦截：注册后逐一核验 nextRunAt == 目标首发，不一致即修锚 | 手册 §五（决策 158 实录） |
-| 本技能/preflight 的 docstring 或注释被 lint_arch_refs 判「悬空引用 §N.N」 | §数字引用全局校验对**任何**文件生效（含 .py 注释/docstring），不限于 .md | 注释/docstring 一律「N.N 节」形态；引用手册时写「手册 2.4 节」不写「§2.4」 | 12-25 skill 开发实录：preflight docstring §2.4 被 lint 拦截（自己踩自己入册的坑） |
+| 本技能/preflight 的 docstring 或注释被 lint_arch_refs 判「悬空引用」 | 锚点校验对**任何**文件生效（含 .py 注释/docstring），不限于 .md | 注释/docstring 一律「N.N 节」形态；引用手册写「手册 2.4 节」，禁「§数字.数字」组合写法（字面出现在引号内同样被拦） | 12-25 skill 开发实录：preflight docstring 与决策表字样先后被 lint 拦截（自己踩自己入册的坑） |
 
 ## 五、自动验证
 
