@@ -1,6 +1,6 @@
 # `.planning/` 编排层目录说明
 
-> version: 1.0 | 2026-12-20 | 定位：本目录属编排层 bookkeeping（入 git、不入分发面），**不是事实源**。架构事实源 = `docs/architecture/INDEX.md`（plan: v7.6）+ `chapters/`；需求事实源 = 主需求 llm-security-optimization 已归档（archive/topics/ 下 · 2026-12-25 N7；锚点经冻结清单登记）。本目录结构变更不升 SSOT plan 版本（无架构语义变更，`chapters/`/`INDEX.md` 仅机械路径迁移）。
+> version: 1.1 | 2026-12-25 | 定位：本目录属编排层 bookkeeping（入 git、不入分发面），**不是事实源**。架构事实源 = `docs/architecture/INDEX.md`（plan: v7.7）+ `chapters/`；需求事实源 = 主需求 llm-security-optimization 已归档（archive/topics/ 下 · 2026-12-25 N7；锚点经冻结清单登记）。本目录结构变更不升 SSOT plan 版本（无架构语义变更，`chapters/`/`INDEX.md` 仅机械路径迁移）。
 
 ## 1. 四层结构（唯一事实标准）
 
@@ -18,7 +18,7 @@
 │   ├── stages/                      #   A–F 工单与条目清单
 │   ├── topics/dev-workflow-alignment/  # 闭环专题四件套
 │   └── *.md                         #   4 个 legacy 快照（指针头留顶层）
-├── skills/                          # 工具层：2 个治理技能（dev-workflow + framework-review）
+├── skills/                          # 工具层：治理/流程技能（现役 6 个，登记与防通胀不建清单见 §7）
 ├── documents/                       # 文档层：可复制提示词全文（当前唯一 = 必清，跨 IDE 用）
 └── spike/                           # 冻结不动（硬引用见 §5）
 ```
@@ -32,7 +32,7 @@
 | 需求层 | `requirements/<需求 slug>/` | **自包含**：方案 + 模板 + 总控 + 降级留档同目录；新会话入口与执行机预置清单已并入总控 §〇 / §九 9.7 |
 | 产物层 | `stages/<需求 slug>/<stage>/` | **空是常态**；阶段 A 开跑后落条目清单/工单集/门禁记录，收口即迁 `archive/` |
 | 历史层 | `archive/`（含 `stages/`、`topics/`） | **只读**；顶层 4 快照必须带指针头（`已归档` + `权威去向`）；活文档禁引具体归档文件为权威来源 |
-| 工具层 | `skills/` | 2 个治理技能（dev-workflow + framework-review），权威输入表只引用 SSOT / 需求层路径 |
+| 工具层 | `skills/` | 治理/流程技能（现役 6 个，登记与防通胀不建清单见 §7），权威输入表只引用 SSOT / 需求层路径 |
 | 文档层 | `documents/` | 跨 IDE 可复制提示词全文（当前唯一 = `repo-sync-clean.md` 必清）；入 git、不入发布面、不是事实源；与 skills/ 的 dev-workflow 不重叠 |
 | 冻结层 | `spike/` | 原地不动；`config/engines*.lock`、`config/targets/mcp_server.schema.yaml`、`tests/test_mcp_target_schema.py` 与冻结章 `ch08:41` / `ch11:28-29` 硬引用其路径 |
 
@@ -83,3 +83,32 @@
 | 文件计数 | `find .planning -type f | wc -l` | **117**（§4 基线 116 不变 + 本次审查报告 `ssot_compliance_audit_report.md` 1 份） |
 | 旧 token 残留 | 旧路径 token 集合活文档扫描（排除 archive/spike/append-only 日志/dist） | **56 命中**：全部归入 §5 九类允许清单（历史决策/两轮重构记录/历史变更记录/存在性断言），未分类 0 |
 | 分支 CI 与合并 | push → four jobs → PR → merge | **已执行**：PR #30 合并（merge commit `a7e411a`）；本表为基线实测记录，后续状态以远端 CI / git log 为准 |
+
+## 7. 技能族登记与防通胀不建清单（2026-12-25 · 用户授权新增 2 技能同批登记）
+
+### 7.1 现役技能登记（append-only：新技能接入时追加一行）
+
+| 技能 | 版本 | 职责一句话 | 触发方式 |
+|---|---|---|---|
+| dev-workflow | v1.11 | 唯一流程编排入口（P1–P5 状态机 + 自主决策 + 多 Agent 并发 + 双机协议） | 「按 dev-workflow 执行」/ 续跑入口 |
+| framework-review | v1.2 | 框架映射季度复核（版本/快照/ATLAS release 核对） | 维护期节律 / 显式输入 |
+| arch-ssot-governance | v1.3 | 架构文档治理（三层自动门 + R-03 写入后验证 + 反思三问） | 修改 docs/** 时 / dev-workflow 联动 |
+| night-relay-ops | v1.2 | 夜跑验收自测 + 排障决策表 + 预确认清单操作流 | 夜跑部署前 / 调度排障 |
+| skill-onboarding | v1.0 | 扩展资产落位检查单（S-EX-3 分级 / 命名预检 / 三件登记 / 载荷三件套 / 索引回填） | dev-workflow P2 扩展类工单 / 显式输入 |
+| requirement-bootstrap | v1.0 | 需求实例化（三配套对齐先例 / slug 置位与 CI 联动核对 / 闭环归档） | dev-workflow P1 新需求立项 / 显式输入 |
+
+纪律：每个新技能落 `.planning/skills/<name>/`（SKILL.md + scripts/validate_skill.py，可选 references/），自校验退出码 0 方可用；禁复制到 `.agents/skills/`；本表与技能 SKILL.md「记录」节同批登记。
+
+### 7.2 防通胀不建清单（已评估否决的候补技能；重提前须有新触发证据）
+
+评估口径：**触发频率 × 杠杆**——低频且判据已有内嵌承载的不建技能；判据内嵌 = 由既有流程（dev-workflow 门判据）或既有脚本/运行时组件承载，无需独立流程封装。
+
+| 候补技能 | 否决理由（判据已内嵌承载于） | 重提条件 |
+|---|---|---|
+| evidence-audit | 证据审计判据内嵌 dev-workflow P3「真实证据包审计」；k/n 复验 = `glue/retest.py`；隔离 = `scripts/evidence_quarantine.py` | 夜跑常态化后证据审计成日常高频动作 |
+| env-ops | 环境面已是声明式锁（`config/engines/*.lock` + `config/constraints.txt` + ADR-004），漂移由 CI 承载 | A-03 新 venv 锁（PDF/7z 工具链）落地且出现复发性运维动作 |
+| scope-issuance | scope 签发/校验 = `glue/scope.py` fail-closed 运行时；发 scope 属低频操作员动作 | scope 轮换/多租户场景成常态 |
+| doc-release-check | 文档面校验已由 arch-ssot-governance 三命令统一承载（D-3 单一验证通道，禁各持私有检查逻辑） | 三命令覆盖不到的新文档面出现 |
+| naming-review | 命名 10 硬规则为 skill-onboarding 3.2 步骤内嵌检查 + CI snake_case 单测承载 | 命名违规成为复发性问题且检查单承载不足 |
+
+纪律：本表 append-only；新候补技能提案先对照本表与「判据内嵌承载」口径，通过后才允许建目录；从本表转正建技能时，在本表对应行标注「转正 → skills/<name>（日期）」并同步 §7.1 登记。
