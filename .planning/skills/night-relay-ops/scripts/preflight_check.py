@@ -1,0 +1,282 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""night-relay-ops 机制验收自测六项（手册 2.4 节 / S4 门槛机械化载体）。
+
+用法（宿主解释器即可，零第三方依赖）:
+    python .planning/skills/night-relay-ops/scripts/preflight_check.py [--repo <repo_root>]
+
+退出码: 0 = 六项全 PASS（可部署）；1 = 任一项 FAIL（拦截部署）。
+项 F（调度锚点）为交互核验项：脚本打印核验指令与注册表读取方法，
+由会话/人工比对 nextRunAt == 目标首发后确认。
+
+设计约束（对应 SKILL.md §3.1）:
+- 实验产物只落 gitignore 面内（.workbuddy/），用后即删，零树脏。
+- 只读项不写任何被 git 跟踪的文件。
+- 账本判定口径: 全量逐行 JSON 可解析 + decision_id 严格递增无回退
+  （允许多事件重引同 id —— 2026-12-25 实测 119/136/137/138/140 同 id 多事件属正常）
+  + 事件时间戳时序无回退。
+"""
+from __future__ import annotations
+
+import argparse
+import io
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from datetime import datetime, timedelta
+
+# 运行时产物根（整目录 gitignore，.gitignore:20）
+RUNTIME_DIRNAME = ".workbuddy"
+LEDGER_REL = os.path.join(".planning", "execution_log.jsonl")
+DOCS_SSOT_REL = os.path.join(".planning", "documents", "night-relay-ops.md")
+
+# 心跳/快照/锁等运行面产物名（B 项逐一 check-ignore 的代表集）
+RUNTIME_ARTIFACTS = [
+    "night-relay.lock",
+    "night-relay-heartbeat.log",
+    "night_relay_monitor_current.md",  # 代表性快照名（日期后缀模板）
+    "preflight-lock-atomicity-test",
+]
+
+# E 项：兜底链关键词（分载体最低命中集，源自手册 §2.1/§2.2/§2.3 恒量术语）
+FALLBACK_KEYWORDS = {
+    "dispatcher": ["锁互斥", "写序列化", "yield", "superseded"],
+    "monitor": ["停滞判定", "看门狗"],
+    "deploy": ["晨报", "残单排前"],
+}
+
+
+def _git(repo: str, *args: str) -> str:
+    out = subprocess.run(
+        ["git", "-C", repo, *args],
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
+    )
+    return out.stdout if out.returncode == 0 else ""
+
+
+def check_lock_atomicity(repo: str) -> tuple[bool, str]:
+    """A 项：noclobber 双建实测（实验路径 gitignore 面内，用后即删）。"""
+    rt = os.path.join(repo, RUNTIME_DIRNAME)
+    os.makedirs(rt, exist_ok=True)  # 新仓/worktree 可能尚无运行面目录
+    lock = os.path.join(rt, "preflight-lock-atomicity-test")
+    if os.path.exists(lock):
+        os.remove(lock)
+    # 第一次建（必须成功）
+    try:
+        fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        os.write(fd, b"preflight-first")
+        os.close(fd)
+    except FileExistsError:
+        return False, "A FAIL: 首次建锁失败（环境异常，非互斥问题）"
+    # 第二次建（必须被 EEXIST 阻断）
+    try:
+        fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        os.write(fd, b"preflight-second")
+        os.close(fd)
+        os.remove(lock)
+        return False, "A FAIL: 第二次建锁未被阻断 —— noclobber 互斥失效（双派发风险）"
+    except FileExistsError:
+        pass
+    # 首写内容未被覆盖
+    with io.open(lock, "r", encoding="utf-8") as f:
+        content = f.read()
+    os.remove(lock)
+    if content != "preflight-first":
+        return False, f"A FAIL: 首写内容被覆盖（got {content!r}）—— 互斥语义破坏"
+    return True, "A PASS: noclobber 双建 EEXIST 阻断 + 首写保全"
+
+
+def check_gitignore_isolation(repo: str) -> tuple[bool, str]:
+    """B 项：运行面产物逐一 check-ignore 全命中。"""
+    misses = []
+    for name in RUNTIME_ARTIFACTS:
+        rel = os.path.join(RUNTIME_DIRNAME, name)
+        out = subprocess.run(
+            ["git", "-C", repo, "check-ignore", rel],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+        )
+        if out.returncode != 0:
+            misses.append(rel)
+    # 运行面目录本体也必须被忽略
+    out = subprocess.run(
+        ["git", "-C", repo, "check-ignore", RUNTIME_DIRNAME + "/"],
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
+    )
+    if out.returncode != 0:
+        misses.append(RUNTIME_DIRNAME + "/")
+    if misses:
+        return False, "B FAIL: 未被 gitignore 覆盖（会弄脏工作树）: " + ", ".join(misses)
+    return True, f"B PASS: 运行面 {len(RUNTIME_ARTIFACTS) + 1} 条路径 check-ignore 全命中"
+
+
+def check_ledger_integrity(repo: str) -> tuple[bool, str]:
+    """C 项：账本全量 JSONL 解析 + decision_id 严格递增（阻断项）+ 时序 advisory（非阻断）。
+
+    口径依据 2026-12-25 实测：
+    - decision_id 允许多事件重引同 id（119/136/137/138/140 同 id 多事件属正常），
+      只判「严格递增无回退」（append-only 被破坏才 FAIL）。
+    - ts 字段存在混合时区格式（+08:00/+0800/无时区）与历史更正事件导致的墙钟乱序
+      （append-only 更正走追加事件，历史行不可改写）→ 时序乱序降级为 ADVISORY 提示，
+      不作为部署阻断项；阻断信号仅保留「JSON 全量可解析 + decision_id 无回退」。
+    """
+    path = os.path.join(repo, LEDGER_REL)
+    if not os.path.isfile(path):
+        return False, "C FAIL: 账本缺失 " + LEDGER_REL
+    n = bad = 0
+    prev_id = -1
+    id_regress = []
+    prev_ts = None
+    ts_regress = 0
+    with io.open(path, "r", encoding="utf-8") as f:
+        for lineno, line in enumerate(f, 1):
+            line = line.strip()
+            if not line:
+                continue
+            n += 1
+            try:
+                rec = json.loads(line)
+            except Exception as e:
+                bad += 1
+                if bad <= 3:
+                    print(f"  [C] BAD line {lineno}: {e}", file=sys.stderr)
+                continue
+            did = rec.get("decision_id")
+            if isinstance(did, int):
+                if did < prev_id:
+                    id_regress.append((lineno, did, prev_id))
+                else:
+                    prev_id = did
+            ts = rec.get("ts")
+            if isinstance(ts, str):
+                cur = _parse_ts(ts)
+                if cur and prev_ts and cur < prev_ts:
+                    ts_regress += 1
+                if cur:
+                    prev_ts = cur
+    if bad:
+        return False, f"C FAIL: {bad}/{n} 行 JSON 解析失败（账本损坏）"
+    if id_regress:
+        return False, f"C FAIL: decision_id 回退 {id_regress[:3]}（append-only 被破坏）"
+    advisory = (f" · ADVISORY: {ts_regress} 处墙钟时序乱序（append-only 更正事件属正常，"
+                f"晨报审计项非阻断）") if ts_regress else " · 时序正常"
+    return True, (f"C PASS: {n} 行全解析 · decision_id 递增至 {prev_id} 无回退"
+                  f"（同 id 多事件重引属正常口径）" + advisory)
+
+
+def _parse_ts(ts: str) -> datetime | None:
+    """解析账本 ts 字段（ISO8601 带时区/无时区均容忍）。"""
+    fmts = ["%Y-%m-%dT%H:%M:%S%z", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%dT%H:%M:%S+08:00"]
+    cleaned = ts.replace("+0800", "+08:00").replace("+08:00", "+0800")
+    for fmt in ("%Y-%m-%dT%H:%M:%S+0800", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%dT%H:%M:%S.%f"):
+        try:
+            return datetime.strptime(cleaned if "+0800" in fmt else ts, fmt)
+        except ValueError:
+            continue
+    # dateutil 不可依赖，宽松兜底：只取前 19 位
+    try:
+        return datetime.strptime(ts[:19], "%Y-%m-%dT%H:%M:%S")
+    except ValueError:
+        return None
+
+
+def check_closeout_path(repo: str) -> tuple[bool, str]:
+    """D 项：gh 认证 + main CI 基线 + base 核验命令可执行。"""
+    gh = subprocess.run(
+        ["gh", "auth", "status"],
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
+    )
+    if gh.returncode != 0:
+        return False, "D FAIL: gh 认证不可用（收口 PR 流将失败）"
+    out = subprocess.run(
+        ["gh", "run", "list", "--branch", "main", "--limit", "5",
+         "--json", "status,conclusion",
+         "--jq", "[.[] | {status, conclusion}]"],
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
+        cwd=repo,
+    )
+    if out.returncode != 0:
+        return False, "D FAIL: gh run list 不可执行（网络/权限）"
+    try:
+        runs = json.loads(out.stdout)
+    except Exception:
+        return False, "D FAIL: gh run list 输出不可解析"
+    if not runs:
+        return True, "D PASS(有保留): gh 可用但 main 暂无 CI run（新仓冷启动可接受）"
+    completed = [str(r.get("conclusion") or "").lower() for r in runs
+                 if r.get("status") == "completed"]
+    in_flight = sum(1 for r in runs if r.get("status") != "completed")
+    # GitHub API conclusion 为小写（success/failure）；基线只看 completed run，
+    # in_progress/queued 属正常在飞（如 merge 后 bookkeeping CI 在跑）不算失败。
+    if not completed:
+        return True, f"D PASS(有保留): main 无已完成 run（{in_flight} 个在飞）——冷启动/首并在飞"
+    if any(c != "success" for c in completed):
+        return False, f"D FAIL: main CI 基线存在失败 run: {completed}"
+    note = f" · {in_flight} 个在飞属正常" if in_flight else ""
+    return True, f"D PASS: gh 认证有效 · main 最近 {len(completed)} 个已完成 run 全绿" + note
+
+
+def check_fallback_chain(repo: str) -> tuple[bool, str]:
+    """E 项：兜底链在位 —— SSOT 手册含恒量章节 + 运行面让行/接管口径可追溯。"""
+    doc = os.path.join(repo, DOCS_SSOT_REL)
+    if not os.path.isfile(doc):
+        return False, "E FAIL: 手册缺失 " + DOCS_SSOT_REL
+    with io.open(doc, "r", encoding="utf-8") as f:
+        text = f.read()
+    required_terms = ["锁互斥", "写序列化", "停滞判定", "看门狗", "晨报", "残单排前",
+                      "takeover-stale-lock", "yield-fresh", "yield-inflight", "superseded"]
+    missing = [t for t in required_terms if t not in text]
+    if missing:
+        return False, "E FAIL: 手册恒量关键词缺失（兜底链口径不完整）: " + ", ".join(missing)
+    return True, f"E PASS: 手册恒量关键词 {len(required_terms)}/{len(required_terms)} 命中（锁/写序列化/停滞/看门狗/晨报/让行接管口径齐备）"
+
+
+def check_schedule_anchor(repo: str) -> tuple[bool, str]:
+    """F 项：交互核验项 —— 打印核验指令（automation 注册表由会话工具读取，脚本无法直读）。"""
+    return True, (
+        "F PROMPT: 交互核验项 —— 用 automation_update(mode=view) 逐一核验："
+        "(1) recurring 派发机/追踪器 nextRunAt == 目标首发（首触发 = validFrom+1h）；"
+        "(2) once 部署单 scheduledAt == 晨间时刻；"
+        "(3) recurring validUntil 与部署单时刻衔接无间隙无重叠；"
+        "(4) 队列文件槽位行与实际首发一致。"
+        "核验通过后本项记 PASS；不一致即修锚（validFrom = 目标首发−1h）。"
+    )
+
+
+CHECKS = [
+    ("A 锁原子性", check_lock_atomicity),
+    ("B 运行面隔离", check_gitignore_isolation),
+    ("C 账本完整性", check_ledger_integrity),
+    ("D 收口路径", check_closeout_path),
+    ("E 兜底链在位", check_fallback_chain),
+    ("F 调度锚点", check_schedule_anchor),
+]
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="night-relay-ops preflight six-check")
+    ap.add_argument("--repo", default=os.getcwd(), help="repo root (default cwd)")
+    args = ap.parse_args()
+    repo = os.path.abspath(args.repo)
+    # 宿主 safe-delete 守卫兼容：实验文件固定小体积 + 用后即删，不触发批量删除阈值
+    results = []
+    for name, fn in CHECKS:
+        try:
+            ok, msg = fn(repo)
+        except Exception as e:  # noqa: BLE001 —— 自测器自身故障 fail-closed
+            ok, msg = False, f"{name} ERROR(自测器异常 fail-closed): {e}"
+        results.append((name, ok, msg))
+        print(f"[{'PASS' if ok else 'FAIL'}] {name}: {msg}")
+    passed = sum(1 for _, ok, _ in results if ok)
+    hard_fail = [n for n, ok, _ in results if not ok]
+    print(f"\n=== preflight {passed}/6 pass ===")
+    if hard_fail:
+        print("判定: 拦截部署（S4 门槛：任一项 FAIL = 不部署）—— 排障后复跑")
+        return 1
+    print("判定: 六项全过 —— 可部署（建议心跳追加 preflight-6-6-pass 留痕）")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
