@@ -32,6 +32,8 @@ supplement_status: 已实施
 
 > ⚠️ v5.1 差异（C5）：V15 增补断言 ⑦（system/docker 态引擎注册与调用，ADR-005 ④）；条件验收属性不变（D7），AD 面（D12）已决走路径 B。
 
+> 【v7.7 增补（skill-driven-engagement-platform · 决策 160① R-03 确认后写入 · §0.4 事务；V1–V16 既有行零改动，§ 号与编号冻结）】skill 驱动作战平台需求级验收载体登记（设计 §八 8.1 AC-01..AC-09 → V 映射，**全部待实施**——随阶段 A–E 工单落盘逐项转正，AC-07 动态基线以执行日现势为准）：AC-01 skill 契约（首批 4 skill 合法 skill.yaml + SKILL.md 一致性测试 + 非法 manifest 负例 fail-closed → 载体 V2 一致性 + 单测）· AC-02 编译确定性（同 manifest+参数 plan_hash 字节一致 + action_registry 闭集 → 载体编译测试）· AC-03 参数生效（attack_category/intensity 实跑可观测差异 → 载体样板 AIVP 复跑对照证据）· AC-04 scope 信封（信封内/排除/超 max_hosts/非法发现 100% 正确拒绝 + v1 零回归 → 载体负例测试）· AC-05 多主机链（3 主机链演练 + 会话凭据引用入图 → 载体演练证据包）· AC-06 Proof Card（双证缺一 blocked_incomplete + 完整卡过门导出 PDF+7z → 载体单测 + 导出件校验）· AC-07 兼容（旧 42 场景与既有全量绿 + 旧证据包重建一致 + 三闸一致 → 载体全量套件 + CI 四 job）· AC-08 OSAI 同构基准（10 主机模拟 ≥75 分 + 双证 100% + 诱饵耗时占比在案 → 载体基准报告）· AC-09 经验回灌（procedure 新版 T1 回放一致 + 人工批准 + 无 provenance 拒绝 → 载体流程测试）。本增补仅登记验收载体映射，不改 V1–V16 与 G1–G8 任何判据。
+
 ### 8.2 门禁 G1-G8（v5.0 修订版）
 
 | ID | 项 | 标准 |

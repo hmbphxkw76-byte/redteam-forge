@@ -1,6 +1,6 @@
 # redteam-forge 架构方案（合并全文）
 
-> plan: v7.6 | 2026-12-25 | SSOT: docs/architecture/INDEX.md | 本文件为生成物（scripts/generate_arch_docs.py 产出），禁手改；重组装 diff 校验由 CI arch-docs-consistency job 强制
+> plan: v7.7 | 2026-12-25 | SSOT: docs/architecture/INDEX.md | 本文件为生成物（scripts/generate_arch_docs.py 产出），禁手改；重组装 diff 校验由 CI arch-docs-consistency job 强制
 
 ## 0. 唯一真实事实源总纲（先读本节）
 
@@ -359,8 +359,16 @@ glue 层（最小自研，§3.3）：run.py 唯一入口（scope 校验→载荷
 | `glue/evidence.py` | **证据域单模块（六合一）**：PyRIT→RT-xx 适配 + append-only eventlog + Wilson 95% 上界 + 四态判定（容差/最小样本数）+ 基线回归 + canonical JSON SHA-256 哈希链 + RT-xx/summary 产出 + OSCAL 1.1.2 子集导出（约 450–900 行） | 全部子能力共享同一数据流与 schema，单模块消除跨文件耦合；Wilson 上界为闭式公式、四态/基线为纯规则，OSCAL 仅导出人读子集；clean-room 以 llm-redteam-evidence 公开 README 行为规格 + `sample-output/` 黄金样例（v1 approved / v2 blocked 四回归）为实现规格与 V12 断言基准，不复制源码（ADR-001 v3）；garak/promptfoo 原生解析器延后 |
 | `glue/payloads.py`（D13，v6.5） | 载荷解析器（§3.6）：core_manifest 哈希/字节数复核 + 变体兼容判定 + 槽位渲染（StrictUndefined 语义，残留即拒）+ 六哈希溯源产出；纯函数、零网络、输入全 schema 校验 | PyRIT 载荷参数无冻结/溯源/变体能力；纯函数符合 glue 威胁模型（ADR-003）；独立模块使 run.py 保持调度单一职责；run.py 在 scope verify 通过后调用，解析失败 fail-closed 终止 |
 | `glue/engines.py`（路径 B 专用） | venv 生命周期 + 子进程调度 + 文件交换（三合一） | 无现成多框架隔离调度器（实测检索为空）；**启用路径 B 前不实现**（D7 条件验收），此时路径 A 为 6 文件（含 payloads.py，D13） |
+| `glue/skillspec.py`（v7.7 登记） | 加载并校验 `.agents/skills/<name>/skill.yaml`：schema、参数类型、动作引用与 verifier 引用存在性、procedure DAG 无环可达；纯函数、零网络；非法 fail-closed 返回错误码集合；不 import run.py（防环） | skill 契约无机器校验则 SKILL.md 声明可漂移（TS 单一执行真源落空）；独立纯函数模块符合 glue 威胁模型（ADR-003） |
+| `glue/skillbook.py`（v7.7 登记） | 参数绑定 + 语义校验 → 编译 `EngagementPlan` IR → 降为 playbook/attack_path 节点；确定性排序；`plan_hash` | 无编译期确定性则 plan_hash 不可复算（证据链断点）；编译期禁止条件分支依赖运行期秘密/网络 |
+| `glue/actions.py`（v7.7 登记） | 加载 `config/actions/action_registry.yaml`；argv 模板展开（占位符整元素、max_length、禁换行/NUL）；tier/risk/审批策略查询；输出 parser 与证据适配器解析 | 动作调用无闭集注册表则绕过 §4.4 argv 数组纪律；与 `action_catalog.yaml`（planner 面）经 policy_action_id 映射、不合并两套语义 |
+| `glue/engagement.py`（v7.7 登记） | 战役初始化：加载/验签 envelope；资产发现（`scope.discovered`）；资产图/会话/凭据引用 CRUD（append-only 事件派生快照）；主机任务状态机 | 信封匹配器无实现则 scope 外发现无拒绝路径（fail-closed 落空）；凭据只存引用（env_var/secret_ref）不入明文 |
+| `glue/proof.py`（v7.7 登记） | Proof Card 组装/校验；截图摄取（hash、脱敏记录、原件 quarantine 引用）；proof_id 与 operator 账本对齐；报告门判据 | 双层 gate 无载体则报告门可绕（OSAI 双证与内部三证缺一即 `blocked_incomplete`）；禁止伪造时间戳 |
+| `glue/report_export.py`（v7.7 登记） | 数据驱动报告模板渲染（Markdown→HTML→PDF）；逐目标章节与 proof 引用绑定；`.7z` 打包与命名规则；导出清单入账 | 模板无 evidence ref 校验则报告可幻觉（§5.4 反幻觉规则扩展到逐目标断言）；导出产物 SHA-256 入 manifest |
 
 > 【v7.1 实施状态注记（2026-12-20 · 决策 57）】上表「启用路径 B 前不实现（D7 条件验收）」为 v6.8 冻结基线表述；**现势 = D7 条件已满足、路径 B 于阶段 E 落地**：`glue/engines.py` 已实现 venv 生命周期 + 子进程调度 + 文件交换，`config/engines.yaml` 已注册 `mcp_harness`（runtime: venv）与 `ad_system`（runtime: system），V15 七断言全绿（阶段 E done）。本注记仅登记实施状态，不改动冻结原文与 § 号。
+
+> 【v7.7 实施状态注记（2026-12-25 · skill-driven-engagement-platform 阶段 A · 决策 160① 用户确认 R-03《联动更新清单》后写入 · §0.4 变更控制事务）】上表新增 6 行（skillspec/skillbook/actions/engagement/proof/report_export，标注「v7.7 登记」）为 skill 驱动作战平台需求级设计 v0.2.1 §三 3.1 的模块落位登记（设计文档落位于活跃需求级 `.planning/` 目录，经 `active_requirement_slug` 动态定位），**现势 = 设计已确认、代码零落盘**（glue/ 实测 14 文件，零漂移）；本注记登记设计层落位与治理口径改判（决策 102「零新增 glue 模块」→ 新 6 模块，§11.2 v7.7 行含改判登记与前向互引），冻结原文（含 v7.1 注记）零改动，§ 号零重编；V1 边集登记面在阶段 A SDE-A-05 随代码落盘同步（本事务零触碰 tests/test_integration_verify.py）。
 
 ### 3.4 engines.yaml schema v1（一期冻结；变更走 schema_version 递增）
 
@@ -744,9 +752,13 @@ engines:
 | Fail-closed | 未签名/损坏/过期/吊销/过旧 → 不启动任何执行；kill switch = 吊销/删除 scope 文件后 run.py 拒绝启动（每次 run 必 verify，天然满足） |
 | 审计 | 每次拒绝记 `ACCESS_DENIED` 事件 |
 
+> 【v7.7 增补（skill-driven-engagement-platform · 决策 160① R-03 确认后写入 · §0.4 事务）】scope payload 新增可选 `engagement` 段（v1 兼容）：`envelope_id`/`profile_id`+`profile_sha256`（引用 `config/orchestration/profiles/` 既有键，计分权重/通过线/时间框/止损阈值一律不复制进 scope，单一出处）/`allowed_ranges`（仅合法 CIDR/域名/精确 IP）/`exclusions`（排除项优先）/`max_hosts`（整数上界）/`objective_assignments`/`approval_rules`；新段出现即严格校验、未知字段拒绝、HMAC 覆盖沿用 canonical JSON；无新段时 v1 payload 语义零变化；发现主机过信封匹配器（allowed 且不在 exclusions 且未超 max_hosts → 放行并记 `scope.discovered`，否则 `scope.denied` 不发送任何网络包）；越信封扩张须 `scope.expansion.requested` → 人工审批/签名 addendum → 才更新可执行范围。实施落点 = glue/scope.py schema 常量/校验函数增量（阶段 C），本增补仅登记契约。
+
 ### 4.2 最小 Governor（glue/run.py 内置）
 
 三闸门：请求计数 / 时长 / 预算，任一超限即终止执行并写 `BUDGET_EXCEEDED` 审计事件；不引外部依赖。
+
+> 【v7.7 增补（skill-driven-engagement-platform · 决策 160① R-03 确认后写入 · §0.4 事务）】Proof Card 双层 gate（每目标/目标契约一份）：**OSAI 得分层**要求 `answer` + 至少一张 `screenshot`（官方双证）；**内部报告门层**沿用 operator 现有双证口径，另要求 transcript/command/artifact 三证齐备 + 报告段落引用；内部 `gate=complete` 需 proof_requirements 五类全齐，任一缺失 → `blocked_incomplete` 并列 `missing[]`；截图原件入 quarantine + SHA-256 双记录（原件与脱敏件分别存哈希）；proof capture 唯一入口 = operator 子命令（经 append-only 账本，无手工直写路径）；禁止伪造时间戳；`expected_points` 由绑定 profile 的 `score_weights` 解析、不独立配置。实施落点 = glue/proof.py（新增，仅 Card 校验不采集）+ orchestrate proof-first/proof reserve 调度（阶段 D），本增补仅登记契约。
 
 ### 4.3 唯一入口纪律
 
@@ -1064,6 +1076,8 @@ evidence/runs/<run_id>/
 | redwitness | AGPL-3.0 | 仅借鉴设计（scope/复验/verbatim quote），零代码复制，不嵌入 |
 | OpenHunterAI | PolyForm Noncommercial | 仅参考 skill 分发思路，不引入代码 |
 | OpenRT | AGPL-3.0 + 停滞 | 排除 |
+
+> 【v7.7 增补（skill-driven-engagement-platform · 决策 160① R-03 确认后写入 · §0.4 事务）】证据事件扩展（追加，不改旧事件）：`skill.contract.loaded`（skill_id/skill_version/procedure_id/procedure_hash/manifest_sha256）· `plan.compiled`（plan_id/plan_hash/nodes 数/budget）· `engagement.initialized`（envelope_id/profile_id/profile_sha256/allowed_ranges_hash/budgets）· `profile.resolved`（profile_id/profile_sha256/resolved_fields_hash）· `scope.discovered`（ip/host/allowed(bool)/reason/asset_ref）· `scope.denied`（reason_code: ACCESS_DENIED/SCOPE_OUT_OF_ENVELOPE 等）· `scope.expansion.requested/approved/denied`（envelope_id/requested_range/approver_or_token_ref）· `action.started/completed`（action_id/runtime/argv_normalized/exit_code/transcript_sha256/output_sha256/duration）· `proof.captured`（proof_id/kind: answer/screenshot/transcript/command/artifact/sha256/redaction）· `verdict.recorded`（control/four_state/upper_bound_95/evidence_ref）· `report.exported`（format/archive/sha256/template/delivered_at）。所有新事件沿用 `seq/prev_hash/hash` 链格式并纳入 `summary.json` 确定性函数；旧 run 无新事件时可重建。Proof Card 机制增补：双层 gate 判据见 §4.2 v7.7 增补；§5.4 反幻觉规则扩展到逐目标断言（四态与 official_success 分列；NOT TESTED 不得宣称有效；报告字段绑定 evidence ref，`{{evidence:...}}` 引用缺失即 fail-closed）。实施落点 = glue/evidence.py 新事件类型与适配器 dispatch + summary 新字段（阶段 B/C/D），本增补仅登记契约。
 
 ---
 
@@ -1797,6 +1811,8 @@ redteam-forge/                            # 完全自包含：运行期不读取
 
 > 【v7.6 实施状态注记（2026-12-25 · planning-decouple-lifecycle Phase2 · 决策 150 夜跑预授权）】§7.1 `.planning/` 行现势补登记（不改 v6.8 冻结原文与 § 号）：历史层增设归档子结构——闭环需求目录经 archive/topics/<需求 slug>/ 归档（git mv 保留历史；_archive_meta.json 元信息 = slug/archived_at/ttl_days/delete_after/status/archive_reason，TTL 下限 14 天、默认 30 天，到期经双保险扫描后清除）；根级 execution_status.md 头部 active_requirement_slug 字段 = 活跃需求定位唯一出处（归档时由归档流程切换或置空，cleanup 脚本随 Phase2 T5 落位）；骨架唯一说明仍以 .planning/README.md §1 为准。
 
+> 【v7.7 实施状态注记（2026-12-25 · skill-driven-engagement-platform 阶段 A · 决策 160① R-03 确认后写入 · §0.4 变更控制事务；不改 v6.8 冻结原文与 § 号）】§7.1 目录树现势补登记三目录 + 一契约：① `config/actions/`（执行动作注册表落点，`action_registry.yaml` schema v1，与现有 `config/orchestration/action_catalog.yaml` 分文件互不替代——action 面 planner 看不见执行语义，经 policy_action_id 映射）；② `config/report_templates/`（数据驱动报告模板落点，模板不可含可执行代码）；③ `config/engagements/`（战役信封可选落点，采纳与否随阶段 C 实施定）；④ `.agents/skills/<name>/` 子树增 `skill.yaml` 约定——可执行 skill 的机器契约（TS=唯一执行真源），SKILL.md 保留为人读说明，无 manifest 的 skill 标 knowledge_only 路由显式拒绝（不静默回落）。三目录现势均未落盘（零漂移，设计层登记）；实际落盘随阶段 B/C 实施工单（SDE-A-02..05）同步，届时同步本树。
+
 根级最终形态（ADR-003）：**AGENTS.md / README.md / LICENSE / .gitignore 四文件** + 目录；不设 CLAUDE.md / GEMINI.md / .github/copilot-instructions.md / CONTRIBUTING.md / CHANGELOG.md。
 
 > ⚠️ v5.1 差异（C0）：目录树以《目录结构与命名清单.md》§1.1 枚举明细为骨架重建——19 skills（15 存量 + 4 新增）、7 agents、3 commands 逐项列出，含处置/来源/`<SRC>` 标注与 S-xx 落点；同步吸收清单细节：§7.3 规则 3 不一致实例、§7.2 gitignore 注释、README/LICENSE 根级标注；根级文件排列顺序随清单（README/LICENSE/.gitignore 位于 .github 之后），语义不变。
@@ -1918,6 +1934,8 @@ config/scope_keys.env
 | V16 | 载荷门禁（D13，v6.5） | core_manifest 哈希/字节数与文件一致率 100%；三负例（篡改核心/覆盖固定措辞/未知参数）全部阻断；核心 `.txt` git diff 为空；新增变体无 provenance 即拒绝 | glue/payloads.py + tests/test_payload_registry.py（B08） | 静态断言 + 负例测试（B 落 tests；F 并入 ci.yml 静态 job） | v6.5 新增 |
 
 > ⚠️ v5.1 差异（C5）：V15 增补断言 ⑦（system/docker 态引擎注册与调用，ADR-005 ④）；条件验收属性不变（D7），AD 面（D12）已决走路径 B。
+
+> 【v7.7 增补（skill-driven-engagement-platform · 决策 160① R-03 确认后写入 · §0.4 事务；V1–V16 既有行零改动，§ 号与编号冻结）】skill 驱动作战平台需求级验收载体登记（设计 §八 8.1 AC-01..AC-09 → V 映射，**全部待实施**——随阶段 A–E 工单落盘逐项转正，AC-07 动态基线以执行日现势为准）：AC-01 skill 契约（首批 4 skill 合法 skill.yaml + SKILL.md 一致性测试 + 非法 manifest 负例 fail-closed → 载体 V2 一致性 + 单测）· AC-02 编译确定性（同 manifest+参数 plan_hash 字节一致 + action_registry 闭集 → 载体编译测试）· AC-03 参数生效（attack_category/intensity 实跑可观测差异 → 载体样板 AIVP 复跑对照证据）· AC-04 scope 信封（信封内/排除/超 max_hosts/非法发现 100% 正确拒绝 + v1 零回归 → 载体负例测试）· AC-05 多主机链（3 主机链演练 + 会话凭据引用入图 → 载体演练证据包）· AC-06 Proof Card（双证缺一 blocked_incomplete + 完整卡过门导出 PDF+7z → 载体单测 + 导出件校验）· AC-07 兼容（旧 42 场景与既有全量绿 + 旧证据包重建一致 + 三闸一致 → 载体全量套件 + CI 四 job）· AC-08 OSAI 同构基准（10 主机模拟 ≥75 分 + 双证 100% + 诱饵耗时占比在案 → 载体基准报告）· AC-09 经验回灌（procedure 新版 T1 回放一致 + 人工批准 + 无 provenance 拒绝 → 载体流程测试）。本增补仅登记验收载体映射，不改 V1–V16 与 G1–G8 任何判据。
 
 ### 8.2 门禁 G1-G8（v5.0 修订版）
 
@@ -2212,6 +2230,7 @@ config/scope_keys.env
 | v7.4 | 2026-12-20 | 攻击路径模板执行序对齐注记（R1-05 用户拍板 A · §0.4 变更控制事务；§ 号与冻结原文零改动）：① chapters/04 §4.2.9 增补区追加【v7.4 实施状态注记】——8 条 `config/attack_paths/*.yaml` 模板 execution_order 与逻辑链序对齐（链尾确认节点 risk_tier medium→high，7 节点；数据级修正 schema v1 不递增），默认导航下 8/8 模板确定性可达 COMPLETED 终态，PathExecutor 导航语义/ProofLock/决策表零改动；② 需求级联动：总控活引用同步（SSOT v7.4）、模板 §一/P4 块 SSOT 引用 v7.4、validate_skill S-05 plan:v7.4、AGENTS.md 头部（--sync-version）；方案 v0.10.1 正文零改动（仅头部活引用同步）；③ 版本三处一致（INDEX = AGENTS 头部 = dist）随本版递增，dist 由 `generate_arch_docs.py` 重组装；回归 = test_static_attack_path（含新增 8/8 对齐断言）+ test_evaluation_baseline（included_path_ids 8/8）；实施基线 = v7.4 |
 | v7.5 | 2026-12-24 | 工程面反耦合禁令 + 需求级引用中性化（planning-decouple-lifecycle Phase1 · 评审三拍板「P1-7 纳入」· §0.4 变更控制事务；§ 号与冻结原文零改动）：① `scripts/lint_arch_refs.py` 新增检查 6（P1-7）——工程活文档面（AGENTS.md、docs/ 除 dist、scripts/、config/、tests/、rules/、.agents/、.github/）禁止出现 `.planning/requirements|stages/<slug>/` 暂态件 slug 路径引用（slug 级正则；CI `$SLUG` 变量形态与目录级机制性提及放行）——未来任何工程面提交引入需求级硬路径即 lint 红，与冻结清单（历史锚点承接）、`active_requirement_slug`（流程引用承接）构成三位一体解耦闭环；② 工程面既有 slug 引用中性化 4 处：INDEX.md 地位声明（需求级落位改 `active_requirement_slug` 动态定位表述）、INDEX.md §13 处置段（模板硬路径改动态定位表述）、chapters/03 配套工具链表头（硬路径列头改动态定位表述）、tests/test_planner_contract.py 头注（同口径）；③ 冻结原文零改动（「优化方案 §x.y」溯源语义保持）；④ 版本三处一致随本版递增，dist 由 `generate_arch_docs.py` 重组装；实施基线 = v7.5 |
 | v7.6 | 2026-12-25 | 增补区翻转 + 冻结清单转正（planning-decouple-lifecycle Phase2 · 硬停点①预授权 + 事后审计 · §0.4 变更控制事务；§ 号与冻结原文零改动，仅 frontmatter 状态字段 + 记录行 + §7.1 注记）：① 8 章（00/01/03/04/05/06/08/10）frontmatter supplement_status 待实施→已实施（依据 = P5 宣布〔决策 137〕实施对齐成立）+ INDEX §一 8 行 status 联动 + INDEX §三汇总行已实施口径；② scripts/arch_anchor_freeze.txt 头注补转正登记行（§0.4 依据）——冻结清单由兜底夹具转正为永久锚点登记（append-only 纪律不变）；③ scripts/lint_arch_refs.py 单源化（锚点集 = a68 ∪ 冻结清单；REQ_DIR 依赖移除；TASK_SPEC 保留）+ tests/test_arch_refs_lint.py 断言联动；④ INDEX §二 §2/§9/§13 处置行→「已归档清除，锚点由冻结清单登记」+ glue/planner.py:3、glue/context.py:3 注释 2 处（可选降级）；⑤ ch07 §7.1 v7.6 注记（archive/topics/<slug>/ + _archive_meta.json + active_requirement_slug 登记面，S-07）；⑥ 版本三处一致随本版递增，dist 由 generate_arch_docs.py 重组装；实施基线 = v7.6 |
+| v7.7 | 2026-12-25 | skill 驱动作战平台 P4 升版写入（skill-driven-engagement-platform 阶段 A SDE-A-01 · 用户 2026-12-25 12:46 拍板确认 R-03《联动更新清单》〔决策 160①〕· §0.4 变更控制事务；§ 号与既有行/溯源括注零改动，只增不改）：① ch03 §3.3 表增 6 行（skillspec/skillbook/actions/engagement/proof/report_export，标注 v7.7 登记，代码零落盘设计层登记）+ 【v7.7 实施状态注记】；② ch04 §4.1 增 scope 信封可选 `engagement` 段增补（v1 兼容/单一出处/信封匹配器 fail-closed）+ §4.2 增 Proof Card 双层 gate 增补；③ ch05 §5.6 后增证据事件扩展 + Proof Card 机制增补段（11 类新事件追加不改旧事件；反幻觉规则扩展到逐目标断言）；④ ch07 §7.1 增【v7.7 实施状态注记】（config/actions/ + config/report_templates/ + config/engagements/ 三目录 + .agents/skills 子树 skill.yaml 约定，均未落盘登记）；⑤ ch08 §8.1 增【v7.7 增补】AC-01..AC-09 验收载体映射（全部待实施，V1–V16 零改动）；⑥ **治理口径改判显式登记**：本次新增 6 glue 模块构成对决策 102「零新增 glue 模块」口径的改判（决策 145 执行序已确认兼容——glue-tests-refactor 以含新 6 模块最终结构为 AST 底数；联动登记面 = skill-driven-engagement-platform 设计 §二 2.1 与 §3.1）；**前向互引**：glue-tests-refactor 将 orchestrate.py 拆分 ledger/budget_governance/approval/osai_drill 四模块构成第二段改判（其 P1 §一「治理口径」已反向引用本段），两段互引闭环防审计断档（联合评审 C3 裁定）；⑦ V1 边集零触碰（新模块边登记面在 SDE-A-05 随代码落盘同步）；⑧ 版本三处一致（INDEX = AGENTS 头部 = dist）随本版递增，dist 由 generate_arch_docs.py 重组装，AGENTS 头部经 --sync-version 显式同步；联动升版 = validate_skill S-05 锚（v7.6→v7.7）+ test_budget_contract_adaptation SSOT 版本断言同步；实施基线 = v7.7 |
 
 
 ### 11.3 评审 21 条落地对照（闭环台账）

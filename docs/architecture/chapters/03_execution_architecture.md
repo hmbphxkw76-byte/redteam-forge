@@ -60,8 +60,16 @@ glue 层（最小自研，§3.3）：run.py 唯一入口（scope 校验→载荷
 | `glue/evidence.py` | **证据域单模块（六合一）**：PyRIT→RT-xx 适配 + append-only eventlog + Wilson 95% 上界 + 四态判定（容差/最小样本数）+ 基线回归 + canonical JSON SHA-256 哈希链 + RT-xx/summary 产出 + OSCAL 1.1.2 子集导出（约 450–900 行） | 全部子能力共享同一数据流与 schema，单模块消除跨文件耦合；Wilson 上界为闭式公式、四态/基线为纯规则，OSCAL 仅导出人读子集；clean-room 以 llm-redteam-evidence 公开 README 行为规格 + `sample-output/` 黄金样例（v1 approved / v2 blocked 四回归）为实现规格与 V12 断言基准，不复制源码（ADR-001 v3）；garak/promptfoo 原生解析器延后 |
 | `glue/payloads.py`（D13，v6.5） | 载荷解析器（§3.6）：core_manifest 哈希/字节数复核 + 变体兼容判定 + 槽位渲染（StrictUndefined 语义，残留即拒）+ 六哈希溯源产出；纯函数、零网络、输入全 schema 校验 | PyRIT 载荷参数无冻结/溯源/变体能力；纯函数符合 glue 威胁模型（ADR-003）；独立模块使 run.py 保持调度单一职责；run.py 在 scope verify 通过后调用，解析失败 fail-closed 终止 |
 | `glue/engines.py`（路径 B 专用） | venv 生命周期 + 子进程调度 + 文件交换（三合一） | 无现成多框架隔离调度器（实测检索为空）；**启用路径 B 前不实现**（D7 条件验收），此时路径 A 为 6 文件（含 payloads.py，D13） |
+| `glue/skillspec.py`（v7.7 登记） | 加载并校验 `.agents/skills/<name>/skill.yaml`：schema、参数类型、动作引用与 verifier 引用存在性、procedure DAG 无环可达；纯函数、零网络；非法 fail-closed 返回错误码集合；不 import run.py（防环） | skill 契约无机器校验则 SKILL.md 声明可漂移（TS 单一执行真源落空）；独立纯函数模块符合 glue 威胁模型（ADR-003） |
+| `glue/skillbook.py`（v7.7 登记） | 参数绑定 + 语义校验 → 编译 `EngagementPlan` IR → 降为 playbook/attack_path 节点；确定性排序；`plan_hash` | 无编译期确定性则 plan_hash 不可复算（证据链断点）；编译期禁止条件分支依赖运行期秘密/网络 |
+| `glue/actions.py`（v7.7 登记） | 加载 `config/actions/action_registry.yaml`；argv 模板展开（占位符整元素、max_length、禁换行/NUL）；tier/risk/审批策略查询；输出 parser 与证据适配器解析 | 动作调用无闭集注册表则绕过 §4.4 argv 数组纪律；与 `action_catalog.yaml`（planner 面）经 policy_action_id 映射、不合并两套语义 |
+| `glue/engagement.py`（v7.7 登记） | 战役初始化：加载/验签 envelope；资产发现（`scope.discovered`）；资产图/会话/凭据引用 CRUD（append-only 事件派生快照）；主机任务状态机 | 信封匹配器无实现则 scope 外发现无拒绝路径（fail-closed 落空）；凭据只存引用（env_var/secret_ref）不入明文 |
+| `glue/proof.py`（v7.7 登记） | Proof Card 组装/校验；截图摄取（hash、脱敏记录、原件 quarantine 引用）；proof_id 与 operator 账本对齐；报告门判据 | 双层 gate 无载体则报告门可绕（OSAI 双证与内部三证缺一即 `blocked_incomplete`）；禁止伪造时间戳 |
+| `glue/report_export.py`（v7.7 登记） | 数据驱动报告模板渲染（Markdown→HTML→PDF）；逐目标章节与 proof 引用绑定；`.7z` 打包与命名规则；导出清单入账 | 模板无 evidence ref 校验则报告可幻觉（§5.4 反幻觉规则扩展到逐目标断言）；导出产物 SHA-256 入 manifest |
 
 > 【v7.1 实施状态注记（2026-12-20 · 决策 57）】上表「启用路径 B 前不实现（D7 条件验收）」为 v6.8 冻结基线表述；**现势 = D7 条件已满足、路径 B 于阶段 E 落地**：`glue/engines.py` 已实现 venv 生命周期 + 子进程调度 + 文件交换，`config/engines.yaml` 已注册 `mcp_harness`（runtime: venv）与 `ad_system`（runtime: system），V15 七断言全绿（阶段 E done）。本注记仅登记实施状态，不改动冻结原文与 § 号。
+
+> 【v7.7 实施状态注记（2026-12-25 · skill-driven-engagement-platform 阶段 A · 决策 160① 用户确认 R-03《联动更新清单》后写入 · §0.4 变更控制事务）】上表新增 6 行（skillspec/skillbook/actions/engagement/proof/report_export，标注「v7.7 登记」）为 skill 驱动作战平台需求级设计 v0.2.1 §三 3.1 的模块落位登记（设计文档落位于活跃需求级 `.planning/` 目录，经 `active_requirement_slug` 动态定位），**现势 = 设计已确认、代码零落盘**（glue/ 实测 14 文件，零漂移）；本注记登记设计层落位与治理口径改判（决策 102「零新增 glue 模块」→ 新 6 模块，§11.2 v7.7 行含改判登记与前向互引），冻结原文（含 v7.1 注记）零改动，§ 号零重编；V1 边集登记面在阶段 A SDE-A-05 随代码落盘同步（本事务零触碰 tests/test_integration_verify.py）。
 
 ### 3.4 engines.yaml schema v1（一期冻结；变更走 schema_version 递增）
 
