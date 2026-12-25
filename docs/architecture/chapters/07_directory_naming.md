@@ -94,6 +94,8 @@ redteam-forge/                            # 完全自包含：运行期不读取
 
 > 【v7.6 实施状态注记（2026-12-25 · planning-decouple-lifecycle Phase2 · 决策 150 夜跑预授权）】§7.1 `.planning/` 行现势补登记（不改 v6.8 冻结原文与 § 号）：历史层增设归档子结构——闭环需求目录经 archive/topics/<需求 slug>/ 归档（git mv 保留历史；_archive_meta.json 元信息 = slug/archived_at/ttl_days/delete_after/status/archive_reason，TTL 下限 14 天、默认 30 天，到期经双保险扫描后清除）；根级 execution_status.md 头部 active_requirement_slug 字段 = 活跃需求定位唯一出处（归档时由归档流程切换或置空，cleanup 脚本随 Phase2 T5 落位）；骨架唯一说明仍以 .planning/README.md §1 为准。
 
+> 【v7.7 实施状态注记（2026-12-25 · skill-driven-engagement-platform 阶段 A · 决策 160① R-03 确认后写入 · §0.4 变更控制事务；不改 v6.8 冻结原文与 § 号）】§7.1 目录树现势补登记三目录 + 一契约：① `config/actions/`（执行动作注册表落点，`action_registry.yaml` schema v1，与现有 `config/orchestration/action_catalog.yaml` 分文件互不替代——action 面 planner 看不见执行语义，经 policy_action_id 映射）；② `config/report_templates/`（数据驱动报告模板落点，模板不可含可执行代码）；③ `config/engagements/`（战役信封可选落点，采纳与否随阶段 C 实施定）；④ `.agents/skills/<name>/` 子树增 `skill.yaml` 约定——可执行 skill 的机器契约（TS=唯一执行真源），SKILL.md 保留为人读说明，无 manifest 的 skill 标 knowledge_only 路由显式拒绝（不静默回落）。三目录现势均未落盘（零漂移，设计层登记）；实际落盘随阶段 B/C 实施工单（SDE-A-02..05）同步，届时同步本树。
+
 根级最终形态（ADR-003）：**AGENTS.md / README.md / LICENSE / .gitignore 四文件** + 目录；不设 CLAUDE.md / GEMINI.md / .github/copilot-instructions.md / CONTRIBUTING.md / CHANGELOG.md。
 
 > ⚠️ v5.1 差异（C0）：目录树以《目录结构与命名清单.md》§1.1 枚举明细为骨架重建——19 skills（15 存量 + 4 新增）、7 agents、3 commands 逐项列出，含处置/来源/`<SRC>` 标注与 S-xx 落点；同步吸收清单细节：§7.3 规则 3 不一致实例、§7.2 gitignore 注释、README/LICENSE 根级标注；根级文件排列顺序随清单（README/LICENSE/.gitignore 位于 .github 之后），语义不变。

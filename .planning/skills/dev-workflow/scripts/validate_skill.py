@@ -187,8 +187,10 @@ def main() -> int:
     check("F-07", chain_ok, "技能链 P1–P5 + diagnosing-bugs 齐全")
 
     s_rec = section(skill_text, "## 记录")
-    check("F-08", all(v in s_rec for v in ["v1.0", "v1.1", "v1.2", "v1.4", "v1.5"]),
-          "记录含 v1.0 / v1.1 / v1.2 / v1.4 / v1.5")
+    changelog = (REFS / "CHANGELOG.md").read_text(encoding="utf-8")
+    check("F-08", "CHANGELOG.md" in s_rec
+          and all(v in changelog for v in ["v1.0", "v1.1", "v1.2", "v1.4", "v1.5"]),
+          "记录节指针在位；CHANGELOG 含 v1.0 / v1.1 / v1.2 / v1.4 / v1.5（v1.11 记录迁移）")
 
     s35 = section(skill_text, "### 3.5")
     r03 = policy.get("rule_r03_doc_linkage_gate", {})
@@ -274,7 +276,7 @@ def main() -> int:
     anchors = [
         (plan_text, ["### 0.2 单一出处纪律", "### 0.4 变更控制", "### 4.3 唯一入口纪律",
                      "### 7.1 完整目录树", "### 7.3 命名规范", "## 9. 实施顺序"]),
-        (index_text, ["plan: v7.6", "唯一真实事实源（SSOT）", "§ 号冻结"]),
+        (index_text, ["plan: v7.7", "唯一真实事实源（SSOT）", "§ 号冻结"]),
     ]
     if has_active_req:
         anchors += [
@@ -316,8 +318,9 @@ def main() -> int:
     check(
         "S-08",
         skill_lines <= 120 and not orphans and "policy-schema.md" in skill_text
-        and "execution-log-schema.md" in skill_text and "validate_skill.py" in skill_text,
-        f"SKILL.md 行数={skill_lines}；孤儿 reference={orphans}",
+        and "execution-log-schema.md" in skill_text and "validate_skill.py" in skill_text
+        and "CHANGELOG.md" in skill_text,
+        f"SKILL.md 行数={skill_lines}（导航体上限 120，记录已迁出）；孤儿 reference={orphans}",
     )
 
     s5 = section(skill_text, "## 五、")

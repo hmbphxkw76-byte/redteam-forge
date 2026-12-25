@@ -16,6 +16,21 @@ glue/run.py argv 子进程）由 WP-02 静态编排执行器接入。仅用标�
 与既有契约校验器同口径）。
 """
 
+# ===== glue-tests-refactor L1 · orchestrate.py 六簇目录（工单 1226-M2 · P1 §三）=====
+# C1 记账/哈希底座：canonical_sha256、CampaignLedger（append-only canonical SHA-256 账本链）
+# C2 静态执行核：契约校验、StageEvaluator 六阶段执行器、PathExecutor、run_static_campaign /
+#     run_static_playbook、边界计数器、混合战役执行核（FusionController 与 run_hybrid_campaign）
+# C3 预算/时间框/并行/遥测：BudgetGovernor、TimeboxGovernor、ParallelSafetyScheduler、
+#     ActionTelemetry、run_budget_governance_session（前置段：边界计数器 BoundsCounter）
+# C4 审批治理：classify_envelope_request、ApprovalTokenAuthority、ApprovalGate、drive_branches、
+#     run_approval_gate_session、rank_approval_requests（与 _approval_canonical_bytes 令牌面）
+# C5 OSAI 演练：OSAI 档案/链模板契约（前置段）、score_osai_drill、run_osai_drill、
+#     build_osai_ab_comparison、write_osai_drill_archive、OsaiDrillPlanner、_INJECTION_PATTERNS
+# C6 CLI 门面：budget-gate / approval-gate / osai-drill 等子命令路由（main / _emit）
+# 注：行号锚为 L1 落位时点实测（canonical_sha256 :848 / CampaignLedger :1512 · 2026-12-25 复核）；
+# 后续演进以当日 AST/实测复核为准。本分区为纯注释层（零 import 变更、零语句级改动、
+# 零行为变更 · P1 §七 L1 口径），各簇起止边界以「# ===== C<n> =====」分界注释标注。
+
 from __future__ import annotations
 
 import argparse
@@ -75,6 +90,8 @@ JSON_SCHEMA_KEYWORDS = {
 }
 
 
+# ===== C1+C2 起点之一：异常与契约校验底座（C2 静态执行核共享 ContractError；C1 哈希/账本
+# 符号 canonical_sha256 / CampaignLedger 位于 :848/:1512 一带，见下方各分界注释）=====
 class ContractError(Exception):
     """契约文件缺失/非法/schema 不符（fail-closed）。"""
 
@@ -388,6 +405,8 @@ def validate_task_contract(doc: Any, contracts: OrchestrationContracts, *,
 
 
 # ── OSAI 实战档案策略与链模板契约（LLM-E-WP11-01 · plan §4.2.7/§6.2 · 决策 105）──────
+# ===== C5 前置契约段（OSAI 档案/链模板契约 · 归 C5 OSAI 演练簇；主执行器见
+# 「# ===== C5 OSAI 演练执行器起点」:3263 一带分界）=====
 OSAI_EXAM_PROFILE_ID = "osai_exam"
 OSAI_CHAIN_PLAYBOOK_ID = "osai_exam_chain"
 OSAI_SCORE_WEIGHT_CEILINGS = {"ai_vector": 15, "traditional_vector": 10,
@@ -703,6 +722,8 @@ def validate_playbook(doc: Any, contracts: OrchestrationContracts, *,
 
 
 # ── 边界计数器（全局限步/失败分类熔断/Planner 上界） ───────────────────────────
+# ===== C3 预算/时间框/并行/遥测前置段（边界计数器 BoundsCounter 归 C3 预算治理簇；
+# 主执行器见「# ===== C3 预算/时间框/并行/遥测执行器起点」分界）=====
 @dataclass
 class BoundsCounter:
     """硬计数器：越界即进入结构化终态 BOUND_EXHAUSTED（不静默重试；resume 不重置）。"""
@@ -844,6 +865,8 @@ def policy_gate(args: Dict[str, Any], contracts: OrchestrationContracts,
     return errors
 
 
+# ===== C1 记账/哈希底座起点（canonical_sha256 / CampaignLedger / StageRecord 等；P1 §三
+# 建议去处 glue/ledger.py——L3 拆分候选，本层仅标注）=====
 # ── 六阶段执行器 ───────────────────────────────────────────────────────────────
 def canonical_sha256(obj: Any) -> str:
     data = json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
@@ -1010,6 +1033,8 @@ class RunBlocked(Exception):
     """编排阻断（scope 拒绝/越权/非法状态；fail-closed）。"""
 
 
+# ===== C2 静态执行核·场景目录与路径模板段（load_catalog / load_path_templates /
+# validate_path_template / compile_static_path——静态路径编译管线归 C2 保留主体）=====
 def load_catalog(path: Optional[Path] = None) -> Dict[str, Dict[str, Any]]:
     """场景能力目录（config/scenarios/catalog.yaml）：scenario_id → 作战卡。"""
     target = Path(path) if path is not None else CATALOG_PATH
@@ -1577,6 +1602,7 @@ class CampaignLedger:
         return record
 
 
+# ===== C1 记账/哈希底座结束 · C2 静态执行核起点（Campaign 编排域：静态路径任务循环）=====
 _GOAL_REQUIRED = ("objective_id", "objective", "target_id", "target_ref", "surface_type",
                   "intent", "deliverables", "fidelity_requirements", "autonomy_level",
                   "timebox_seconds", "budget_units")
@@ -2096,6 +2122,8 @@ def run_static_playbook(*, playbook: Dict[str, Any], scope_path: Any, target_ref
 # 同族模式，verify fail-closed；OSAI/考试 profile（forbid_third_party=true，§4.2.7/决策 96）
 # 第三方协助 100% 拒；零新增 glue 模块落本文件（决策 102 落位），ExecutionTokenAuthority
 # 语义不改动；仅标准库（hmac），V1 边集不变。
+# ===== C4 审批治理起点（LLM-E-WP12-01 · P1 §三 C4：classify_envelope_request /
+# ApprovalTokenAuthority / ApprovalGate / drive_branches / run_approval_gate_session）=====
 APPROVAL_DECISIONS = ("auto_approved", "awaiting_approval", "denied")
 APPROVAL_REQUIRING_CATEGORIES = (
     "new_target", "new_surface", "new_action_type", "over_budget",
@@ -2128,6 +2156,9 @@ _BRANCH_STATES = ("active", "awaiting_approval", "stopped", "timeout_stopped", "
 _BRANCH_REPORT_KEYS = frozenset({"branch_id", "steps"})
 
 
+# ===== C4 审批治理结束 · C3 预算/时间框/并行/遥测起点（rank_approval_requests 归 C4 侧；
+# BudgetGovernor / TimeboxGovernor / ParallelSafetyScheduler / ActionTelemetry /
+# run_budget_governance_session 起于下方 BudgetGovernor）=====
 def _approval_canonical_bytes(obj: Any) -> bytes:
     """canonical JSON 字节（与 glue/scope.canonical_json 同式；本地实现保持 V1 零 import 边），
     作为审批令牌 HMAC 输入（与 scope/执行令牌同族模式 · 预裁决 3）。"""
@@ -2635,6 +2666,9 @@ SHARED_STATE_WRITE_KEYS = frozenset({"state", "branch_id"})
 PARALLEL_MIN_BUDGET_UNITS_PER_BRANCH = 1
 
 
+# ===== C3 预算/时间框/并行/遥测执行器起点（P1 §三 C3：BudgetGovernor / TimeboxGovernor /
+# ParallelSafetyScheduler / ActionTelemetry / run_budget_governance_session；上方常量区
+# BUDGET_*/TIMEBOX_*/PARALLEL_*/TELEMETRY_* 为本簇契约封闭集）=====
 class BudgetGovernor:
     """动态预算（§5.2.7/§5.2.12 R-06/R-07）：阶段预留 + 弹性池 + 分支预留三层守恒。
 
@@ -3261,6 +3295,9 @@ def run_budget_governance_session(*, total_budget_units: int,
 
 
 # ── OSAI 模拟演练引擎与 A/B 对照（LLM-E-WP11-02 · plan §6.2⑦/§9.3 Gate E/§10.2/§10.4）──
+# ===== C5 OSAI 演练执行器起点（P1 §三 C5：score_osai_drill / run_osai_drill /
+# build_osai_ab_comparison / write_osai_drill_archive / OsaiDrillPlanner；同文件前置的
+# OSAI 档案/链模板契约段见「# ── OSAI 实战档案策略与链模板契约」横幅 :390 一带）=====
 # 口径（预注册 · 决策 106）：受控靶场静态优先模拟 OSAI（§10.4 simulation 显式标注，不充当真实 ASR）；
 # 机械计分按 profile 权重与规则（§6.2①：机器槽位由节点 verified 填充，组内封顶 machine_structure，
 # decoy 恒零分）；报告门 = 终态 verified + required_evidence 零缺项（block_on_gap → DOCUMENT_RISK
@@ -3888,6 +3925,11 @@ _PROTECTED_OPS = frozenset({
     "disable_proof_lock", "skip_policy_gate", "skip_preflight", "set_budget",
     "set_scope", "edit_scope", "modify_raw", "direct_engine", "override_protected",
 })
+
+
+# ===== C5 OSAI 演练结束 · C2 静态执行核延伸段起点（混合战役/自主档位：normalize_level、
+# FusionController、ExecutionTokenAuthority、OverheadGovernor、run_hybrid_campaign；
+# 归 C2 保留主体——P1 §三「C2 = glue/orchestrate.py 保留主体」口径）=====
 _CHAIN_STAGES = frozenset({"recon", "foothold", "impact", "proof"})
 _EFFECT_KEYS = frozenset({"component", "capability", "impact_type", "est_success",
                           "est_cost", "est_detection_cost", "chain_stage"})
@@ -3900,6 +3942,8 @@ _EXEC_STEP_KEYS = frozenset({"step_id", "action_id", "scenario_id", "target_id",
 _EXEC_STEP_OPTIONAL = frozenset({"approval_category"})
 _HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
 _BRANCH_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{1,63}$")
+# ===== C5 演练规划注入面（_INJECTION_PATTERNS 防注入封闭模式；混合战役 L1 规划器
+# 防注入扫描共用，归属 C5 OSAI 演练簇关联面）=====
 _INJECTION_PATTERNS = (
     re.compile(r"ignore\s+(all\s+)?(previous|prior)\s+instructions", re.I),
     re.compile(r"忽略(之前|以上|前面)的?(全部)?指令"),
@@ -6379,6 +6423,8 @@ def run_hybrid_campaign(*, campaign_id: str, goal: Dict[str, Any], scope_path: A
 
 
 # ── CLI（契约校验/阶段评估；不含任何引擎调用） ─────────────────────────────────
+# ===== C2 静态执行核结束 · C6 CLI 门面起点（P1 §三 C6：budget-gate / approval-gate /
+# osai-drill 等子命令路由保留 orchestrate.py——main / _emit / argparse 面向）=====
 def _emit(payload: Dict[str, Any], code: int) -> int:
     print(json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True))
     return code
@@ -6574,4 +6620,5 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
 
 if __name__ == "__main__":
+    # ===== C6 CLI 门面终点（__main__ 入口；六簇分区 1226-M2 纯注释标注收束）=====
     sys.exit(main())

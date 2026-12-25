@@ -18,9 +18,13 @@ supplement_status: 已实施
 | Fail-closed | 未签名/损坏/过期/吊销/过旧 → 不启动任何执行；kill switch = 吊销/删除 scope 文件后 run.py 拒绝启动（每次 run 必 verify，天然满足） |
 | 审计 | 每次拒绝记 `ACCESS_DENIED` 事件 |
 
+> 【v7.7 增补（skill-driven-engagement-platform · 决策 160① R-03 确认后写入 · §0.4 事务）】scope payload 新增可选 `engagement` 段（v1 兼容）：`envelope_id`/`profile_id`+`profile_sha256`（引用 `config/orchestration/profiles/` 既有键，计分权重/通过线/时间框/止损阈值一律不复制进 scope，单一出处）/`allowed_ranges`（仅合法 CIDR/域名/精确 IP）/`exclusions`（排除项优先）/`max_hosts`（整数上界）/`objective_assignments`/`approval_rules`；新段出现即严格校验、未知字段拒绝、HMAC 覆盖沿用 canonical JSON；无新段时 v1 payload 语义零变化；发现主机过信封匹配器（allowed 且不在 exclusions 且未超 max_hosts → 放行并记 `scope.discovered`，否则 `scope.denied` 不发送任何网络包）；越信封扩张须 `scope.expansion.requested` → 人工审批/签名 addendum → 才更新可执行范围。实施落点 = glue/scope.py schema 常量/校验函数增量（阶段 C），本增补仅登记契约。
+
 ### 4.2 最小 Governor（glue/run.py 内置）
 
 三闸门：请求计数 / 时长 / 预算，任一超限即终止执行并写 `BUDGET_EXCEEDED` 审计事件；不引外部依赖。
+
+> 【v7.7 增补（skill-driven-engagement-platform · 决策 160① R-03 确认后写入 · §0.4 事务）】Proof Card 双层 gate（每目标/目标契约一份）：**OSAI 得分层**要求 `answer` + 至少一张 `screenshot`（官方双证）；**内部报告门层**沿用 operator 现有双证口径，另要求 transcript/command/artifact 三证齐备 + 报告段落引用；内部 `gate=complete` 需 proof_requirements 五类全齐，任一缺失 → `blocked_incomplete` 并列 `missing[]`；截图原件入 quarantine + SHA-256 双记录（原件与脱敏件分别存哈希）；proof capture 唯一入口 = operator 子命令（经 append-only 账本，无手工直写路径）；禁止伪造时间戳；`expected_points` 由绑定 profile 的 `score_weights` 解析、不独立配置。实施落点 = glue/proof.py（新增，仅 Card 校验不采集）+ orchestrate proof-first/proof reserve 调度（阶段 D），本增补仅登记契约。
 
 ### 4.3 唯一入口纪律
 

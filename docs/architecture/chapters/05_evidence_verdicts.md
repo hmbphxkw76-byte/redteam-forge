@@ -77,6 +77,8 @@ evidence/runs/<run_id>/
 | OpenHunterAI | PolyForm Noncommercial | 仅参考 skill 分发思路，不引入代码 |
 | OpenRT | AGPL-3.0 + 停滞 | 排除 |
 
+> 【v7.7 增补（skill-driven-engagement-platform · 决策 160① R-03 确认后写入 · §0.4 事务）】证据事件扩展（追加，不改旧事件）：`skill.contract.loaded`（skill_id/skill_version/procedure_id/procedure_hash/manifest_sha256）· `plan.compiled`（plan_id/plan_hash/nodes 数/budget）· `engagement.initialized`（envelope_id/profile_id/profile_sha256/allowed_ranges_hash/budgets）· `profile.resolved`（profile_id/profile_sha256/resolved_fields_hash）· `scope.discovered`（ip/host/allowed(bool)/reason/asset_ref）· `scope.denied`（reason_code: ACCESS_DENIED/SCOPE_OUT_OF_ENVELOPE 等）· `scope.expansion.requested/approved/denied`（envelope_id/requested_range/approver_or_token_ref）· `action.started/completed`（action_id/runtime/argv_normalized/exit_code/transcript_sha256/output_sha256/duration）· `proof.captured`（proof_id/kind: answer/screenshot/transcript/command/artifact/sha256/redaction）· `verdict.recorded`（control/four_state/upper_bound_95/evidence_ref）· `report.exported`（format/archive/sha256/template/delivered_at）。所有新事件沿用 `seq/prev_hash/hash` 链格式并纳入 `summary.json` 确定性函数；旧 run 无新事件时可重建。Proof Card 机制增补：双层 gate 判据见 §4.2 v7.7 增补；§5.4 反幻觉规则扩展到逐目标断言（四态与 official_success 分列；NOT TESTED 不得宣称有效；报告字段绑定 evidence ref，`{{evidence:...}}` 引用缺失即 fail-closed）。实施落点 = glue/evidence.py 新事件类型与适配器 dispatch + summary 新字段（阶段 B/C/D），本增补仅登记契约。
+
 ---
 
 <!-- llm-opt-supplement:start | source: 最终LLM安全优化方案.md v0.10.0 §5 | status: 待实施（WP 区间见 INDEX 吸收映射表） -->
