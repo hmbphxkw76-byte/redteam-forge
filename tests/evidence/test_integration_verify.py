@@ -298,11 +298,19 @@ class TestV1ImportGraph(_IntegrationBase):
                             imported.add(alias.name.split(".")[1])
             glue_imports[path.stem] = imported
         self.assertEqual(edges, {("run", "scope"), ("run", "payloads"), ("run", "evidence"),
+                                 ("run", "actions"), ("run", "skillbook"), ("run", "skillspec"),
                                  ("retest", "evidence"), ("orchestrate", "opsec"),
                                  ("operator", "orchestrate"), ("context", "orchestrate"),
                                  ("planner", "context"), ("orchestrate", "planner"),
                                  ("skillbook", "skillspec"), ("skillspec", "payloads")},
                          f"V1：glue import 面必须为单向无反向（run→scope/payloads/evidence"
+                         f" + run→actions + run→skillbook + run→skillspec"
+                         f"〔SDE-B-04 白名单：--skill 增量入口——设计 §六 :332 行"
+                         f"「run.py 调用 skillspec/skillbook/engagement」原文 +"
+                         f" §5.1 :296 生效链第 4 步「actions.py expand → engines.py"
+                         f" invoke」；§六 :340 V1 边集更新随实施同步登记；B-04 架构"
+                         f" 调整确认点经用户 2026-12-26「确认 立即执行所有夜跑任务」"
+                         f" 拍板（item_list §二 SDE-B-04 · 1227-B04），单向无反向边〕"
                          f" + retest→evidence + orchestrate→opsec〔B-WP02-01 白名单：共享"
                          f" ProofLock/FallbackLadder 底座，§3.7/§3.5/§4.2.9〕"
                          f" + operator→orchestrate〔C-WP05-01 白名单：复用 CampaignLedger"

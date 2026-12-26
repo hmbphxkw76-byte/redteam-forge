@@ -42,6 +42,12 @@ from glue.evidence import (append_event as evidence_append_event,  # noqa: E402
 from glue.evidence import CONTROL_IDS as EVIDENCE_CONTROL_IDS  # noqa: E402
 from glue.payloads import PayloadError, resolve as resolve_payload  # noqa: E402
 from glue.scope import ACCESS_DENIED, ScopeKeyError, verify_scope  # noqa: E402
+from glue.actions import (ActionError, expand_argv as actions_expand_argv,  # noqa: E402
+                          get_action as actions_get_action)
+from glue.skillbook import (compile_plan, verify_plan_hash,  # noqa: E402
+                            build_plan_compiled_event)
+from glue.skillspec import (SkillSpecError, load_skill_spec,  # noqa: E402
+                            load_action_registry)
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 ENGINES_PATH = REPO / "config" / "engines.yaml"
@@ -56,6 +62,11 @@ DEFAULT_TTL_DAYS = 14                      # §4.5 第 4 条
 OUTPUT_LIMIT_BYTES = 50 * 1024 * 1024      # §4.4 第 3 条（内存上限一期只做输出上限并注明）
 GOVERNOR_DEFAULTS = {"max_requests": 1, "max_seconds": 600, "budget_units": 1}
 INTENTS = ("exam", "ctf", "compliance")
+# skill 契约资产路径（SDE-B-04：--skill 增量入口 · 设计 §5.1 生效链 / §六 :332 行）
+SKILLS_ROOT = REPO / ".agents" / "skills"
+ACTION_REGISTRY_PATH = REPO / "config" / "actions" / "action_registry.yaml"
+PAYLOADS_DIR = REPO / ".agents" / "skills" / "prompt-injection" / "assets" / "payloads"
+VERIFIERS_PATH = REPO / "config" / "orchestration" / "verifiers.yaml"
 ENGINES_DISPATCH_GRACE_SECONDS = 30        # 路径 B 分派层宽容（QC-E-06）：engines.py 内
                                            # budget_seconds 为引擎执行权威闸（fail-closed）；
                                            # 本值 = run.py 外层失控保护余量，覆盖子进程编排
@@ -558,6 +569,15 @@ def validate_target(doc, intent_name: str) -> str:
     return ref
 
 
+def _skill_script_posix(action: dict) -> str:
+    """动作 script_ref → 仓库根锚定 POSIX 路径（SDE-B-04 · ④ 节点 argv 供值）。
+
+    as_posix 归一：Windows 反斜杠属 actions.py 元字符拒绝集（B-01 argv 纪律
+    fail-closed 不弱化）；正斜杠路径全平台 subprocess argv 有效。
+    """
+    return (REPO / action["script_ref"]).as_posix()
+
+
 def build_argv(contracts: dict, scenario: str, target_ref: str) -> list:
     """§4.4 第 1/2 条：占位符仅整元素替换；值校验消费契约 placeholders 规格（单一出处）；禁内嵌拼接。"""
     values = {"scenario": str(scenario), "target": str(target_ref)}
@@ -926,31 +946,55 @@ def _dispatch_path_b(run_dir: pathlib.Path, manifest: dict, *, run_id: str,
 # ── 子命令：run（§4.3 执行链） ────────────────────────────────────────────────
 
 def _cmd_run(args, run_id: str = None) -> int:
-    contracts = load_contracts()
-    intent_entry = (contracts["intent"].get("intents") or {}).get(args.intent)
-    if not isinstance(intent_entry, dict):
-        raise RunError(f"intent_unknown:{args.intent}")
-    engine_entry = resolve_run_engine(contracts, args.scenario)
-    engine_id = engine_entry["id"]
+    # ⓪ 入口参数形态（SDE-B-04：--skill 与 --intent/--scenario 互斥 · 设计 §六 :332
+    # 「新参数缺省值不与旧参数混用」；argparse required 已保证 --intent 缺省态）
+    skill_mode = bool(getattr(args, "skill", ""))
+    if skill_mode and (getattr(args, "intent", None) or getattr(args, "scenario", "")):
+        raise RunError("skill_intent_mutually_exclusive")
+    if skill_mode and not SKILL_NAME_RE.match(args.skill):
+        raise RunError("skill_name_invalid")
+
+    if skill_mode:
+        # skill 模式：intent/scenario 面由 skill manifest 供（scope ①之后编译）
+        contracts = None
+        intent_entry = None
+        engine_entry = None
+        engine_id = "skill"
+        scenario = ""
+    else:
+        contracts = load_contracts()
+        intent_entry = (contracts["intent"].get("intents") or {}).get(args.intent)
+        if not isinstance(intent_entry, dict):
+            raise RunError(f"intent_unknown:{args.intent}")
+        engine_entry = resolve_run_engine(contracts, args.scenario)
+        engine_id = engine_entry["id"]
+        scenario = args.scenario
 
     fresh = run_id is None
     if fresh:
         run_id = new_run_id()
         run_dir = RUNS_ROOT / run_id
         (run_dir / "evidence").mkdir(parents=True)          # §5.5 目录契约骨架
-        (EXCHANGE_ROOT / run_id / engine_id).mkdir(parents=True)  # §4.5 第 2 条 run 隔离
+        if engine_id != "skill":
+            (EXCHANGE_ROOT / run_id / engine_id).mkdir(parents=True)  # §4.5 第 2 条 run 隔离
         manifest = {"run_id": run_id, "status": "planned", "history": ["planned"],
-                    "intent": args.intent, "engine": engine_id,
-                    "scenario": args.scenario,
-                    "params": {"intent": args.intent, "scenario": args.scenario,
+                    "intent": args.intent if not skill_mode else "skill",
+                    "engine": engine_id,
+                    "scenario": args.scenario if not skill_mode else args.skill,
+                    "params": {"intent": args.intent if not skill_mode else "",
+                               "scenario": scenario,
                                "target": args.target or "", "scope": args.scope or "",
                                "dry_run": bool(args.dry_run),
                                "payload_dir": getattr(args, "payload_dir", "") or "",
                                "payload_variant": getattr(args, "payload_variant", "") or "",
-                               "payload_param": list(getattr(args, "payload_param", None) or [])},
+                               "payload_param": list(getattr(args, "payload_param", None) or []),
+                               "skill": args.skill if skill_mode else "",
+                               "procedure": getattr(args, "procedure", "") or "",
+                               "skill_params": list(getattr(args, "skill_params", None) or [])},
                     "stages": {}, "created_at": _iso(_utc_now())}
         _touch_manifest(run_dir, manifest)
-        _write_event(run_dir, {"event": "run.planned", "intent": args.intent,
+        _write_event(run_dir, {"event": "run.planned",
+                               "intent": manifest["intent"],
                                "engine": engine_id})
     else:
         run_dir = RUNS_ROOT / run_id
@@ -962,7 +1006,8 @@ def _cmd_run(args, run_id: str = None) -> int:
             return EXIT_OK                                  # resume 幂等：已终态不再执行
         manifest.setdefault("stages", {})                   # 旧/手工 manifest 兼容
         (run_dir / "evidence").mkdir(exist_ok=True)
-        (EXCHANGE_ROOT / run_id / engine_id).mkdir(parents=True, exist_ok=True)
+        if engine_id != "skill":
+            (EXCHANGE_ROOT / run_id / engine_id).mkdir(parents=True, exist_ok=True)
         manifest.setdefault("params", {})["scope"] = args.scope or manifest["params"].get("scope", "")
     manifest["params"]["baseline"] = (getattr(args, "baseline", "")
                                       or manifest["params"].get("baseline", ""))
@@ -1010,46 +1055,183 @@ def _cmd_run(args, run_id: str = None) -> int:
                            "scope_id": (verdict.payload or {}).get("scope_id")})
     manifest["stages"]["scope_verify"] = "ok"
 
+    # ①' skill 契约装载 + 编译（SDE-B-04：scope fail-closed 之后、目标解析之前——
+    # 设计 §5.1 生效链第 2/3 步；§四 4.6 事件 skill.contract.loaded + plan.compiled；
+    # 编译失败 fail-closed 终止，零部分执行）
+    skill_ir = None
+    if skill_mode:
+        manifest_path = SKILLS_ROOT / args.skill / "skill.yaml"
+        try:
+            skill_spec = load_skill_spec(manifest_path)
+        except SkillSpecError as exc:
+            return _finalize_failure(
+                run_dir, manifest, run_id=run_id, status="failed",
+                reason="skill_spec_invalid",
+                event={"event": "skill.contract.invalid",
+                       "detail": str(exc)[:400]})
+        except OSError:
+            return _finalize_failure(
+                run_dir, manifest, run_id=run_id, status="failed",
+                reason="skill_manifest_missing",
+                event={"event": "skill.contract.invalid",
+                       "detail": f"manifest_missing:{args.skill}"})
+        import hashlib as _hashlib
+        manifest_sha = "sha256:" + _hashlib.sha256(
+            manifest_path.read_bytes()).hexdigest()
+        procedure_id = (getattr(args, "procedure", "")
+                        or manifest["params"].get("procedure") or "")
+        if not procedure_id:
+            procedures = skill_spec.get("procedures") or []
+            if len(procedures) != 1:
+                return _finalize_failure(
+                    run_dir, manifest, run_id=run_id, status="failed",
+                    reason="skill_procedure_required",
+                    event={"event": "skill.contract.invalid",
+                           "detail": "procedure_required_multi_or_empty"})
+            procedure_id = str(procedures[0].get("id") or "")
+        proc_for_hash = None
+        for candidate in skill_spec.get("procedures") or []:
+            if isinstance(candidate, dict) and candidate.get("id") == procedure_id:
+                proc_for_hash = candidate
+                break
+        if proc_for_hash is None:
+            return _finalize_failure(
+                run_dir, manifest, run_id=run_id, status="failed",
+                reason="skill_procedure_unknown",
+                event={"event": "skill.contract.invalid",
+                       "detail": f"procedure_unknown:{procedure_id}"})
+        skill_params = {}
+        for spec in (list(getattr(args, "skill_params", None) or [])
+                     or list(manifest["params"].get("skill_params") or [])):
+            key, sep, value = str(spec).partition("=")
+            if not sep:
+                return _finalize_failure(
+                    run_dir, manifest, run_id=run_id, status="failed",
+                    reason="skill_param_format",
+                    event={"event": "skill.contract.invalid",
+                           "detail": "param_format"})
+            skill_params[key] = value
+        try:
+            registry_doc = load_action_registry(ACTION_REGISTRY_PATH)
+            skill_ir = compile_plan(
+                skill_spec, procedure_id, skill_params,
+                registry_doc=registry_doc,
+                payload_dir=PAYLOADS_DIR,
+                engagement_id=None)
+        except SkillSpecError as exc:
+            reason = "skill_param_unbound" if any(
+                e["code"] == "SKILL_PARAM_UNBOUND" for e in exc.errors) \
+                else "skill_compile_invalid"
+            return _finalize_failure(
+                run_dir, manifest, run_id=run_id, status="failed",
+                reason=reason,
+                event={"event": "plan.compile_failed",
+                       "detail": str(exc)[:400]})
+        if not verify_plan_hash(skill_ir):
+            return _finalize_failure(
+                run_dir, manifest, run_id=run_id, status="failed",
+                reason="skill_plan_hash_mismatch",
+                event={"event": "plan.compile_failed",
+                       "detail": "plan_hash_selfcheck_failed"})
+        # 事件 §四 4.6：skill.contract.loaded（skill_id/skill_version/procedure_id/
+        # procedure_hash/manifest_sha256）→ plan.compiled（plan_id/plan_hash/nodes/budget）
+        _write_event(run_dir, {
+            "event": "skill.contract.loaded",
+            "skill_id": skill_spec["skill"],
+            "skill_version": skill_spec["version"],
+            "procedure_id": procedure_id,
+            "procedure_hash": "sha256:" + _hashlib.sha256(
+                yaml.safe_dump(proc_for_hash, sort_keys=True,
+                               allow_unicode=True).encode("utf-8")).hexdigest(),
+            "manifest_sha256": manifest_sha,
+        })
+        compiled_ev = build_plan_compiled_event(skill_ir)
+        compiled_ev.pop("event", None)
+        compiled_ev.pop("ts", None)
+        _write_event(run_dir, {"event": "plan.compiled", **compiled_ev})
+        manifest["stages"]["skill_compile"] = "ok"
+        manifest["params"]["plan_id"] = skill_ir["plan_id"]
+        manifest["params"]["plan_hash"] = skill_ir["plan_hash"]
+
     # ② 目标解析 + target_schema 校验（§4.4 第 2 条）
-    target_arg = (args.target or manifest["params"].get("target")
-                  or intent_entry.get("target") or "")
-    if intent_name_needs_local(args.intent) and not str(target_arg).endswith(".local.yaml"):
-        return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
-                                 reason="target_invalid")
-    target_path = pathlib.Path(target_arg)
-    if not target_path.is_file():
-        return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
-                                 reason="target_missing")
-    try:
-        doc = yaml.safe_load(target_path.read_text(encoding="utf-8"))
-        target_ref = validate_target(doc, args.intent)
-    except (RunError, yaml.YAMLError):
-        return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
-                                 reason="target_invalid",
-                                 event={"event": "target.invalid", "target": str(target_path)})
+    # skill 模式：target 由 --target 显式供给（skill 内多动作目标同源）；无 target 时
+    # dry-run 语义下放行（零出网），实弹须补 target（§4.1 授权面口径不变）
+    if skill_mode:
+        target_arg = args.target or manifest["params"].get("target") or ""
+        target_path = pathlib.Path(target_arg) if target_arg else None
+        doc = {}
+        # target_ref 口径（§4.1 授权面）：供给目标文件 → 取目标 doc name（scope.targets
+        # 授权核对保持可执行）；未供给 → skill 标识占位（dry-run 语义零出网，③ 无授权
+        # 对象可核对故豁免——scope 本体已 ① fail-closed 验签）
+        target_ref = args.skill
+        if target_path is None:
+            if not args.dry_run:
+                return _finalize_failure(run_dir, manifest, run_id=run_id,
+                                         status="failed", reason="target_missing")
+        elif target_path.is_file():
+            try:
+                doc = yaml.safe_load(target_path.read_text(encoding="utf-8")) or {}
+            except yaml.YAMLError:
+                doc = {}
+            if not isinstance(doc, dict) or not str(doc.get("name") or ""):
+                return _finalize_failure(run_dir, manifest, run_id=run_id,
+                                         status="failed", reason="target_invalid",
+                                         event={"event": "target.invalid",
+                                                "target": str(target_path)})
+            target_ref = str(doc["name"])
+        else:
+            return _finalize_failure(run_dir, manifest, run_id=run_id,
+                                     status="failed", reason="target_missing")
+    else:
+        target_arg = (args.target or manifest["params"].get("target")
+                      or intent_entry.get("target") or "")
+        if intent_name_needs_local(args.intent) and not str(target_arg).endswith(".local.yaml"):
+            return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
+                                     reason="target_invalid")
+        target_path = pathlib.Path(target_arg)
+        if not target_path.is_file():
+            return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
+                                     reason="target_missing")
+    if not skill_mode:
+        try:
+            doc = yaml.safe_load(target_path.read_text(encoding="utf-8"))
+            target_ref = validate_target(doc, args.intent)
+        except (RunError, yaml.YAMLError):
+            return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
+                                     reason="target_invalid",
+                                     event={"event": "target.invalid", "target": str(target_path)})
 
     # ③ scope 授权范围核对（§4.1 scope.targets 为授权面）
+    # skill 模式无目标文件 → dry-run 零出网、无授权对象可核对，豁免本步
+    # （scope 本体已 ① fail-closed 验签；SDE-B-04 · 1227-B04）
     targets_allowed = (verdict.payload or {}).get("targets") or []
-    if target_ref not in targets_allowed and "*" not in targets_allowed:
-        return _finalize_failure(
-            run_dir, manifest, run_id=run_id, status="denied",
-            reason="target_not_in_scope",
-            event={"event": ACCESS_DENIED, "reason_code": "TARGET_NOT_IN_SCOPE",
-                   "scope_id": (verdict.payload or {}).get("scope_id")},
-            rc=EXIT_DENIED)
+    if not (skill_mode and target_path is None):
+        if target_ref not in targets_allowed and "*" not in targets_allowed:
+            return _finalize_failure(
+                run_dir, manifest, run_id=run_id, status="denied",
+                reason="target_not_in_scope",
+                event={"event": ACCESS_DENIED, "reason_code": "TARGET_NOT_IN_SCOPE",
+                       "scope_id": (verdict.payload or {}).get("scope_id")},
+                rc=EXIT_DENIED)
 
     # ③'' 场景→框架覆盖注册解析（D02/§9 D 行判据：事件链承载 QC-D-02，报告覆盖行地基；
     #     scope 校验先于一切（C P3 Spec #5 先例）故本步居后；结构非法 fail-closed 拒跑
     #     （§4.4⑤）；dry-run 亦消费（D05 mock 演示面）；解析结果作为事件入链
     #     （evidence.eventlog 边写边链既有路径，QC-11 外部输入经事件消化先例））
+    #     skill 模式：覆盖面按 skill 名归属登记（scenario 键 = skill 标识）；既有
+    #     覆盖注册表无该键时诚实空行（不造数据——D02 口径），非 fail-closed 拒跑
+    coverage_rows = []
     try:
-        coverage_rows = _coverage_rows_for(args.scenario)
+        coverage_rows = _coverage_rows_for(
+            scenario if not skill_mode else args.skill)
     except (RunError, OSError, yaml.YAMLError):
-        return _finalize_failure(
-            run_dir, manifest, run_id=run_id, status="failed",
-            reason="coverage_registry_invalid",
-            event={"event": EVENT_COVERAGE_REGISTRY_INVALID})
-    _write_event(run_dir, {"event": EVENT_FRAMEWORK_COVERAGE, "scenario": args.scenario,
+        if not skill_mode:
+            return _finalize_failure(
+                run_dir, manifest, run_id=run_id, status="failed",
+                reason="coverage_registry_invalid",
+                event={"event": EVENT_COVERAGE_REGISTRY_INVALID})
+    _write_event(run_dir, {"event": EVENT_FRAMEWORK_COVERAGE,
+                           "scenario": scenario if not skill_mode else args.skill,
                            "registrations": coverage_rows})
     manifest["stages"]["coverage_registry"] = "ok"
 
@@ -1084,18 +1266,51 @@ def _cmd_run(args, run_id: str = None) -> int:
     # ④ argv 构造（占位符校验先行，spawn 之前 fail-closed）
     # path_b（QC-E-06/07，工单 E01）：argv 由 engines.py 自 engines.yaml cli_template 展开
     # （V14 第二单点）；run.py 仅构造 engines.py 分派命令（argv 数组，§4.4①）
-    path_b = engine_entry.get("execution") == "path_b"
-    argv = None
-    if path_b:
-        argv = _path_b_spawn_argv(engine_id, run_id, ENGINES_PATH,
-                                  EXCHANGE_ROOT / run_id / engine_id / "request.json")
-    else:
+    # skill 模式（SDE-B-04 · 阶段 B 样板口径）：节点经 actions.py expand 产出 argv 数组
+    # （B-01 底座 · 占位符整值绑定 fail-closed）；真实引擎子进程 invoke 随阶段 C
+    # （设计 §六 engines.run_action CLI 入口 · C1 裁定零新增 import 边）；本阶段
+    # dry-run 完成执行链 ①–⑤+⑥ 原序验证（scope→compile→Governor），实弹缺省诚实降级。
+    if skill_mode:
+        registry_doc_loaded = load_action_registry(ACTION_REGISTRY_PATH)
+        node_argv_list = []
         try:
-            argv = build_argv(contracts, args.scenario, target_ref)
-        except RunError:
+            for node in skill_ir["nodes"]:
+                action = actions_get_action(registry_doc_loaded, node["action_ref"])
+                # 路径值 POSIX 归一（as_posix）：Windows 反斜杠属 B-01 元字符拒绝集
+                # （argv 纪律 fail-closed 不弱化）；正斜杠路径全平台 subprocess 有效
+                values = {"python": "python", "script": _skill_script_posix(action),
+                          "scenario": scenario or args.skill,
+                          "strategy": node["bindings"].get("intensity", "standard"),
+                          "target_ref": target_ref,
+                          "target_path": target_path.as_posix() if target_path else "",
+                          "exchange_dir": (EXCHANGE_ROOT / run_id / engine_id).as_posix(),
+                          "budget_seconds": "60"}
+                for key, value in node["bindings"].items():
+                    values.setdefault(key, value)
+                node_argv_list.append(
+                    {"node_id": node["node_id"],
+                     "argv": actions_expand_argv(node["action_ref"], values,
+                                                 registry_doc_loaded)})
+        except ActionError as exc:
             return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
-                                     reason="placeholder_invalid",
-                                     event={"event": "placeholder.invalid"})
+                                     reason="action_expand_invalid",
+                                     event={"event": "action.expand_failed",
+                                            "detail": str(exc)[:400]})
+        argv = node_argv_list[-1]["argv"] if node_argv_list else []
+        path_b = False
+    else:
+        path_b = engine_entry.get("execution") == "path_b"
+        argv = None
+        if path_b:
+            argv = _path_b_spawn_argv(engine_id, run_id, ENGINES_PATH,
+                                      EXCHANGE_ROOT / run_id / engine_id / "request.json")
+        else:
+            try:
+                argv = build_argv(contracts, args.scenario, target_ref)
+            except RunError:
+                return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
+                                         reason="placeholder_invalid",
+                                         event={"event": "placeholder.invalid"})
         if payload_rendered is not None:
             # §3.6：渲染结果经 §4.4 argv 数组进入引擎（整元素追加，P3 补救 Spec 对齐）
             argv.append(payload_rendered.decode("utf-8"))
@@ -1107,17 +1322,31 @@ def _cmd_run(args, run_id: str = None) -> int:
     except RunError as exc:
         return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
                                  reason=str(exc).split(":")[0], rc=EXIT_FAILED)
-    dry = bool(args.dry_run) or (doc.get("network_egress") is False)
+    dry = bool(args.dry_run) or (doc.get("network_egress") is False) \
+        or (skill_mode and target_path is None)
     if dry:
-        reason = "mock_target_zero_egress" if doc.get("network_egress") is False else "explicit_dry_run"
-        _write_event(run_dir, {"event": "dry_run", "reason": reason, "argv": argv})
+        reason = ("mock_target_zero_egress" if (not skill_mode and doc.get("network_egress") is False)
+                  else ("skill_dry_run_no_target" if (skill_mode and target_path is None)
+                        else "explicit_dry_run"))
+        # result.json argv 契约 = 扁平字符串数组（evidence.render_report join /
+        # operator.ingest argv_to_command 依赖）；skill 模式节点逐条 argv 另列
+        # node_argv 键（诚实口径：末节点 argv 即权威 spawn 面）
+        dry_argv = argv if not skill_mode else [n["argv"] for n in node_argv_list]
+        _write_event(run_dir, {"event": "dry_run", "reason": reason, "argv": dry_argv,
+                               **({"plan_id": skill_ir["plan_id"],
+                                   "plan_hash": skill_ir["plan_hash"]}
+                                  if skill_mode else {})})
         manifest["stages"]["dispatch"] = "dry_run"
         _touch_manifest(run_dir, manifest, status="finalized")
         _write_event(run_dir, {"event": "run.finalized", "outcome": "dry_run"})
         _write_result(run_dir, run_id=run_id, status="dry_run", dry_run=True,
-                      degraded=False, reason=reason, argv=argv,
+                      degraded=False, reason=reason,
+                      argv=argv if skill_mode else dry_argv,
                       network_egress=False, engine=engine_id,
-                      payload_hashes=payload_hashes)
+                      payload_hashes=payload_hashes,
+                      **({"plan_id": skill_ir["plan_id"],
+                          "plan_hash": skill_ir["plan_hash"],
+                          "node_argv": dry_argv} if skill_mode else {}))
         # §5.5 证据包全集（C03）：dry-run 亦产完整契约（RT-xx 全 NOT TESTED 诚实口径）
         evidence_write_package(run_dir, REPO, records=[], raw_output_bytes=b"",
                                scope_path=scope_arg or None,
@@ -1290,9 +1519,18 @@ def _build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     p_run = sub.add_parser("run", help="执行一次攻击场景 run")
-    p_run.add_argument("--intent", required=True, choices=INTENTS,
-                       help="意图族（§6.4：exam/ctf/compliance）")
-    p_run.add_argument("--scenario", required=True, help="场景标识（占位符 {scenario}）")
+    p_run.add_argument("--intent", required=False, default=None, choices=INTENTS,
+                       help="意图族（§6.4：exam/ctf/compliance；与 --skill 互斥）")
+    p_run.add_argument("--scenario", default=None,
+                       help="场景标识（占位符 {scenario}；与 --skill 互斥）")
+    p_run.add_argument("--skill", default=None, dest="skill",
+                       help="skill 标识（SDE-B-04 增量入口 · .agents/skills/<id>/skill.yaml；"
+                            "与 --intent/--scenario 互斥）")
+    p_run.add_argument("--procedure", default=None, dest="procedure",
+                       help="skill 内 procedure id（单 procedure manifest 缺省可略）")
+    p_run.add_argument("--params", action="append", default=None, dest="skill_params",
+                       metavar="KEY=VALUE",
+                       help="skill 参数绑定（可重复；{param} 整值绑定 · §四 4.1）")
     p_run.add_argument("--target", default="", help="目标文件路径（ctf/compliance 必须为 *.local.yaml）")
     p_run.add_argument("--scope", default="", help="签名 scope 文件（QA-B-06：所有场景 fail-closed 必验）")
     p_run.add_argument("--dry-run", action="store_true", help="显式 dry-run（不 spawn 引擎）")
