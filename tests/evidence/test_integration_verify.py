@@ -300,8 +300,9 @@ class TestV1ImportGraph(_IntegrationBase):
         self.assertEqual(edges, {("run", "scope"), ("run", "payloads"), ("run", "evidence"),
                                  ("run", "actions"), ("run", "skillbook"), ("run", "skillspec"),
                                  ("retest", "evidence"), ("orchestrate", "opsec"),
-                                 ("operator", "orchestrate"), ("context", "orchestrate"),
+                                 ("operator", "ledger"), ("context", "ledger"),
                                  ("planner", "context"), ("orchestrate", "planner"),
+                                 ("orchestrate", "ledger"),
                                  ("skillbook", "skillspec"), ("skillspec", "payloads")},
                          f"V1：glue import 面必须为单向无反向（run→scope/payloads/evidence"
                          f" + run→actions + run→skillbook + run→skillspec"
@@ -313,11 +314,13 @@ class TestV1ImportGraph(_IntegrationBase):
                          f" 拍板（item_list §二 SDE-B-04 · 1227-B04），单向无反向边〕"
                          f" + retest→evidence + orchestrate→opsec〔B-WP02-01 白名单：共享"
                          f" ProofLock/FallbackLadder 底座，§3.7/§3.5/§4.2.9〕"
-                         f" + operator→orchestrate〔C-WP05-01 白名单：复用 CampaignLedger"
-                         f" 哈希链唯一出处，§4.2.5/§0.2，无反向边〕"
-                         f" + context→orchestrate〔D-WP16-01 白名单：复用 canonical_sha256"
-                         f" 单一出处（orchestrate.py:515），§5.2.10/§0.2，无反向边——"
-                         f" WP-09 接线走 planner.py，orchestrate 不导入 context〕"
+                         f" + operator→ledger〔L3 拆分改向（工单 1227-L3 · P1 §四）：原"
+                         f" operator→orchestrate（C-WP05-01）——CampaignLedger/canonical_sha256"
+                         f" 单一出处改 glue/ledger.py，无反向边〕"
+                         f" + context→ledger〔L3 拆分改向（工单 1227-L3 · P1 §四）：原"
+                         f" context→orchestrate（D-WP16-01）——canonical_sha256 单一出处"
+                         f" 改 glue/ledger.py（原 orchestrate.py:515 注记随拆分作废），"
+                         f" 无反向边——WP-09 接线走 planner.py，orchestrate 不导入 context〕"
                          f" + planner→context〔D-WP09-01 白名单：接入 ContextManager"
                          f" 规格原文（§3.3 X-02），§5.2.6/§5.1，无反向边〕"
                          f" + orchestrate→planner〔D-WP09-02A 白名单（决策 93）：L1 建议面"
@@ -326,6 +329,11 @@ class TestV1ImportGraph(_IntegrationBase):
                          f" 自建（planner→context 单边），orchestrate 不导入 context，"
                          f" 亦不导入 scope（scope payload 经 verify CLI 子进程 stdout 原子"
                          f" 通道，R-01 ③）〕"
+                         f" + orchestrate→ledger〔L3 拆分（工单 1227-L3 · P1 §三 C1）：C1"
+                         f" 记账/哈希底座 + 契约校验底座搬 glue/ledger.py——canonical_sha256/"
+                         f" CampaignLedger/ContractError/OrchestrationContracts 等单一出处"
+                         f" 改向，orchestrate 门面 re-export 保持既有 import 面零变化，"
+                         f" 单向无反向边〕"
                          f" + skillbook→skillspec + skillspec→payloads"
                          f"〔SDE-A-02 白名单：四契约校验器与 D13 载荷注册表勾稽"
                          f"（设计 §三 3.1/§四 4.1 · item_list §二 SDE-A-02 ·"

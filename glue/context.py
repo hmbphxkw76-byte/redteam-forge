@@ -10,8 +10,8 @@
 - 水位阈值单一出处 = config/orchestration/bounds.yaml `context` 段（§5.2.10 点 4 原文 +
   bounds.yaml 头部落位注记「glue/context.py 水位消费」）；窗口大小 = config/planner.yaml
   `context.window_tokens`（plan §3.3「上下文窗口」面）；无窗口配置 → fail-closed（§5.2.10 点 4）。
-- V1 白名单边 context→orchestrate：复用 canonical_sha256 单一出处（§0.2 链哈希公式唯一，
-  定义于 glue/orchestrate.py:515；operator→orchestrate 同先例），单向边、无反向
+- V1 白名单边 context→ledger：复用 canonical_sha256 单一出处（§0.2 链哈希公式唯一，
+  L3 拆分后定义于 glue/ledger.py；operator→ledger 同先例），单向边、无反向
   （orchestrate 不导入 context——WP-09 接线走 planner.py）。
 - fail-closed：配置缺失/非法、未知段操作、pin 冲突、畸形 evidence_refs 一律拒绝；
   绝不静默截断、绝不溢出窗口（§5.2.10 点 5）；回收后校验失败 → 回滚并停止。
@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from glue.orchestrate import canonical_sha256  # V1 白名单边 context→orchestrate（单向；§0.2 单一出处）
+from glue.ledger import canonical_sha256  # V1 白名单边 context→ledger（单向；§0.2 单一出处；L3 拆分改向，工单 1227-L3）
 
 SEGMENT_KINDS = (
     "recon",
