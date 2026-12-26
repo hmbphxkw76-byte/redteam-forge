@@ -255,6 +255,120 @@ class TestScopeV1ZeroRegression(unittest.TestCase):
             sign_scope(payload, signed_at=NOW)
 
 
+class TestEnvelopeMatcher(unittest.TestCase):
+    """信封匹配器（SDE-C-01 · 设计 §四 4.3 校验规则行「发现主机」节逐字口径）。
+
+    §4.3 :223 原文口径：匹配器判定——在 allowed 且不在 exclusions 且未超
+    max_hosts → 允许并登记资产；否则 scope.denied（ACCESS_DENIED /
+    SCOPE_OUT_OF_ENVELOPE）且不发送任何网络包。D-02 拍板口径（§十一）：
+    信封内自动放行、信封外仅人工签名 addendum——addendum 仅经显式
+    approved_addendum_ranges 参数进入（人工签名产物），匹配器自身永不
+    自动扩权。非法发现 = fail-closed 拒绝（同 reason 码族）。
+    """
+
+    def test_in_envelope_host_auto_allowed(self):
+        """D-02：信封内自动放行（CIDR 内 + 非排除 + 未超 max_hosts）。"""
+        from glue.scope import match_discovered_host
+        engagement = engagement_section()
+        decision = match_discovered_host(engagement, "10.10.0.5", discovered_count=0)
+        self.assertTrue(decision.allowed)
+        self.assertEqual(decision.reason_code, "OK")
+        # 匹配器纯函数：入参 engagement 不被改写
+        self.assertEqual(engagement["max_hosts"], 12)
+
+    def test_exact_ip_and_domain_forms_allowed(self):
+        from glue.scope import match_discovered_host
+        engagement = engagement_section()
+        for host in ("10.10.0.24", "labs.lan", "host1.labs.lan"):
+            decision = match_discovered_host(engagement, host, discovered_count=0)
+            self.assertTrue(decision.allowed, f"{host!r} in envelope must be allowed")
+        # 域名匹配不越界：兄弟域名非子域
+        decision = match_discovered_host(engagement, "evil.lan", discovered_count=0)
+        self.assertFalse(decision.allowed)
+
+    def test_excluded_host_denied_priority(self):
+        """§4.3：排除项优先——exclusions 命中即拒（即使在 CIDR 内）。"""
+        from glue.scope import match_discovered_host
+        engagement = engagement_section()
+        decision = match_discovered_host(engagement, "10.10.0.1", discovered_count=0)
+        self.assertFalse(decision.allowed)
+        self.assertEqual(decision.reason_code, "ACCESS_DENIED")
+        self.assertEqual(decision.reason_detail, "excluded")
+
+    def test_over_max_hosts_denied(self):
+        """§4.3：未超 max_hosts 才允许；达到上界即在信封内主机也拒。"""
+        from glue.scope import match_discovered_host
+        engagement = engagement_section()  # max_hosts=12
+        decision = match_discovered_host(engagement, "10.10.0.5", discovered_count=11)
+        self.assertTrue(decision.allowed)
+        decision = match_discovered_host(engagement, "10.10.0.5", discovered_count=12)
+        self.assertFalse(decision.allowed)
+        self.assertEqual(decision.reason_code, "ACCESS_DENIED")
+        self.assertEqual(decision.reason_detail, "over_max_hosts")
+
+    def test_out_of_envelope_denied_no_auto_allow(self):
+        """D-02：信封外仅人工签名 addendum——匹配器自身永不自动放行。"""
+        from glue.scope import match_discovered_host
+        engagement = engagement_section()
+        decision = match_discovered_host(engagement, "10.10.99.99", discovered_count=0)
+        self.assertFalse(decision.allowed)
+        self.assertEqual(decision.reason_code, "SCOPE_OUT_OF_ENVELOPE")
+
+    def test_signed_addendum_allows_out_of_envelope_host(self):
+        """D-02 落地：信封外主机仅经显式 approved_addendum_ranges（人工签名产物）放行。"""
+        from glue.scope import match_discovered_host
+        engagement = engagement_section()
+        decision = match_discovered_host(
+            engagement, "10.20.0.5", discovered_count=0,
+            approved_addendum_ranges=["10.20.0.0/24"])
+        self.assertTrue(decision.allowed)
+        self.assertEqual(decision.reason_detail, "addendum")
+
+    def test_exclusion_priority_over_addendum(self):
+        from glue.scope import match_discovered_host
+        engagement = engagement_section(exclusions=["10.20.0.1"])
+        decision = match_discovered_host(
+            engagement, "10.20.0.1", discovered_count=0,
+            approved_addendum_ranges=["10.20.0.0/24"])
+        self.assertFalse(decision.allowed)
+        self.assertEqual(decision.reason_detail, "excluded")
+
+    def test_addendum_respects_max_hosts(self):
+        from glue.scope import match_discovered_host
+        engagement = engagement_section()  # max_hosts=12
+        decision = match_discovered_host(
+            engagement, "10.20.0.5", discovered_count=12,
+            approved_addendum_ranges=["10.20.0.0/24"])
+        self.assertFalse(decision.allowed)
+        self.assertEqual(decision.reason_detail, "over_max_hosts")
+
+    def test_illegal_discovery_denied(self):
+        """§4.3：非法发现 fail-closed 拒绝（非法形态一律不产生网络包语义）。"""
+        from glue.scope import match_discovered_host
+        engagement = engagement_section()
+        for bad in ("10.10.0.256", "http://labs.lan/x", "labs..lan", "", "a" * 129,
+                    "10.10.0.5; rm -rf /"):
+            decision = match_discovered_host(engagement, bad, discovered_count=0)
+            self.assertFalse(decision.allowed, f"illegal discovery {bad!r} must be denied")
+            self.assertEqual(decision.reason_code, "ACCESS_DENIED")
+            self.assertEqual(decision.reason_detail, "illegal_discovery")
+
+    def test_illegal_addendum_range_raises(self):
+        """fail-closed：非法 addendum 段永不收窄校验——响亮拒绝。"""
+        from glue.scope import match_discovered_host
+        engagement = engagement_section()
+        with self.assertRaises(ScopeError):
+            match_discovered_host(engagement, "10.20.0.5", discovered_count=0,
+                                  approved_addendum_ranges=["10.20.0.0/33"])
+
+    def test_invalid_engagement_fail_closed(self):
+        from glue.scope import match_discovered_host
+        for bad in (None, "eng-2026-001", {}, {"envelope_id": "x"}):
+            decision = match_discovered_host(bad, "10.10.0.5", discovered_count=0)
+            self.assertFalse(decision.allowed, f"engagement={bad!r} must deny")
+            self.assertEqual(decision.reason_code, "ACCESS_DENIED")
+
+
 class TestEventFieldConstants(unittest.TestCase):
     """设计 §四 4.6 事件字段清单入校验器（事件落盘归 engagement/scope 后续接线，本单为 schema 载体）。"""
 

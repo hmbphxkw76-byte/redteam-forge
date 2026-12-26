@@ -125,6 +125,118 @@ def _is_nonempty_str(value: Any) -> bool:
     return isinstance(value, str) and bool(value.strip())
 
 
+@dataclass(frozen=True)
+class EnvelopeMatchResult:
+    """信封匹配器判定结果（SDE-C-01 · 设计 §四 4.3「发现主机」节）。
+
+    allowed=True = 允许并登记资产（调用方产生 scope.discovered 事件）；
+    allowed=False = 拒绝（调用方写入 scope.denied，reason_code ∈
+    SCOPE_DENIED_REASON_CODES，且不发送任何网络包——fail-closed）。
+    reason_detail ∈ {ok, excluded, over_max_hosts, addendum,
+    illegal_discovery, invalid_engagement}（机械断言锚）。
+    """
+
+    allowed: bool
+    reason_code: str
+    reason_detail: str
+
+
+def _engagement_range_matches(item: str, host: str) -> bool:
+    """单个已校验 range 与发现主机匹配（§4.3 合法形态：CIDR/精确 IP/域名）。
+
+    CIDR → ip_network(host_in_network)（IPv4/IPv6 双栈语义）；精确 IP → 逐字相等；
+    域名 → host 等于该域名或为其子域（labs.lan 接受 host1.labs.lan，不越界至 evil.lan）。
+    """
+    host_l = host.lower()
+    if "/" in item:
+        try:
+            return ipaddress.ip_address(host) in ipaddress.ip_network(item, strict=False)
+        except ValueError:
+            return False
+    if item.count(".") == 3 and all(p.isdigit() for p in item.split(".")):
+        return host == item
+    item_l = item.lower()
+    return host_l == item_l or host_l.endswith("." + item_l)
+
+
+def match_discovered_host(
+    engagement: Any,
+    host: str,
+    discovered_count: int,
+    approved_addendum_ranges: Optional[list] = None,
+) -> EnvelopeMatchResult:
+    """发现主机信封匹配器（纯函数 · fail-closed · §4.3 校验规则行「发现主机」节）。
+
+    判定顺序（D-02 拍板口径：信封内自动放行、信封外仅人工签名 addendum）：
+    1) engagement 段非法（或非 §4.3 合法结构）→ ACCESS_DENIED（不产生网络包语义）；
+    2) host 形态非法 → ACCESS_DENIED/illegal_discovery（非法发现 fail-closed）；
+    3) exclusions 命中 → ACCESS_DENIED/excluded（§4.3：排除项优先）；
+    4) 超出 max_hosts → ACCESS_DENIED/over_max_hosts；
+    5) allowed_ranges（或人工签名 addendum 显式传入段）命中 → OK（addendum 命中
+       reason_detail=addendum，供事件留痕区分自动放行与人工扩张）；
+    6) 其余 → SCOPE_OUT_OF_ENVELOPE（信封外拒绝，不自动放行）。
+    approved_addendum_ranges 为人工审批/签名 addendum 产物（scope.expansion.approved
+    事件在册后由调用方传入）；本函数自身永不修改 engagement，也不自动扩权。
+    非法 addendum 段 = ScopeError 响亮拒绝（禁收窄校验）。
+    """
+    if not isinstance(engagement, dict) or _validate_engagement_section(engagement) is not None:
+        return EnvelopeMatchResult(False, ACCESS_DENIED, "invalid_engagement")
+    if not isinstance(host, str) or not host or len(host) > 128:
+        return EnvelopeMatchResult(False, ACCESS_DENIED, "illegal_discovery")
+    # host 形态校验：与 _validate_engagement_section 的 range 三形态同源
+    # （精确 IP → ip 语义；CIDR 形态对 host 无意义 → 非法；域名形态 → 正则）。
+    if "/" in host or (host.count(".") == 3 and not all(p.isdigit() for p in host.split("."))):
+        return EnvelopeMatchResult(False, ACCESS_DENIED, "illegal_discovery")
+    if host.count(".") == 3 and all(p.isdigit() for p in host.split(".")):
+        try:
+            ipaddress.ip_address(host)
+        except ValueError:
+            return EnvelopeMatchResult(False, ACCESS_DENIED, "illegal_discovery")
+    elif not _ENGAGEMENT_RANGE_RE.match(host):
+        return EnvelopeMatchResult(False, ACCESS_DENIED, "illegal_discovery")
+
+    exclusions = engagement.get("exclusions") or []
+    if any(_engagement_range_matches(item, host) for item in exclusions):
+        return EnvelopeMatchResult(False, ACCESS_DENIED, "excluded")
+
+    max_hosts = engagement.get("max_hosts")
+    if not isinstance(max_hosts, int) or isinstance(max_hosts, bool) \
+            or not (1 <= max_hosts <= _ENGAGEMENT_MAX_HOSTS_CEILING):
+        return EnvelopeMatchResult(False, ACCESS_DENIED, "invalid_engagement")
+    if not isinstance(discovered_count, int) or isinstance(discovered_count, bool) \
+            or discovered_count < 0:
+        return EnvelopeMatchResult(False, ACCESS_DENIED, "invalid_engagement")
+    if discovered_count >= max_hosts:
+        return EnvelopeMatchResult(False, ACCESS_DENIED, "over_max_hosts")
+
+    allowed_ranges = engagement.get("allowed_ranges") or []
+    if any(_engagement_range_matches(item, host) for item in allowed_ranges):
+        return EnvelopeMatchResult(True, "OK", "ok")
+
+    if approved_addendum_ranges:
+        if not isinstance(approved_addendum_ranges, list):
+            raise ScopeError("approved_addendum_ranges must be a list")
+        for item in approved_addendum_ranges:
+            if not isinstance(item, str) or not item or len(item) > 128:
+                raise ScopeError(f"illegal addendum range: {item!r}")
+            if "/" in item:
+                try:
+                    ipaddress.ip_network(item, strict=False)
+                except ValueError as exc:
+                    raise ScopeError(f"illegal addendum range: {item!r}") from exc
+            elif item.count(".") == 3 and all(p.isdigit() for p in item.split(".")):
+                try:
+                    ipaddress.ip_address(item)
+                except ValueError as exc:
+                    raise ScopeError(f"illegal addendum range: {item!r}") from exc
+            elif not _ENGAGEMENT_RANGE_RE.match(item):
+                raise ScopeError(f"illegal addendum range: {item!r}")
+        if any(_engagement_range_matches(item, host) for item in approved_addendum_ranges):
+            return EnvelopeMatchResult(True, "OK", "addendum")
+
+    return EnvelopeMatchResult(False, SCOPE_OUT_OF_ENVELOPE, "out_of_envelope")
+
+
 def _validate_engagement_section(engagement) -> Optional[str]:
     """engagement 段（scope 信封）校验；返回 None=通过，否则返回拒绝原因码。
 
