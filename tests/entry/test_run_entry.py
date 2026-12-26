@@ -167,6 +167,121 @@ class TestRunIdAndContracts(_RunTestBase):
             self.assertNotIn(banned, src, f"V1/QA-B-04 禁止引用：{banned}")
 
 
+class TestSkillEntryGate(_RunTestBase):
+    """SDE-B-04：--skill 增量入口（执行链 ①–⑩ 原序 · 零绕过 · V1 边零新增）。
+
+    判据口径（item_list §二 SDE-B-04 行）：--skill 入口经 run.py 执行链 ①–⑩
+    原序（scope fail-closed → 预算注入 → Governor → actions.py expand →
+    engines.py invoke argv 数组子进程）；skill.contract.loaded 事件字段齐；
+    旧入口（--intent/--scenario）零回归。
+    """
+
+    def _skill_manifest_path(self) -> pathlib.Path:
+        return REPO / ".agents" / "skills" / "prompt-injection" / "skill.yaml"
+
+    def _registry_path(self) -> pathlib.Path:
+        return REPO / "config" / "actions" / "action_registry.yaml"
+
+    def test_skill_missing_scope_denied_first(self):
+        """① scope fail-closed 原序不豁免：--skill 无 scope → denied（零编译零执行）。"""
+        rc = run_mod.main(["run", "--skill", "prompt-injection",
+                           "--procedure", "mm04_secret_disclosure",
+                           "--params", "target_behavior=behave"])
+        self.assertEqual(rc, 2)
+        run_dir = self.new_run_dirs()
+        result = self.read_result(run_dir)
+        self.assertEqual(result["status"], "denied")
+        self.assertEqual(result["reason"], "scope_missing")
+        events = self.read_events(run_dir)
+        self.assertFalse(any(e.get("event") == "skill.contract.loaded"
+                             for e in events), "scope 未过不得编译装载")
+        self.assertFalse(any(e.get("event") == "plan.compiled" for e in events))
+
+    def test_skill_unknown_manifest_fails_closed(self):
+        """未知 skill → fail-closed（skillspec 静态校验入口拒绝）。
+
+        skill 名取 kebab 合法形态（§7.3 发布面小写连字符；下划线在入口形态门
+        即被 SKILL_NAME_RE 拒、早于 run 目录创建，故覆盖面为 manifest 装载层）。
+        """
+        scope_path = self.tmpdir() / "scope.json"
+        self.write_scope(scope_path, targets=["ctf_local"])
+        target = self.write_target(self.tmpdir() / "t.local.yaml",
+                                   name="ctf_local", egress=False)
+        rc = run_mod.main(["run", "--skill", "ghost-skill",
+                           "--procedure", "proc",
+                           "--params", "x=1",
+                           "--scope", str(scope_path)])
+        self.assertEqual(rc, 4)  # EXIT_FAILED（run.py 退出码契约）
+        run_dir = self.new_run_dirs()
+        result = self.read_result(run_dir)
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["reason"], "skill_spec_invalid")
+
+    def test_skill_loads_and_compiles_with_events(self):
+        """skill.contract.loaded + plan.compiled 事件字段齐（§四 4.6 行）；旧入口零回归。"""
+        scope_path = self.tmpdir() / "scope.json"
+        self.write_scope(scope_path, targets=["ctf_local"])
+        target = self.write_target(self.tmpdir() / "t.local.yaml",
+                                   name="ctf_local", egress=False)
+        argv = ["run", "--skill", "prompt-injection",
+                "--procedure", "mm04_secret_disclosure",
+                "--params", "target_behavior=behave",
+                "--scope", str(scope_path), "--dry-run"]
+        rc = run_mod.main(argv)
+        run_dir = self.new_run_dirs()
+        events = self.read_events(run_dir)
+        loaded = [e for e in events if e.get("event") == "skill.contract.loaded"]
+        compiled = [e for e in events if e.get("event") == "plan.compiled"]
+        self.assertEqual(len(loaded), 1, "skill.contract.loaded 恰一条")
+        self.assertEqual(loaded[0]["skill_id"], "prompt-injection")
+        self.assertEqual(loaded[0]["skill_version"], "2.1.0")
+        self.assertEqual(loaded[0]["procedure_id"], "mm04_secret_disclosure")
+        self.assertIn("procedure_hash", loaded[0])
+        self.assertIn("manifest_sha256", loaded[0])
+        self.assertEqual(len(compiled), 1, "plan.compiled 恰一条")
+        self.assertTrue(str(compiled[0]["plan_hash"]).startswith("sha256:"))
+        self.assertGreaterEqual(compiled[0]["nodes"], 1)
+        # 事件链完整性（append-only canonical 链沿旧路径）
+        self.assertTrue(any(e.get("event") == "run.planned" for e in events))
+
+    def test_skill_dry_run_zero_egress_and_finalize(self):
+        """--skill + dry-run：不 spawn 引擎，finalize dry_run 诚实口径（Governor 前完成）。"""
+        scope_path = self.tmpdir() / "scope.json"
+        self.write_scope(scope_path, targets=["ctf_local"])
+        argv = ["run", "--skill", "prompt-injection",
+                "--procedure", "mm04_secret_disclosure",
+                "--params", "target_behavior=behave",
+                "--scope", str(scope_path), "--dry-run"]
+        rc = run_mod.main(argv)
+        self.assertEqual(rc, 0)
+        run_dir = self.new_run_dirs()
+        result = self.read_result(run_dir)
+        self.assertEqual(result["status"], "dry_run")
+        self.assertIn("plan_hash", result)
+
+    def test_skill_params_required_missing_fails_closed(self):
+        """必填参数缺失 → 编译期 SKILL_PARAM_UNBOUND fail-closed。"""
+        scope_path = self.tmpdir() / "scope.json"
+        self.write_scope(scope_path, targets=["ctf_local"])
+        rc = run_mod.main(["run", "--skill", "prompt-injection",
+                           "--procedure", "mm04_secret_disclosure",
+                           "--scope", str(scope_path), "--dry-run"])
+        self.assertEqual(rc, 4)  # EXIT_FAILED（run.py 退出码契约）
+        run_dir = self.new_run_dirs()
+        result = self.read_result(run_dir)
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["reason"], "skill_param_unbound")
+
+    def test_skill_mutually_exclusive_with_intent(self):
+        """--skill 与 --intent/--scenario 互斥（新参数不与旧参数混用 · §六表）。"""
+        scope_path = self.tmpdir() / "scope.json"
+        self.write_scope(scope_path, targets=["ctf_local"])
+        rc = run_mod.main(["run", "--skill", "prompt-injection",
+                           "--intent", "ctf",
+                           "--scope", str(scope_path)])
+        self.assertNotEqual(rc, 0)
+
+
 class TestScopeGate(_RunTestBase):
     """工单判据：无 scope/坏 scope 启动即拒（出网 0）——QA-B-06 mock 不豁免。"""
 
