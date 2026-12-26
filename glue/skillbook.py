@@ -158,3 +158,46 @@ def compile_plan(spec: dict, procedure_id: str, params: Optional[dict], *,
     if engagement_id is not None:
         ir["engagement_id"] = engagement_id
     return ir
+
+
+def verify_plan_hash(ir: dict) -> bool:
+    """加载侧 plan_hash 失配即拒（§四 4.4：profile 哈希变化须重新编译，旧 hash 不匹配拒）。
+
+    以 canonical_bytes 对 plan_hash 覆盖域（IR 除 plan_id/plan_hash/engagement_id 外
+    全量字段）重算比对；缺失/篡改/形态非法一律 False（fail-closed，不抛）。
+    """
+    if not isinstance(ir, dict) or not isinstance(ir.get("plan_hash"), str):
+        return False
+    core = {k: v for k, v in ir.items()
+            if k not in ("plan_hash", "plan_id", "engagement_id")}
+    try:
+        digest = hashlib.sha256(canonical_bytes(core)).hexdigest()
+    except (TypeError, ValueError):
+        return False
+    return ir["plan_hash"] == "sha256:" + digest
+
+
+def build_plan_compiled_event(ir: dict, *, ts: Optional[str] = None) -> dict:
+    """构建 plan.compiled 审计事件（§四 4.6 行：字段 plan_id/plan_hash/nodes 数/budget）。
+
+    返回扁平事件体（调用方经 CampaignLedger.append 入账——沿用 seq/prev_hash/hash
+    链格式唯一出处；旧 run 零该事件时链校验与 summary 重建口径不变，§四 4.6 尾注）。
+    ts 缺省注入 UTC 当前时刻（append-only 审计语义；ir 非法 fail-closed 拒）。
+    """
+    if not isinstance(ir, dict) or not verify_plan_hash(ir):
+        raise SkillSpecError([_err("SKILL_SCHEMA_INVALID",
+                                   "plan_compiled_event_invalid_plan_hash")])
+    event = {
+        "event": "plan.compiled",
+        "ts": _utc_now() if ts is None else str(ts),
+        "plan_id": ir["plan_id"],
+        "plan_hash": ir["plan_hash"],
+        "nodes": len(ir["nodes"]),
+        "budget": ir.get("budget"),
+    }
+    return event
+
+
+def _utc_now() -> str:
+    import datetime as _dt
+    return _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
