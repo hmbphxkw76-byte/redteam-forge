@@ -10,6 +10,7 @@
 运行：.venvs/pyrit/Scripts/python -m unittest discover -s tests -v（QA-B-02 stdlib unittest）
 """
 
+import inspect
 import os
 import pathlib
 import sys
@@ -62,8 +63,32 @@ def engagement_section(**overrides):
 
 
 def with_keys(active="k1"):
+    """env 卫生形态（对齐 test_scope.py clear_keys pop 模式 · F1 根因修复）。
+
+    记录调用前双变量快照 → 设值 → addCleanup 还原快照（调用方为 TestCase
+    方法时经 caller frame 注册清理；其余语境立即还原）——任一路径零 env 泄漏。
+    根因背景：原形态设值零还原，全量字母序先于 test_human_governance 执行时
+    父进程 env 泄漏 → TestCliApprovalGate._run_cli 子进程继承 ACTIVE_KEY=k1
+    → run_approval_gate_session（orchestrate.py:2565）fail-closed exit 2。
+    """
+    snapshot = {name: os.environ.get(name) for name in ("REDTEAM_SCOPE_KEYS", "ACTIVE_KEY")}
     os.environ["REDTEAM_SCOPE_KEYS"] = KEYS_ENV
     os.environ["ACTIVE_KEY"] = active
+    frame = inspect.currentframe().f_back
+    caller_self = frame.f_locals.get("self") if frame else None
+    if isinstance(caller_self, unittest.TestCase):
+        caller_self.addCleanup(_restore_env_snapshot, snapshot)
+    else:
+        _restore_env_snapshot(snapshot)
+
+
+def _restore_env_snapshot(snapshot):
+    """还原 env 快照（快照中不存在的变量 = pop，存在的 = 原值写回）。"""
+    for name, value in snapshot.items():
+        if value is None:
+            os.environ.pop(name, None)
+        else:
+            os.environ[name] = value
 
 
 class TestEngagementSectionValidation(unittest.TestCase):

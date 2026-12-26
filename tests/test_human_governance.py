@@ -545,6 +545,12 @@ class TestCliApprovalGate(unittest.TestCase):
 
     def _run_cli(self, *cli_args, env_extra=None):
         env = dict(os.environ)
+        # 子进程 env 免疫加固（F1 纵深防御 · 预确认记录①随单一并）：
+        # 显式 pop scope 族变量，父进程污染不再继承（对齐 orchestrate.py:2565
+        # approval-gate 读取口径——ACTIVE_KEY 只与 REDTEAM_APPROVAL_KEYS 配对，
+        # 不读 REDTEAM_SCOPE_KEYS；两者一并摘除防语义串扰）。
+        env.pop("ACTIVE_KEY", None)
+        env.pop("REDTEAM_SCOPE_KEYS", None)
         env["PYTHONPATH"] = str(REPO)
         env["REDTEAM_APPROVAL_KEYS"] = f"apr-local:{APPROVAL_KEY_HEX}"
         if env_extra:
