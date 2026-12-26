@@ -115,8 +115,9 @@ class TestRealRegistryAsset(unittest.TestCase):
     def test_registry_loads_and_validates(self):
         doc = yaml.safe_load(EMPTY_REGISTRY.read_text(encoding="utf-8"))
         self.assertEqual(doc.get("schema_version"), 1)
-        self.assertEqual(len(doc.get("actions")), 1)
-        self.assertEqual(doc["actions"][0]["action_id"], "aivp.ladder_attempt")
+        self.assertEqual(len(doc.get("actions")), 2)  # B-03 闭集（ladder + probe）
+        self.assertEqual({a["action_id"] for a in doc["actions"]},
+                         {"aivp.ladder_attempt", "llm.chat_probe"})
         self.assertEqual(skillspec.validate_action_registry(doc), [])
 
 
@@ -127,9 +128,9 @@ class TestLoaderAndRealAsset(unittest.TestCase):
         """仓内 config/actions/action_registry.yaml 首条动作行 schema 校验通过。"""
         doc = skillspec.load_action_registry(EMPTY_REGISTRY)
         self.assertEqual(doc["schema_version"], 1)
-        self.assertEqual(len(doc["actions"]), 1)
-        action = doc["actions"][0]
-        self.assertEqual(action["action_id"], "aivp.ladder_attempt")
+        self.assertEqual(len(doc["actions"]), 2)  # B-03 补 probe 行 → 闭集 2 动作
+        ids = {a["action_id"] for a in doc["actions"]}
+        self.assertEqual(ids, {"aivp.ladder_attempt", "llm.chat_probe"})
         self.assertEqual(skillspec.validate_action_registry(doc), [])
 
     def test_real_registry_policy_action_id_mapped(self):
@@ -239,6 +240,56 @@ class TestSkillAgainstRegistry(unittest.TestCase):
     def test_tier_t1_allowed_positive(self):
         reg = {"schema_version": 1, "actions": [_valid_action(tier="T1")]}
         self.assertEqual(self._spec_codes(self._spec(), reg), [])
+
+
+class TestManifestRegistryCrossCheck(unittest.TestCase):
+    """SDE-B-03：skill.yaml ↔ registry ↔ SKILL.md 交叉校验（AC-03/一致性前置）。"""
+
+    def _skill_manifest(self):
+        return yaml.safe_load(
+            (REPO / ".agents" / "skills" / "prompt-injection" / "skill.yaml")
+            .read_text(encoding="utf-8"))
+
+    def test_skill_yaml_passes_full_static_validation(self):
+        """首个 skill.yaml 过 skillspec 全部静态校验（verifier/registry/DAG/payload）。"""
+        from glue import skillspec as ss
+        manifest = self._skill_manifest()
+        registry_doc = yaml.safe_load(EMPTY_REGISTRY.read_text(encoding="utf-8"))
+        known = ss.load_known_verifiers(
+            REPO / "config" / "orchestration" / "verifiers.yaml")
+        errors = ss.validate_skill_spec(manifest, registry_doc=registry_doc,
+                                        known_verifiers=known)
+        self.assertEqual(errors, [], f"skill.yaml 校验失败: {errors}")
+
+    def test_skill_yaml_payload_refs_pass_d13_hash(self):
+        """载荷引用指向 D13 注册表并过哈希核验（SKILL_PAYLOAD_HASH_MISMATCH 负例防线）。"""
+        from glue import skillspec as ss
+        manifest = self._skill_manifest()
+        payload_dir = (REPO / ".agents" / "skills" / "prompt-injection"
+                       / "assets" / "payloads")
+        errors = ss.validate_payload_refs(manifest, payload_dir)
+        self.assertEqual(errors, [], f"载荷哈希核验失败: {errors}")
+
+    def test_skill_actions_registered_in_registry(self):
+        """skill.yaml 全部 action_ref 在 registry 闭集（SKILL_ACTION_UNKNOWN 防线）。"""
+        manifest = self._skill_manifest()
+        registry_doc = yaml.safe_load(EMPTY_REGISTRY.read_text(encoding="utf-8"))
+        reg_ids = {a["action_id"] for a in registry_doc["actions"]}
+        for proc in manifest["procedures"]:
+            for step in proc["steps"]:
+                self.assertIn(step["action_ref"], reg_ids,
+                              f"action_ref {step['action_ref']} 未注册")
+
+    def test_skill_md_required_params_align_manifest(self):
+        """SKILL.md input_schema required/enum ↔ skill.yaml params 对齐（B-05 CI 断言前置）。"""
+        import re as _re
+        md = (REPO / ".agents" / "skills" / "prompt-injection" / "SKILL.md").read_text(
+            encoding="utf-8")
+        fm = md.split("---")[1]
+        self.assertRegex(fm, r"required: \[target_behavior\]")
+        manifest = self._skill_manifest()
+        self.assertIn("target_behavior", manifest["params"])
+        self.assertTrue(manifest["params"]["target_behavior"]["required"])
 
 
 if __name__ == "__main__":

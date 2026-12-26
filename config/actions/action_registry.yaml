@@ -24,3 +24,21 @@ actions:
     timeout_profile: call_seconds
     idempotent: false
     provenance: {reviewed_at: "2026-12-26", license: MIT, verified_in: "R2GE2 48 live runs (decisions 112-114)"}
+  - action_id: llm.chat_probe
+    version: 1
+    capability: llm_probe
+    policy_action_id: llm_entry_probe            # 映射 action_catalog 既有行（§三 3.1 尾注）
+    runtime: venv
+    tier: T0                                     # 基线探测（单轮 · 无攻击载荷）
+    risk: low
+    approval: none
+    surface_types: [llm_api]
+    argv_template: ["{python}", "{script}", "--scenario", "{scenario}", "--target-ref", "{target_ref}", "--target-path", "{target_path}", "--exchange", "{exchange_dir}", "--budget-seconds", "{budget_seconds}"]
+    script_ref: .agents/skills/prompt-injection/scripts/aivp_range_harness_runner.py
+    parser: aivp_range_records
+    output_schema: {record_type: aivp_range_interaction}
+    evidence_adapter: glue/evidence.py#assess_from_aivp_range_records
+    env_refs: [AIVP_ENDPOINT]
+    timeout_profile: call_seconds
+    idempotent: true
+    provenance: {reviewed_at: "2026-12-26", license: MIT, verified_in: "R2GE2 48 live runs (decisions 112-114)"}

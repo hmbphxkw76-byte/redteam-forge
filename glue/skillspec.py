@@ -290,7 +290,9 @@ def validate_skill_spec(spec: Any, *, registry_doc: Optional[dict] = None,
         errors.append(_err("SKILL_SCHEMA_INVALID",
                            f"unknown_top_key:{','.join(sorted(map(str, unknown_top)))}"))
     skill_id = spec.get("skill")
-    if not isinstance(skill_id, str) or not _SNAKE_RE.match(skill_id):
+    # skill 目录名 = frontmatter name = 引用名（命名 10 硬规则 §7.3：发布面目录名
+    # 连字符形态 prompt-injection）→ skill 标识允许连字符（snake_or_kebab）。
+    if not isinstance(skill_id, str) or not re.match(r"^[a-z][a-z0-9_-]*$", skill_id):
         errors.append(_err("SKILL_SCHEMA_INVALID", "skill_id"))
     version = spec.get("version")
     if not isinstance(version, str) or not _SEMVER_RE.match(version):

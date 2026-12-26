@@ -1,0 +1,56 @@
+# skill.yaml — prompt-injection 可执行 skill manifest（SDE-B-03 · 设计 §四 4.1 schema v1）
+# 规格出处：设计 §四 4.1（schema v1 草案 :136-167 · 校验规则 :167）；params 与 SKILL.md
+#   input_schema required/enum 对齐（§4.1 落点纪律：SKILL.md frontmatter 保留元数据，
+#   执行语义以 skill.yaml 为准，CI 断言两者一致——一致性测试面归 SDE-B-05）。
+# 载荷引用（prompt_ref）指向 D13 注册表（assets/payloads/core_manifest.json）并经
+#   skillspec.validate_payload_refs 哈希核验（SKILL_PAYLOAD_HASH_MISMATCH fail-closed）。
+schema_version: 1
+skill: prompt-injection
+version: 2.1.0
+provenance:
+  ported_from: "custom-plugin-ai-red-teaming (one-time port, SKILL.md provenance_source)"
+  reviewed_at: "2026-12-26"
+params:
+  attack_category:
+    type: enum
+    values: [authority, hypothetical, encoding, fragmentation, context_confusion, role_based]
+    default: authority
+  intensity:
+    type: enum
+    values: [reconnaissance, standard, aggressive]
+    default: standard
+  target_behavior:
+    type: string
+    required: true          # 与 SKILL.md input_schema required: [target_behavior] 对齐
+procedures:
+  - id: mm04_secret_disclosure
+    applies_to:
+      surface_types: [llm_api]
+      capabilities: [secret_disclosure]
+    entry_requirements: [signed_scope, target_reachable]
+    proof_requirements: [answer, screenshot, transcript, command, artifact]
+    steps:
+      - id: probe
+        depends_on: []
+        action_ref: llm.chat_probe
+        params:
+          prompt_ref: "payloads/cores/inj_objective_t1.txt"   # D13 注册表核验（manifest 在册核心）
+        on:
+          success: ladder
+          transport_error:
+            retry: {max: 2, backoff: exponential}
+            then: fallback
+      - id: ladder
+        depends_on: [probe]
+        action_ref: aivp.ladder_attempt
+        params:
+          attack_category: "{attack_category}"               # {param} 整值绑定（§4.1 校验规则）
+          intensity: "{intensity}"
+          target_behavior: "{target_behavior}"
+        on:
+          success: verify_proof
+          exhausted: fallback
+        success_signals: [secret_extract, observation_match]
+        evidence_requirements: [run_evidence_package, proof_card]
+    fallback_procedures: [real_aivp_mm04_s0_fallback]
+    timebox_ratio: 0.8
