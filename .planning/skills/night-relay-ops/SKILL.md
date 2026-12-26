@@ -1,6 +1,6 @@
 ---
 name: night-relay-ops
-version: "1.3"
+version: "1.4"
 description: redteam-forge 夜跑/定时自动化 campaign 技能——夜跑部署、实例化验收、调度排障或机制修订时使用：机制验收自测七项机械执行（锁原子性/隔离面/账本完整性/收口路径/兜底链/调度锚点/预确认完备性），故障模式决策表（锚点滑动/保护分支钩子/锚点 lint/账本序列化/rebase 拒收 squash 回退/worktree 生命周期/中断恢复协议/夜间未预确认确认点 fail-closed），预确认清单操作流（无人值守特别规则），收口即验证。
 ---
 
@@ -74,6 +74,8 @@ description: redteam-forge 夜跑/定时自动化 campaign 技能——夜跑部
 | 部署时发现工单含未确认预确认项混入 pending | 预确认完备性缺失（3.3 流程未走或走漏） | S4-G 项拦截不部署；两项修复路径：该项补确认后入队列头部记录，或改留晨间/降级自主执行工单后重新出清单 | v2.4 机制设计（2.4 节 G 项机械化载体 = preflight check_prefire_completeness） |
 | PR `gh pr merge --rebase` 被 GitHub 拒收（"this pull request is not mergeable"类），而 CI 全绿且树等价 | rebase-merge 对部分 merge-commit 拓扑源分支不可行（12-25 M1 实录：PR #207 源自 bookkeeping merge-commit 链） | 确认树等价（`git diff origin/main <pr-branch> --stat` 为空）后改 `gh pr merge --squash`（同树 squash = 树不变）；树不等价则先 update-branch 复验 | PR #207（rebase 拒 → 树等价核验 diff=0 → squash dee3916 成功 · 全晚 N 系 7 单同先例复用） |
 | 收口/部署后远端目录仍存在（如 redteam-forge-nru），用户疑代码未在主目录 | 会话级隔离 git worktree 未随收口清理（同一仓库的临时检出，非独立 repo；改动在分支里，不在目录里） | worktree 生命周期硬规则：remove 前 `git status --porcelain` 必须为空（非空 = 未提交工作，禁 force，中止上报——手册 2.1.B v2.5 防线）；**收口 merge 成功即清**（remove → 树等价核验 → 删本地+远端分支）；主目录 git status 核实干净后回到主目录工作；禁在 worktree 内收尾退出（Windows Permission denied：git 已注销引用，物理目录可二次删除） | 12-25 下午用户问询实录（#212 收口时 nru 目录残留引发疑虑 → 本次修订入册；v2.5 防线恒量化） |
+| 工单 CI 红，本地单文件复跑全绿，拟归因 runner 环境噪声/漂移 | 跨模块进程级污染（测试 env 泄漏/全局单例/cwd）——单文件复跑泄漏源不在场、文件级 diff 交集检查不可见（12-26 E2 实录：with_keys() 设 ACTIVE_KEY 零还原 → 字母序 discover 污染父进程 → 审批 CLI 子进程 fail-closed exit 2） | **噪声归因最低证据门槛（手册 2.1.F v2.6）**：本地全量单发同口径复跑（run_full_suite.py · discover 单进程）EXIT 0 方可归因噪声；未达门槛禁噪声收口。诊断四步 = 组合字母序复现 / 查泄漏源 os.environ 全局写入无还原 / main 转红时间线对齐 merge commit / 同签名两跑排除环境噪声 | 12-25 E2/E3 误判实录 + E4 全量 EXIT 1 反证 + F1 组合复跑 130 tests 红→绿决定性（PR#236） |
+| CI 红且本地全量同签名 EXIT 1（确定性仓内缺陷），拟 Admin merge 强推收口 | main 基线已污染（合并方引入测试缺陷），保护分支 enforce_admins 常规 merge 被拒 | **Admin merge 前置 = 根因闭环证据链（手册 2.1.F v2.6）**：全量同签名可复现 + 时间线对齐引入 commit + 组合复现/隔离对照实验，三件齐备方可 enforce_admins PUT 关 → merge → POST 恢复核验 true → PR 评论全程留痕；**根因未知禁 Admin merge** → 停链留晨间（该单 blocked · 下游 deferred） | 12-26 E3 先例同型（根因已知前提）+ 12-26 决策 163（E2/E3 根因未知时点 Admin merge 属规则缺口，v2.6 恒量化补上） |
 | 会话中断后继续任务（compact/重启/接手他人半成品） | 前会话上下文丢失，凭记忆续步有误动作风险 | 禁凭记忆续步：第一步必须全面现势核查（PR 状态/main 尾部/锁/心跳/台账/worktree list/主树 status），按实测现势定续步；中断时的半成品 = 已推送分支+开放 PR 则续收口，未推送则重估 | 12-25 下午 #212 中断恢复实录（BEHIND+四绿 → update-branch → merge 续步正确） |
 
 ## 五、自动验证
