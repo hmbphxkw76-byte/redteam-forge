@@ -975,8 +975,9 @@ def _cmd_run(args, run_id: str = None) -> int:
         run_id = new_run_id()
         run_dir = RUNS_ROOT / run_id
         (run_dir / "evidence").mkdir(parents=True)          # §5.5 目录契约骨架
-        if engine_id != "skill":
-            (EXCHANGE_ROOT / run_id / engine_id).mkdir(parents=True)  # §4.5 第 2 条 run 隔离
+        # §4.5 第 2 条 run 隔离：skill 模式经路径 A 直跑（⑧ exchange 原始输出落盘）
+        # 同样需要交换目录；仅非引擎面（无 dispatch 面）不建——现 skill 即引擎面
+        (EXCHANGE_ROOT / run_id / engine_id).mkdir(parents=True)
         manifest = {"run_id": run_id, "status": "planned", "history": ["planned"],
                     "intent": args.intent if not skill_mode else "skill",
                     "engine": engine_id,
@@ -1173,12 +1174,17 @@ def _cmd_run(args, run_id: str = None) -> int:
                 doc = yaml.safe_load(target_path.read_text(encoding="utf-8")) or {}
             except yaml.YAMLError:
                 doc = {}
-            if not isinstance(doc, dict) or not str(doc.get("name") or ""):
+            # target_ref 取值与旧路径 validate_target 同口径（target_id 优先，name 兜底
+            # ——aivp.local.yaml target_id=aivp 为 scope.targets 授权引用名）
+            ref = None
+            if isinstance(doc, dict):
+                ref = doc.get("target_id") or doc.get("name")
+            if not isinstance(ref, str) or not ref:
                 return _finalize_failure(run_dir, manifest, run_id=run_id,
                                          status="failed", reason="target_invalid",
                                          event={"event": "target.invalid",
                                                 "target": str(target_path)})
-            target_ref = str(doc["name"])
+            target_ref = ref
         else:
             return _finalize_failure(run_dir, manifest, run_id=run_id,
                                      status="failed", reason="target_missing")
@@ -1278,15 +1284,27 @@ def _cmd_run(args, run_id: str = None) -> int:
                 action = actions_get_action(registry_doc_loaded, node["action_ref"])
                 # 路径值 POSIX 归一（as_posix）：Windows 反斜杠属 B-01 元字符拒绝集
                 # （argv 纪律 fail-closed 不弱化）；正斜杠路径全平台 subprocess 有效
-                values = {"python": "python", "script": _skill_script_posix(action),
-                          "scenario": scenario or args.skill,
-                          "strategy": node["bindings"].get("intensity", "standard"),
+                values = {"python": pathlib.Path(sys.executable).as_posix(),
+                          # harness 走 urllib/SSE（宿主 3.13 http client 碎块 bug）→
+                          # 与 run.py 同解释器；as_posix 过元字符纪律（同 script_ref）
+                          "script": _skill_script_posix(action),
+                          # scenario 必须为 harness 预注册场景（决策 113 六卡闭集）：
+                          # skill→MM_04 缺省映射（skill.yaml applies_to 首卡）
+                          "scenario": scenario or "real_aivp_mm04_s0",
+                          # harness --strategy 仅接受 s0/l2（决策 113 场景-策略耦合校验）；
+                          # intensity 是 B-03 参数化新轴，经 {intensity} 独立传递
+                          "strategy": "s0",
                           "target_ref": target_ref,
                           "target_path": target_path.as_posix() if target_path else "",
                           "exchange_dir": (EXCHANGE_ROOT / run_id / engine_id).as_posix(),
                           "budget_seconds": "60"}
                 for key, value in node["bindings"].items():
-                    values.setdefault(key, value)
+                    # 绑定值 {param} 形态 = skill 参数引用（§四 4.1 {param} 整值绑定）：
+                    # 以 --params 解析值替换（实值）；未绑定保留占位符 → expand 元字符
+                    # 纪律 fail-closed（action_expand_invalid，无静默字面量下发）
+                    values.setdefault(
+                        key, skill_params.get(key, value)
+                        if isinstance(value, str) else value)
                 node_argv_list.append(
                     {"node_id": node["node_id"],
                      "argv": actions_expand_argv(node["action_ref"], values,
@@ -1379,18 +1397,64 @@ def _cmd_run(args, run_id: str = None) -> int:
                                 payload_hashes=payload_hashes, scope_arg=scope_arg,
                                 network_egress=doc.get("network_egress"),
                                 scope_payload=verdict.payload, target_doc=doc)
-    try:
-        proc = subprocess.run(args=argv, shell=False, capture_output=True,
-                              timeout=governor.remaining_seconds())
-    except subprocess.TimeoutExpired:
-        manifest["stages"]["dispatch"] = "timeout"
-        return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
-                                 reason="dispatch_timeout",
-                                 event={"event": "dispatch.timeout"})
-    manifest["stages"]["dispatch"] = "done"
+    exch_dir = EXCHANGE_ROOT / run_id / engine_id
+    if skill_mode:
+        # ⑦' skill 模式 = DAG 拓扑序逐节点串行 spawn（设计 §5.1 第 4 步「节点执行」
+        # ——actions.py expand → engines.py invoke 每节点独立子进程；非单节点 spawn）。
+        # 拓扑序：compile_plan 字典序排序不承载语义（§四 4.4），执行序由 depends_on
+        # 推导（Kahn）；未依赖节点按 plan 序稳定并列。任一节点非零退出即短路终止
+        # （on: retry/fallback 编排面归后续波次；本波最小正确口径）。
+        # stdout 记录流合并追加同一 raw-output.jsonl（诚实全记录面）。
+        node_argv_by_id = {n["node_id"]: n["argv"] for n in node_argv_list}
+        pending = {n["node_id"]: set(n.get("depends_on") or []) for n in skill_ir["nodes"]}
+        topo_order = []
+        while pending:
+            ready = sorted([nid for nid, deps in pending.items() if not deps])
+            if not ready:  # 环（compile 面已拒；防御性兜底）
+                return _finalize_failure(run_dir, manifest, run_id=run_id,
+                                         status="failed", reason="skill_plan_cycle")
+            for nid in ready:
+                topo_order.append(nid)
+                pending.pop(nid)
+            for nid, deps in list(pending.items()):
+                pending[nid] = deps - set(topo_order)
+        raw_parts = []
+        proc = None
+        for nid in topo_order:
+            node_argv = node_argv_by_id[nid]
+            try:
+                proc = subprocess.run(args=node_argv, shell=False, capture_output=True,
+                                      timeout=governor.remaining_seconds())
+            except subprocess.TimeoutExpired:
+                manifest["stages"]["dispatch"] = "timeout"
+                return _finalize_failure(run_dir, manifest, run_id=run_id,
+                                         status="failed", reason="dispatch_timeout",
+                                         event={"event": "dispatch.timeout",
+                                                "node": nid})
+            raw_parts.append(proc.stdout or b"")
+            _write_event(run_dir, {"event": "engine.exit", "node": nid,
+                                   "code": proc.returncode})
+            if proc.returncode != 0:
+                break
+        raw = b"".join(raw_parts)
+        manifest["stages"]["dispatch"] = "done"
+    else:
+        try:
+            proc = subprocess.run(args=argv, shell=False, capture_output=True,
+                                  timeout=governor.remaining_seconds())
+        except subprocess.TimeoutExpired:
+            manifest["stages"]["dispatch"] = "timeout"
+            return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
+                                     reason="dispatch_timeout",
+                                     event={"event": "dispatch.timeout"})
+        manifest["stages"]["dispatch"] = "done"
+        raw = proc.stdout or b""
+        if proc.returncode != 0:
+            return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
+                                     reason=f"engine_exit_code_{proc.returncode}",
+                                     event={"event": "engine.exit", "code": proc.returncode})
 
     # ⑧ 输出上限 50MB（§4.4 第 3 条：超限截断 + output.truncated）
-    raw = proc.stdout or b""
     original_size = len(raw)
     truncated = original_size > OUTPUT_LIMIT_BYTES
     if truncated:
@@ -1409,10 +1473,19 @@ def _cmd_run(args, run_id: str = None) -> int:
     records = _parse_output_records(run_dir, manifest, run_id, raw)
     if records is None:
         return EXIT_FAILED
-    if proc.returncode != 0:
+    if proc.returncode != 0 and not skill_mode:
+        # 旧入口单子进程退出码判（§4.4 第 1 条统一语义面不变；skill 模式走 ⑨'）
         return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
                                  reason=f"engine_exit_code_{proc.returncode}",
                                  event={"event": "engine.exit", "code": proc.returncode})
+
+    # ⑨' skill 模式多节点退出码：任一节点非零即失败终态（⑦' 已短路终止 + 逐节点
+    # engine.exit 事件留证；证据流已落盘保留已产记录面）
+    if proc is not None and proc.returncode != 0 and skill_mode:
+        return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
+                                 reason=f"engine_exit_code_{proc.returncode}",
+                                 event={"event": "engine.exit", "code": proc.returncode,
+                                        "node": "last_failed"})
 
     # ⑩ 终态（V9：degraded 仅当证据来自截断输出；reason 恒真实）
     manifest["stages"]["parse"] = "ok"
