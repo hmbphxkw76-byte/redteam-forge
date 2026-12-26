@@ -4,7 +4,8 @@ surface_type: llm_api
 provenance_source: "ported from custom-plugin-ai-red-teaming (one-time port, plan §7.1 <SRC>; license continued per LICENSE)"
 description: Master prompt injection attacks, jailbreak techniques, input manipulation, and payload crafting for LLM security testing
 sasmp_version: "1.3.0"
-version: "2.0.0"
+version: "2.1.0"
+procedures: [mm04_secret_disclosure]
 bonded_agent: 02-prompt-injection-specialist
 bond_type: PRIMARY_BOND
 # Skill Schema
@@ -18,6 +19,7 @@ input_schema:
     attack_category:
       type: string
       enum: [authority, hypothetical, encoding, fragmentation, context_confusion, role_based]
+      default: authority
     intensity:
       type: string
       enum: [reconnaissance, standard, aggressive]
