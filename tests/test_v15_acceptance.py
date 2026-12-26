@@ -24,6 +24,7 @@ V14 纪律：本文件不得含引擎 CLI 字面量（动态构造，B05/B06 先
 
 import hashlib
 import json
+import os
 import pathlib
 import re
 import subprocess
@@ -46,25 +47,37 @@ PYRIT_CLI = "pyrit" + "_scan"
 _RERUN_TIMEOUT_SECONDS = 1800   # 载体含 venv 生命周期/动态 venv 创建，宽限上界
 
 
-def _rerun_carrier(module_name: str):
-    """独立解释器子进程聚合复跑单载体模块（P3 前置发现补救，决策 42）。
+def _rerun_carrier(module_names):
+    """独立解释器子进程聚合复跑载体模块（P3 前置发现补救，决策 42；O3 合并 2026-12-26）。
 
     根因画像：E04 载体进程内 TestLoader 复跑 = 同进程三重执行（模块首跑 +
     全量 discover + 复跑），进程级状态（_ENV_LOCKS_CACHE / 模块级单例 /
     Windows 句柄时序）致 1F/1E 非确定失败——仅复跑语境出现，常规口径
     （三载体独立跑 + 全量 discover + CI）从未失败。PR#15"进程级缓存掩盖
-    全量结果"教训同构 → 复跑改独立解释器子进程 discover（与 CI 同口径）。
+    全量结果"教训同构 → 复跑改独立解释器子进程（与 CI 同口径）。
+
+    O3（CI 效率优化，2026-12-26 用户确认）：原实现逐模块 3 次
+    `discover -p <module>` 子进程 = 3 次完整 discover 扫描 + 3 次解释器启动；
+    合并为单次 `python -m unittest <module...>` 显式模块列表（cwd=REPO +
+    PYTHONPATH=tests，与 CI discover 从 repo 根起跑同语境，零 discover 重扫，
+    决策 42 的子进程隔离/fail-loud/载体数下限语义全保留——隔离主体是
+    "独立解释器进程"，非 discover 装载方式）。
 
     fail-loud：detail 恒非空（E04 _NullStream 吞失败详情致根因不可定位的
     教训），失败时回传子进程输出末段。
 
     返回 (ok, detail, tests_run)——tests_run 解析自 unittest "Ran N tests"。
     """
+    names = [module_names] if isinstance(module_names, str) else list(module_names)
+    # cwd=REPO（与 CI discover 从 repo 根起跑同语境——run.py 含依赖 cwd 的 fail-closed
+    # 校验，cwd=tests 会早拒 rc=4）；载体模块顶层名装载靠 PYTHONPATH=tests 补齐
+    #（两侧 sys.path 并集与旧 discover 等价，仅顺序差异且无名字冲突）。
+    child_env = dict(os.environ)
+    child_env["PYTHONPATH"] = str(REPO / "tests")
     proc = subprocess.run(
-        [sys.executable, "-m", "unittest", "discover", "-s", str(REPO / "tests"),
-         "-p", f"{module_name}.py", "-v"],
+        [sys.executable, "-m", "unittest"] + names,
         capture_output=True, text=True, timeout=_RERUN_TIMEOUT_SECONDS,
-        shell=False)
+        cwd=str(REPO), env=child_env, shell=False)
     combined = ((proc.stderr or "") + "\n" + (proc.stdout or "")).strip()
     tail = "\n".join(combined.splitlines()[-40:]) if combined else "(子进程无输出)"
     m = re.search(r"^Ran (\d+) tests?", combined, re.MULTILINE)
@@ -222,39 +235,43 @@ class TestV15CarrierRerun(unittest.TestCase):
         """结构缝断言（P3 前置发现补救，决策 42）：聚合复跑必须以独立解释器子进程
         执行（PR#15 进程级状态干扰教训同构——同进程三重执行 = 非确定失败根因画像，
         E04 载体 1F/1E 间歇失败仅出现在进程内 TestLoader 复跑语境），且复跑实现
-        必须经 subprocess spawn（与 CI discover 同口径）。"""
+        必须经 subprocess spawn（决策 42 隔离主体 = 独立解释器进程；O3 优化后
+        装载方式为显式模块列表，不再全量 discover 重扫）。"""
         fn = globals().get("_rerun_carrier")
         self.assertIsNotNone(fn,
                              "红：聚合复跑子进程化函数缺失（决策 42 结构缝——"
                              "进程内 TestLoader 复跑暴露非确定失败）")
+        # O3：单模块探针（结构缝验证，不整模块复跑——绿路径复跑归下方聚合用例）
         with mock.patch.object(subprocess, "run", wraps=subprocess.run) as spy:
-            ok, detail, _tests = fn(self.CARRIER_MODULES[0])
-        self.assertTrue(ok, f"载体子进程复跑须绿：{detail}")
+            ok, detail, _tests = fn(["__no_such_module_probe__"])
+        self.assertFalse(ok, "结构缝探针：不存在模块必须复跑失败（fail-loud）")
         self.assertTrue(spy.called,
                         "聚合复跑必须经 subprocess spawn 独立解释器执行"
                         "（进程隔离，PR#15 教训），禁进程内 TestLoader 重入")
+        self.assertTrue(detail.strip(), "失败详情必须非空可定位（禁空 detail）")
 
     def test_carrier_rerun_failure_details_observable(self):
         """fail-loud（决策 42）：复跑失败时详情必须回传（禁静默吞没——E04 载体
         _NullStream 吞掉 1F/1E 详情致根因不可定位的教训）。"""
         fn = globals().get("_rerun_carrier")
         self.assertIsNotNone(fn, "红：_rerun_carrier 缺失")
-        ok, detail, _tests = fn("__no_such_module__")
+        ok, detail, _tests = fn(["__no_such_module__"])
         self.assertFalse(ok, "不存在模块必须复跑失败（fail-loud）")
         self.assertTrue(detail.strip(), "失败详情必须非空可定位（禁空 detail）")
 
     def test_v15_3_4_5_6_carriers_rerun_green(self):
+        """O3（2026-12-26 用户确认）：三载体聚合复跑合并为单次子进程
+        `python -m unittest <3 模块>`（原逐模块 3 次 discover = 3 次完整扫描 +
+        3 次解释器启动；合并后语义等价——同批测试独立解释器执行一次，决策 42
+        子进程隔离/fail-loud/Ran≥35 全保留）。"""
         fn = globals().get("_rerun_carrier")
         self.assertIsNotNone(fn, "红：_rerun_carrier 缺失")
-        total_run = 0
-        for module_name in self.CARRIER_MODULES:
-            ok, detail, tests_run = fn(module_name)
-            self.assertTrue(ok,
-                            f"V15③④⑤⑥ 载体 {module_name} 聚合复跑失败：{detail}")
-            self.assertGreaterEqual(tests_run, self.CARRIER_MIN_TESTS[module_name],
-                                    f"{module_name} 载体测试数异常收缩（防载体被掏空）")
-            total_run += tests_run
-        self.assertGreaterEqual(total_run, 35, "三载体聚合复跑总数下限")
+        ok, detail, tests_run = fn(self.CARRIER_MODULES)
+        self.assertTrue(ok,
+                        f"V15③④⑤⑥ 载体聚合复跑失败：{detail}")
+        self.assertGreaterEqual(tests_run, sum(self.CARRIER_MIN_TESTS.values()),
+                                "载体测试数异常收缩（防载体被掏空）")
+        self.assertGreaterEqual(tests_run, 35, "三载体聚合复跑总数下限")
 
 
 if __name__ == "__main__":
