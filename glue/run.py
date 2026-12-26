@@ -43,7 +43,9 @@ from glue.evidence import CONTROL_IDS as EVIDENCE_CONTROL_IDS  # noqa: E402
 from glue.payloads import PayloadError, resolve as resolve_payload  # noqa: E402
 from glue.scope import ACCESS_DENIED, ScopeKeyError, verify_scope  # noqa: E402
 from glue.actions import (ActionError, expand_argv as actions_expand_argv,  # noqa: E402
-                          get_action as actions_get_action)
+                          get_action as actions_get_action,
+                          build_action_request as actions_build_action_request,
+                          action_dispatch_argv as actions_action_dispatch_argv)
 from glue.skillbook import (compile_plan, verify_plan_hash,  # noqa: E402
                             build_plan_compiled_event)
 from glue.skillspec import (SkillSpecError, load_skill_spec,  # noqa: E402
@@ -1307,6 +1309,8 @@ def _cmd_run(args, run_id: str = None) -> int:
                         if isinstance(value, str) else value)
                 node_argv_list.append(
                     {"node_id": node["node_id"],
+                     "action_ref": node["action_ref"],
+                     "values": values,
                      "argv": actions_expand_argv(node["action_ref"], values,
                                                  registry_doc_loaded)})
         except ActionError as exc:
@@ -1401,11 +1405,15 @@ def _cmd_run(args, run_id: str = None) -> int:
     if skill_mode:
         # ⑦' skill 模式 = DAG 拓扑序逐节点串行 spawn（设计 §5.1 第 4 步「节点执行」
         # ——actions.py expand → engines.py invoke 每节点独立子进程；非单节点 spawn）。
+        # SDE-C-03：节点执行经 engines run-action 子进程边界（§三 3.1 :115 行
+        # 「run_action 子进程 CLI 入口：调用方经 argv 数组 spawn python -m
+        # glue.engines，action_id/params/ctx 经交换文件传入、结果以 JSON stdout
+        # 经解析器返回」+ C1 裁定零新增 import 边——子进程 spawn 非 import 调用）。
         # 拓扑序：compile_plan 字典序排序不承载语义（§四 4.4），执行序由 depends_on
         # 推导（Kahn）；未依赖节点按 plan 序稳定并列。任一节点非零退出即短路终止
         # （on: retry/fallback 编排面归后续波次；本波最小正确口径）。
-        # stdout 记录流合并追加同一 raw-output.jsonl（诚实全记录面）。
-        node_argv_by_id = {n["node_id"]: n["argv"] for n in node_argv_list}
+        # 记录流：执行器 JSON stdout records 逐行重编码合并（诚实全记录面）。
+        node_argv_by_id = {n["node_id"]: n for n in node_argv_list}
         pending = {n["node_id"]: set(n.get("depends_on") or []) for n in skill_ir["nodes"]}
         topo_order = []
         while pending:
@@ -1420,10 +1428,34 @@ def _cmd_run(args, run_id: str = None) -> int:
                 pending[nid] = deps - set(topo_order)
         raw_parts = []
         proc = None
+        parse_failed_nodes = []
         for nid in topo_order:
-            node_argv = node_argv_by_id[nid]
+            # 逐节点独立交换子目录（node_id 经 skillspec _SNAKE_RE fail-closed 校验，
+            # 字符集安全无路径穿越面；每节点独立子进程 = 独立交换面——同构旧路径
+            # exchange/<run_id>/<engine_id>/ 每引擎一目录语义，防后位节点覆写前位
+            # 节点 action_request.json/engine_events.jsonl 节点级证据）
+            node_exch_dir = exch_dir / nid
+            node_entry = node_argv_by_id[nid]
+            node_action_ref = node_entry["action_ref"]
+            node_values = dict(node_entry["values"])  # 预展开绑定值映射（④ values 源）
+            # 请求契约装配（C-03 装配面；R6 run_id / 绑定纪律装配面 fail-closed）
             try:
-                proc = subprocess.run(args=node_argv, shell=False, capture_output=True,
+                action_request = actions_build_action_request(
+                    node_action_ref, node_values, registry_doc_loaded,
+                    run_id=run_id, exchange_dir=node_exch_dir)
+            except ActionError as exc:
+                return _finalize_failure(run_dir, manifest, run_id=run_id,
+                                         status="failed",
+                                         reason="action_request_invalid",
+                                         event={"event": "action.request_failed",
+                                                "node": nid,
+                                                "detail": str(exc)[:400]})
+            node_exch_dir.mkdir(parents=True, exist_ok=True)
+            (node_exch_dir / "action_request.json").write_text(
+                json.dumps(action_request, ensure_ascii=False), encoding="utf-8")
+            spawn_argv = actions_action_dispatch_argv(node_exch_dir)
+            try:
+                proc = subprocess.run(args=spawn_argv, shell=False, capture_output=True,
                                       timeout=governor.remaining_seconds())
             except subprocess.TimeoutExpired:
                 manifest["stages"]["dispatch"] = "timeout"
@@ -1434,9 +1466,31 @@ def _cmd_run(args, run_id: str = None) -> int:
             raw_parts.append(proc.stdout or b"")
             _write_event(run_dir, {"event": "engine.exit", "node": nid,
                                    "code": proc.returncode})
+            # 执行器 JSON stdout 经解析器消费（§三 3.1 :115 行）；畸形 JSON =
+            # parse_failed 诚实留证（fail-closed 不静默）
+            payload = None
+            try:
+                payload = json.loads((proc.stdout or b"{}").decode("utf-8"))
+            except ValueError:
+                payload = None
+            if payload is None or not isinstance(payload, dict):
+                parse_failed_nodes.append(nid)
+                _write_event(run_dir, {"event": "action.parse_failed", "node": nid})
+            else:
+                _write_event(run_dir, {"event": "action.result", "node": nid,
+                                       "action_id": payload.get("action_id"),
+                                       "status": payload.get("status"),
+                                       "returncode": payload.get("returncode"),
+                                       "records": len(payload.get("records") or [])})
             if proc.returncode != 0:
                 break
         raw = b"".join(raw_parts)
+        if parse_failed_nodes:
+            manifest["stages"]["dispatch"] = "done"
+            return _finalize_failure(run_dir, manifest, run_id=run_id,
+                                     status="failed", reason="action_parse_failed",
+                                     event={"event": "run.finalized",
+                                            "outcome": "failed"})
         manifest["stages"]["dispatch"] = "done"
     else:
         try:

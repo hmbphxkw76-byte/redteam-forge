@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import pathlib
 import re
+import sys
 from typing import Any, Optional
 
 import yaml
@@ -117,3 +118,53 @@ def expand_argv(action_id: str, values: dict, registry_doc: dict) -> list:
 def run_action(action_id: str, values: dict, registry_doc: dict) -> list:
     """动作执行入口：当前阶段仅返回展开 argv（engines.py 子进程 invoke 归 B-04 接线）。"""
     return expand_argv(action_id, values, registry_doc)
+
+
+# ── 动作执行入口扩展（SDE-C-03 · 设计 §三 3.1 :115 行 · §六 :335 行） ───────────
+
+_RUN_ID_RE = re.compile(r"^\d{8}T\d{6}Z-[0-9a-z]{6}$")   # R6 白名单（engines 同口径）
+
+
+class ActionRequestError(ActionError):
+    """action 执行请求契约装配 fail-closed（run_id/交换目录/绑定非法）。"""
+
+
+def build_action_request(action_id: str, values: dict, registry_doc: dict, *,
+                         run_id: str, exchange_dir,
+                         registry_path=None) -> dict:
+    """装配 run-action 请求契约（经交换文件传入执行器，§三 3.1 :115 行原文口径）。
+
+    职责边界：绑定校验经 expand_argv 预展开 fail-closed（单一出处，B-01 底座；
+    展开结果不进请求——执行器按 registry_path 自行加载注册表行后重新展开，
+    python/script 执行面由执行器推导，防请求面伪造执行器路径）；本函数只做
+    请求契约装配 + R6 run_id 白名单。registry_doc 经参数传入（V1 actions→∅
+    增量维持，零静态 glue import）；registry_path = 执行器加载位（缺省 =
+    仓内注册表单点）。
+    """
+    if not isinstance(run_id, str) or not _RUN_ID_RE.match(run_id):
+        raise ActionRequestError(f"run_id_invalid:{run_id}（R6 白名单，防路径穿越）")
+    exchange_dir = pathlib.Path(exchange_dir)
+    # 预展开（fail fast：绑定缺失/元字符在装配面即拒，不等执行器）
+    expand_argv(action_id, dict(values or {}), registry_doc)
+    path = (pathlib.Path(registry_path) if registry_path is not None
+            else pathlib.Path(__file__).resolve().parents[1] / "config"
+            / "actions" / "action_registry.yaml")
+    return {"action_id": action_id, "run_id": run_id,
+            "exchange_dir": exchange_dir.as_posix(),
+            "registry_path": path.as_posix(),
+            "values": {k: (v.as_posix() if isinstance(v, pathlib.Path) else v)
+                       for k, v in dict(values or {}).items()}}
+
+
+def action_dispatch_argv(exchange_dir, python_executable: str = None) -> list:
+    """构造执行器 spawn 面（argv 数组，§4.4①；C1 裁定：run_action 为子进程边界
+    内 CLI 入口——python -m glue.engines run-action，零 import 边）。
+    registry doc 不入 spawn 面（执行器按请求内 registry_path 自行加载）。"""
+    python_executable = python_executable or sys.executable
+    python_executable = pathlib.Path(python_executable).as_posix()
+    _reject_shell_metachars("dispatch", "python", python_executable)
+    exchange_dir = pathlib.Path(exchange_dir)
+    _reject_shell_metachars("dispatch", "exchange_dir", exchange_dir.as_posix())
+    request_path = exchange_dir / "action_request.json"
+    return [python_executable, "-m", "glue.engines", "run-action",
+            "--request", request_path.as_posix()]
