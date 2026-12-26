@@ -305,7 +305,8 @@ class TestV1ImportGraph(_IntegrationBase):
                                  ("orchestrate", "ledger"), ("orchestrate", "budget_governance"),
                                  ("orchestrate", "approval"),
                                  ("budget_governance", "ledger"), ("budget_governance", "opsec"),
-                                 ("approval", "ledger"),
+                                 ("approval", "ledger"), ("orchestrate", "osai_drill"),
+                                 ("osai_drill", "ledger"), ("osai_drill", "orchestrate"),
                                  ("skillbook", "skillspec"), ("skillspec", "payloads")},
                          f"V1：glue import 面必须为单向无反向（run→scope/payloads/evidence"
                          f" + run→actions + run→skillbook + run→skillspec"
@@ -354,6 +355,18 @@ class TestV1ImportGraph(_IntegrationBase):
                          f" + approval→ledger〔L3 拆分（P1 §四草案新增边实测兑现）：审批"
                          f" 治理消费 CampaignLedger/ContractError/canonical_sha256"
                          f"（_approval_canonical_bytes 令牌面），单向〕"
+                         f" + orchestrate→osai_drill〔L3 拆分（工单 1227-L3 · P1 §三 C5）："
+                         f" score_osai_drill/run_osai_drill/build_osai_ab_comparison/"
+                         f" write_osai_drill_archive/OsaiDrillPlanner + OSAI 契约/校验面"
+                         f"（validate_playbook/validate_profile/load_profiles）搬"
+                         f" glue/osai_drill.py，单向〕"
+                         f" + osai_drill→ledger〔L3 拆分（P1 §四草案新增边实测兑现）：消费"
+                         f" ContractError/canonical_sha256/load_contracts/契约校验底座，单向〕"
+                         f" + osai_drill→orchestrate〔L3 拆分实测边（P1 §四「以 AST 实测为准」"
+                         f" 口径）：run_osai_drill 每路由执行消费 C2 核 run_static_playbook/"
+                         f" _spawn_argv——函数体惰性 import 改向（orchestrate 顶层 import"
+                         f" 本模块完成加载后惰性回引，无模块初始化环；planner→context→"
+                         f" orchestrate 先例同型），单向〕"
                          f" + skillbook→skillspec + skillspec→payloads"
                          f"〔SDE-A-02 白名单：四契约校验器与 D13 载荷注册表勾稽"
                          f"（设计 §三 3.1/§四 4.1 · item_list §二 SDE-A-02 ·"
