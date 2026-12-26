@@ -138,10 +138,17 @@ jobs:
             echo "版本一致 OK: AGENTS.md plan:v$VER = INDEX.md（无活跃需求 slug——需求总控校验跳过）"
           fi
 
-      - name: 治理技能自校验（validate_skill）
+      - name: 治理技能自校验（validate_skill · glob 全接入）
         run: |
-          python .planning/skills/dev-workflow/scripts/validate_skill.py
-          python .planning/skills/framework-review/scripts/validate_skill.py
+          VALIDATORS=$(ls .planning/skills/*/scripts/validate_skill.py 2>/dev/null)
+          if [ -z "$VALIDATORS" ]; then
+            echo "FAIL: 未发现任何 validate_skill.py（fail-closed 空集守卫）"
+            exit 1
+          fi
+          for v in $VALIDATORS; do
+            echo ">>> $v"
+            python "$v"
+          done
 
   # ── 架构文档一致性 job（v7.0 新增，ARCH-SSOT-001）─────────────────────────────────
   # docs/architecture/chapters/08 §8.3 第 4 类 job：dist 重组装 diff 校验 + § 引用可解析/
