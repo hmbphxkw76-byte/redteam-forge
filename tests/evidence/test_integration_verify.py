@@ -302,7 +302,8 @@ class TestV1ImportGraph(_IntegrationBase):
                                  ("retest", "evidence"), ("orchestrate", "opsec"),
                                  ("operator", "ledger"), ("context", "ledger"),
                                  ("planner", "context"), ("orchestrate", "planner"),
-                                 ("orchestrate", "ledger"),
+                                 ("orchestrate", "ledger"), ("orchestrate", "budget_governance"),
+                                 ("budget_governance", "ledger"), ("budget_governance", "opsec"),
                                  ("skillbook", "skillspec"), ("skillspec", "payloads")},
                          f"V1：glue import 面必须为单向无反向（run→scope/payloads/evidence"
                          f" + run→actions + run→skillbook + run→skillspec"
@@ -334,6 +335,16 @@ class TestV1ImportGraph(_IntegrationBase):
                          f" CampaignLedger/ContractError/OrchestrationContracts 等单一出处"
                          f" 改向，orchestrate 门面 re-export 保持既有 import 面零变化，"
                          f" 单向无反向边〕"
+                         f" + orchestrate→budget_governance〔L3 拆分（工单 1227-L3 · P1 §三"
+                         f" C3）：BudgetGovernor/TimeboxGovernor/ParallelSafetyScheduler/"
+                         f" ActionTelemetry/BoundsCounter/OverheadGovernor + 预算治理会话"
+                         f" run_budget_governance_session 搬 glue/budget_governance.py，"
+                         f" 单向无反向边〕"
+                         f" + budget_governance→ledger〔L3 拆分（P1 §四草案新增边实测兑现）："
+                         f" 预算治理消费 CampaignLedger/ContractError/契约校验底座，单向〕"
+                         f" + budget_governance→opsec〔WP12-02 遥测阶梯 LADDER_POSITIONS ="
+                         f" tuple(LADDER_ORDER) 单源（原 orchestrate 同式迁移，B-WP02-01"
+                         f" 同底座既有边口径），单向〕"
                          f" + skillbook→skillspec + skillspec→payloads"
                          f"〔SDE-A-02 白名单：四契约校验器与 D13 载荷注册表勾稽"
                          f"（设计 §三 3.1/§四 4.1 · item_list §二 SDE-A-02 ·"
