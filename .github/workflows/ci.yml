@@ -2,8 +2,11 @@
 # arch-docs-consistency 为 v7.0 新增；QA-B-07/QC-12 F01 收口实体化）
 # 结构：静态校验 → 冒烟测试 → 证据演练，needs 顺序链兑现快速失败（§9.5：静态最廉价先跑，
 #       失败即跳过后续）；每 job 独立 checkout + 独立 venv 重建（不复用 artifact，保持独立快速失败）。
-# CI/CD 原则（需求级总控 v1.8 §九 9.5）：快速失败 / concurrency 去重 / pip 缓存 /
-# 全 mock 零密钥 / 不采纳 Dependabot / Kali·AD system 态实跑不上托管 runner。
+# CI/CD 原则（需求级总控 v1.8 §九 9.5）：快速失败 / concurrency 去重 / pip 缓存 +
+# wheelhouse 取件层（O-CI-1 · 决策 165 · 2026-12-26：actions/cache 仅缓存 wheel 文件，
+# venv 现场新建永不缓存——杜绝任何安装态历史残留污染新环境测试；wheel 命中 =
+# --no-index 离线安装，与在线安装 freeze 逐行等价已本地实证 128/128）/ 全 mock 零密钥 /
+# 不采纳 Dependabot / Kali·AD system 态实跑不上托管 runner。
 # 环境纪律（ADR-004）：CI 不全局安装 pyrit——静态 job 仅装 PyYAML（锁值取自
 # config/constraints.txt 单一出处）；smoke/evidence job 按 constraints.txt 在 repo 内
 # .venvs/pyrit 重建（§9.5 依赖缓存行），执行统一走 repo 内 venv 解释器（§8.3 标题行）。
@@ -173,10 +176,32 @@ jobs:
           cache: pip
           cache-dependency-path: config/constraints.txt
 
-      - name: 重建 .venvs/pyrit（constraints.txt 唯一基线，ADR-004；§9.5 依赖缓存）
+      # O-CI-1（决策 165）：wheelhouse 取件层——smoke job 为唯一温化权威。
+      # key 含 constraints + pyrit.lock 双哈希：constraints 变化 → miss 重温化；
+      # 传递闭包漂移（constraints 不变、上游新发版）→ pyrit.lock 哈希变化 → miss 自愈。
+      # restore-keys 前缀回退 = wheel 级取件（按哈希逐个复用），pip 对 wheel 正文校验
+      # 哈希，过期/漂移条目零风险；存目录 .wheelhouse（gitignored 面，不入库）。
+      - name: 还原 wheelhouse 取件缓存（O-CI-1 · 决策 165）
+        uses: actions/cache@v4
+        with:
+          path: .wheelhouse
+          key: wheelhouse-${{ runner.os }}-py3.13-${{ hashFiles('config/constraints.txt', 'config/engines/pyrit.lock') }}
+          restore-keys: wheelhouse-${{ runner.os }}-py3.13-
+
+      - name: 重建 .venvs/pyrit（constraints.txt 唯一基线，ADR-004；§9.5 依赖缓存；O-CI-1 wheelhouse 加速）
         run: |
           python -m venv .venvs/pyrit
-          .venvs/pyrit/bin/python -m pip install -r config/constraints.txt
+          if [ -d .wheelhouse ] && [ -n "$(ls -A .wheelhouse 2>/dev/null)" ]; then
+            .venvs/pyrit/bin/python -m pip install --find-links .wheelhouse \
+              -r config/constraints.txt
+            echo "WHEELHOUSE: warm path (find-links first, network fallback)"
+          else
+            echo "WHEELHOUSE: cold path (first run / evicted) — online warm-up"
+            .venvs/pyrit/bin/python -m pip wheel -r config/constraints.txt \
+              -w .wheelhouse
+            .venvs/pyrit/bin/python -m pip install --no-index --find-links .wheelhouse \
+              -r config/constraints.txt
+          fi
 
       - name: G8 步骤 1 — pyrit Location 断言（§7.5 步骤 1；ADR-004；QC-F-06）
         run: |
@@ -209,10 +234,27 @@ jobs:
           cache: pip
           cache-dependency-path: config/constraints.txt
 
-      - name: 重建 .venvs/pyrit（constraints.txt 唯一基线，ADR-004）
+      # O-CI-1（决策 165）：evidence 为 wheelhouse 只读消费者（温化权威 = smoke job）。
+      # 命中 → --find-links 取件加速（保留网络回退，语义与在线安装等价）；
+      # 未命中 → 原样在线安装，不付温化成本（首轮 run / 驱逐后无超时风险）。
+      - name: 还原 wheelhouse 取件缓存（O-CI-1 只读消费）
+        uses: actions/cache@v4
+        with:
+          path: .wheelhouse
+          key: wheelhouse-${{ runner.os }}-py3.13-${{ hashFiles('config/constraints.txt', 'config/engines/pyrit.lock') }}
+          restore-keys: wheelhouse-${{ runner.os }}-py3.13-
+
+      - name: 重建 .venvs/pyrit（constraints.txt 唯一基线，ADR-004；O-CI-1 只读取件）
         run: |
           python -m venv .venvs/pyrit
-          .venvs/pyrit/bin/python -m pip install -r config/constraints.txt
+          if [ -d .wheelhouse ] && [ -n "$(ls -A .wheelhouse 2>/dev/null)" ]; then
+            .venvs/pyrit/bin/python -m pip install --find-links .wheelhouse \
+              -r config/constraints.txt
+            echo "WHEELHOUSE: warm path (read-only consumer)"
+          else
+            echo "WHEELHOUSE: cold path — plain online install"
+            .venvs/pyrit/bin/python -m pip install -r config/constraints.txt
+          fi
 
       - name: 证据演练载体 — mock_exam dry-run 全链 + V8 结构断言（§8.3；QC-F-02）
         run: .venvs/pyrit/bin/python -m unittest discover -s tests -p 'test_evidence_package.py' -v

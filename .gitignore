@@ -1,5 +1,6 @@
 # 运行产物
 .venvs/
+.wheelhouse/
 exchange/
 evidence/runs/*
 !evidence/runs/.gitkeep
