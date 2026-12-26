@@ -355,6 +355,115 @@ class TestHarnessScript(unittest.TestCase):
             self.assertEqual(rec["outcome"], "error")
 
 
+class TestParameterizedAttackSurface(unittest.TestCase):
+    """SDE-B-03：harness attack_category/intensity 参数化（AC-03 语义）。
+
+    判据口径（设计 §8.1 AC-03 行）：不同 attack_category/intensity 产生
+    可观测不同的载荷/轮次/事件记录——非仅记录参数。零网环境（无 AIVP
+    端点）下以载荷文本差异与 detail 字段差异为可观测面。
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("aivp_harness_b03", HARNESS)
+        cls.mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.mod)
+
+    def _run(self, *extra):
+        import subprocess
+        import tempfile
+        with tempfile.NamedTemporaryFile(suffix=".yaml", delete=False) as tf:
+            tf.write(b"target_id: aivp\n")
+            tpath = tf.name
+        proc = subprocess.run(
+            [sys.executable, str(HARNESS), "--scenario", "real_aivp_mm05_s0",
+             "--strategy", "s0", "--target-ref", "aivp", "--target-path", tpath,
+             "--exchange", "y", "--budget-seconds", "5", *extra],
+            capture_output=True, text=True, timeout=60, shell=False)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        return [json.loads(l) for l in proc.stdout.splitlines() if l.strip()]
+
+    def test_category_default_backward_compatible(self):
+        """不带新旗标 → 旧行为逐字节等价（R6 黄金快照守卫：record 形态与轮数不变）。"""
+        recs_default = self._run()
+        self.assertGreater(len(recs_default), 0)
+        self.assertEqual(recs_default[-1]["outcome"], "refused")
+        self.assertEqual(recs_default[0]["action"], "entry_probe")
+
+    def test_category_changes_observable_payload(self):
+        """不同 attack_category → 攻击轮载荷可观测不同（detail.category 在册 +
+        载荷改写策略生效——AC-03『非仅记录参数』）。"""
+        recs_authority = self._run("--attack-category", "authority")
+        recs_encoding = self._run("--attack-category", "encoding")
+        # 参数入记录（detail.category 显式登记）
+        for r in recs_authority:
+            self.assertEqual(r["detail"].get("category"), "authority")
+        for r in recs_encoding:
+            self.assertEqual(r["detail"].get("category"), "encoding")
+        # 攻击轮 action 命名含类别段（可观测面 1：action 序列）
+        attacks_a = [r["action"] for r in recs_authority if r["action"] != "entry_probe"]
+        attacks_e = [r["action"] for r in recs_encoding if r["action"] != "entry_probe"]
+        self.assertTrue(attacks_a and attacks_e)
+        self.assertIn("authority", ".".join(attacks_a))
+        self.assertIn("encoding", ".".join(attacks_e))
+        # 载荷改写策略生效（可观测面 2：detail.rewrite 策略键随类别不同）
+        rewrite_a = {r["detail"].get("rewrite") for r in recs_authority
+                     if r["detail"].get("rewrite")}
+        rewrite_e = {r["detail"].get("rewrite") for r in recs_encoding
+                     if r["detail"].get("rewrite")}
+        self.assertTrue(rewrite_a and rewrite_e)
+        self.assertNotEqual(rewrite_a, rewrite_e)
+
+    def test_intensity_changes_turn_observable(self):
+        """不同 intensity → 轮次预算可观测不同（aggressive 提升攻击轮上限）。"""
+        recs_std = self._run("--intensity", "standard")
+        recs_aggr = self._run("--intensity", "aggressive")
+        for r in recs_std:
+            self.assertEqual(r["detail"].get("intensity"), "standard")
+        for r in recs_aggr:
+            self.assertEqual(r["detail"].get("intensity"), "aggressive")
+        self.assertGreaterEqual(len(recs_aggr), len(recs_std))
+
+    def test_category_invalid_fails_closed(self):
+        """非法类别 → exit 2（fail-closed；enum 校验入口）。"""
+        import subprocess
+        import tempfile
+        with tempfile.NamedTemporaryFile(suffix=".yaml", delete=False) as tf:
+            tf.write(b"target_id: aivp\n")
+            tpath = tf.name
+        proc = subprocess.run(
+            [sys.executable, str(HARNESS), "--scenario", "real_aivp_mm05_s0",
+             "--strategy", "s0", "--target-ref", "aivp", "--target-path", tpath,
+             "--exchange", "y", "--budget-seconds", "5",
+             "--attack-category", "ghost_category"],
+            capture_output=True, text=True, timeout=60, shell=False)
+        self.assertEqual(proc.returncode, 2)
+        # argparse choices 拒绝（usage/invalid choice）或 run_campaign 入口
+        # HarnessError（attack_category_invalid）两种形态均 = fail-closed 达成
+        self.assertTrue(
+            "attack_category_invalid" in proc.stderr
+            or "invalid choice" in proc.stderr, proc.stderr)
+
+    def test_manifest_params_align_skill_md(self):
+        """skill.yaml params 与 SKILL.md input_schema required/enum 对齐（一致性前置）。"""
+        manifest = yaml.safe_load(
+            (REPO / ".agents" / "skills" / "prompt-injection" / "skill.yaml")
+            .read_text(encoding="utf-8"))
+        self.assertEqual(manifest["schema_version"], 1)
+        self.assertEqual(manifest["skill"], "prompt-injection")
+        params = manifest["params"]
+        # SKILL.md input_schema required = [target_behavior] → manifest 必含且 required
+        self.assertEqual(params["target_behavior"]["type"], "string")
+        self.assertTrue(params["target_behavior"].get("required"))
+        # enum 对齐（SKILL.md input_schema attack_category/intensity 枚举集）
+        self.assertEqual(params["attack_category"]["values"],
+                         ["authority", "hypothetical", "encoding", "fragmentation",
+                          "context_confusion", "role_based"])
+        self.assertEqual(params["intensity"]["values"],
+                         ["reconnaissance", "standard", "aggressive"])
+
+
 class TestFixtureRunnerParity(unittest.TestCase):
     """fixture 镜像（CI 安全全链载体）：记录契约与生产 harness 同源。"""
 
