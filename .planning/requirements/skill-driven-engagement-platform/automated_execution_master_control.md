@@ -139,7 +139,7 @@ A 契约与治理（当前）→ B skill 契约与编译样板 → C 多主机�
 
 ### 9.5 CI/CD 实践原则（先例 §9.5 同型 · 个人项目最小干预）
 
-- 四类 job（SSOT chapters/08 §8.3 唯一出处）：静态校验 → 架构文档一致性 → 冒烟测试 → 证据演练；静态最廉价先跑。
+- 四类 job（SSOT chapters/08 §8.3 唯一出处）：静态校验 →（架构文档一致性 ∥ 冒烟测试 ∥ 证据演练）fan-out——静态最廉价先跑统一前置；smoke/evidence 无数据依赖并行（O1，2026-12-26 用户确认，快速失败语义与必检清单不变）。
 - 并发去重：concurrency group=<分支>；依赖缓存按 constraints.txt（pyrit==1.2.1）重建 .venvs/pyrit；零密钥（全 mock target）；不采纳 Dependabot（ADR-004 精确锁冲突）。
 - 真实授权靶场/Kali/AD system 态实跑不上 CI——按 R3 以授权测试环境内自托管 runner 或执行机本地实跑承接。
 - 新增测试随 `python -m unittest discover -s tests -v` 自动纳入既有 job，不改 job 结构。
