@@ -292,5 +292,96 @@ class TestManifestRegistryCrossCheck(unittest.TestCase):
         self.assertTrue(manifest["params"]["target_behavior"]["required"])
 
 
+class TestSkillMdManifestConsistencyCI(unittest.TestCase):
+    """SDE-B-05：SKILL.md 声明参数/覆盖项 ↔ skill.yaml 一致性 CI 断言（漂移即红）。
+
+    设计 §5.1 生效链第 2 步：「CI 运行一致性测试（SKILL.md 声明参数/覆盖项 vs manifest）」
+    ——机器可执行断言，人工同步失守即 CI 红。
+    """
+
+    @classmethod
+    def _md_frontmatter(cls):
+        import re as _re
+        md = (REPO / ".agents" / "skills" / "prompt-injection" / "SKILL.md").read_text(
+            encoding="utf-8")
+        fm = yaml.safe_load(md.split("---")[1])
+        return fm
+
+    def test_required_params_full_align(self):
+        """SKILL.md input_schema required ↔ skill.yaml params required 双向全等。"""
+        fm = self._md_frontmatter()
+        manifest = yaml.safe_load(
+            (REPO / ".agents" / "skills" / "prompt-injection" / "skill.yaml")
+            .read_text(encoding="utf-8"))
+        md_required = set(fm["input_schema"]["required"])
+        md_params = set(fm["input_schema"]["properties"])
+        manifest_required = {k for k, v in manifest["params"].items() if v.get("required")}
+        manifest_params = set(manifest["params"])
+        self.assertEqual(md_params, manifest_params,
+                         "SKILL.md properties ↔ skill.yaml params 参数集漂移")
+        self.assertEqual(md_required, manifest_required,
+                         "SKILL.md required ↔ skill.yaml params required 漂移")
+
+    def test_enum_values_full_align(self):
+        """SKILL.md enum 枚举集 ↔ skill.yaml values 双向全等（逐参数）。"""
+        fm = self._md_frontmatter()
+        manifest = yaml.safe_load(
+            (REPO / ".agents" / "skills" / "prompt-injection" / "skill.yaml")
+            .read_text(encoding="utf-8"))
+        for name, prop in fm["input_schema"]["properties"].items():
+            if "enum" in prop:
+                self.assertIn(name, manifest["params"], f"枚举参数 {name} 未在 manifest")
+                self.assertEqual(
+                    set(prop["enum"]),
+                    set(manifest["params"][name]["values"]),
+                    f"参数 {name} 枚举集漂移：SKILL.md vs skill.yaml")
+                self.assertEqual(
+                    manifest["params"][name].get("type"), "enum",
+                    f"参数 {name} SKILL.md 有 enum 而 manifest 非枚举类型")
+                # 默认值必须在枚举集内（SKILL.md default ↔ manifest default 同源校验）
+                md_default = prop.get("default")
+                manifest_default = manifest["params"][name].get("default")
+                if md_default is not None:
+                    self.assertEqual(md_default, manifest_default,
+                                     f"参数 {name} 默认值漂移")
+                if manifest_default is not None:
+                    self.assertIn(manifest_default, prop["enum"],
+                                  f"参数 {name} 默认值不在枚举集")
+
+    def test_skill_name_frontmatter_align_manifest(self):
+        """SKILL.md name ↔ skill.yaml skill 标识一致（§7.3 目录名=frontmatter=引用名）。"""
+        fm = self._md_frontmatter()
+        manifest = yaml.safe_load(
+            (REPO / ".agents" / "skills" / "prompt-injection" / "skill.yaml")
+            .read_text(encoding="utf-8"))
+        self.assertEqual(fm.get("name"), manifest["skill"],
+                         "SKILL.md name ↔ skill.yaml skill 漂移")
+        self.assertEqual(fm.get("name"), "prompt-injection")
+
+    def test_procedure_steps_align_coverage_rows(self):
+        """skill.yaml 步骤 action_ref ↔ registry 闭集 + SKILL.md 覆盖项段存在（覆盖项断言）。"""
+        manifest = yaml.safe_load(
+            (REPO / ".agents" / "skills" / "prompt-injection" / "skill.yaml")
+            .read_text(encoding="utf-8"))
+        registry_doc = yaml.safe_load(
+            (REPO / "config" / "actions" / "action_registry.yaml").read_text(
+                encoding="utf-8"))
+        reg_ids = {a["action_id"] for a in registry_doc["actions"]}
+        step_ids = []
+        for proc in manifest["procedures"]:
+            for step in proc["steps"]:
+                self.assertIn(step["action_ref"], reg_ids,
+                              f"步骤 {step['id']} action_ref 漂移出 registry 闭集")
+                step_ids.append(step["id"])
+        # SKILL.md 覆盖段须引用 procedure 标识（覆盖项文档面不漂移）
+        md = (REPO / ".agents" / "skills" / "prompt-injection" / "SKILL.md").read_text(
+            encoding="utf-8")
+        for proc in manifest["procedures"]:
+            self.assertIn(proc["id"], md,
+                          f"SKILL.md 未引用 procedure {proc['id']}（覆盖项漂移）")
+        self.assertIn("probe", step_ids)
+        self.assertIn("ladder", step_ids)
+
+
 if __name__ == "__main__":
     unittest.main()
