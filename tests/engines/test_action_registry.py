@@ -26,13 +26,13 @@ REPO = pathlib.Path(__file__).resolve().parents[2]
 EMPTY_REGISTRY = REPO / "config" / "actions" / "action_registry.yaml"
 
 
-def _valid_action(action_id="llm.chat_probe", tier="T0"):
+def _valid_action(action_id="llm.chat_probe", tier="T0", runtime="venv"):
     return {
         "action_id": action_id,
         "version": 1,
         "capability": "llm_probe",
         "policy_action_id": "llm_entry_probe",
-        "runtime": "venv",
+        "runtime": runtime,
         "tier": tier,
         "risk": "low",
         "approval": "none",
@@ -106,14 +106,96 @@ class TestRegistrySchemaNegative(unittest.TestCase):
         self.assertIn("SKILL_SCHEMA_INVALID", self._reg_codes(m))
 
 
-class TestEmptyRegistryAsset(unittest.TestCase):
-    """config/actions/action_registry.yaml 空注册表占位：schema v1 + actions: [] 且校验零错。"""
+class TestRealRegistryAsset(unittest.TestCase):
+    """config/actions/action_registry.yaml：SDE-B-01 首条动作行在册且 schema 校验零错。
 
-    def test_empty_registry_loads_and_validates(self):
+    （A 阶段空注册表占位断言随首行注册撤销——pre-registration 撤销口径，
+    test_multi_host_campaign design:344 清单断言同型先例。）"""
+
+    def test_registry_loads_and_validates(self):
         doc = yaml.safe_load(EMPTY_REGISTRY.read_text(encoding="utf-8"))
         self.assertEqual(doc.get("schema_version"), 1)
-        self.assertEqual(doc.get("actions"), [])
+        self.assertEqual(len(doc.get("actions")), 1)
+        self.assertEqual(doc["actions"][0]["action_id"], "aivp.ladder_attempt")
         self.assertEqual(skillspec.validate_action_registry(doc), [])
+
+
+class TestLoaderAndRealAsset(unittest.TestCase):
+    """SDE-B-01 loader 面：actions.py 加载/检索/展开 + 仓内 registry 实资产行校验。"""
+
+    def test_real_registry_first_action_row(self):
+        """仓内 config/actions/action_registry.yaml 首条动作行 schema 校验通过。"""
+        doc = skillspec.load_action_registry(EMPTY_REGISTRY)
+        self.assertEqual(doc["schema_version"], 1)
+        self.assertEqual(len(doc["actions"]), 1)
+        action = doc["actions"][0]
+        self.assertEqual(action["action_id"], "aivp.ladder_attempt")
+        self.assertEqual(skillspec.validate_action_registry(doc), [])
+
+    def test_real_registry_policy_action_id_mapped(self):
+        """policy_action_id 必须映射 planner 动作目录（action_catalog.yaml）既有行。"""
+        doc = skillspec.load_action_registry(EMPTY_REGISTRY)
+        catalog = yaml.safe_load(
+            (REPO / "config" / "orchestration" / "action_catalog.yaml")
+            .read_text(encoding="utf-8"))
+        catalog_ids = {row["action_id"] for row in catalog.get("actions", [])}
+        for action in doc["actions"]:
+            self.assertIn(action["policy_action_id"], catalog_ids,
+                          f"registry {action['action_id']} policy_action_id "
+                          f"未映射 action_catalog 既有行")
+
+    def test_loader_load_and_lookup(self):
+        from glue import actions
+        doc = actions.load_registry(EMPTY_REGISTRY)
+        self.assertEqual(doc["schema_version"], 1)
+        found = actions.get_action(doc, "aivp.ladder_attempt")
+        self.assertEqual(found["tier"], "T1")
+        self.assertEqual(found["runtime"], "venv")
+        with self.assertRaises(actions.ActionError):
+            actions.get_action(doc, "ghost.action")
+
+    def test_loader_expand_argv_whole_value_binding(self):
+        """expand_argv：占位符整值绑定（来源限定 params/session/系统常量），禁拼接。"""
+        from glue import actions
+        doc = actions.load_registry(EMPTY_REGISTRY)
+        argv = actions.expand_argv("aivp.ladder_attempt", {
+            "python": "python", "script": "runner.py", "scenario": "real_aivp_mm04_s0",
+            "strategy": "s0", "target_ref": "aivp",
+            "target_path": "t.yaml", "exchange_dir": "x", "budget_seconds": "60",
+            "attack_category": "authority", "intensity": "standard",
+        }, doc)
+        self.assertIsInstance(argv, list)
+        self.assertTrue(all(isinstance(x, str) for x in argv))
+        self.assertIn("--attack-category", argv)
+        self.assertEqual(argv[argv.index("--attack-category") + 1], "authority")
+        self.assertEqual(argv[argv.index("--intensity") + 1], "standard")
+        with self.assertRaises(actions.ActionError):
+            actions.expand_argv("aivp.ladder_attempt", {"python": "python"}, doc)
+
+    def test_loader_expand_argv_rejects_shell_metachars(self):
+        """绑定值含 shell 元字符 → fail-closed（防 argv 拼接逃逸；威胁模型 §4.4）。"""
+        from glue import actions
+        doc = actions.load_registry(EMPTY_REGISTRY)
+        with self.assertRaises(actions.ActionError):
+            actions.expand_argv("aivp.ladder_attempt", {
+                "python": "python", "script": "runner.py", "scenario": "a; rm -rf x",
+                "strategy": "s0", "target_ref": "aivp", "target_path": "t",
+                "exchange_dir": "x", "budget_seconds": "60",
+                "attack_category": "authority", "intensity": "standard",
+            }, doc)
+
+    def test_runtime_unsupported_ninth_error_code(self):
+        """第 9 错误码 SKILL_RUNTIME_UNSUPPORTED：runtime 注册合法但不支持集 → 拒。"""
+        self.assertIn("SKILL_RUNTIME_UNSUPPORTED", skillspec.SKILL_ERROR_CODES)
+        # docker：_RUNTIMES 注册合法但首期不支持（§4.2 增环境锁后放行）
+        doc = {"schema_version": 1, "actions": [_valid_action(runtime="docker")]}
+        errors = _codes(skillspec.validate_action_registry(doc))
+        self.assertIn("SKILL_RUNTIME_UNSUPPORTED", errors)
+        self.assertNotIn("SKILL_SCHEMA_INVALID", errors)
+        # 非法 runtime 仍归 SKILL_SCHEMA_INVALID（结构校验优先）
+        doc2 = {"schema_version": 1, "actions": [_valid_action(runtime="lambda")]}
+        self.assertIn("SKILL_SCHEMA_INVALID",
+                      _codes(skillspec.validate_action_registry(doc2)))
 
 
 class TestSkillAgainstRegistry(unittest.TestCase):
