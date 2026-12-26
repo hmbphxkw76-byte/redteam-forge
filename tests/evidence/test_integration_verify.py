@@ -303,7 +303,9 @@ class TestV1ImportGraph(_IntegrationBase):
                                  ("operator", "ledger"), ("context", "ledger"),
                                  ("planner", "context"), ("orchestrate", "planner"),
                                  ("orchestrate", "ledger"), ("orchestrate", "budget_governance"),
+                                 ("orchestrate", "approval"),
                                  ("budget_governance", "ledger"), ("budget_governance", "opsec"),
+                                 ("approval", "ledger"),
                                  ("skillbook", "skillspec"), ("skillspec", "payloads")},
                          f"V1：glue import 面必须为单向无反向（run→scope/payloads/evidence"
                          f" + run→actions + run→skillbook + run→skillspec"
@@ -345,6 +347,13 @@ class TestV1ImportGraph(_IntegrationBase):
                          f" + budget_governance→opsec〔WP12-02 遥测阶梯 LADDER_POSITIONS ="
                          f" tuple(LADDER_ORDER) 单源（原 orchestrate 同式迁移，B-WP02-01"
                          f" 同底座既有边口径），单向〕"
+                         f" + orchestrate→approval〔L3 拆分（工单 1227-L3 · P1 §三 C4）："
+                         f" ApprovalGate/ApprovalTokenAuthority/classify_envelope_request/"
+                         f" run_approval_gate_session/ExecutionTokenAuthority 搬"
+                         f" glue/approval.py，单向无反向边〕"
+                         f" + approval→ledger〔L3 拆分（P1 §四草案新增边实测兑现）：审批"
+                         f" 治理消费 CampaignLedger/ContractError/canonical_sha256"
+                         f"（_approval_canonical_bytes 令牌面），单向〕"
                          f" + skillbook→skillspec + skillspec→payloads"
                          f"〔SDE-A-02 白名单：四契约校验器与 D13 载荷注册表勾稽"
                          f"（设计 §三 3.1/§四 4.1 · item_list §二 SDE-A-02 ·"
