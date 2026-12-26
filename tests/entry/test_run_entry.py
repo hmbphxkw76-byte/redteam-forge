@@ -700,6 +700,113 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class TestSkillActionDispatch(_RunTestBase):
+    """SDE-C-03：skill 模式节点执行改经 engines run-action 子进程边界（§五 5.1 第 4 步
+    「actions.py expand → engines.py invoke」+ §三 3.1 :115 行 CLI 入口 + C1 裁定零新增
+    import 边）。判据：action 执行走 run.py 执行链原序零绕过；argv 数组 spawn；旧
+    engine 路径零回归。"""
+
+    def _skill_argv(self, target=None):
+        scope_path = self.tmpdir() / "scope.json"
+        self.write_scope(scope_path, targets=["ctf_local"])
+        argv = ["run", "--skill", "prompt-injection",
+                "--procedure", "mm04_secret_disclosure",
+                "--params", "target_behavior=behave",
+                "--scope", str(scope_path)]
+        if target is not None:
+            argv += ["--target", str(target)]
+        return argv
+
+    def test_skill_real_dispatch_spawns_run_action_subprocess(self):
+        """有 target 实弹面：节点 spawn = python -m glue.engines run-action（C1 子进程
+        边界；请求经交换文件；节点 engine.exit 事件留证）。stub runner 真实执行零网络。"""
+        target = self.tmpdir() / "ctf.local.yaml"
+        target.write_text(json.dumps({
+            "schema_version": 1, "surface_type": "llm_api", "name": "ctf_local",
+            "endpoint": "https://stub.example.invalid", "auth": {"type": "none"},
+            "model": "stub", "network_egress": False,
+        }), encoding="utf-8")
+        argv = self._skill_argv(target)
+        rc = run_mod.main(argv)
+        self.assertEqual(rc, 0)
+        run_dir = self.new_run_dirs()
+        events = self.read_events(run_dir)
+        exits = [e for e in events if e.get("event") == "engine.exit"]
+        self.assertTrue(exits, "skill 实弹面须逐节点 engine.exit 事件")
+        result = self.read_result(run_dir)
+        self.assertEqual(result["status"], "completed")
+        # 交换面：请求契约 + 引擎输出落盘（§三 3.1 :115 行交换文件语义）
+        exchange_dir = EXCHANGE_ROOT / result["run_id"] / "skill"
+        self.assertTrue((exchange_dir / "action_request.json").is_file())
+        self.assertTrue((exchange_dir / "engine_output.jsonl").is_file())
+
+    def test_skill_real_dispatch_request_contract_shape(self):
+        """请求契约形状：action_id/run_id/exchange_dir/registry_path/values（C-03 装配面）。"""
+        target = self.tmpdir() / "ctf.local.yaml"
+        target.write_text(json.dumps({
+            "schema_version": 1, "surface_type": "llm_api", "name": "ctf_local",
+            "endpoint": "https://stub.example.invalid", "auth": {"type": "none"},
+            "model": "stub", "network_egress": False,
+        }), encoding="utf-8")
+        rc = run_mod.main(self._skill_argv(target))
+        self.assertEqual(rc, 0)
+        run_dir = self.new_run_dirs()
+        result = self.read_result(run_dir)
+        request = json.loads((EXCHANGE_ROOT / result["run_id"] / "skill"
+                              / "action_request.json").read_text(encoding="utf-8"))
+        self.assertEqual(request["action_id"], "llm.chat_probe")
+        self.assertEqual(request["run_id"], result["run_id"])
+        self.assertIn("registry_path", request)
+        self.assertIn("values", request)
+        # 绑定值经 --params 实值（{param} 整值绑定 §四 4.1）
+        self.assertEqual(request["values"].get("target_behavior"), "behave")
+
+    def test_skill_dispatch_engine_subprocess_nonzero_fails_closed(self):
+        """执行器子进程非零（run-action 面拒绝）→ failed 终态诚实留证（无静默）。"""
+        target = self.tmpdir() / "ctf.local.yaml"
+        target.write_text(json.dumps({
+            "schema_version": 1, "surface_type": "llm_api", "name": "ctf_local",
+            "endpoint": "https://stub.example.invalid", "auth": {"type": "none"},
+            "model": "stub", "network_egress": False,
+        }), encoding="utf-8")
+        argv = self._skill_argv(target)
+        # 模拟执行器拒绝：spawn 返回 EXIT_DENIED=2 + JSON error
+        with mock.patch("glue.run.subprocess.run",
+                        return_value=subprocess.CompletedProcess(
+                            argv, returncode=2, stdout=b'{"error": "action_unknown:x"}',
+                            stderr=b"")):
+            rc = run_mod.main(argv)
+        self.assertEqual(rc, 4)
+        result = self.read_result(self.new_run_dirs())
+        self.assertEqual(result["status"], "failed")
+
+    def test_skill_dispatch_keeps_dry_run_zero_egress(self):
+        """dry-run 面零回归：无 target + --dry-run 不 spawn（B-04 契约保持）。"""
+        argv = self._skill_argv() + ["--dry-run"]
+        with mock.patch("glue.run.subprocess.run") as fake_spawn:
+            rc = run_mod.main(argv)
+        self.assertEqual(rc, 0)
+        self.assertEqual(fake_spawn.call_count, 0)
+
+    def test_old_engine_path_zero_regression(self):
+        """旧 --intent 路径零回归：非 skill 模式 spawn 面不变（V14 单点模板）。"""
+        target = self.write_target(self.tmpdir() / "pv.local.yaml",
+                                   name="pv_target", egress=True)
+        with mock.patch("glue.run.subprocess.run",
+                        return_value=self.completed([PYRIT_CLI], b'{"ok": true}\n')) as fr:
+            rc = run_mod.main(["run", "--intent", "ctf", "--scenario", "s1",
+                               "--target", str(target),
+                               "--scope", str(self._scope_for("pv_target"))])
+        self.assertEqual(rc, 0)
+        argv_used = fr.call_args.kwargs["args"]
+        self.assertEqual(argv_used[:1], [PYRIT_CLI], "旧路径 spawn 面不变")
+
+    def _scope_for(self, name):
+        p = self.tmpdir() / "s.json"
+        self.write_scope(p, targets=[name])
+        return p
+
+
 class TestP3Remediation(_RunTestBase):
     """P3 双轴评审补救：run-id 白名单 / 目标 YAML 畸形 fail-closed / 载荷 argv 整元素（§3.6）。"""
 
