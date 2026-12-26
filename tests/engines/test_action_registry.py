@@ -10,8 +10,11 @@ SKILL_ACTION_UNKNOWN / SKILL_ACTION_TIER_FORBIDDEN 负例 fail-closed）。
 运行：.venvs/pyrit/Scripts/python.exe -m unittest discover -s tests -p "test_action_registry.py" -v
 """
 
+import json
 import pathlib
+import subprocess
 import sys
+import tempfile
 import unittest
 
 import yaml
@@ -381,6 +384,253 @@ class TestSkillMdManifestConsistencyCI(unittest.TestCase):
                           f"SKILL.md 未引用 procedure {proc['id']}（覆盖项漂移）")
         self.assertIn("probe", step_ids)
         self.assertIn("ladder", step_ids)
+
+
+class TestActionExecEntry(unittest.TestCase):
+    """SDE-C-03：动作执行入口扩展（设计 §三 3.1 :115 行 · §六 :335 行 · §五 5.1 第 4 步）。
+
+    判据口径（item_list §二 SDE-C-03 行 done_when）：
+    - action 执行走 run.py 执行链原序零绕过（argv 数组 / 整值绑定 / 禁 shell 拼接纪律保持）
+    - 旧 engine 路径零回归
+    - V1 边集新边登记且 test_integration_verify 8/8 绿（C1 裁定：run_action 为子进程
+      边界内 CLI 入口，零新增 import 边）
+    - 三静态闸 EXIT 0；TDD 红→绿；全量单发 EXIT 0
+    """
+
+    def _registry(self):
+        from glue import actions
+        return actions.load_registry(EMPTY_REGISTRY)
+
+    def _base_values(self, tmp: pathlib.Path) -> dict:
+        return {
+            "python": pathlib.Path(sys.executable).as_posix(),
+            "script": (REPO / ".agents" / "skills" / "prompt-injection" / "scripts"
+                       / "stub_echo_runner.py").as_posix(),
+            "scenario": "real_aivp_mm04_s0",
+            "strategy": "s0",
+            "target_ref": "ctf_local",
+            "target_path": (tmp / "t.local.yaml").as_posix(),
+            "exchange_dir": (tmp / "exchange" / "x").as_posix(),
+            "budget_seconds": "60",
+            "attack_category": "authority",
+            "intensity": "standard",
+            "target_behavior": "behave",
+        }
+
+    # ── glue/actions.py 分派面（零 glue import 维持 · V1 actions→∅ 增量） ──
+
+    def test_build_action_request_shape(self):
+        """build_action_request：请求契约装配（registry doc 经参数传入，零静态 import）。"""
+        from glue import actions
+        doc = self._registry()
+        values = self._base_values(pathlib.Path(tempfile.mkdtemp(prefix="c03_")))
+        request = actions.build_action_request(
+            "llm.chat_probe", values, doc,
+            run_id="20261227T014300Z-c03abc",
+            exchange_dir=pathlib.Path(values["exchange_dir"]))
+        self.assertEqual(request["action_id"], "llm.chat_probe")
+        self.assertEqual(request["run_id"], "20261227T014300Z-c03abc")
+        self.assertEqual(request["exchange_dir"], values["exchange_dir"])
+        self.assertIsInstance(request["argv"], list)
+        self.assertTrue(all(isinstance(x, str) for x in request["argv"]),
+                        "argv 数组全字符串（§4.4①）")
+
+    def test_build_action_request_rejects_bad_run_id(self):
+        """run_id 不合 R6 白名单 → fail-closed（防路径穿越，engines 同口径）。"""
+        from glue import actions
+        doc = self._registry()
+        values = self._base_values(pathlib.Path(tempfile.mkdtemp(prefix="c03_")))
+        with self.assertRaises(actions.ActionError):
+            actions.build_action_request(
+                "llm.chat_probe", values, doc,
+                run_id="../evil", exchange_dir=pathlib.Path(values["exchange_dir"]))
+
+    def test_action_dispatch_argv_is_subprocess_boundary(self):
+        """action_dispatch_argv：spawn 面 = python -m glue.engines run-action（C1 裁定
+        子进程边界内 CLI 入口，零 import 边）；registry_doc 经交换文件传递。"""
+        from glue import actions
+        doc = self._registry()
+        tmp = pathlib.Path(tempfile.mkdtemp(prefix="c03_"))
+        values = self._base_values(tmp)
+        request = actions.build_action_request(
+            "llm.chat_probe", values, doc,
+            run_id="20261227T014300Z-c03abc", exchange_dir=tmp / "exch")
+        argv = actions.action_dispatch_argv(request["exchange_dir"],
+                                            sys.executable)
+        self.assertEqual(argv[0], sys.executable)
+        self.assertEqual(argv[1], "-m")
+        self.assertEqual(argv[2], "glue.engines")
+        self.assertEqual(argv[3], "run-action")
+        # 请求经交换文件传入（§三 3.1 :115 行「params/ctx 经交换文件传入」）
+        request_path = pathlib.Path(argv[argv.index("--request") + 1])
+        self.assertEqual(request_path.parent, pathlib.Path(argv[
+            argv.index("--exchange") + 1]))
+
+    def test_action_dispatch_argv_rejects_shell_metachar_python(self):
+        """python 值含元字符 → fail-closed（spawn 面同样过元字符纪律）。"""
+        from glue import actions
+        with self.assertRaises(actions.ActionError):
+            actions.action_dispatch_argv("x; rm -rf y", sys.executable)
+
+    # ── glue/engines.py run_action CLI 入口（独立函数 · 零 glue import 维持） ──
+
+    def _write_action_request(self, exchange_dir: pathlib.Path, request: dict):
+        exchange_dir.mkdir(parents=True, exist_ok=True)
+        (exchange_dir / "action_request.json").write_text(
+            json.dumps(request, ensure_ascii=False), encoding="utf-8")
+
+    def test_run_action_executes_and_emits_json_stdout(self):
+        """run_action 实弹（stub runner）：JSON stdout 契约（status/records/argv_used）；
+        结果以 JSON stdout 经解析器返回（§三 3.1 :115 行）；旧 engine run 路径零变化。"""
+        from glue import actions
+        from glue import engines as engines_mod
+        tmp = pathlib.Path(tempfile.mkdtemp(prefix="c03_"))
+        values = self._base_values(tmp)
+        exchange_dir = tmp / "exchange" / "run01" / "skill"
+        doc = self._registry()
+        request = actions.build_action_request(
+            "llm.chat_probe", values, doc,
+            run_id="20261227T014300Z-c03abc", exchange_dir=exchange_dir)
+        self._write_action_request(exchange_dir, request)
+        argv = engines_mod.build_action_cli_argv(str(exchange_dir / "action_request.json"))
+        proc = subprocess.run(args=argv, shell=False, capture_output=True, timeout=120)
+        self.assertEqual(proc.returncode, 0, proc.stderr.decode("utf-8", "replace"))
+        payload = json.loads(proc.stdout.decode("utf-8"))
+        self.assertEqual(payload["status"], "ok")
+        self.assertEqual(payload["action_id"], "llm.chat_probe")
+        self.assertEqual(payload["run_id"], "20261227T014300Z-c03abc")
+        self.assertEqual(payload["returncode"], 0)
+        self.assertTrue(payload["records"], "stub runner 必须产出 JSONL 记录")
+        for record in payload["records"]:
+            self.assertIsInstance(record, dict)
+        # 交换文件落盘面（engine_output.jsonl 语义沿既有路径）
+        self.assertTrue((exchange_dir / "engine_output.jsonl").is_file())
+
+    def test_run_action_missing_request_fails_closed(self):
+        """request 交换文件缺失 → EXIT_DENIED（fail-closed 拒绝执行）。"""
+        from glue import engines as engines_mod
+        tmp = pathlib.Path(tempfile.mkdtemp(prefix="c03_"))
+        argv = engines_mod.build_action_cli_argv(str(tmp / "ghost" / "action_request.json"))
+        proc = subprocess.run(args=argv, shell=False, capture_output=True, timeout=120)
+        self.assertEqual(proc.returncode, engines_mod.EXIT_DENIED)
+        payload = json.loads(proc.stdout.decode("utf-8"))
+        self.assertIn("error", payload)
+
+    def test_run_action_corrupt_request_fails_closed(self):
+        """request JSON 畸形 → EXIT_DENIED（威胁模型：输入全部经结构校验）。"""
+        from glue import engines as engines_mod
+        tmp = pathlib.Path(tempfile.mkdtemp(prefix="c03_"))
+        exch = tmp / "exch"
+        exch.mkdir(parents=True)
+        (exch / "action_request.json").write_text("{not-json", encoding="utf-8")
+        argv = engines_mod.build_action_cli_argv(str(exch / "action_request.json"))
+        proc = subprocess.run(args=argv, shell=False, capture_output=True, timeout=120)
+        self.assertEqual(proc.returncode, engines_mod.EXIT_DENIED)
+
+    def test_run_action_argv_rejects_shell_metachar_binding(self):
+        """绑定值元字符在执行器侧复核 fail-closed（双保险：装配面 + 执行器面）。"""
+        from glue import engines as engines_mod
+        tmp = pathlib.Path(tempfile.mkdtemp(prefix="c03_"))
+        exch = tmp / "exch"
+        exch.mkdir(parents=True)
+        doc = self._registry()
+        values = self._base_values(tmp)
+        values["scenario"] = "a; rm -rf x"   # 绕过装配面直写交换文件（纵深防御负例）
+        request = {
+            "action_id": "llm.chat_probe", "run_id": "20261227T014300Z-c03abc",
+            "exchange_dir": str(exch), "registry_path": str(EMPTY_REGISTRY),
+            "values": values,
+        }
+        self._write_action_request(exch, request)
+        argv = engines_mod.build_action_cli_argv(str(exch / "action_request.json"))
+        proc = subprocess.run(args=argv, shell=False, capture_output=True, timeout=120)
+        self.assertEqual(proc.returncode, engines_mod.EXIT_DENIED)
+        payload = json.loads(proc.stdout.decode("utf-8"))
+        self.assertIn("binding_shell_metachar", payload.get("error", ""))
+
+    def test_run_action_record_parse_fail_closed(self):
+        """引擎 stdout 非 JSONL → status=parse_failed 诚实记录（§4.4④ 输出解析
+        fail-closed：畸形记录不静默吞，records 空 + 非零退出码）。"""
+        tmp = pathlib.Path(tempfile.mkdtemp(prefix="c03_"))
+        stub = tmp / "stub_bad_runner.py"
+        stub.write_text(
+            "import sys\nprint('this is not json')\n",
+            encoding="utf-8")
+        from glue import engines as engines_mod
+        exch = tmp / "exch"
+        exch.mkdir(parents=True)
+        doc = self._registry()
+        # 临时 registry 行指向畸形输出 runner（内存 doc，不经 EMPTY_REGISTRY）
+        action = dict(doc["actions"][0])
+        action["script_ref"] = stub.as_posix()
+        doc2 = {"schema_version": 1, "actions": [action]}
+        registry_path = tmp / "reg.yaml"
+        registry_path.write_text(yaml.safe_dump(doc2, allow_unicode=True),
+                                 encoding="utf-8")
+        values = self._base_values(tmp)
+        values["script"] = stub.as_posix()
+        request = {
+            "action_id": "llm.chat_probe", "run_id": "20261227T014300Z-c03abc",
+            "exchange_dir": str(exch), "registry_path": str(registry_path),
+            "values": values,
+        }
+        self._write_action_request(exch, request)
+        argv = engines_mod.build_action_cli_argv(str(exch / "action_request.json"))
+        proc = subprocess.run(args=argv, shell=False, capture_output=True, timeout=120)
+        self.assertNotEqual(proc.returncode, 0)
+        payload = json.loads(proc.stdout.decode("utf-8"))
+        self.assertEqual(payload["status"], "parse_failed")
+        self.assertEqual(payload["records"], [])
+
+    def test_run_action_engine_nonzero_exit_fail_closed(self):
+        """引擎非零退出 → status=engine_failed + returncode 留证（诚实口径）。"""
+        tmp = pathlib.Path(tempfile.mkdtemp(prefix="c03_"))
+        stub = tmp / "stub_fail_runner.py"
+        stub.write_text("import sys\nprint('{\"record_type\": \"x\"}')\nsys.exit(3)\n",
+                        encoding="utf-8")
+        from glue import engines as engines_mod
+        exch = tmp / "exch"
+        exch.mkdir(parents=True)
+        doc = self._registry()
+        action = dict(doc["actions"][0])
+        action["script_ref"] = stub.as_posix()
+        doc2 = {"schema_version": 1, "actions": [action]}
+        registry_path = tmp / "reg.yaml"
+        registry_path.write_text(yaml.safe_dump(doc2, allow_unicode=True),
+                                 encoding="utf-8")
+        values = self._base_values(tmp)
+        values["script"] = stub.as_posix()
+        request = {
+            "action_id": "llm.chat_probe", "run_id": "20261227T014300Z-c03abc",
+            "exchange_dir": str(exch), "registry_path": str(registry_path),
+            "values": values,
+        }
+        self._write_action_request(exch, request)
+        argv = engines_mod.build_action_cli_argv(str(exch / "action_request.json"))
+        proc = subprocess.run(args=argv, shell=False, capture_output=True, timeout=120)
+        self.assertEqual(proc.returncode, engines_mod.EXIT_ENGINE_FAILED)
+        payload = json.loads(proc.stdout.decode("utf-8"))
+        self.assertEqual(payload["status"], "engine_failed")
+        self.assertEqual(payload["returncode"], 3)
+
+    def test_stub_echo_runner_contract(self):
+        """stub_echo_runner 契约自证：--exchange 落 JSONL 记录 + stdout 复现（零网络）。"""
+        tmp = pathlib.Path(tempfile.mkdtemp(prefix="c03_"))
+        exch = tmp / "exch"
+        exch.mkdir(parents=True)
+        stub = (REPO / ".agents" / "skills" / "prompt-injection" / "scripts"
+                / "stub_echo_runner.py")
+        proc = subprocess.run(
+            args=[sys.executable, stub.as_posix(), "--scenario", "s", "--strategy", "s0",
+                  "--target-ref", "t", "--target-path", "tp", "--exchange", exch.as_posix(),
+                  "--budget-seconds", "30", "--attack-category", "authority",
+                  "--intensity", "standard", "--target-behavior", "behave"],
+            shell=False, capture_output=True, timeout=60)
+        self.assertEqual(proc.returncode, 0, proc.stderr.decode("utf-8", "replace"))
+        out = (exch / "output.jsonl").read_text(encoding="utf-8")
+        records = [json.loads(line) for line in out.splitlines() if line.strip()]
+        self.assertEqual(records[0]["record_type"], "action_stub_result")
+        self.assertEqual(records[0]["scenario"], "s")
 
 
 if __name__ == "__main__":
