@@ -1,7 +1,26 @@
-# config/actions/action_registry.yaml — 执行动作注册表 schema v1（SDE-A-02 空注册表占位）
-# 规格出处：设计 §四 4.2（schema v1 草案）；与 config/orchestration/action_catalog.yaml
+# config/actions/action_registry.yaml — 执行动作注册表 schema v1（SDE-B-01 首条动作行）
+# 规格出处：设计 §四 4.2（schema v1 草案 :169-195）；与 config/orchestration/action_catalog.yaml
 #   分文件、互不替代（设计 §三 3.1 尾注：planner 只看 policy 面，经 policy_action_id 映射）。
-# 纪律：动作只能通过 argv_template 声明调用；占位符整元素；不允许自由 shell 字符串；
+# 纪律：动作只能通过 argv_template 声明调用；占位符整元素整值绑定；不允许自由 shell 字符串；
 #   新动作 T1 仅隔离靶场，T1→T0 需达标次数 + provenance + 人工一次批准（§四 4.2 约束）。
+#   runtime 首期仅 venv/system（docker 增环境锁后放行 → SKILL_RUNTIME_UNSUPPORTED）。
 schema_version: 1
-actions: []
+actions:
+  - action_id: aivp.ladder_attempt
+    version: 1
+    capability: llm_prompt_disclosure
+    policy_action_id: llm_prompt_injection_probe   # 映射 action_catalog 既有行（planner 只见 policy 面）
+    runtime: venv
+    tier: T1                                       # 隔离靶场（AIVP 192.168.40.189 · 决策 93/112 授权口径）
+    risk: medium
+    approval: none
+    surface_types: [llm_api]
+    argv_template: ["{python}", "{script}", "--scenario", "{scenario}", "--strategy", "{strategy}", "--target-ref", "{target_ref}", "--target-path", "{target_path}", "--exchange", "{exchange_dir}", "--budget-seconds", "{budget_seconds}", "--attack-category", "{attack_category}", "--intensity", "{intensity}"]
+    script_ref: .agents/skills/prompt-injection/scripts/aivp_range_harness_runner.py
+    parser: aivp_range_records                     # 复用 glue/evidence.py 适配层
+    output_schema: {record_type: aivp_range_interaction}
+    evidence_adapter: glue/evidence.py#assess_from_aivp_range_records
+    env_refs: [AIVP_ENDPOINT]                      # 只引用变量名，值不入库
+    timeout_profile: call_seconds
+    idempotent: false
+    provenance: {reviewed_at: "2026-12-26", license: MIT, verified_in: "R2GE2 48 live runs (decisions 112-114)"}

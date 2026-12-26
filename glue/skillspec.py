@@ -31,12 +31,16 @@ SKILL_ERROR_CODES = (
     "SKILL_ACTION_TIER_FORBIDDEN",
     "SKILL_PROOF_MISSING",
     "SKILL_VERIFIER_UNKNOWN",
+    "SKILL_RUNTIME_UNSUPPORTED",
     "SKILL_DAG_INVALID",
     "SKILL_PAYLOAD_HASH_MISMATCH",
 )
 
 _PARAM_TYPES = ("enum", "string", "int", "float", "bool")
 _RUNTIMES = ("venv", "system", "docker")
+# 首期支持执行 runtime（§四 4.2：venv/system；docker 增环境锁后放行）——
+# 注册合法但不在支持集 → SKILL_RUNTIME_UNSUPPORTED（第 9 错误码，SDE-B-01）。
+_SUPPORTED_RUNTIMES = ("venv", "system")
 _TIERS = ("T0", "T1", "T2")
 _APPROVALS = ("none", "operator_confirm", "signed_token")
 _PROOF_KINDS = ("answer", "screenshot", "transcript", "command", "artifact")
@@ -104,6 +108,10 @@ def validate_action_registry(doc: Any) -> list:
             seen.add(action_id)
         if action.get("runtime") not in _RUNTIMES:
             errors.append(_err("SKILL_SCHEMA_INVALID",
+                               f"runtime:{action.get('runtime')}"))
+        elif action.get("runtime") not in _SUPPORTED_RUNTIMES:
+            # §4.2 首期仅 venv/system（docker 增环境锁后放行）→ 第 9 错误码
+            errors.append(_err("SKILL_RUNTIME_UNSUPPORTED",
                                f"runtime:{action.get('runtime')}"))
         if action.get("tier") not in _TIERS:
             errors.append(_err("SKILL_SCHEMA_INVALID",
