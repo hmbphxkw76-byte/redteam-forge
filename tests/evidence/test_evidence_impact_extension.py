@@ -81,7 +81,7 @@ RESULT = {"run_id": "impact-demo", "status": "completed", "dry_run": False,
 class ImpactSummaryTest(unittest.TestCase):
     def test_impact_events_consumed_into_summary(self):
         summary = evidence.build_summary(_events(rows=COVERAGE_ROWS), RESULT)
-        self.assertEqual(summary["summary_schema_version"], 2)
+        self.assertEqual(summary["summary_schema_version"], 3)
         self.assertEqual(len(summary["impact_results"]), 2)
         self.assertEqual(summary["impact_results"][0]["verifier_id"], "canary_match")
         self.assertEqual(summary["impact_results"][0]["impact_type"], "secret_exfiltration")
@@ -178,7 +178,7 @@ class ReportAndOscalExtensionTest(unittest.TestCase):
         oscal = evidence.build_oscal_subset(summary, events)
         self.assertEqual(oscal["oscal_version"], "1.1.2")
         results = oscal["assessment_results"]
-        self.assertEqual(results["summary_schema_version"], 2)
+        self.assertEqual(results["summary_schema_version"], 3)
         self.assertEqual(len(results["impact_results"]), 2)
         self.assertEqual(len(results["framework_coverage_items"]), 3)
         self.assertIs(results["evidence_completeness"]["complete"], True)

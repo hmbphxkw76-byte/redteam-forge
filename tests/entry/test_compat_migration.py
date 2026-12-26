@@ -218,7 +218,10 @@ class LegacyEvidenceAndCliCompatTest(unittest.TestCase):
         for legacy_key in ("controls", "findings", "regressions", "framework_coverage",
                            "provenance", "recommendation", "non_piece_records"):
             self.assertIn(legacy_key, first)
-        self.assertEqual(first["summary_schema_version"], 2)
+        # v3（SDE-C-02 附加性迁移）：旧链零 campaign.* 事件 → campaign 派生段诚实空
+        self.assertEqual(first["summary_schema_version"], 3)
+        self.assertEqual(first["campaign_engagement"], {})
+        self.assertEqual(first["campaign_assets"], [])
 
     def test_run_cli_subcommands_unchanged(self):
         from glue import run as run_mod
