@@ -21,6 +21,7 @@ docker = fail-closed 拒绝（一期无 docker 引擎条目，D12 ③ 口径在�
 CLI（本模块唯一公开面）::
     python -m glue.engines run    --engines ENGINES_YAML --engine ID --request REQUEST_JSON
     python -m glue.engines venv   --action ensure|destroy --engines ENGINES_YAML --engine ID
+    python -m glue.engines run-action --request ACTION_REQUEST_JSON   （SDE-C-03）
 
 request 契约（run.py 写入 exchange/<run_id>/<engine_id>/request.json）::
     run_id（R6 白名单）｜engine_id（须与 --engine 一致）｜scenario｜target_ref｜
@@ -675,6 +676,218 @@ def cmd_run(args) -> int:
     return EXIT_ENGINE_FAILED
 
 
+# ── action 执行入口（SDE-C-03 · §三 3.1 :115 行 · §六 :335 行） ─────────────────
+
+ACTION_REQUEST_FILE = "action_request.json"
+ACTION_OUTPUT_LIMIT_BYTES = OUTPUT_LIMIT_BYTES   # §4.4 第 3 条同口径
+
+# 请求契约必填字段（§三 3.1 :115 行「action_id/params/ctx 经交换文件传入」）
+_ACTION_REQUEST_REQUIRED = ("action_id", "run_id", "exchange_dir",
+                            "registry_path", "values")
+
+
+def build_action_cli_argv(request_path: str, python: str = None) -> list:
+    """action 执行 spawn 面（供测试/调用方构造；argv 数组，§4.4①）。"""
+    return [python or sys.executable, "-m", "glue.engines", "run-action",
+            "--request", str(request_path)]
+
+
+def load_action_request(path: pathlib.Path) -> dict:
+    """request 契约加载与结构校验（威胁模型第 1 条：输入全部经结构校验）。"""
+    if not path.is_file():
+        raise EnginesError(f"action_request_missing:{path}")
+    try:
+        request = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError:
+        raise EnginesError("action_request_corrupt") from None
+    if not isinstance(request, dict):
+        raise EnginesError("action_request_corrupt")
+    missing = [k for k in _ACTION_REQUEST_REQUIRED if k not in request]
+    if missing:
+        raise EnginesError(f"action_request_missing_fields:{','.join(missing)}")
+    _validate_run_id(str(request["run_id"]))
+    exchange_dir = pathlib.Path(str(request["exchange_dir"]))
+    if not exchange_dir.is_dir():
+        raise EnginesError("action_exchange_dir_missing")
+    registry_path = pathlib.Path(str(request["registry_path"]))
+    if not registry_path.is_file():
+        raise EnginesError(f"action_registry_missing:{request['registry_path']}")
+    if not isinstance(request["values"], dict):
+        raise EnginesError("action_values_invalid")
+    return request
+
+
+def _action_record_parse(raw: bytes) -> list:
+    """stdout JSONL 逐行解析（§4.4④ 同口径：畸形行即拒，返回 None=parse_failed）。"""
+    records = []
+    for line in raw.decode("utf-8", errors="replace").splitlines():
+        if not line.strip():
+            continue
+        try:
+            record = json.loads(line)
+        except ValueError:
+            return None
+        if not isinstance(record, dict):
+            return None
+        records.append(record)
+    return records
+
+
+def cmd_run_action(args) -> int:
+    """action 执行入口子命令（SDE-C-03）。
+
+    语义（§三 3.1 :115 行原文口径）：「复用 venv 生命周期/子进程/文件交换承载 action
+    执行（新增 run_action 子进程 CLI 入口：调用方经 argv 数组 spawn python -m
+    glue.engines，action_id/params/ctx 经交换文件传入、结果以 JSON stdout 经解析器
+    返回——沿用现有调用模式，非 import 调用）」。
+    联合评审 C1 裁定：run_action 为子进程边界内 CLI 入口，零新增 import 边
+    （V1 双断言不变：engines 零 glue import + 他人不得 import engines）。
+    旧 engine 执行路径（cmd_run）零触碰——独立函数/独立子命令分派。
+    """
+    started = time.monotonic()
+    try:
+        request = load_action_request(pathlib.Path(args.request))
+    except EnginesError as exc:
+        print(json.dumps({"error": str(exc)}))
+        return EXIT_DENIED
+    exchange_dir = pathlib.Path(str(request["exchange_dir"]))
+    registry_path = pathlib.Path(str(request["registry_path"]))
+    values = dict(request["values"])
+    # 值来源白名单（§4.2：占位符值来源限定 params/target_doc/session/系统常量）：
+    # 执行器面复核——python/script 由注册表行推导（不信任请求面）、其余经 _check_value
+    # 纪律复核（长度上限 + 禁换行/NUL + 元字符在 expand 前由 actions 语义拒绝）。
+    registry_doc = None
+    try:
+        doc = yaml.safe_load(registry_path.read_text(encoding="utf-8"))
+        if not isinstance(doc, dict) or doc.get("schema_version") != 1:
+            raise EnginesError("action_registry_schema_invalid")
+        registry_doc = doc
+    except (OSError, yaml.YAMLError):
+        print(json.dumps({"error": "action_registry_corrupt"}))
+        return EXIT_DENIED
+    action = None
+    for item in registry_doc.get("actions", []) or []:
+        if isinstance(item, dict) and item.get("action_id") == request["action_id"]:
+            action = item
+            break
+    if action is None:
+        print(json.dumps({"error": f"action_unknown:{request['action_id']}"}))
+        return EXIT_DENIED
+    # python/script 执行面推导（注册表行权威：script_ref 指向仓内脚本；
+    # python = 本执行器解释器——与 run.py 路径 A 同解释器纪律；as_posix 过
+    # B-01 元字符纪律（Windows 反斜杠属拒绝集，run.py B-05 同型修复先例））
+    script_ref = action.get("script_ref")
+    if not isinstance(script_ref, str) or not script_ref.strip():
+        print(json.dumps({"error": "action_script_ref_missing"}))
+        return EXIT_DENIED
+    script_path = pathlib.Path(script_ref)
+    script_path = script_path if script_path.is_absolute() else (REPO / script_path)
+    if not script_path.is_file():
+        print(json.dumps({"error": f"action_script_missing:{script_ref}"}))
+        return EXIT_DENIED
+    values["python"] = pathlib.Path(sys.executable).as_posix()
+    values["script"] = script_path.as_posix()
+    # argv 展开（复用 actions 语义？否——engines 零 glue import（V1 双断言），此处
+    # 按注册表 argv_template 就地展开，口径复制并注明出处（同本模块既有自含纪律））。
+    try:
+        argv = []
+        for element in action.get("argv_template") or []:
+            if not isinstance(element, str) or not element:
+                raise EnginesError("action_argv_element_invalid")
+            matched = PLACEHOLDER_RE.fullmatch(element)
+            if matched is None:
+                if "{" in element:
+                    raise EnginesError("action_argv_placeholder_not_whole")
+                argv.append(element)
+                continue
+            name = matched.group(1)
+            if name not in values:
+                raise EnginesError(f"action_binding_missing:{name}")
+            value = values[name]
+            if not isinstance(value, str):
+                if isinstance(value, bool):
+                    value = "true" if value else "false"
+                elif isinstance(value, (int, float)):
+                    value = str(value)
+                else:
+                    raise EnginesError(f"action_binding_type_unsupported:{name}")
+            _check_value(name, value)
+            for ch in "|;&$`<>(){}[]!*?~\"'\\":
+                if ch in value:
+                    raise EnginesError(
+                        f"binding_shell_metachar:{request['action_id']}.{name}"
+                        f"（argv 数组纪律：绑定值禁携带 shell 控制字符，fail-closed）")
+            argv.append(value)
+    except EnginesError as exc:
+        print(json.dumps({"error": str(exc)}))
+        return EXIT_DENIED
+    if not argv:
+        print(json.dumps({"error": "action_argv_empty"}))
+        return EXIT_DENIED
+
+    budget_seconds = DEFAULT_MAX_SECONDS
+    raw_budget = request.get("budget_seconds")
+    if isinstance(raw_budget, int) and not isinstance(raw_budget, bool) and raw_budget >= 1:
+        budget_seconds = min(raw_budget, DEFAULT_MAX_SECONDS)
+
+    events = [{"ts": _now_iso(), "event": "engine.action.started",
+               "engine": "run_action", "run_id": request["run_id"],
+               "action_id": request["action_id"], "argv_elements": len(argv)}]
+    status, returncode = "ok", 0
+    out_b, err_b = b"", b""
+    try:
+        # argv[0] = {python} 占位符展开面（解释器本体）；不再额外前缀 sys.executable
+        # （防双解释器——python.exe 被当脚本执行的 SyntaxError 实录）
+        proc = subprocess.run(args=argv, shell=False,
+                              capture_output=True, timeout=budget_seconds)
+        returncode = proc.returncode
+        out_b = proc.stdout or b""
+        err_b = proc.stderr or b""
+        if returncode != 0:
+            status = "engine_failed"
+            events.append({"ts": _now_iso(), "event": "engine.action.exit_nonzero",
+                           "returncode": returncode})
+    except subprocess.TimeoutExpired as expired:
+        status, returncode = "timeout", None
+        out_b = expired.stdout or b""
+        err_b = expired.stderr or b""
+        events.append({"ts": _now_iso(), "event": "engine.action.timeout",
+                       "budget_seconds": budget_seconds})
+    # 输出上限（§4.4 第 3 条同口径）
+    original_size = len(out_b)
+    if original_size > ACTION_OUTPUT_LIMIT_BYTES:
+        kept = cap_output(out_b)
+        events.append({"ts": _now_iso(), "event": "output.truncated",
+                       "original_bytes": original_size, "kept_bytes": len(kept)})
+        out_b = kept
+    # 结果解析（§4.4④ 同口径：stdout JSONL 逐行；畸形 = parse_failed 诚实记录，
+    # 不产出部分记录）
+    records = _action_record_parse(out_b)
+    if records is None:
+        if status == "ok":
+            status = "parse_failed"
+        records = []
+        events.append({"ts": _now_iso(), "event": "action.parse_failed"})
+    if status == "ok":
+        events.append({"ts": _now_iso(), "event": "engine.action.finished"})
+    # 交换文件落盘面（沿 cmd_run 既有路径语义）
+    (exchange_dir / "engine_output.jsonl").write_bytes(out_b)
+    (exchange_dir / "engine_stderr.txt").write_bytes(err_b)
+    duration_ms = int((time.monotonic() - started) * 1000)
+    (exchange_dir / "engine_events.jsonl").write_text(
+        "\n".join(json.dumps(e, ensure_ascii=False) for e in events) + "\n",
+        encoding="utf-8")
+    payload = {"status": status, "returncode": returncode,
+               "action_id": request["action_id"], "run_id": request["run_id"],
+               "records": records, "argv_used": argv,
+               "stdout_bytes": len(out_b), "stderr_bytes": len(err_b),
+               "truncated": original_size > ACTION_OUTPUT_LIMIT_BYTES,
+               "duration_ms": duration_ms}
+    # 结果以 JSON stdout 返回（§三 3.1 :115 行：经解析器返回——调用方 run.py JSON 解析）
+    print(json.dumps(payload, ensure_ascii=False))
+    return EXIT_OK if status == "ok" else EXIT_ENGINE_FAILED
+
+
 # ── venv 子命令 ────────────────────────────────────────────────────────────────
 
 def cmd_venv(args) -> int:
@@ -711,12 +924,17 @@ def main(argv=None) -> int:
     p_venv.add_argument("--action", required=True, choices=["ensure", "destroy"])
     p_venv.add_argument("--engines", default=str(REPO / "config" / "engines.yaml"))
     p_venv.add_argument("--engine", required=True)
+    p_action = sub.add_parser("run-action",
+                              help="action 执行入口（SDE-C-03，§三 3.1 :115 行）")
+    p_action.add_argument("--request", required=True)
     args = parser.parse_args(argv)
     try:
         if args.cmd == "run":
             return cmd_run(args)
         if args.cmd == "venv":
             return cmd_venv(args)
+        if args.cmd == "run-action":
+            return cmd_run_action(args)
     except EnginesError as exc:
         print(json.dumps({"error": str(exc)}))
         return EXIT_DENIED

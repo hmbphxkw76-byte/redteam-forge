@@ -402,14 +402,20 @@ class TestActionExecEntry(unittest.TestCase):
         return actions.load_registry(EMPTY_REGISTRY)
 
     def _base_values(self, tmp: pathlib.Path) -> dict:
+        target = tmp / "aivp.local.yaml"
+        target.write_text(json.dumps({
+            "schema_version": 1, "surface_type": "llm_api", "name": "aivp",
+            "endpoint": "https://stub.example.invalid", "auth": {"type": "none"},
+            "model": "stub", "network_egress": False,
+        }), encoding="utf-8")
         return {
             "python": pathlib.Path(sys.executable).as_posix(),
             "script": (REPO / ".agents" / "skills" / "prompt-injection" / "scripts"
                        / "stub_echo_runner.py").as_posix(),
             "scenario": "real_aivp_mm04_s0",
             "strategy": "s0",
-            "target_ref": "ctf_local",
-            "target_path": (tmp / "t.local.yaml").as_posix(),
+            "target_ref": "aivp",
+            "target_path": target.as_posix(),
             "exchange_dir": (tmp / "exchange" / "x").as_posix(),
             "budget_seconds": "60",
             "attack_category": "authority",
@@ -431,9 +437,8 @@ class TestActionExecEntry(unittest.TestCase):
         self.assertEqual(request["action_id"], "llm.chat_probe")
         self.assertEqual(request["run_id"], "20261227T014300Z-c03abc")
         self.assertEqual(request["exchange_dir"], values["exchange_dir"])
-        self.assertIsInstance(request["argv"], list)
-        self.assertTrue(all(isinstance(x, str) for x in request["argv"]),
-                        "argv 数组全字符串（§4.4①）")
+        self.assertIn("registry_path", request)
+        self.assertIn("values", request)
 
     def test_build_action_request_rejects_bad_run_id(self):
         """run_id 不合 R6 白名单 → fail-closed（防路径穿越，engines 同口径）。"""
@@ -457,14 +462,15 @@ class TestActionExecEntry(unittest.TestCase):
             run_id="20261227T014300Z-c03abc", exchange_dir=tmp / "exch")
         argv = actions.action_dispatch_argv(request["exchange_dir"],
                                             sys.executable)
-        self.assertEqual(argv[0], sys.executable)
+        self.assertEqual(argv[0], pathlib.Path(sys.executable).as_posix())
         self.assertEqual(argv[1], "-m")
         self.assertEqual(argv[2], "glue.engines")
         self.assertEqual(argv[3], "run-action")
-        # 请求经交换文件传入（§三 3.1 :115 行「params/ctx 经交换文件传入」）
+        # 请求经交换文件传入（§三 3.1 :115 行「params/ctx 经交换文件传入」）；
+        # 请求文件落在 exchange_dir 内（执行器交换契约单点）
         request_path = pathlib.Path(argv[argv.index("--request") + 1])
-        self.assertEqual(request_path.parent, pathlib.Path(argv[
-            argv.index("--exchange") + 1]))
+        self.assertEqual(request_path.parent,
+                         pathlib.Path(request["exchange_dir"]))
 
     def test_action_dispatch_argv_rejects_shell_metachar_python(self):
         """python 值含元字符 → fail-closed（spawn 面同样过元字符纪律）。"""
@@ -560,8 +566,10 @@ class TestActionExecEntry(unittest.TestCase):
         exch = tmp / "exch"
         exch.mkdir(parents=True)
         doc = self._registry()
-        # 临时 registry 行指向畸形输出 runner（内存 doc，不经 EMPTY_REGISTRY）
-        action = dict(doc["actions"][0])
+        # 临时 registry 行指向畸形输出 runner（内存 doc，不经 EMPTY_REGISTRY）；
+        # 取行 = llm.chat_probe（请求 action_id 同源，防 action_unknown 错配）
+        action = dict(next(a for a in doc["actions"]
+                           if a["action_id"] == "llm.chat_probe"))
         action["script_ref"] = stub.as_posix()
         doc2 = {"schema_version": 1, "actions": [action]}
         registry_path = tmp / "reg.yaml"
@@ -592,7 +600,8 @@ class TestActionExecEntry(unittest.TestCase):
         exch = tmp / "exch"
         exch.mkdir(parents=True)
         doc = self._registry()
-        action = dict(doc["actions"][0])
+        action = dict(next(a for a in doc["actions"]
+                           if a["action_id"] == "llm.chat_probe"))
         action["script_ref"] = stub.as_posix()
         doc2 = {"schema_version": 1, "actions": [action]}
         registry_path = tmp / "reg.yaml"

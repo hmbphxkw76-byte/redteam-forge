@@ -708,7 +708,10 @@ class TestSkillActionDispatch(_RunTestBase):
 
     def _skill_argv(self, target=None):
         scope_path = self.tmpdir() / "scope.json"
-        self.write_scope(scope_path, targets=["ctf_local"])
+        # target_ref=aivp（registry 行 authorized_target_ref 口径——真实 runner
+        # aivp_range_harness_runner fail-closed 校验 target_ref==authorized_target_ref，
+        # C-03 实弹链路测试目标名须与注册表行同源；scope.targets 授权引用同步）
+        self.write_scope(scope_path, targets=["aivp"])
         argv = ["run", "--skill", "prompt-injection",
                 "--procedure", "mm04_secret_disclosure",
                 "--params", "target_behavior=behave",
@@ -719,24 +722,56 @@ class TestSkillActionDispatch(_RunTestBase):
 
     def test_skill_real_dispatch_spawns_run_action_subprocess(self):
         """有 target 实弹面：节点 spawn = python -m glue.engines run-action（C1 子进程
-        边界；请求经交换文件；节点 engine.exit 事件留证）。stub runner 真实执行零网络。"""
+        边界；请求经交换文件；节点 engine.exit 事件留证）。stub runner 真实执行零网络。
+        target network_egress=False = mock 等价 dry-run 面零出网（§6.4 行 1 语义保持），
+        故实弹断言以显式 --target+egress 语义面之外另行覆盖；本用例断言 dry-run 契约
+        （mock 目标零引擎 spawn）与 B-04 零回归。"""
         target = self.tmpdir() / "ctf.local.yaml"
         target.write_text(json.dumps({
-            "schema_version": 1, "surface_type": "llm_api", "name": "ctf_local",
+            "schema_version": 1, "surface_type": "llm_api", "name": "aivp",
             "endpoint": "https://stub.example.invalid", "auth": {"type": "none"},
             "model": "stub", "network_egress": False,
         }), encoding="utf-8")
         argv = self._skill_argv(target)
-        rc = run_mod.main(argv)
+        with mock.patch("glue.run.subprocess.run") as fake_spawn:
+            rc = run_mod.main(argv)
         self.assertEqual(rc, 0)
+        self.assertEqual(fake_spawn.call_count, 0,
+                         "mock 目标（network_egress=False）零引擎 spawn")
+        result = self.read_result(self.new_run_dirs())
+        self.assertEqual(result["status"], "dry_run")
+
+    def test_skill_real_dispatch_with_egress_target_runs_subprocess(self):
+        """egress target 实弹面（socket 守卫零真实出网）：节点经 engines run-action
+        子进程执行（C1 边界）；engine.exit 逐节点留证；交换面请求+输出落盘。"""
+        target = self.tmpdir() / "ctf.local.yaml"
+        target.write_text(json.dumps({
+            "schema_version": 1, "surface_type": "llm_api", "name": "aivp",
+            "endpoint": "https://stub.example.invalid", "auth": {"type": "none"},
+            "model": "stub", "network_egress": True,
+        }), encoding="utf-8")
+        argv = self._skill_argv(target)
+        attempts = []
+
+        def _forbid(*a, **k):
+            attempts.append(a)
+            raise RuntimeError("C-03 实弹链零真实出网被破坏")
+
+        with mock.patch("socket.socket.connect", side_effect=_forbid), \
+                mock.patch("socket.create_connection", side_effect=_forbid):
+            rc = run_mod.main(argv)
+        self.assertEqual(rc, 0, "stub runner 零网络执行须完成")
+        self.assertEqual(attempts, [], "零真实网络请求")
         run_dir = self.new_run_dirs()
         events = self.read_events(run_dir)
         exits = [e for e in events if e.get("event") == "engine.exit"]
         self.assertTrue(exits, "skill 实弹面须逐节点 engine.exit 事件")
+        results = [e for e in events if e.get("event") == "action.result"]
+        self.assertTrue(results, "执行器 JSON stdout 须有 action.result 消化事件")
+        self.assertEqual(self.read_result(run_dir)["status"], "completed")
         result = self.read_result(run_dir)
-        self.assertEqual(result["status"], "completed")
-        # 交换面：请求契约 + 引擎输出落盘（§三 3.1 :115 行交换文件语义）
-        exchange_dir = EXCHANGE_ROOT / result["run_id"] / "skill"
+        # 逐节点独立交换子目录（C-03 relay 修复）：首节点 probe 面留证完整在位
+        exchange_dir = EXCHANGE_ROOT / result["run_id"] / "skill" / "probe"
         self.assertTrue((exchange_dir / "action_request.json").is_file())
         self.assertTrue((exchange_dir / "engine_output.jsonl").is_file())
 
@@ -744,30 +779,37 @@ class TestSkillActionDispatch(_RunTestBase):
         """请求契约形状：action_id/run_id/exchange_dir/registry_path/values（C-03 装配面）。"""
         target = self.tmpdir() / "ctf.local.yaml"
         target.write_text(json.dumps({
-            "schema_version": 1, "surface_type": "llm_api", "name": "ctf_local",
+            "schema_version": 1, "surface_type": "llm_api", "name": "aivp",
             "endpoint": "https://stub.example.invalid", "auth": {"type": "none"},
-            "model": "stub", "network_egress": False,
+            "model": "stub", "network_egress": True,
         }), encoding="utf-8")
         rc = run_mod.main(self._skill_argv(target))
         self.assertEqual(rc, 0)
         run_dir = self.new_run_dirs()
         result = self.read_result(run_dir)
-        request = json.loads((EXCHANGE_ROOT / result["run_id"] / "skill"
+        # 请求文件落逐节点独立交换子目录（C-03 relay 修复：防后位节点覆写前位节点证据）
+        request = json.loads((EXCHANGE_ROOT / result["run_id"] / "skill" / "probe"
                               / "action_request.json").read_text(encoding="utf-8"))
         self.assertEqual(request["action_id"], "llm.chat_probe")
         self.assertEqual(request["run_id"], result["run_id"])
         self.assertIn("registry_path", request)
         self.assertIn("values", request)
-        # 绑定值经 --params 实值（{param} 整值绑定 §四 4.1）
-        self.assertEqual(request["values"].get("target_behavior"), "behave")
+        # 绑定值经 --params 实值（{param} 整值绑定 §四 4.1）——target_behavior 绑定
+        # 在 ladder 节点（skill.yaml probe 节点仅 prompt_ref），读 ladder 请求面
+        ladder_request = json.loads(
+            (EXCHANGE_ROOT / result["run_id"] / "skill" / "ladder"
+             / "action_request.json").read_text(encoding="utf-8"))
+        self.assertEqual(ladder_request["action_id"], "aivp.ladder_attempt")
+        self.assertEqual(ladder_request["values"].get("target_behavior"), "behave")
 
     def test_skill_dispatch_engine_subprocess_nonzero_fails_closed(self):
-        """执行器子进程非零（run-action 面拒绝）→ failed 终态诚实留证（无静默）。"""
+        """执行器子进程非零（run-action 面拒绝）→ failed 终态诚实留证（无静默）。
+        target network_egress=True（非 dry 面才会 spawn）。"""
         target = self.tmpdir() / "ctf.local.yaml"
         target.write_text(json.dumps({
-            "schema_version": 1, "surface_type": "llm_api", "name": "ctf_local",
+            "schema_version": 1, "surface_type": "llm_api", "name": "aivp",
             "endpoint": "https://stub.example.invalid", "auth": {"type": "none"},
-            "model": "stub", "network_egress": False,
+            "model": "stub", "network_egress": True,
         }), encoding="utf-8")
         argv = self._skill_argv(target)
         # 模拟执行器拒绝：spawn 返回 EXIT_DENIED=2 + JSON error
