@@ -32,14 +32,26 @@ class TestMultiHostCampaignPlaceholder(unittest.TestCase):
                          "替换为 multi-host campaign 实作用例（AC-05/AC-08）")
 
     def test_design_line344_carrier_manifest_closed(self):
-        """design :344 六载体清单核对：四实作 + 本占位 + report_export 占位 = 全登记。"""
-        carriers = ["test_skillbook_compile", "test_action_registry",
-                    "test_engagement_scope_envelope", "test_proof_card_gate",
-                    "test_multi_host_campaign", "test_report_export"]
-        for name in carriers:
+        """design :344 六载体清单核对：四实作 + 本占位 + report_export 占位 = 全登记。
+
+        1227-F3 L4 分组后按 P1 §六终态表 + 前瞻注记包落位核对（原扁平路径字面量
+        REPO/"tests"/f"{name}.py" 在 6 包重组后失效——本次留证微调 = 清单语义不变，
+        落位路径随终态表：skillbook/multi_host→orchestration、action_registry→engines、
+        engagement_scope_envelope→entry、proof_card/report_export→evidence）。
+        """
+        carrier_pkgs = {
+            "test_skillbook_compile": "orchestration",
+            "test_action_registry": "engines",
+            "test_engagement_scope_envelope": "entry",
+            "test_proof_card_gate": "evidence",
+            "test_multi_host_campaign": "orchestration",
+            "test_report_export": "evidence",
+        }
+        for name, pkg in carrier_pkgs.items():
             with self.subTest(carrier=name):
-                self.assertTrue((REPO / "tests" / f"{name}.py").exists(),
-                                f"design :344 载体 {name} 未登记")
+                self.assertTrue((REPO / "tests" / pkg / f"{name}.py").exists(),
+                                f"design :344 载体 {name} 未登记（期望包 "
+                                f"tests/{pkg}/{name}.py）")
 
 
 if __name__ == "__main__":
