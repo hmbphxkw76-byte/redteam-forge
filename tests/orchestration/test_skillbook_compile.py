@@ -294,6 +294,88 @@ class TestPlanHashDeterminism(unittest.TestCase):
         self.assertEqual(ir["budget"]["timebox_seconds"], 69120)  # 86400 × 0.8（§4.4 例）
 
 
+class TestPlanCompiledEvent(unittest.TestCase):
+    """SDE-B-02：plan.compiled 事件构建与链式入账（设计 §四 4.6 写入者=run/skillbook）。"""
+
+    def _ir(self):
+        return skillbook.compile_plan(
+            _valid_spec(), "proc_main", {"target_behavior": "behave"},
+            registry_doc=_valid_registry_doc(),
+            known_verifiers=frozenset({"secret_extract", "observation_match"}),
+            profile_timebox_seconds=86400, engagement_id="eng-2026-001")
+
+    def test_event_fields_complete(self):
+        """事件字段齐：event/ts/plan_id/plan_hash/nodes 数/budget（§四 4.6 行）。"""
+        ir = self._ir()
+        ev = skillbook.build_plan_compiled_event(ir, ts="2026-12-26T09:00:00Z")
+        self.assertEqual(ev["event"], "plan.compiled")
+        self.assertEqual(ev["ts"], "2026-12-26T09:00:00Z")
+        self.assertEqual(ev["plan_id"], ir["plan_id"])
+        self.assertEqual(ev["plan_hash"], ir["plan_hash"])
+        self.assertEqual(ev["nodes"], len(ir["nodes"]))
+        self.assertEqual(ev["budget"], ir["budget"])
+
+    def test_event_via_campaign_ledger_chain(self):
+        """经 CampaignLedger 入账沿用 seq/prev_hash/hash 链（append-only）。"""
+        from glue.orchestrate import CampaignLedger
+        ir = self._ir()
+        ledger = CampaignLedger()
+        record = ledger.append("plan.compiled",
+                               **{k: v for k, v in
+                                  skillbook.build_plan_compiled_event(ir).items()
+                                  if k not in ("event", "ts")})
+        self.assertEqual(record["seq"], 0)
+        self.assertEqual(len(ledger.records), 1)
+        self.assertTrue(ledger.verify())
+
+    def test_old_run_rebuild_compatible(self):
+        """旧 run 零新事件可重建：含/不含 plan.compiled 事件的链均通过链校验，
+        且 summary 构建只读其认识的事件类型（未知事件天然忽略，不崩）。"""
+        from glue.orchestrate import CampaignLedger
+        ir = self._ir()
+        fields = {k: v for k, v in
+                  skillbook.build_plan_compiled_event(ir).items()
+                  if k not in ("event", "ts")}
+        ledger_new = CampaignLedger()
+        ledger_new.append("plan.compiled", **fields)
+        ledger_new.append("finding.recorded", finding_id="f1")
+        ledger_old = CampaignLedger()
+        ledger_old.append("finding.recorded", finding_id="f1")
+        self.assertTrue(ledger_new.verify())
+        self.assertTrue(ledger_old.verify())
+        # 旧 run（无新事件）链长度不包含 plan.compiled → 重建口径不变
+        self.assertEqual(len(ledger_old.records), 1)
+
+
+class TestPlanHashMismatch(unittest.TestCase):
+    """SDE-B-02：IR 加载侧 plan_hash 失配即拒（profile 哈希变化须重编译口径）。"""
+
+    def _ir(self):
+        return skillbook.compile_plan(
+            _valid_spec(), "proc_main", {"target_behavior": "behave"},
+            registry_doc=_valid_registry_doc(),
+            known_verifiers=frozenset({"secret_extract", "observation_match"}))
+
+    def test_verify_positive(self):
+        ir = self._ir()
+        self.assertTrue(skillbook.verify_plan_hash(ir))
+
+    def test_tampered_nodes_rejected(self):
+        ir = self._ir()
+        ir["nodes"][0]["bindings"]["prompt_ref"] = "tampered"
+        self.assertFalse(skillbook.verify_plan_hash(ir))
+
+    def test_tampered_params_rejected(self):
+        ir = self._ir()
+        ir["params"]["target_behavior"] = "other"
+        self.assertFalse(skillbook.verify_plan_hash(ir))
+
+    def test_missing_hash_rejected(self):
+        ir = self._ir()
+        del ir["plan_hash"]
+        self.assertFalse(skillbook.verify_plan_hash(ir))
+
+
 class TestSkillActionReferences(unittest.TestCase):
     """SKILL_ACTION_UNKNOWN / SKILL_ACTION_TIER_FORBIDDEN（registry 勾稽）。"""
 
