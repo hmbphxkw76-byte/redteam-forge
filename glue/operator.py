@@ -3,7 +3,8 @@
 定位与边界（只引用不复述）：
 - 只记录、不执行：人工命令/脚本/转录/截图/制品/备注经 `record` 入 campaign 账本；自动执行侧产物
   （run.py/engines.py argv/stdout/engine_result/env_locks）经 `ingest-run` 逐文件 sha256 入同一时间线。
-- 账本复用 `glue.orchestrate.CampaignLedger`（append-only canonical SHA-256 哈希链唯一出处；既有字节零改写）。
+- 账本复用 `glue.ledger.CampaignLedger`（append-only canonical SHA-256 哈希链唯一出处；既有字节零改写；
+  L3 拆分单一出处改向 glue/ledger.py，工单 1227-L3 · P1 §四）。
 - 报告组装（`report`）：输出 `deliverables/report.json` + `report.md` + `repro_steps.md`；OffSec 对齐字段
   （目标概览 / 利用过程 / 命令与脚本来源 / 控制台摘录 / 截图索引 / 证明映射 / 可复制复现步骤 / 发现汇总与修复建议）。
 - 完整度门 `report_gate`：缺字段 / 缺转录引用 / 证明无「控制面板记录 + 截图」双证 / 文件哈希不符 /
@@ -63,7 +64,7 @@ else:
     if str(REPO) not in sys.path:
         sys.path.insert(0, str(REPO))
 
-    from glue.orchestrate import (  # noqa: E402
+    from glue.ledger import (  # noqa: E402
         CampaignLedger,
         ContractError,
         canonical_sha256,

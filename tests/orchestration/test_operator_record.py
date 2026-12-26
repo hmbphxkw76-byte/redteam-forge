@@ -23,7 +23,8 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 from glue import operator as operator_mod  # noqa: E402
 from glue import orchestrate  # noqa: E402
-from glue.orchestrate import CampaignLedger, build_run_argv, canonical_sha256  # noqa: E402
+from glue.ledger import CampaignLedger, canonical_sha256  # noqa: E402  (L3 拆分改向：单一出处 glue/ledger.py)
+from glue.orchestrate import build_run_argv  # noqa: E402
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 CAP_LLM = {
