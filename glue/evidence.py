@@ -823,7 +823,61 @@ def _last_event(events, name):
 
 # ── 影响验证事件消费与覆盖完整度（B-WP04 扩展；plan §4.2.4 / §1.2） ──────────────
 IMPACT_EVENT = "impact.verified"
-SUMMARY_SCHEMA_VERSION = 2   # 附加性 schema 迁移：新增字段为增量键，旧链重放兼容（V4）
+# v3（SDE-C-02 · 2026-12-27CDE 队列 C-02）：附加性 schema 迁移第三段——多主机战役
+# 派生段 campaign_engagement/campaign_assets 增量键（design §四 4.6 事件行 + §3.1
+# engagement 行）；旧链零 campaign.* 事件 → 两段诚实空（缺失新字段默认空 = 兼容策略
+# design §六 :336「旧包重建兼容」）；V4 确定性重建语义不变（事件内容即数据）。
+SUMMARY_SCHEMA_VERSION = 3
+
+
+def _campaign_engagement_summary(events: list) -> dict:
+    """消费链上 engagement.initialized / scope.discovered / scope.denied / host.*
+    / credential.recorded / session.recorded 事件（SDE-C-02 新事件集 · §4.6），
+    派生战役状态面（确定性序 = 链序；缺事件 = 空 dict 诚实口径）。
+    """
+    engagement = {}
+    assets: dict = {}
+    for record in events:
+        event = record.get("event")
+        if event == "engagement.initialized":
+            engagement = {
+                "envelope_id": record.get("envelope_id"),
+                "profile_id": record.get("profile_id"),
+                "profile_sha256": record.get("profile_sha256"),
+                "allowed_ranges_hash": record.get("allowed_ranges_hash"),
+                "max_hosts": record.get("max_hosts"),
+            }
+        elif event == "scope.discovered":
+            host = record.get("host")
+            if isinstance(host, str) and host and host not in assets:
+                assets[host] = {
+                    "host": host,
+                    "status": "discovered",
+                    "objective_key": record.get("objective_key", "generic"),
+                    "credentials": [],
+                    "sessions": [],
+                }
+        elif event == "scope.denied":
+            pass  # 拒绝零资产登记（fail-closed 审计留账，不进状态面）
+        elif event == "host.status_changed":
+            host = record.get("host")
+            if isinstance(host, str) and host in assets:
+                assets[host]["status"] = record.get("to_status",
+                                                    assets[host]["status"])
+        elif event == "credential.recorded":
+            host = record.get("host")
+            ref = record.get("credential_ref")
+            if isinstance(host, str) and host in assets and isinstance(ref, str) \
+                    and ref and ref not in assets[host]["credentials"]:
+                assets[host]["credentials"].append(ref)
+        elif event == "session.recorded":
+            host = record.get("host")
+            sid = record.get("session_id")
+            if isinstance(host, str) and host in assets and isinstance(sid, str) \
+                    and sid and sid not in assets[host]["sessions"]:
+                assets[host]["sessions"].append(sid)
+    return {"engagement": engagement,
+            "assets": [assets[h] for h in sorted(assets)]}
 
 
 def _impact_results(events: list) -> list:
@@ -952,6 +1006,8 @@ def build_summary(events, result) -> dict:
     # B-WP04 扩展：影响验证事件消费（确定性；缺事件 = 诚实空段）+ 覆盖逐项/完整度
     impact_results = _impact_results(events)
     impact_summary = _impact_summary(impact_results)
+    # SDE-C-02 扩展：多主机战役状态面派生（确定性；缺 campaign.* 事件 = 诚实空段）
+    campaign_state = _campaign_engagement_summary(events)
     coverage_items = _framework_coverage_items(framework_coverage)
     completeness = _evidence_completeness(framework_coverage, impact_results)
     admitted, excluded = admitted_findings(findings, retest_verdicts=retest_verdicts)
@@ -975,6 +1031,8 @@ def build_summary(events, result) -> dict:
         "summary_schema_version": SUMMARY_SCHEMA_VERSION,
         "impact_results": impact_results,
         "impact_summary": impact_summary,
+        "campaign_engagement": campaign_state["engagement"],
+        "campaign_assets": campaign_state["assets"],
         "framework_coverage_items": coverage_items,
         "evidence_completeness": completeness,
         "regressions": assessed.get("regressions") or [],

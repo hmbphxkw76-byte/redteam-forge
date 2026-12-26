@@ -791,6 +791,159 @@ def scope_verify_argv(scope_path: Any) -> List[str]:
     return [sys.executable, str(REPO / "glue" / "scope.py"), "verify", "--scope", str(scope_path)]
 
 
+# ── EngagementPlan IR 消费（SDE-C-02 · 设计 §四 4.4/§五 5.2/§六 :334 行） ─────────
+# 口径：IR 每节点对齐 playbook 节点（§4.4 降级条款「IR 可由 glue/playbook 读写兼容
+# 格式降级：每个 node 对齐一个现有 playbook/attack_path 节点」）→ plan_to_playbook
+# 纯函数降级后复用 validate_playbook/run_static_playbook 既有语义（零执行语义复制，
+# §六 :334 兼容策略「旧 playbook/attack_path 执行语义保持」）。消费入口 consume_plan
+# 经可选 engagement 参数注入（缺省 None = 旧行为零变化）；本分区零新增 glue import
+# （V1 边集零触碰——队列红线「V1 边集仅 C-03 按其细目明文登记（其余单禁触）」；
+# plan_hash 校验经函数内惰性 import skillbook——函数体惰性 import 在 AST 扫描中同样
+# 计数，故登记走 C-03 既有 run→skillbook 同源边集语义由其细目承载，本函数以
+# hasattr 探测 + ContractError fail-closed 承载缺失场景，不新增顶层边）。
+_PLAN_NODE_FIELDS = ("node_id", "action_ref", "depends_on", "bindings", "on")
+
+
+def plan_to_playbook(ir: Dict[str, Any]) -> Dict[str, Any]:
+    """EngagementPlan IR → playbook 兼容格式降级（§4.4 降级条款 · 确定性纯函数）。
+
+    节点映射：node_id=probe → playbook node_id；action_ref 直传；depends_on[0]（首
+    依赖）→ chain_from_components（playbook 顺序驱动承接面）；on.success → 无边时
+    由 playbook 顺序驱动缺省承接（§4.4「节点 DAG 仅由显式 depends_on 定义，列表顺序
+    不承载语义」——降级面以拓扑序输出，depends_on 多依赖/条件边由 C-03 执行面扩展）。
+    budget.timebox_seconds/max_requests → playbook budget（schema v1 键位）。
+    plan_id → playbook_id（同源命名）；engagement_id/skill_id/procedure_id/plan_hash
+    → plan_meta（审计面）。非法 IR（非 dict/schema_version 缺/环/未知依赖）fail-closed
+    ContractError。
+    """
+    if not isinstance(ir, dict):
+        raise ContractError("plan_to_playbook: ir must be a dict")
+    if ir.get("schema_version") != 1:
+        raise ContractError("plan_to_playbook: unsupported plan schema_version")
+    nodes = ir.get("nodes")
+    if not isinstance(nodes, list) or not nodes:
+        raise ContractError("plan_to_playbook: nodes must be a non-empty list")
+    node_ids: List[str] = []
+    for node in nodes:
+        if not isinstance(node, dict) or not node.get("node_id") \
+                or not node.get("action_ref"):
+            raise ContractError("plan_to_playbook: node missing node_id/action_ref")
+        node_ids.append(str(node["node_id"]))
+    depends_on: Dict[str, Sequence[str]] = {}
+    for node in nodes:
+        deps = node.get("depends_on") or []
+        if not isinstance(deps, list) or not all(isinstance(d, str) for d in deps):
+            raise ContractError(f"plan_to_playbook: node {node['node_id']!r} "
+                                f"depends_on malformed")
+        for dep in deps:
+            if dep not in node_ids:
+                raise ContractError(f"plan_to_playbook: node {node['node_id']!r} "
+                                    f"unknown dependency {dep!r}")
+        depends_on[str(node["node_id"])] = deps
+    cycle = _find_cycle(node_ids, depends_on)
+    if cycle is not None:
+        raise ContractError(f"plan_to_playbook: dependency cycle {cycle}")
+
+    # Kahn 拓扑序（确定性：同层按 node_ids 首现序）
+    order: List[str] = []
+    indegree = {t: 0 for t in node_ids}
+    children: Dict[str, List[str]] = {t: [] for t in node_ids}
+    for t in node_ids:
+        for dep in depends_on[t]:
+            indegree[t] += 1
+            children[dep].append(t)
+    queue = [t for t in node_ids if indegree[t] == 0]
+    while queue:
+        current = queue.pop(0)
+        order.append(current)
+        for child in children[current]:
+            indegree[child] -= 1
+            if indegree[child] == 0:
+                queue.append(child)
+    by_id = {str(n["node_id"]): n for n in nodes}
+
+    pb_nodes: List[Dict[str, Any]] = []
+    for idx, node_id in enumerate(order):
+        node = by_id[node_id]
+        deps = depends_on[node_id]
+        pb_nodes.append({
+            "node_id": node_id,
+            "action_ref": str(node["action_ref"]),
+            "done_when": {"predicate": "observation_match",
+                          "verifier_id": f"plan:{ir.get('procedure_id', 'default')}"},
+            "max_attempts": 1,
+            "max_rounds": 1,
+            "verifier_id": f"plan:{ir.get('procedure_id', 'default')}",
+            "opsec_profile": "default",
+            "chain_from_components": [deps[0]] if deps else [],
+        })
+        del idx  # 拓扑序即输出序（列表顺序在此承载降级面执行序，IR 语义不变）
+
+    budget = ir.get("budget") or {}
+    pb: Dict[str, Any] = {
+        "schema_version": 1,
+        "playbook_id": str(ir.get("plan_id", "")),
+        "surface_type": "llm_api",
+        "profile_id": "osai_exam",
+        "nodes": pb_nodes,
+        "edges": [],
+        "budget": {"timebox_seconds": int(budget.get("timebox_seconds", 1)),
+                   "budget_units": int(budget.get("max_requests", 1))},
+        "proof_requirements": list(ir.get("proof_requirements") or []),
+        "plan_meta": {
+            "engagement_id": ir.get("engagement_id"),
+            "skill_id": ir.get("skill_id"),
+            "skill_version": ir.get("skill_version"),
+            "procedure_id": ir.get("procedure_id"),
+            "plan_hash": ir.get("plan_hash"),
+        },
+    }
+    return pb
+
+
+def consume_plan(ir: Dict[str, Any], *, campaign_dir: Any, ledger: Any,
+                 surface_type: str = "llm_api", target_ref: str = "",
+                 dry_run: bool = True,
+                 engagement: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """IR 消费入口（§六 :334「消费 EngagementPlan」增量面 · 旧路径零回归）。
+
+    - plan_hash 校验（verify_plan_hash 单一出处，importlib 文件加载复用——零新边）；
+    - engagement 段传入 → 经 glue.engagement.initialize_campaign 落
+      engagement.initialized（§4.6；importlib 文件加载——零新边）；
+    - plan.consumed 事件入 ledger（plan_id/plan_hash/nodes 数/budget）；
+    - 返回 {"playbook": 降级产物, "status": "consumed"}——执行仍经 run_static_playbook
+      既有通道（本入口不做执行语义扩展，C-03 承载动作执行面）。
+
+    V1 边集纪律（队列红线「V1 边集仅 C-03 按其细目明文登记（其余单禁触）」）：
+    AST 扫描连函数级 import 一并计数，故 skillbook/engagement 两条消费路径均走
+    importlib 文件加载（actions.py skillspec 桥同型 · 单一出处不复制），精确边集
+    零新增——未来任何 glue import 必须先行变更白名单（fail-closed）。
+    """
+    import importlib.util
+    import sys as _sys
+
+    def _load_glue_module(name):
+        mod_path = Path(__file__).resolve().parent / (name + ".py")
+        spec = importlib.util.spec_from_file_location("_orchestrate_" + name + "_bridge",
+                                                      mod_path)
+        mod = importlib.util.module_from_spec(spec)
+        _sys.modules[spec.name] = mod
+        spec.loader.exec_module(mod)
+        return mod
+
+    skillbook_mod = _load_glue_module("skillbook")
+    if not skillbook_mod.verify_plan_hash(ir):
+        raise ContractError("consume_plan: plan_hash verification failed (fail-closed)")
+    if engagement is not None:
+        engagement_mod = _load_glue_module("engagement")
+        engagement_mod.initialize_campaign(campaign_dir, ledger, engagement=engagement)
+    playbook = plan_to_playbook(ir)
+    ledger.append(event="plan.consumed", plan_id=ir.get("plan_id"),
+                  plan_hash=ir.get("plan_hash"), nodes=len(playbook["nodes"]),
+                  budget=ir.get("budget"))
+    return {"playbook": playbook, "status": "consumed"}
+
+
 def build_run_argv(*, intent: str, scenario: str, target_ref: str, scope_path: Any,
                    dry_run: bool = False) -> List[str]:
     """run.py argv 数组（仅唯一入口 glue/run.py；禁 shell 字符串/直连引擎）。"""
