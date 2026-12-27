@@ -384,10 +384,12 @@ def _handwritten_lines(path):
 
 
 def check_budget(problems):
+    # 行数口径 = len(splitlines())，与批准基线对账口径一致（2089/2350；
+    # 等价于 wc -l 对尾换行文件的语义；禁用 count('\n')+1，其多计尾换行 1 行/文件）
     total = 0
     ch05 = 0
     for name in gen.chapter_files():
-        n = read_text(os.path.join(CH_DIR, name)).count("\n") + 1
+        n = len(read_text(os.path.join(CH_DIR, name)).splitlines())
         total += n
         if name.startswith("05_"):
             ch05 = n
@@ -406,7 +408,7 @@ def check_budget(problems):
         problems.append("AGENTS.md 手写面 %d 行 超 硬上限 %d（B2 预算门 Tier-1 注入面；"
                         "手写面 = 全文件剔除 generated 资产索引块）"
                         % (agents_n, BUDGET_AGENTS_HANDWRITTEN_CAP))
-    index_n = read_text(INDEX_PATH).count("\n") + 1
+    index_n = len(read_text(INDEX_PATH).splitlines())
     if index_n > BUDGET_INDEX_CAP:
         problems.append("INDEX.md %d 行 超 硬上限 %d（B2 预算门 Tier-1 注入面）"
                         % (index_n, BUDGET_INDEX_CAP))
