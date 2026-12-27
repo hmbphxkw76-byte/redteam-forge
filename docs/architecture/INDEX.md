@@ -39,8 +39,18 @@
 
 - 变更一律走 00 章 §0.4 分层门：L0/L1 = 完整六步（影响面 grep → 章节单点编辑 → 本 INDEX 版本行递增 → `.planning/governance/architecture_changelog.md` 追加〔含 ASR 影响字段〕→ AGENTS.md 头部同步 → 三命令 + CI）；L2 = 已知面扩展轻量通道（自主执行留痕，S-EX-3）；L3 = 零语义直接 PR。变更记录唯一编辑点 = changelog 载体。
 - 版本谱系（v5.0–v7.7 逐版叙事）已迁 `.planning/governance/architecture_changelog.md`；现势版本 = v8.1（docs-slim W1 D+ 语义压缩，2026-12-27；治理收口于 v8.0）。
-- 治理脚本：`scripts/generate_arch_docs.py`（chapters → dist 组装 + 版本一致检查）；`scripts/lint_arch_refs.py`（§ 引用可解析/版本三处一致/锚点唯一/注册表一致/归档纪律/工程面反耦合/frontmatter 仅 section/过程内容探测）。脚本行为 = 治理契约一部分，其语义变更同走 §0.4。
+- 治理脚本：`scripts/generate_arch_docs.py`（chapters → dist 组装 + 版本一致检查）；`scripts/lint_arch_refs.py`（§ 引用可解析/版本三处一致/锚点唯一/注册表一致/归档纪律/工程面反耦合/frontmatter 仅 section/过程内容探测/预算门）。脚本行为 = 治理契约一部分，其语义变更同走 §0.4。
 
-## 五、最佳技能组合契约指针
+## 五、文档预算登记（B1 · v8.2 · 机械执行 = lint 检查 8）
+
+| 面 | 上限 | 计数口径 |
+|---|---|---|
+| chapters/ 总量 | 软 2090 / 硬 2200 | 13 章 `len(splitlines())` 合计（硬超限阻断、软超限预警；处置 = 同章零和或 §0.4 预算交易，ch00 §0.4） |
+| ch05 单章 | 482 | W1 实际 438 × 1.10 校准（最长章单独设防） |
+| AGENTS.md | 130 | 手写面 = 全文件剔除 `generated:start/end` 机械生成资产索引块（2026-12-27 用户拍板：生成块随资产数自动伸缩，非手写治理内容） |
+| INDEX.md | 60 | 全文件（本节自身计入） |
+| dist/merged_full.md | 不设 | 生成物禁手改（lint 检查 4 守护），不入预算 |
+
+## 六、最佳技能组合契约指针
 
 - 编排层固定入口 = `.planning/governance/skill-combination-contract.md`（第一原则 = 高攻击成功率居首；P0–P6 阶段×技能×机械判据×产物；分层变更门路由）。

@@ -44,6 +44,7 @@ section: "0"
 
 - **ASR 优先四判据（治理变更准入）**：① **热路径豁免**——任何治理/流程变更不得为热路径新增审批步骤或延迟；新增治理步骤必须声明其服务的 ASR 或证据完整性收益，否则不落。② **冲突裁决回接**——治理规则冲突时按 §0.8 冲突裁决原则同型裁决（控制不碰载荷、不碰证据原始字节、不阻塞热路径的文档面镜像 = 门不阻塞 L2 扩展通道）。③ **ASR 影响字段**——v8.0 起变更记录每行必含 `ASR 影响: 无/正向/需评估` 三值枚举（机械可判）。④ **断言守恒**——ASR 优先条款与分层门由 arch-ssot-governance validate 断言守护，防并发丢失。
 - **L1/L0 语义变更六步**：影响面 grep → 章节单点编辑 → INDEX 版本行递增 → 变更记录追加（载体 = `.planning/governance/architecture_changelog.md`，append-only，每行含 ASR 影响字段）→ 三命令 → CI。
+- **文档预算门（B1–B5，v8.2）**：docs/architecture 数量上限 = 预算硬闸，防文档面无限膨胀；预算登记唯一出处 = INDEX「文档预算登记」节，机械执行 = lint 检查 8（`scripts/lint_arch_refs.py`）。超限处置：同章零和压缩（B3）或经本条 L1 通道显式「预算交易」调额（B4 压力阀：确有增量的新内容可申请上调，须附 ASR/证据完整性收益声明）；dist/ 生成物不入预算（禁手改由检查 4 守护）；季度复核同步执行预算瘦身（B5，§6.3）。
 - 版本号以 INDEX.md 版本行为唯一出处，AGENTS.md 头部行为同步镜像，三处一致（INDEX = AGENTS.md 头部 = dist 头部）由 CI 校验（§8.3）；engines.yaml schema 变更同步递增 `schema_version` 并迁移。
 
 > 【v7.0 注记（ARCH-SSOT-001）】本条变更控制的对象自 v7.0 起为 docs/architecture/（编辑点 = chapters/ 章节文件，版本行 = INDEX.md；变更记录原 = 11 章 §11.2，v8.0 迁 `.planning/governance/architecture_changelog.md`，§11.2 保留单行指针）；AGENTS.md 头部版本行为同步镜像，三处一致由 CI 校验。
