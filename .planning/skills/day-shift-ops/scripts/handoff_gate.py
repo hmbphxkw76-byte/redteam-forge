@@ -60,24 +60,34 @@ def _git(repo: str, *args: str) -> subprocess.CompletedProcess:
     )
 
 
-def g1_current_state(repo: str) -> tuple[bool, str]:
-    """G1 现势核查：fetch + 本地/远端一致性 + porcelain + 队列目录在位（只读）。"""
+def g1_current_state(repo: str, allow_feature_branch: bool = False) -> tuple[bool, str]:
+    """G1 现势核查：fetch + 本地/远端一致性 + porcelain + 队列目录在位（只读）。
+
+    allow_feature_branch=True（worktree/分支隔离场景）：不比 HEAD==origin/main，
+    改核 HEAD 包含 origin/main（merge-base --is-ancestor，禁分叉落后——rebase 纪律）。
+    """
     r = _git(repo, "fetch", "origin")
     if r.returncode != 0:
         return False, "G1 FAIL: git fetch origin 失败（网络/权限）——" + r.stderr.strip()[:120]
     head = _git(repo, "rev-parse", "HEAD").stdout.strip()
     origin_main = _git(repo, "rev-parse", "origin/main").stdout.strip()
     if head != origin_main:
-        return False, f"G1 FAIL: HEAD({head[:8]}) != origin/main({origin_main[:8]})——先同步再交接"
+        if not allow_feature_branch:
+            return False, f"G1 FAIL: HEAD({head[:8]}) != origin/main({origin_main[:8]})——先同步再交接"
+        anc = _git(repo, "merge-base", "--is-ancestor", origin_main, head)
+        if anc.returncode != 0:
+            return False, (f"G1 FAIL: 当前分支不含 origin/main（HEAD {head[:8]} 分叉/落后）——"
+                           "rebase 到 origin/main 后再交接")
     status = _git(repo, "status", "--porcelain")
     if status.returncode != 0:
         return False, "G1 FAIL: git status 不可执行"
     dirty = [ln for ln in status.stdout.splitlines() if ln.strip()]
-    if dirty:
+    if dirty and not allow_feature_branch:
         return False, f"G1 FAIL: 主树不净（{len(dirty)} 项未提交）——先提交或清理"
     if not os.path.isdir(os.path.join(repo, QUEUE_DIR_REL)):
         return False, "G1 FAIL: 队列目录缺失 " + QUEUE_DIR_REL
-    return True, "G1 PASS: fetch OK · HEAD==origin/main · 主树净 · 队列目录在位"
+    mode_note = "分支隔离口径" if allow_feature_branch and dirty else "主树净"
+    return True, f"G1 PASS: fetch OK · origin/main 已含于 HEAD（{mode_note}）· 队列目录在位"
 
 
 def g2_lock_arbitration(repo: str, hold_lock: bool = False) -> tuple[bool, str, bool]:
@@ -104,11 +114,15 @@ def g2_lock_arbitration(repo: str, hold_lock: bool = False) -> tuple[bool, str, 
     return True, "G2 PASS: 锁空闲（交接临界区外不持锁）", False
 
 
-def g3_tree_clean(repo: str) -> tuple[bool, str]:
-    """G3 树与写面净：porcelain + worktree 唯一 + 共享文件占用检查。"""
+def g3_tree_clean(repo: str, allow_feature_branch: bool = False) -> tuple[bool, str]:
+    """G3 树与写面净：porcelain + worktree 唯一 + 共享文件占用检查。
+
+    allow_feature_branch=True：分支隔离场景放行本工单未提交产物（收口时随工单 commit）；
+    主分支场景维持 porcelain 全空判据。
+    """
     status = _git(repo, "status", "--porcelain")
     dirty = [ln for ln in status.stdout.splitlines() if ln.strip()] if status.returncode == 0 else ["git-status-error"]
-    if dirty:
+    if dirty and not allow_feature_branch:
         return False, f"G3 FAIL: 主树 porcelain 非空（{len(dirty)} 项）——禁在有未提交工作时交接"
     wt = _git(repo, "worktree", "list")
     wt_lines = [ln for ln in wt.stdout.splitlines() if ln.strip()]
@@ -255,13 +269,17 @@ def build_queue_skeleton(date: str, trigger: str, residuals: list[dict],
 
 
 def run_handoff(repo: str, mode: str, residuals: list[dict], trigger: str,
-                preflight_path: str | None = None) -> dict:
-    """六检主入口。dry_run 只校验零写面；apply 分支 A 写新队列（automation 注册属会话职责）。"""
+                preflight_path: str | None = None,
+                allow_feature_branch: bool = False) -> dict:
+    """六检主入口。dry_run 只校验零写面；apply 分支 A 写新队列（automation 注册属会话职责）。
+
+    allow_feature_branch=True：worktree/分支隔离场景（G1 改核祖先关系，G1/G3 放行工单产物）。
+    """
     result: dict = {"ok": False, "mode": mode, "dry_run": mode == "dry_run",
                     "gates": {}, "blocked_gate": None, "queue_written": None,
                     "we_hold_lock": False}
     # G1
-    ok, msg = g1_current_state(repo)
+    ok, msg = g1_current_state(repo, allow_feature_branch=allow_feature_branch)
     result["gates"]["G1"] = {"ok": ok, "msg": msg}
     if not ok:
         result["blocked_gate"] = "G1"
@@ -274,7 +292,7 @@ def run_handoff(repo: str, mode: str, residuals: list[dict], trigger: str,
         result["blocked_gate"] = "G2"
         return result
     # G3
-    ok, msg = g3_tree_clean(repo)
+    ok, msg = g3_tree_clean(repo, allow_feature_branch=allow_feature_branch)
     result["gates"]["G3"] = {"ok": ok, "msg": msg}
     if not ok:
         result["blocked_gate"] = "G3"
@@ -331,6 +349,8 @@ def main() -> int:
                     help='JSON array: [{"ticket","status","reason","open_pr","start_age_min",'
                          '"confirmation_point","confirmation_record","left_for_morning"}]')
     ap.add_argument("--trigger", default="T1 收工自动")
+    ap.add_argument("--allow-feature-branch", action="store_true",
+                    help="worktree/分支隔离场景：G1 改核祖先关系并放行工单内未提交产物")
     ap.add_argument("--preflight-path", default=None)
     args = ap.parse_args()
     repo = os.path.abspath(args.repo)
@@ -339,7 +359,8 @@ def main() -> int:
         with io.open(args.residuals_json, "r", encoding="utf-8") as f:
             residuals = json.load(f)
     result = run_handoff(repo=repo, mode=args.mode, residuals=residuals,
-                         trigger=args.trigger, preflight_path=args.preflight_path)
+                         trigger=args.trigger, preflight_path=args.preflight_path,
+                         allow_feature_branch=args.allow_feature_branch)
     for g in GATE_ORDER:
         if g in result["gates"]:
             info = result["gates"][g]
