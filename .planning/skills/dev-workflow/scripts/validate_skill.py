@@ -241,7 +241,7 @@ def main() -> int:
     c = r02.get("concurrency", {})
     fb = r02.get("fallback", {})
     yaml_ok = (
-        policy.get("schema_version") == 3
+        policy.get("schema_version") == 4
         and not bad_keys
         and int(c["min_agents"]) <= int(c["default_agents"]) <= int(c["max_agents"]) <= 3
         and all(int(v) <= int(c["max_agents"]) for v in c["max_agents_by_complexity"].values())
