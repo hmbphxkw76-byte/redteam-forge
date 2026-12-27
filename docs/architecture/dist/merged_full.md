@@ -1954,6 +1954,8 @@ config/scope_keys.env
 
 本方案为纯增量改造：既有 `glue/run.py` 执行链、`retest.py` CLI、旧 signed scope、旧证据包与既有测试 **零破坏**；所有新能力经新编排层/可选 schema 字段/新档案启用，且默认静态模式不依赖任何新外部服务。
 
+核心兼容行（其余 13 项资产/接口与全部红队补强项均为同型"纯增量/向后兼容"结论，折叠登记于此；逐项历史表快照见 `.planning/governance/historical_ledgers.md`）：
+
 | 现有资产/接口 | 兼容性影响级别 | 具体影响与迁移措施 |
 |---|---|---|
 | `glue/run.py`（唯一入口，①–⑩ 固定链） | 无破坏 | 不改既有参数/流程/退出码；编排层只以 argv 数组子进程调用。旧 run 行为/证据格式不变；新增能力不进入路径 A 内部（V1 无反向边） |
@@ -1962,17 +1964,7 @@ config/scope_keys.env
 | `glue/evidence.py` 与旧证据链/黄金样例 | 向后兼容（确定性保持） | 事件为增量类型（`impact.verified`、`context.snip` 等）；summary/report/OSCAL 增字段走 schema_version 升版与 golden fixtures 迁移；旧事件链重放测试保证 `events+result` 重建一致；既有 RT-01..RT-10 判定口径不变 |
 | `rules/framework-mapping.yaml` 覆盖注册 | 版本迁移（v1→v2） | 旧 run 报告从已入链 `framework.coverage` 事件重建，不重新解析 YAML，故旧证据不受影响；新校验只接受 v2 逐项注册；脚本可只读兼容 v1，但新战役强制 v2；共享文件先锁 |
 | `config/engines.yaml` / `glue/engines.py` | 向后兼容 | 现有 `pyrit`/`mcp_harness` 条目不回归；新增 system 条目与运行时分支受 ADR-005/E03 流程控制，缺省仍拒绝未启用运行时；`schema_version` 递增并提供迁移说明 |
-| `config/targets/*.schema.yaml` | 向后兼容 | 仅增可选字段/新表面 schema（如需要按 schema_version 迁移）；既有 `mock_exam.yaml`、`llm_api`、`mcp_server` 契约与旧目标文件保持可校验 |
-| `glue/intent_to_cli.yaml` / 既有 skills / payload 注册表（D13） | 无破坏 | 不改变声明式映射与冻结核心；自适应候选仅临时轨、不改注册表；场景目录为新增编排侧引用，不替换既有单点 |
-| 新增模块/配置（`orchestrate.py`、`planner.py`、`context.py`、`opsec.py`、`verifiers.py`、`recon.py`、`operator.py`、`config/orchestration/*`、`config/orchestration/opsec.yaml`、`config/playbooks/*`、`config/scenarios/*`） | 纯增量 | 不被 run.py 导入；不新增重型依赖（Planner HTTP 走 stdlib，模型端点可选）；默认静态模式不调用 Planner/ContextManager，OPSEC 调度在编排层确定性生效；新增测试自动纳入现有 `unittest discover` |
-| `scripts/generate_index.py` / `AGENTS.md` 生成区 / CI | 兼容 | 新文件落地后仅通过 `python scripts/generate_index.py --write` 回填，`--check` 保持绿；现有 static-checks job 与版本一致检查不变；新增测试随既有 job 运行，不新增必需外部服务 |
-| 开发流程/当前工作树 | 注意项 | 改动共享文件前按总控登记锁；实施分支独立 worktree/PR（E-02 已合入 main，无未提交改动需避开） |
-| 运行时健壮性契约（O-01–O-12） | 纯增量 | 不改变 run.py/retest.py CLI/退出码/证据格式；双平面校验/隔离投影/检查点/审批/计量在编排层与扩展字段实现；旧 scope/证据/黄金样例兼容；新增 `tests/test_runtime_hardening.py` 随 `unittest discover`；无新外部依赖 |
-| `config/attack_paths/*.yaml` 与静态路径逻辑（§4.2.9） | 纯增量 | 新增声明式路径模板（引用 catalog 场景）与路径状态/事件扩展；不改变 run.py/retest.py CLI/证据格式；无模型依赖；新增 `tests/test_static_attack_path.py`；旧 scope/证据兼容 |
-| 自主路径操作与事件驱动循环（§5.2.14） | 纯增量 | Planner 只读/提案协议与路径状态扩展；不改变 run.py/证据格式；未过 AG 门 fail-closed 仅静态；新增 `tests/test_autonomous_attack_path.py`；无新外部依赖，旧 scope/证据兼容 |
-| 静态/自主融合衔接协议（§3.5） | 纯增量 | 共享同一状态/账本/证据/执行入口；模式切换/握手/冲突裁决/回退为编排层增量；不改变 run.py/retest.py CLI 与证据格式；默认 S0 静态、未过门 fail-closed；新增 `tests/test_hybrid_orchestration.py`；旧 scope/证据兼容 |
-| 融合攻击用例与验证指标（§3.6） | 纯增量 | 新增用例集/指标口径与 `tests/test_fusion_attack_cases.py`；不改变 run.py/retest.py CLI 与证据格式；simulation 结果显式标记；旧 scope/证据兼容 |
-| 红队实战补强（R-01–R-10） | 纯增量 | 新增 `glue/opsec.py` 与 `config/orchestration/opsec.yaml` 不进入 run.py 执行链；OPSEC 控制器只作用于编排层请求调度/排序，回退阶梯/证明锁定/快慢路径在编排层实现；raw 证据与账本不改写；新增 `tests/test_attack_chain_fallback.py`、`tests/test_opsec_evasion.py` 随 `unittest discover`；无新外部依赖 |
+
 
 **兼容性验证**：新增 `tests/test_compat_migration.py` 覆盖：旧 scope 无 autonomy 字段可验证；新 autonomy 缺准入声明 fail-closed；旧事件链在扩展 evidence 后确定性重建一致；覆盖注册 v1/v2 读取边界；system 运行时默认拒绝；旧 CLI/参数/退出码零变化；R 契约/回退/OPSEC 测试全过；全量既有测试零回归 + `generate_index --check` 绿。
 
