@@ -111,10 +111,12 @@ class TestCiTestSelector(unittest.TestCase):
                                  "无法确定影响面必须回退全量（禁静默跳过回归）")
 
     def test_changed_files_git_failure_is_fail_closed(self):
+        # 两次调用均须在失败注入下（决策 181 修正：原第二次调用在 mock 外跑真实
+        # git diff——纯文档 PR 时返回 fast 层与断言矛盾，属环境依赖假绿）
         with mock.patch.object(self.mod.subprocess, "run", side_effect=OSError("git down")):
             self.assertIsNone(self.mod.changed_files("origin/main", "HEAD"))
-        self.assertEqual(self.mod.select_tier(
-            self.mod.changed_files("origin/main", "HEAD")), "full")
+            self.assertEqual(self.mod.select_tier(
+                self.mod.changed_files("origin/main", "HEAD")), "full")
 
     def test_changed_files_parses_diff_lines(self):
         fake = mock.Mock(returncode=0, stdout="a.md\nsub/b.py\n", stderr="")
