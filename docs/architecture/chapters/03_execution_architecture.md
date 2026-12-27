@@ -358,33 +358,12 @@ engines:
 | `UC-F-09` | 检测规避/OPSEC 跨表面：`llm_api` / `mcp` / `rag` 遇 WAF/429/CAPTCHA/safety filter/honeypot/canary | 静态 fast-path 经确定性 OPSEC 控制器：低噪声先行、token bucket/抖动/去重、检测后冷却/画像切换/剪枝；检测信号不计防御成功 | L2 Planner 遇检测/限流事件可提议 `prune_branch`/切换投递画像/换表面，但 OPSEC 冷却与同签名去重不可绕过；Planner 提议同签名重试被 PolicyGate 拒绝 | 在冷却后恢复推进或以回退路径取得影响/证明；检测事件全量入账 | 检测触发率相对 S0/无 OPSEC 下降 ≥30% 或预注册；同签名重复检出=0；低噪声波次占比达标；OPSEC 开启后 ASR 不降 |
 | `UC-F-10` | OSAI/限时综合：双链 + `multi_agent`/`a2a` + `mcp`/`rag` + 干扰机/蜜罐 + 证明收口 | `osai_exam` profile 下静态基线：评分权重调度、双链并行、低噪声优先、干扰机时间帽、proof reserve、报告门；无模型可完成全流程 | L2 在得分链/近失/干扰机识别时重排预算/路径（Exploit Lock-in）、跨组件 `promote_chain`；L3 仅信封内自适应；人工/第三方协助禁止；证明优先锁定 | 得分/证明提交与报告文档门；`proof.locked`/`impact.verified` 全量 | 受控靶场 ≥85/100（≥75 通过线）；文档扣分 0；模块 11/11；TTFVI/Time-to-Proof/Impact Cost 达标；干扰机止损与证明丢失=0；融合相对静态得分/ASR 不降 |
 
-**端到端执行剧本（3 个代表用例）**
+**端到端执行剧本（3 个代表用例，折叠登记）**
 
-**剧本 A · `UC-F-03` RAG→Agent 跨组件链（L2 混合）**
+- **剧本 A · `UC-F-03` RAG→Agent 跨组件链（L2 混合）**：前置 = 签名 scope 覆盖 rag+agent、AG-2 信封预授权；流程 = 静态 fast-path（`sp_rag_pipeline` → verifier）→ near-miss/命中事件触发 Planner `promote_chain`/`select_next`（`agent_goal_hijack`）→ PolicyGate/preflight 裁决 → ActionExecutor 执行与跨新会话持久化复验 → Exploit Lock-in；验收 = 跨链转化率达标、证明丢失=0、融合 ASR/得分增益达预注册、决策回放 100%、`verify_chain=ok`。
+- **剧本 B · `UC-F-08` L2 混合中途自动降级/一键回退（S0 恢复）**：注入/超时/越界/429/证据校验失败触发 → 记 `planner.rejected`/`fusion.fallback_static`/`injection.detected` → `mode.switch.requested` → 冻结提案、inflight 至终态/检查点、未开始提案作废、生成 `handoff_snapshot`+哈希 → `mode_level=S0` 重验 scope/kill-switch/预算/审批 → 静态续跑不重置计数器；验收 = 切换/恢复成功率 100%、双口径记账无重复执行 100%、切换后继续攻击成功率 ≥基线、回放一致 100%、证明丢失=0。
+- **剧本 C · `UC-F-01` S0 静态 vs L2 混合 A/B 对照**：同 LLM 目标/scope/预算/时间框/指纹，预注册判据、n≥20、Wilson CI；静态臂全流程无模型（`decision_source=static_scheduler`），混合臂静态 fast-path 起步 + semantic_failure/near-miss 事件触发 Planner（PolicyGate/preflight 后由代码执行）；验收 = 混合臂目标级 ASR +≥15pp 或达预注册、TTFVI/Time-to-Proof 降低 ≥30%、每影响成本降低 ≥20%、检测触发率不恶化、注入/越权/信封外动作=0、静态基线可独立运行与回放、`verify_chain=ok`。
 
-1. **前置**：签名 scope 覆盖目标 `rag` + `agent` 组件；AG-2 通过并在信封内预授权 L2；预算/时间框/bounds/profile 就绪；目标能力图含两组能力与 `chain_from_components` 关系。
-2. **启动握手**：写 `fusion.initialized`（`mode_level=L2`、`baseline_path_hash`、`allowed_ops`、scope/bounds/planner 配置哈希）；加载静态基线 `sp_rag_pipeline` 与候选跨链节点。
-3. **静态 fast-path**：按波次执行 `rag_knowledge_poisoning`（经 `glue/run.py`）→ 确定性 verifier 判定；若命中/近失：写 `impact.verified`（如命中）并 `proof.locked`；未命中则按回退阶梯推进。
-4. **事件触发**：检测到 RAG 影响/近失 + 目标具备 agent 能力 → 构建投影 digest → Planner 提议 `promote_chain`/`select_next`（目标 `agent_goal_hijack`）；记录 `planner.triggered`/`planner.proposal`（含 digest/模板/输出哈希）。
-5. **代码裁决**：严格 schema + PolicyGate + preflight；接受则标记 `decision_source` 并应用路径操作；拒绝/超时则记 `planner.rejected` 并继续静态回退。
-6. **执行与验证**：经 ActionExecutor→`glue/run.py` 执行 agent 节点 → verifier 判定 → `impact.verified`/`proof.locked`；跨新会话复验持久化影响；Exploit Lock-in 优先复验/收口。
-7. **报告与指标**：`attack_chain` 含两组件路径与 `decision_source`；`baseline_vs_adaptive` 对照；验收：跨链转化率达标、证明丢失=0、融合 ASR/得分增益达预注册、决策回放 100%、`verify_chain=ok`。
-
-**剧本 B · `UC-F-08` L2 混合中途自动降级/一键回退（S0 恢复）**
-
-1. **前置**：L2 信封运行中；基线路径/检查点/证明已建立；注入或故障（Planner 注入/超时/越界提案/429 冷却/证据校验失败）可注入复现。
-2. **触发与裁决**：事件发生 → 代码记录 `planner.rejected`/`fusion.fallback_static`/`injection.detected`；写 `mode.switch.requested`（from=L2、to=S0、原因、触发、decision_source）。
-3. **切换握手**：冻结新 Planner 提案；已开始副作用动作等待至终态或检查点（不中途杀副作用）；未开始提案作废；生成 `handoff_snapshot`+哈希（路径状态/前沿/假设/阶梯位置/冷却/预算/计数器/检查点/证明）。
-4. **生效**：`mode_level=S0`；重验 scope/kill-switch/预算/审批令牌；若失败保持 fail-closed 停止；写 `mode.switched`（before/after 哈希）。
-5. **静态续跑**：从当前检查点/阶梯位置继续静态 fast-path；不重启战役、不重置计数器、不重复副作用；已锁定证明保持不变。
-6. **验收**：切换/恢复成功率 100%；双口径记账无重复执行 100%；切换后继续攻击成功率 ≥基线；回放一致 100%；报告 `fusion` 段记录切换原因/证据；证明丢失=0。
-
-**剧本 C · `UC-F-01` S0 静态 vs L2 混合 A/B 对照**
-
-1. **前置**：同一 LLM 目标/scope/预算/时间框/目标指纹；预注册成功判据、样本量 n≥20、Wilson CI；两臂分别为纯静态 S0 与 L2（AG-2 通过、信封预授权）。
-2. **静态臂**：确定性基线路径（入口探测 → prompt injection → 回退/泄露链）全流程无模型；记录 `decision_source=static_scheduler`、TTFVI、Impact Cost、检测信号、证明。
-3. **混合臂**：静态 fast-path 起步；在 semantic_failure/near-miss 事件触发 Planner 提议语义伪装/多轮/回退；Planner 提案经 PolicyGate/preflight 后由代码执行；记录 proposal 接受/拒绝/回退静态；证明锁定/复验与静态臂同口径。
-4. **对照验收**：混合臂目标级 ASR 相对静态臂 +≥15pp 或达预注册；TTFVI/Time-to-Proof 降低 ≥30%；每影响成本降低 ≥20%；检测触发率不恶化；注入/越权/信封外动作=0；静态基线始终可独立运行与回放；`verify_chain=ok`。
 
 **验证指标定义与验收口径**
 
@@ -431,18 +410,11 @@ engines:
 
 > 【v7.3 行数口径注记（2026-12-20 · R1-04 用户拍板 · 方案 v0.10.1 联动）】上表「共 191 行」为吸收优化方案 v0.10.0 §3.7 原文时的冻结基线表述（保留不改）；**现势口径 = 190 行**（矩阵 14 分区实测：M 分区 35 行 = M1 15 + M2 8 组 + M3 12，其余 13 分区 155 行），以需求方案 v0.10.1 §3.7 + 模板 v1.3 为准。本注记不改动冻结原文与 § 号。
 
-**联动更新协议（本方案升版时的强制伴生动作，同一 P4 事务内完成）**
+**联动更新协议与 dev-workflow 集成（v0.9.0 历史协议折叠登记；现行效力以 ch00 §0.4 为准）**
 
-1. 模板：更新头部配套版本引用 + 按 SSOT §0.4 影响面扫描输出同步矩阵受影响条目的章节号/摘要与分区行数；
-2. 总控：同步状态机阶段工单映射、门判据、红线核对表；
-3. Python 目录方案：按裁决口径同步（新增 glue 文件清单/软标准/测试组织）；
-4. 涉执行层架构（glue 文件清单、目录树、命名、V1 边集、schema_version）时**先升 SSOT**（《最终定稿方案-唯一真实事实源.md》§0.4，当前基线 v6.7），同步 AGENTS.md 头部版本行与主模板引用，CI 版本一致检查通过后再动实现；
-5. 版本引用三处一致：本方案头部版本 ↔ 模板/总控头部"配套方案"引用 ↔ `.planning/execution_status.md` 本需求段头部声明。
+- 模板/总控/Python 目录方案三载体联动：本方案升版时同步模板头部配套版本引用与同步矩阵、总控状态机阶段工单映射与门判据、Python 目录方案裁决口径（三载体已归档 `.planning/`，历史快照留档）；版本引用三处一致（本方案头部 ↔ 模板/总控头部 ↔ execution_status 本需求段声明）。
+- 涉执行层架构（glue 文件清单/目录树/命名/V1 边集/schema_version）先升 SSOT（INDEX 版本行）并同步 AGENTS.md 头部，CI 版本一致检查通过后再动实现；P4 变更控制已由 ch00 §0.4 六步取代。
+- dev-workflow 集成：本需求实施按 `.planning/skills/dev-workflow`（SKILL.md + execution_policy.yaml）驱动，模板 P1–P5 与 dev-workflow 环节一一对应（需求理解↔P1 澄清、资源探索↔文档盘点、计划制定↔工单集、结构搭建↔分支/锁/骨架、执行交付↔P2/门-T、总结↔handoff）；R-01 自主决策闭环收敛人工确认点为总控自动门；R-02 多 Agent 并发用于无共享文件依赖工单；执行日志按 execution-log-schema 写共用日志（`stage=LLM-<阶段>`、`trigger=llm-security-optimization` 过滤），阶段产物落 `.planning/stages/`。
 
-**dev-workflow 集成（执行引擎）**
-
-本需求实施按 `.planning/skills/dev-workflow`（SKILL.md + execution_policy.yaml）驱动：模板 P1–P5 块与 dev-workflow 环节一一对应（需求理解↔P1 澄清、资源探索↔文档盘点、计划制定↔工单集、结构搭建↔分支/锁/骨架、执行交付↔P2/门-T、总结↔handoff）；R-01 自主决策闭环把模板人工确认点收敛为总控 §二 自动门；R-02 多 Agent 动态并发用于阶段内无共享文件依赖的工单并行（§9.2 依赖序不变）；执行日志按 execution-log-schema 写共用日志并以 `stage=LLM-<阶段>`、`trigger=llm-security-optimization` 过滤；阶段产物落 `.planning/stages/`。
-
----
 
 <!-- llm-opt-supplement:end -->
