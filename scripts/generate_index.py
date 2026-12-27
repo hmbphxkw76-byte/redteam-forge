@@ -128,6 +128,74 @@ def scan_assets() -> str:
     return "\n".join(lines).rstrip() + "\n"
 
 
+README_PATH = REPO / "README.md"
+
+# README 资产锚 → (索引标题前缀, 问题标签)（决策 176：README 计数与索引一致，防人面漂移）
+# README 实际形态：`agents/` (7 subagents) · `commands/` (attack / test / report) ·
+#                  `.agents/skills/` (20 skills)——commands 段为名称清单无计数，单独核对。
+_README_ASSET_ANCHORS = (
+    (re.compile(r"`\.agents/skills/` \((\d+) skills\)"), "### .agents/skills/ (", "skills"),
+    (re.compile(r"`agents/` \((\d+) subagents\)"), "### agents/ (", "subagents"),
+)
+
+
+def _index_count(generated: str, heading_prefix: str) -> int | None:
+    """从生成的索引文本提取某节计数；节缺失返回 None。"""
+    for line in generated.splitlines():
+        if line.startswith(heading_prefix):
+            tail = line[len(heading_prefix):].split(")", 1)[0]
+            try:
+                return int(tail)
+            except ValueError:
+                return None
+    return None
+
+
+def _readme_command_names(readme: str) -> set[str]:
+    """提取 README 命令清单括号内的命令名集合（`commands/` (attack / test / report)）。"""
+    m = re.search(r"`commands/` \(([^)]+)\)", readme)
+    if not m:
+        return set()
+    return set(re.findall(r"[a-z_]+", m.group(1)))
+
+
+def readme_drift(readme_text: str, generated: str) -> list[str]:
+    """README 人面资产计数/清单 vs 索引生成结果的一致性检查（决策 176）。
+
+    返回问题列表；空列表 = 一致。README 不在 lint_arch_refs 活文档范围，
+    此检查是 README 资产描述的唯一机械防线。"""
+    problems: list[str] = []
+
+    for rx, prefix, label in _README_ASSET_ANCHORS:
+        idx = _index_count(generated, prefix)
+        if idx is None:
+            continue  # 索引无此节（目录未创建）时 README 不强制
+        m = rx.search(readme_text)
+        if not m:
+            problems.append(f"README missing {label} count (index has {idx})")
+            continue
+        stated = int(m.group(1))
+        if stated != idx:
+            problems.append(f"README {label} count {stated} != index {idx}")
+
+    # commands 名称清单级核对（README 无计数，仅对名称集合）
+    idx_cmds = {
+        line.split("/", 1)[1].removesuffix(".md")
+        for line in generated.splitlines()
+        if line.startswith("- commands/")
+    }
+    if idx_cmds:
+        stated_cmds = _readme_command_names(readme_text)
+        if not stated_cmds:
+            problems.append(f"README missing commands list (index has {sorted(idx_cmds)})")
+        elif stated_cmds != idx_cmds:
+            problems.append(
+                f"README commands {sorted(stated_cmds)} != index {sorted(idx_cmds)}"
+            )
+
+    return problems
+
+
 def check_or_write(mode: str) -> int:
     md = AGENTS_MD.read_text(encoding="utf-8")
     pattern = re.compile(
@@ -141,11 +209,19 @@ def check_or_write(mode: str) -> int:
     current = md[m.start() : m.end()]
     target = START + "\n" + generated + END
     if mode == "--check":
-        if current == target:
-            print("V2 CHECK OK: generated index matches the tree.")
-            return 0
-        print("V2 CHECK FAILED: generated index out of date. Run --write.", file=sys.stderr)
-        return 1
+        if current != target:
+            print("V2 CHECK FAILED: generated index out of date. Run --write.", file=sys.stderr)
+            return 1
+        # 决策 176：README 人面资产计数与索引一致性（README 不在 lint 活文档范围，
+        # 此处是唯一机械防线）；漂移 fail-closed exit 1。
+        problems = readme_drift(README_PATH.read_text(encoding="utf-8"), generated)
+        if problems:
+            for p in problems:
+                print("README DRIFT: " + p, file=sys.stderr)
+            print("V2 CHECK FAILED: README asset description drifted. Fix README.md.", file=sys.stderr)
+            return 1
+        print("V2 CHECK OK: generated index matches the tree; README counts consistent.")
+        return 0
     # --write
     AGENTS_MD.write_text(md.replace(current, target), encoding="utf-8")
     print("V2 WRITE OK: AGENTS.md generated block backfilled.")
