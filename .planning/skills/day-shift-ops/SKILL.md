@@ -96,5 +96,6 @@ python .planning/skills/day-shift-ops/scripts/validate_skill.py
 
 ## 记录
 
+- 2026-12-27 v1.1b：队列识别兼容（用户拍板目标「对接后续夜跑 skill 创建的任务队列」· 真实夜跑暂不执行）——_resolve_queue 多队列共存改在飞优先（禁字典序盲取，12-27 实录 CDE 在飞 + F 批全 done 历史队列并存会误选）+ 多队列均含未完态 ValueError 歧义 fail-closed + 会话显式裁决载体（in_flight_queue_pending / g4 / run_handoff / CLI --queue-path）+ 台账代际格式兼容（v2.5 代 3 列 | # | 工单 | status | 与 v2.7 代 4 列通用：status 恒取末列）+ done（注记）形态按终态前缀判定；测试 37 用例；P4 真实仓回归 6/6（spike/p4_regression_check.py）。
 - 2026-12-27 v1.1：交接缺口①②关闭（优化方案 `.planning/spike/day_shift_optimize_plan_2026-12-27.md` P2 用户拍板）——①apply 在飞检测 fail-closed（`in_flight_queue_pending` 谓词；在飞未全 done 拒 apply 强制走 append，防双派发）；②`--mode append` 分支 B 机械载体（持锁临界区重读 + 最小写窗追加 + 禁触 status 列自检 + 同 handoff_id 幂等 + 无在飞拒并提示 apply）；锁生命周期内聚（fail-closed 退出即清，TDD 抓出残留锁缺陷后修复）；测试 31 用例。手册 v2.7 零改动（append = 机械化既有 2.1.G 语义）。
 - 2026-12-27 v1.0：初版落盘（用户拍板 5 项决策：全量残单交接/三触发合一/L1+L2 双域分析/手册仅增交接接口节 bump v2.7/命名 day-shift-ops 落 `.planning/skills/`）。TDD 红（23285fd）→ 绿笔实装三脚本 + SKILL.md。设计稿 = 同目录 DESIGN.md（v1.0，12 节）。
