@@ -100,6 +100,14 @@
 
 纪律：每个新技能落 `.planning/skills/<name>/`（SKILL.md + scripts/validate_skill.py，可选 references/），自校验退出码 0 方可用；禁复制到 `.agents/skills/`；本表与技能 SKILL.md「记录」节同批登记。
 
+### 7.1.1 分域索引（语义导航用；登记以 7.1 表为准，append-only 不回改 · 决策 174）
+
+| 域 | 技能 | 一句话边界 |
+|---|---|---|
+| 需求线 | dev-workflow · requirement-bootstrap · skill-onboarding | 需求怎么立、工单怎么做、资产怎么落 |
+| 质量线 | framework-review · arch-ssot-governance | 映射复核与 SSOT 防漂移 |
+| 运维线 | night-relay-ops · day-shift-ops · ops-improvement-loop | 夜跑执行、日班交接、问题沉淀 |
+
 ### 7.2 防通胀不建清单（已评估否决的候补技能；重提前须有新触发证据）
 
 评估口径：**触发频率 × 杠杆**——低频且判据已有内嵌承载的不建技能；判据内嵌 = 由既有流程（dev-workflow 门判据）或既有脚本/运行时组件承载，无需独立流程封装。
