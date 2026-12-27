@@ -45,6 +45,7 @@ id: "<域内稳定标识>"            # architecture/ 下 = section: "N"（§0�
 | R-GOV-07 | 重组装 diff 空 | lint+CI（既有） |
 | R-GOV-08 | 增补区标记行存在才校验（定界符成对 + source 子句格式） | lint（新增） |
 | R-GOV-09 | 章 schema 规范：frontmatter 仅含保留集；自版本声明 grep → FAIL | lint（新增） |
+| R-GOV-10 | 预算门（lint 检查 8 · v8.2）：chapters 总量软 2090/硬 2200（硬限无观察期超限 → FAIL，软限超 → stderr 预警）+ ch05 单章 482（W1 实际 438×1.10 校准）+ Tier-1 注入面 AGENTS.md 手写面 ≤130（剔除 generated 块）/ INDEX.md ≤60；预算登记唯一出处 = INDEX §五；行数口径 = len(splitlines()) | lint+CI（新增） |
 | D-1 | docs/** 引用 .planning/requirements/stages 路径 → FAIL | lint（新增） |
 | D-2 | docs/** 出现进度/工单/评审类内容 → FAIL | lint（新增，评审对齐期人工判定） |
 | D-3 | skill 联动仅经引用接口；任何 skill 不持规格副本 | 评审检查项 |
