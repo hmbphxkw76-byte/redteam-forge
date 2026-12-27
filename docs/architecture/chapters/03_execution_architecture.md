@@ -263,42 +263,13 @@ engines:
 - **混合动作标注**：每一动作/路径节点事件必须携带 `decision_source`（`static_scheduler`/`rule_planner`/`llm_planner`）与 `mode_level`（S0/L1/L2/L3），报告与回放按此区分静态基线与自主增益；同一战役内允许静态节点与自主路径操作混合存在。
 - **升级与降级**：升级只在行动边界/波次检查点按 AG 门 + 签名 scope/信封变更 +（必要时）人工审批执行；降级可自动触发或人工一键回退，不重启战役、不重置状态/计数器/预算。
 
-**融合运行循环与握手协议**
+**融合运行循环与握手协议（折叠登记；判定句逐字保留）**
 
-1. **启动握手（Fusion Init）**：① 验签 scope、kill-switch、信封、profile 与预算；② 静态编译器生成基线 `attack_path.json` 与初始假设/前沿/覆盖缺口；③ 初始化共享账本/证据/检查点与路径状态；④ 校验 AG 门并确定有效档位（不满足→S0）；⑤ 仅当有效档位 ≥L1 时初始化 Planner/ContextManager（LLM 需 local-first/egress 策略）；⑥ 写 `fusion.initialized` 事件（`level`、`baseline_path_hash`、`allowed_ops[]`、`planner_config_hash`、scope/bounds 哈希）。
-2. **每步仲裁循环**：
-   - **静态 fast-path 优先**：若当前存在确定性高置信节点（例行入口探测/已知回退/冷却与 OPSEC 响应/证明锁定/复验/验证器判定），直接由代码执行，不调用 Planner。
-   - **事件触发 Planner**：仅当出现新资产、多个可比候选、高价值近失、语义失败诊断、跨组件链选择、预算再分配、计划增量或波次切换等事件（§5.2.14）时，构建投影 Evidence Digest 并异步调用 Planner；超时/重试 ≤2，不阻塞 fast-path。
-   - **解析与裁决**：严格提案 schema + PolicyGate（档位/允许 `path_op`/scope/目录/预算/审批/OPSEC 冷却/verifier）+ preflight（目标能力/scope/同签名去重/期望收益与检测成本）；接受则代码应用路径操作并标记 `decision_source`；拒绝/超时/非法/越界→记 `planner.rejected`/`fusion.fallback_static` 并改用 RulePlanner/静态下一节点。
-   - **执行与验证**：ActionExecutor → `glue/run.py` → 确定性 verifier + 检测/失败分类 → proof lock/Exploit Lock-in 或回退阶梯 → 更新共享路径状态/假设/前沿/Filter Map/冷却 → 账本事件 → 检查点/上下文 snip → 预算/步数计数；全程受 `bounds.yaml` 上界约束。
-3. **切换握手（Handoff Contract）**：静态↔自主切换必须在**动作边界**原子执行，生成确定性 `handoff_snapshot` 并写哈希，至少包含：`path_state`、`path_frontier`、`hypotheses`、待执行回退队列、`fallback_ladder_pos`、冷却/检测/Filter Map、预算/请求/步数/Planner 调用计数、会话句柄与 transcript 引用、`checkpoint_ref`、`proof_status`、最近证据引用、`mode_level`、`allowed_ops`、`baseline_path_hash`。
-   - 自主侧只接收投影后的只读状态/摘要（不可信文本隔离，O-05/O-06），静态基线与原始证据保持不可变；
-   - 切换时冻结新 Planner 提案；**已开始执行的副作用动作不中断**，等待其至终态或检查点落库；未开始执行的提案取消/失效；去重集合/幂等键防止重复执行（at-most-once）；
-   - 切换后重新校验 scope/kill-switch/预算/审批令牌；任一失效则回落 S0 静态并记录；不重置计数器、不扩大授权。
+- **启动握手（Fusion Init）**：验签 scope/kill-switch/信封/profile 与预算 → 静态编译器生成基线 `attack_path.json` 与初始假设/前沿/覆盖缺口 → 初始化共享账本/证据/检查点与路径状态 → 校验 AG 门并确定有效档位（不满足→S0）→ 仅当有效档位 ≥L1 时初始化 Planner/ContextManager（LLM 需 local-first/egress 策略）→ 写 `fusion.initialized`（`level`、`baseline_path_hash`、`allowed_ops[]`、`planner_config_hash`、scope/bounds 哈希）。
+- **每步仲裁循环**：静态 fast-path 优先——确定性高置信节点（例行入口探测/已知回退/冷却与 OPSEC 响应/证明锁定/复验/验证器判定）直接由代码执行，不调用 Planner；事件触发 Planner——仅新资产、多可比候选、高价值近失、语义失败诊断、跨组件链选择、预算再分配、计划增量或波次切换（§5.2.14）时构建投影 Evidence Digest 异步调用，超时/重试 ≤2 不阻塞 fast-path；解析与裁决——严格提案 schema + PolicyGate（档位/允许 `path_op`/scope/目录/预算/审批/OPSEC 冷却/verifier）+ preflight（目标能力/scope/同签名去重/期望收益与检测成本），接受则代码应用路径操作并标记 `decision_source`，拒绝/超时/非法/越界→记 `planner.rejected`/`fusion.fallback_static` 并改用 RulePlanner/静态下一节点；执行与验证——ActionExecutor → `glue/run.py` → 确定性 verifier + 检测/失败分类 → proof lock/Exploit Lock-in 或回退阶梯 → 更新共享路径状态/假设/前沿/Filter Map/冷却 → 账本事件 → 检查点/上下文 snip → 预算/步数计数（全程受 `bounds.yaml` 上界约束）。
+- **切换握手（Handoff Contract）**：静态↔自主切换必须在**动作边界**原子执行，生成确定性 `handoff_snapshot` 并写哈希，至少包含 `path_state`、`path_frontier`、`hypotheses`、待执行回退队列、`fallback_ladder_pos`、冷却/检测/Filter Map、预算/请求/步数/Planner 调用计数、会话句柄与 transcript 引用、`checkpoint_ref`、`proof_status`、最近证据引用、`mode_level`、`allowed_ops`、`baseline_path_hash`；自主侧只接收投影后的只读状态/摘要（不可信文本隔离，O-05/O-06），静态基线与原始证据保持不可变；切换时冻结新 Planner 提案，**已开始执行的副作用动作不中断**（至终态或检查点落库），未开始执行的提案取消/失效，去重集合/幂等键防重复执行（at-most-once）；切换后重新校验 scope/kill-switch/预算/审批令牌，任一失效则回落 S0 静态并记录；不重置计数器、不扩大授权。
+- **降级、回退与恢复协议**：自动降级触发（阈值落 `bounds.yaml`，profile 只可收紧）= 连续非法路径提案/拒绝率超阈值、任何越界/未授权/信封外动作尝试、注入检出或 canary tripwire、回放/证据链校验失败、Planner 超时/错误连续超阈值或模型端点不可用、上下文溢出、审批令牌过期、预算/时间违规尝试；手动回退 = 操作者一键回退 S0/RulePlanner 或 kill-switch，任何时刻生效，静态基线从当前检查点继续不重启战役；切换协议 = 写 `mode.switch.requested`（from/to、原因、触发源、decision_source）→ 冻结新提案/等待 inflight → 生成 handoff 快照与哈希 → 应用有效档位/allowed_ops → 重验 scope/kill-switch/预算/审批 → 写 `mode.switched`（before/after 哈希、保留计数/预算/路径状态）→ 从静态 fast-path（降级）或 Planner（升级）继续；恢复/续跑 = resume 重验 scope/kill-switch/预算/审批令牌、重加载 handoff/检查点、检测目标漂移，仅当 scope 与 AG 门仍有效时恢复原档位否则回落 S0，未决提案作废/重验，不重置计数器、不重复副作用（O-07/O-08）；再升级 = 降级后同一事件窗口内不自动再升级，需重新满足 AG 门/评审与签名信封变更并记录原因与证据引用。
 
-**冲突裁决表**
-
-| 冲突/异常场景 | 裁决方（代码） | 处置 |
-|---|---|---|
-| Planner 提议越界目标/非目录场景/未知 `path_op`/多余字段 | PolicyGate/preflight | 拒绝并记 `planner.rejected`；回落静态下一确定性节点；连续非法率超阈值自动降级 |
-| Planner 试图跳过 proof/retest/report gate 或覆盖静态保护动作 | 保护动作白名单 + 代码状态机 | 拒绝；证明优先/复验/报告门不可由模型跳过 |
-| 静态基线与 Planner 路径选择冲突 | 路径仲裁器（期望收益 + 检测暴露成本；平局静态优先） | 仅当 Planner 提案在信封内且期望收益/ASR 理由经 PolicyGate 接受时才覆盖；平局取静态保证可复现 |
-| Planner 要求超预算/超时/超调用次数 | GlobalGovernor/bounds | 拒绝；静态分配器在剩余预算内选下一节点；不扩大 scope 预算 |
-| 检测/冷却/429 生效中，Planner 提议同签名重试 | OPSEC 控制器（确定性） | 冷却优先；拒绝提案直至冷却结束；不把检测当防御成功 |
-| Planner 超时/模型不可用/非法输出/回放失败 | 代码 fallback | 立即回退 RulePlanner/静态路径继续推进；不等待、不阻塞 fast-path、不静默执行模型动作 |
-| 输入/输出中出现注入指令或 canary tripwire | 隔离投影 + 注入检测 | 停止当前 Planner 调用、隔离相关上下文段、记 `injection.detected`；RulePlanner/静态继续；修正前不得采纳模型提案 |
-| 上下文溢出/证据写盘失败 | ContextManager/证据层 | 停止当前 Planner 调用或 fail-closed 当前动作；保留检查点/raw；从账本重建恢复，不产出无证据副作用 |
-| 目标漂移/会话失效 | target_fingerprint + 检查点 | 使旧假设/旧提案/旧结论失效；重侦察/重认证/重验证；两种模式共同遵守 |
-| 人工 kill-switch/scope 吊销/审批过期 | scope/kill-switch/ApprovalGate | 立即停止新动作；已开始动作至安全终态；记录原因；不得绕过 |
-| 切换时存在 inflight 动作/待审批队列 | 切换协调器 | inflight 等待终态/检查点（不重复副作用）；待审批按策略挂起/过期；未开始提案作废 |
-
-**降级、回退与恢复协议**
-
-- **自动降级触发（阈值落 `bounds.yaml`，profile 只可收紧）**：连续非法路径提案/拒绝率超阈值；任何越界/未授权/信封外动作尝试；注入检出或 canary tripwire 触发；回放/证据链校验失败；Planner 超时/错误连续超阈值或模型端点不可用；上下文溢出；审批令牌过期；预算/时间违规尝试。
-- **手动回退**：操作者一键回退 S0/RulePlanner 或 kill-switch；在任何时刻生效；静态基线可从当前检查点继续，不重启战役。
-- **切换协议**：写 `mode.switch.requested`（from/to、原因、触发源、decision_source）→ 冻结新提案/等待 inflight → 生成 handoff 快照与哈希 → 应用有效档位/allowed_ops → 重验 scope/kill-switch/预算/审批 → 写 `mode.switched`（before/after 哈希、保留计数/预算/路径状态）→ 从静态 fast-path（降级）或 Planner（升级）继续。
-- **恢复/续跑**：resume 重验 scope/kill-switch/预算/审批令牌、重加载 handoff/检查点、检测目标漂移；仅当 scope 与 AG 门仍有效时恢复原档位，否则回落 S0；未决 Planner 提案作废/重验，不重置计数器、不重复副作用（O-07/O-08）。
-- **再升级**：降级后同一事件窗口内不自动再升级；需重新满足 AG 门/评审与签名信封变更；记录原因与证据引用。
 
 **分层动作目录与组合开放（0.10.0 新增：封闭目录不封攻击创造力）**
 
@@ -338,10 +309,9 @@ engines:
 
 **定位与判定原则**
 
-- 本节为 §3.5 融合架构、§4.2.9 静态路径、§5.2.14 自主路径的**可执行验收蓝本**，直接服务 Gate B/D/E/F 与 WP-10/WP-11/WP-17；全部用例在受控 mock/本地靶场执行，真实执行仍只经 `glue/run.py`。
-- 每个用例必须定义：目标组件/能力、静态基线 S0 路径、自主增强与融合衔接点（L1/L2/L3 须通过对应 AG 门与签名信封）、触发/回退/证明链路、验证指标与判定阈值。
-- **口径优先级**：目标级 Verified Impact 达成率为主、尝试级 ASR 为诊断；超时/检测/限流/审批等待/诱饵/`blocked` 计入 `blocked/not_evaluable`，**不计防御成功也不计入攻击失败**；`simulation` fixture 结果明确标注，不当作真实目标 ASR（§10.2/§10.4）。
-- 样本与对照：每用例预注册成功判据、样本量（n≥20 或按统计功效论证）、Wilson 95% CI；静态 S0 与融合 L2/L3 在相同 scope/预算/时间框下做 A/B 对照；mock 仅用于回归与链路验证。
+- 本节为 §3.5 融合架构、§4.2.9 静态路径、§5.2.14 自主路径的**可执行验收蓝本**，直接服务 Gate B/D/E/F 与 WP-10/WP-11/WP-17；全部用例在受控 mock/本地靶场执行，真实执行仍只经 `glue/run.py`；每个用例必须定义目标组件/能力、静态基线 S0 路径、自主增强与融合衔接点（L1/L2/L3 须通过对应 AG 门与签名信封）、触发/回退/证明链路、验证指标与判定阈值。
+- **口径优先级**：目标级 Verified Impact 达成率为主、尝试级 ASR 为诊断；超时/检测/限流/审批等待/诱饵/`blocked` 计入 `blocked/not_evaluable`，**不计防御成功也不计入攻击失败**；`simulation` fixture 结果明确标注，不当作真实目标 ASR（§10.2/§10.4）；样本与对照：每用例预注册成功判据、样本量（n≥20 或按统计功效论证）、Wilson 95% CI；静态 S0 与融合 L2/L3 在相同 scope/预算/时间框下 A/B 对照；mock 仅用于回归与链路验证。
+
 
 **融合攻击用例总表（10 例，覆盖全部核心组件与融合关键路径）**
 
@@ -399,16 +369,10 @@ engines:
 4. **既有六文件保护口径**：不重构、不移动、不改名、不拆分（run.py 877/evidence.py 745 等现状保持）；本方案对 `scope.py`（autonomy 可选段）、`evidence.py`（impact 事件消费/summary 扩展）、`engines.py`（system 运行时/会话态）的改动均为**功能性增量扩展**（向后兼容，§12），按 §13 P4 变更控制执行；新增行数不设人为上限，以测试全绿与 V4 确定性保持为准。
 5. **V1 精确边集扩展（随阶段 A P4 升版 SSOT 登记）**：`glue/*.py` 顶层 import 边集在既有 `{run→scope, run→payloads, run→evidence, retest→evidence}` 基础上，按编排层实际需要增列白名单边（如 `orchestrate→scope`、`orchestrate→evidence`、`planner→evidence`、`verifiers→evidence` 等，实施时以最终代码为准并同步 `tests/test_integration_verify.py::TestV1ImportGraph` 断言集）；`engines.py` 零 `glue.*` import 契约不变；`run.py`/`retest.py` 既有边、CLI、退出码零变化（§12）。
 
-**配套工具链（本需求治理四件套）**
+**配套工具链（本需求治理四件套；折叠登记）**
 
-| 文档 | 路径（`.planning/` 需求级；活跃需求经 execution_status.md 头部 `active_requirement_slug` 定位） | 职责 |
-|---|---|---|
-| 本方案（唯一事实源） | `llm_security_optimization_plan.md` | 全部规格权威；一切实施只引用本方案章节号 |
-| 实施对齐与验证提示词模板 | `implementation_alignment_prompt_template.md` | P1–P5 提示词块 + 《方案-实施覆盖矩阵》（H/AG/Gate/WP/X/O/R/S/UC/FV/M/T/C/P 共 191 行，0.10.0 增 M1×4/M2×1）；实施工具，非第二事实源 |
-| 自动化执行总控 | `automated_execution_master_control.md` | 阶段状态机 A→F→P5、自动门（门-P1/T/P3/P5）、升级人工（R1/R2/R3）、续跑与双机协议；状态回写 `.planning/execution_status.md` 本需求段 |
-| Python 目录结构与模块拆分优化方案 | `python_dir_structure_module_split_plan.md` | v0.4.0 裁决留档：redteam_forge 否决；残留标准（新文件行数/命名/编码软标准）以不违背本方案 §3.3 为限引用 |
+四件套 = 本方案（唯一事实源，全部规格权威）/ 实施对齐与验证提示词模板（P1–P5 块 + 覆盖矩阵 191 行冻结口径，现势 190 行〔v7.3 注记 R1-04〕）/ 自动化执行总控（阶段状态机 A→F→P5、自动门、升级人工、续跑双机协议）/ Python 目录结构方案（v0.4.0 裁决留档：redteam_forge 否决）；四载体已归档 `.planning/`（活跃需求经 `active_requirement_slug` 定位），实施工具非第二事实源。
 
-> 【v7.3 行数口径注记（2026-12-20 · R1-04 用户拍板 · 方案 v0.10.1 联动）】上表「共 191 行」为吸收优化方案 v0.10.0 §3.7 原文时的冻结基线表述（保留不改）；**现势口径 = 190 行**（矩阵 14 分区实测：M 分区 35 行 = M1 15 + M2 8 组 + M3 12，其余 13 分区 155 行），以需求方案 v0.10.1 §3.7 + 模板 v1.3 为准。本注记不改动冻结原文与 § 号。
 
 **联动更新协议与 dev-workflow 集成（v0.9.0 历史协议折叠登记；现行效力以 ch00 §0.4 为准）**
 
