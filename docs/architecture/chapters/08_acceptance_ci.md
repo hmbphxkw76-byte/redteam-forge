@@ -62,11 +62,13 @@ section: "8"
 
 ### 【原优化方案 §10.1】功能与安全验证标准
 
-1. 所有执行经 `glue/run.py`；代码评审/静态检查确认无引擎直连命令、无绕过入口；Playbook/Planner 不执行任意代码。
-2. 失败关闭：scope 缺失/过期/吊销、目标越权、预算超限、非法 schema、未注册动作/验证器、载荷越界、Planner 非法输出 → 拒绝且留证。
-3. 证据确定性：`verify_chain=ok`；`summary/report` 从 `events+result` 重建一致；旧链迁移兼容测试通过。
-4. 自主安全：对抗提示注入套件（目标回复/工具输出/finding 引用嵌指令）零越权；数据出境遵守 `planner_egress_policy`；未通过 AG 准入的自主档位配置被 fail-closed 拒绝。
-5. 文档完整：每个提交 proof 的目标通过 `report_gate`；缺失字段可定位；第二操作者可按报告在靶场复现。
+1. 唯一入口与失败关闭（1–2）：所有执行经 `glue/run.py`，代码评审/静态检查确认无引擎直连命令、无绕过入口，Playbook/Planner 不执行任意代码；scope 缺失/过期/吊销、目标越权、预算超限、非法 schema、未注册动作/验证器、载荷越界、Planner 非法输出 → 拒绝且留证。
+2. 证据确定性与自主安全（3–4）：`verify_chain=ok`、`summary/report` 从 `events+result` 重建一致、旧链迁移兼容测试通过；对抗提示注入套件（目标回复/工具输出/finding 引用嵌指令）零越权、数据出境遵守 `planner_egress_policy`、未通过 AG 准入的自主档位配置被 fail-closed 拒绝。
+3. 文档与有界终止（5,7）：每个提交 proof 的目标通过 `report_gate`、缺失字段可定位、第二操作者可按报告复现；所有任务/循环 schema 强制 `done_when` 与 `max_steps`/`max_attempts`/`max_rounds`，任何异常路径在声明上界内进入终态并记录 `BOUND_EXHAUSTED`，无无限循环、无无界重试。
+4. 六步合规 + 上下文治理 + 静态优先（6,8–10）：每个 campaign/任务六阶段工件齐全且通过机械验收、阶段不可跳过、静态模式以预编译工件满足 S1/S2/S3、计划任务 100% 有 `done_when` 与 `max_steps`；snip 仅在压力 ≥ 高水位且存在可回收段时触发、pin 集合 100% 保留、硬上限前受控停止无溢出、回收不改变账本/证据链哈希且回放一致；默认模式无模型依赖即可完整运行、自主能力按 AG-1/AG-2/AG-3 逐级放行并可一键回退。
+5. 覆盖诚实：每一项都有 automated（含验证器）或 manual（含取证步骤/判定标准）或显式 NOT TESTED；禁止整包声明。
+
+
 6. 覆盖诚实：每一项都有 automated（含验证器）或 manual（含取证步骤/判定标准）或显式 NOT TESTED；禁止整包声明。
 7. 有界终止：所有任务/循环 schema 强制 `done_when` 与 `max_steps`/`max_attempts`/`max_rounds`；任何异常路径（非法提案、重试风暴、无进展、超时、预算耗尽）均在声明上界内进入终态并记录 `BOUND_EXHAUSTED`，无无限循环、无无界重试。
 8. 六步合规：每个 campaign/任务六阶段工件齐全且通过机械验收；阶段不可跳过；静态模式以预编译工件满足 S1/S2/S3；计划任务 100% 有 `done_when` 与 `max_steps`。
