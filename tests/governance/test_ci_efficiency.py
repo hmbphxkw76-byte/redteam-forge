@@ -167,11 +167,36 @@ class TestInstallClosure(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             wh = pathlib.Path(d)
             for name, ver in self.lock[:3]:
-                (wh / f"{name}-{ver}-py3-none-any.whl").write_bytes(b"")
+                # PEP 427：distribution 中的 [-.] 转义为 '_'
+                (wh / f"{name.replace('-', '_')}-{ver}-py3-none-any.whl").write_bytes(b"")
             idx = self.mod.wheel_index(wh)
             self.assertEqual(self.mod.verify_wheels(self.lock[:3], idx), [],
                              "wheel 文件名归一化（PEP 427）须覆盖真实 pin")
             self.assertEqual(len(self.mod.verify_wheels(self.lock, idx)), 125)
+
+    def test_wheel_index_handles_escaped_hyphenated_distribution(self):
+        with tempfile.TemporaryDirectory() as d:
+            wh = pathlib.Path(d)
+            (wh / "annotated_doc-0.0.7-py3-none-any.whl").write_bytes(b"")
+            idx = self.mod.wheel_index(wh)
+            self.assertEqual(self.mod.verify_wheels([("annotated-doc", "0.0.7")], idx), [],
+                             "转义连字符发行名须还原归一化匹配")
+
+    def test_windows_lock_snapshot_is_audit_only_not_linux_install_input(self):
+        """P4 实测：lock 为 Windows 快照（pywin32），Linux 安装只认 constraints 基线。"""
+        text = (REPO / "config" / "engines" / "pyrit.lock").read_text(encoding="utf-8")
+        self.assertIn("Windows 布局", text)
+        self.assertIn("pywin32==", text)
+        with tempfile.TemporaryDirectory() as d:
+            wh = pathlib.Path(d)
+            for name, ver in self.constraints:
+                (wh / f"{name}-{ver}-py3-none-any.whl").write_bytes(b"")
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = self.mod.main(["--wheelhouse", str(wh)])
+            self.assertEqual(rc, 0,
+                             "仅基线 pin 的 wheel 即可 PASS —— lock 不作 Linux 完整闭包")
+            self.assertIn("OK", buf.getvalue())
 
     def test_main_fails_closed_on_incomplete_wheelhouse(self):
         with tempfile.TemporaryDirectory() as d:

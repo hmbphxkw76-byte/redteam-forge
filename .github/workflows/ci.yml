@@ -9,10 +9,12 @@
 # venv 现场新建永不缓存——杜绝任何安装态历史残留污染新环境测试；wheel 命中 =
 # --no-index 离线安装，与在线安装 freeze 逐行等价已本地实证 128/128）/ 全 mock 零密钥 /
 # 不采纳 Dependabot / Kali·AD system 态实跑不上托管 runner。
-# 决策 179（2026-12-27 · P2 自动择优）：warm path 改 --no-deps --no-index -r
-# config/engines/pyrit.lock 精确闭包（消除 125 次在线 .whl.metadata 解析；闭包完整性由
-# scripts/verify_install_closure.py 机械校验）；步骤 9 改 scripts/ci_test_selector.py
-# 影响面分层选测（fail-closed 全量兜底）。四 job id / needs 链 / 四条必检 / strict 不变。
+# 决策 179（2026-12-27 · P2 自动择优）：warm path 改 --no-index 离线解析 -r
+# config/constraints.txt（消除 125 次在线 .whl.metadata 解析；基线子集与 wheel 覆盖由
+# scripts/verify_install_closure.py 机械校验，传递闭包可离线满足性由 pip --dry-run 证明）；
+# pyrit.lock 为 Windows pip freeze 快照（含 pywin32），仅作审计不作 Linux 安装输入。
+# 步骤 9 改 scripts/ci_test_selector.py 影响面分层选测（fail-closed 全量兜底）。
+# 四 job id / needs 链 / 四条必检 / strict 不变。
 # 环境纪律（ADR-004）：CI 不全局安装 pyrit——静态 job 仅装 PyYAML（锁值取自
 # config/constraints.txt 单一出处）；smoke/evidence job 按 constraints.txt 在 repo 内
 # .venvs/pyrit 重建（§9.5 依赖缓存行），执行统一走 repo 内 venv 解释器（§8.3 标题行）。
@@ -211,23 +213,28 @@ jobs:
         run: |
           python -m venv .venvs/pyrit
           if [ -d .wheelhouse ] && [ -n "$(ls -A .wheelhouse 2>/dev/null)" ] \
-              && python scripts/verify_install_closure.py --wheelhouse .wheelhouse; then
-            echo "WHEELHOUSE: warm path (offline exact closure; zero online metadata)"
+              && python scripts/verify_install_closure.py --wheelhouse .wheelhouse \
+              && .venvs/pyrit/bin/python -m pip install --dry-run --no-index \
+                   --find-links .wheelhouse -r config/constraints.txt >/dev/null; then
+            echo "WHEELHOUSE: warm path (offline resolvable; zero online metadata)"
           else
             # 首轮 / 驱逐 / restore-keys 前缀回退到过期 wheelhouse → smoke 为唯一温化权威
             echo "WHEELHOUSE: cold-or-stale path — online warm-up"
             .venvs/pyrit/bin/python -m pip wheel -r config/constraints.txt \
               -w .wheelhouse
             python scripts/verify_install_closure.py --wheelhouse .wheelhouse || exit 1
+            .venvs/pyrit/bin/python -m pip install --dry-run --no-index \
+              --find-links .wheelhouse -r config/constraints.txt >/dev/null || {
+                echo "WHEELHOUSE FAIL: 温化后闭包仍不可离线解析"; exit 1; }
           fi
-          # 决策 179 · P2-①：pyrit.lock 128 精确 pin 作完整闭包输入（constraints.txt
-          # 仍为唯一基线，由闭包校验载体逐字断言）；--no-index 使在线 .whl.metadata 归零
-          .venvs/pyrit/bin/python -m pip install --no-deps --no-index \
-            --find-links .wheelhouse -r config/engines/pyrit.lock
-          # QA-B-05：freeze 与 pyrit.lock 逐行等价（大小写无关排序，防平台差异误报）
-          diff -u <(grep -E '==' config/engines/pyrit.lock | sort -f) \
-                  <(.venvs/pyrit/bin/python -m pip freeze | sort -f)
-          echo "QA-B-05 OK: pip freeze 与 pyrit.lock 128 行逐行一致"
+          # 决策 179 · P2-①：constraints.txt 唯一基线 + --no-index 离线解析（在线
+          # .whl.metadata 归零）。pyrit.lock 是 Windows pip freeze 快照（含 pywin32），
+          # 仅作基线子集审计，不作 Linux runner 安装输入；闭包可满足性由 dry-run 证明。
+          .venvs/pyrit/bin/python -m pip install --no-index --find-links .wheelhouse \
+            -r config/constraints.txt
+          .venvs/pyrit/bin/python -m pip freeze | grep -qx 'pyrit==1.2.1' || {
+            echo "QA-B-05 FAIL: 基线 pin pyrit==1.2.1 未落实"; exit 1; }
+          echo "QA-B-05 OK: constraints 唯一基线落实（pyrit==1.2.1）"
 
       - name: G8 步骤 1 — pyrit Location 断言（§7.5 步骤 1；ADR-004；QC-F-06）
         run: |
@@ -277,13 +284,14 @@ jobs:
         run: |
           python -m venv .venvs/pyrit
           if [ -d .wheelhouse ] && [ -n "$(ls -A .wheelhouse 2>/dev/null)" ] \
-              && python scripts/verify_install_closure.py --wheelhouse .wheelhouse; then
-            .venvs/pyrit/bin/python -m pip install --no-deps --no-index \
-              --find-links .wheelhouse -r config/engines/pyrit.lock
-            echo "WHEELHOUSE: warm path (read-only consumer, offline exact closure)"
-            diff -u <(grep -E '==' config/engines/pyrit.lock | sort -f) \
-                    <(.venvs/pyrit/bin/python -m pip freeze | sort -f)
-            echo "QA-B-05 OK: pip freeze 与 pyrit.lock 128 行逐行一致"
+              && python scripts/verify_install_closure.py --wheelhouse .wheelhouse \
+              && .venvs/pyrit/bin/python -m pip install --dry-run --no-index \
+                   --find-links .wheelhouse -r config/constraints.txt >/dev/null; then
+            .venvs/pyrit/bin/python -m pip install --no-index \
+              --find-links .wheelhouse -r config/constraints.txt
+            echo "WHEELHOUSE: warm path (read-only consumer, offline resolvable)"
+            .venvs/pyrit/bin/python -m pip freeze | grep -qx 'pyrit==1.2.1' || {
+              echo "QA-B-05 FAIL: 基线 pin pyrit==1.2.1 未落实"; exit 1; }
           else
             # 温化权威 = smoke job；只读消费者不写缓存、不付温化成本
             echo "WHEELHOUSE: cold-or-stale path — plain online install (no wheelhouse write)"

@@ -11,7 +11,7 @@
 
 | 组 | 裁定 | 依据（优先级） |
 |---|---|---|
-| ① venv 安装方式 | **批准 `pip --no-deps --no-index --find-links .wheelhouse -r config/engines/pyrit.lock`**；`config/constraints.txt` 保持唯一基线，`pyrit.lock` 仅作完整闭包输入；每次仍 `python -m venv` 现场新建 | 数据完整性：freeze 128 行逐行一致 + 闭包机械校验；最佳实践：消除在线解析不确定性；效率：−80~85% |
+| ① venv 安装方式 | **批准 `pip --no-index --find-links .wheelhouse -r config/constraints.txt`**（P4 实测后修正，见 §二·2.2 关键发现）；`config/constraints.txt` 保持唯一基线，`pyrit.lock` 仅作 Windows 快照子集审计；每次仍 `python -m venv` 现场新建 | 数据完整性：平台闭包语义不变 + 基线/覆盖机械校验 + dry-run 可满足性；最佳实践：消除在线解析不确定性；效率：在线 metadata 归零 |
 | ② 决策 165 红线 | **不触红线**，接受单步 80–85%（不启用 O2 安装态缓存 / 单建共享） | 数据完整性优先于效率；防安装态残留污染设计不破 |
 | ③ 四 job / 必检 | **保持四 job id、needs 链、`main` 四条 required checks 与 `strict: true` 全不变** | 数据完整性：回归保障零降；效率让位 |
 | ④ 本地全量 | **批准 worktree 分片并行**（`--shards N`），零 glue 代码 / 零 V1 边集改动；分片用例总数必须等于全量基线，任一失败即整单失败 | 数据完整性：物理隔离 + 全覆盖聚合；效率：目标 −60~70% |
@@ -43,10 +43,12 @@ run 集合：`52073956380 / 52073291873 / 52072345395 / 52067477860 / 5206688038
 - 执行方式：按文件逐个 `unittest.TestLoader.discover(pattern=文件名, top_level_dir=tests)` 组合 TestSuite，`TextTestRunner(verbosity=2)`，退出码 = `not result.wasSuccessful()`；输出 `Ran N tests` 供机械对账。
 - `main` 推送与代码 PR 天然走 Tier-2 全量兜底；路径过滤不改变四 job / 必检清单（strict=true 下不产生 skipped check）。
 
-### 2.2 离线精确安装（步骤 B）
+### 2.2 离线解析安装（步骤 B）
 
-- warm path 两处统一：`python -m venv .venvs/pyrit` → `pip install --no-deps --no-index --find-links .wheelhouse -r config/engines/pyrit.lock`，随后 `pip freeze` 与 `pyrit.lock` 逐行比对（QA-B-05）。
-- 新载体 `scripts/verify_install_closure.py`：`constraints.txt` 精确锁 ⊆ `pyrit.lock` 且逐字相同；lock 全为 `==` 精确 pin、零 marker、零重复；wheelhouse 中每个 pin 均有对应 wheel（wheel 文件名归一化）；任一违反 exit 2（fail-closed）。
+- **P4 关键发现（数据完整性优先的口径修正）**：`config/engines/pyrit.lock` 头部自述为 Windows `.venvs/pyrit` 的 `pip freeze` 快照（含 `pywin32==312`）；Linux runner 由 `pip wheel -r config/constraints.txt` 温化的 wheelhouse 实含 **250 个 wheel、较新传递闭包**，逐包比对后 **25/128 个 lock pin 无对应版本**（`mcp==2.3.0` vs 2.4.1、`fastapi==0.168.3` vs 新版等）。因此「以 pyrit.lock 作 `--no-deps --no-index` 完整闭包输入」在 Linux 上不可执行且会制造 CI 红；原方案据此修正为下面口径。
+- warm path 两处统一：`python -m venv .venvs/pyrit` → `pip install --no-index --find-links .wheelhouse -r config/constraints.txt`（**仅把 `--find-links` 叠加源改为纯离线解析**，安装语义与在线完全等价、无平台漂移），随后 `pip freeze | grep -qx 'pyrit==1.2.1'` 断言基线落实。
+- 新载体 `scripts/verify_install_closure.py`：`constraints.txt` 精确锁 ⊆ `pyrit.lock` 且逐字相同（唯一基线权威）；lock 全为 `==` 精确 pin、零 marker、零重复；wheelhouse 中每个**基线 pin** 有对应 wheel（PEP 427 文件名归一化，连字符发行名转义还原）；任一违反 exit 2（fail-closed）。**lock 不作 Linux 完整闭包**。
+- 传递闭包离线可满足性由 CI 的 `pip install --dry-run --no-index --find-links .wheelhouse -r config/constraints.txt` 证明；失败时 smoke 重新温化、evidence 在线回退。
 - cold-or-stale path（首轮 / 驱逐 / `restore-keys` 前缀回退到过期 wheelhouse）：闭包校验不过时，smoke 仍为唯一温化权威（`pip wheel -r config/constraints.txt -w .wheelhouse` 后重新校验，仍不过才 `exit 1`）；evidence 只读消费者回退原在线安装，不抢温化权威、不写缓存、不制造 CI 红噪声。
 - G8 步骤 1 Location 断言、ADR-004 隔离、`constraints.txt` 唯一基线、决策 165「venv 现场新建永不缓存」四项零变化。
 
@@ -75,7 +77,7 @@ run 集合：`52073956380 / 52073291873 / 52072345395 / 52067477860 / 5206688038
 | 步骤 9（纯文档 / 台账 PR） | 140.9 s | ≤14.1 s | ≥5 次 run 步骤级时间戳 |
 | smoke 重建 | 49.9 s | ≤10 s（≥80%；不触红线的诚实口径） | 同上 + `Downloading *.whl.metadata` 计数 = 0 |
 | evidence 重建 | 43.6 s | ≤10 s（≥80%） | 同上 |
-| freeze 等价 | QA-B-05 | `pip freeze` 与 `pyrit.lock` diff = 0 | CI 新增闭包校验载体 |
+| freeze 等价 | QA-B-05 | `pip freeze` 含基线 `pyrit==1.2.1`；`constraints ⊆ pyrit.lock` 逐字一致 | CI 闭包校验载体 + freeze grep |
 | 本地全量 | 920–1043 s | 分片降 ≥60% 且 EXIT 0、用例数不缩水、零残留 worktree | 单发 vs 4 片墙钟对比 |
 | 治理脚本 | C 项全量解析 / B 项 5 子进程 | B 项 1 子进程；C 项增量且真实损坏行仍拦截 | 定向契约测试 + 旧错复跑 |
 | 门禁 | 四 job 全绿 | `validate_skill` 8/8、三闸 exit 0、`terminal_state_check.py` exit 0、本地全量 EXIT 0、四 required checks 全绿 | 见 P4/P5 记录 |
