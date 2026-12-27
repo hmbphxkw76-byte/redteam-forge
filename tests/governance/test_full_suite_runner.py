@@ -88,5 +88,63 @@ class TestRunnerContract(unittest.TestCase):
                          "启动器不得引入网络面")
 
 
+class TestShardContract(unittest.TestCase):
+    """P2-④ worktree 分片并行契约：全覆盖、确定性、聚合失败即整单失败、
+    旧单发语义与环境净化不变（数据完整无缺 > 效率提升最大化）。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.mod = _load_runner()
+
+    def test_shard_partition_is_exact_cover(self):
+        files = [f"tests/{i:02d}.py" for i in range(23)]
+        for shards in (1, 2, 4, 7):
+            parts = [self.mod.shard_files(files, shards, i) for i in range(shards)]
+            flat = [x for p in parts for x in p]
+            with self.subTest(shards=shards):
+                self.assertEqual(sorted(flat), sorted(files), "分片必须全覆盖且零重复")
+                for i, part in enumerate(parts):
+                    self.assertEqual(part, [f for k, f in enumerate(files)
+                                           if k % shards == i], "分片规则须确定性")
+
+    def test_shard_files_rejects_invalid_args(self):
+        with self.assertRaises(ValueError):
+            self.mod.shard_files(["a.py"], 0, 0)
+        with self.assertRaises(ValueError):
+            self.mod.shard_files(["a.py"], 2, 2)
+
+    def test_aggregate_requires_all_green_and_full_file_cover(self):
+        results = [(0, 100), (0, 120), (0, 80), (0, 60)]
+        self.assertTrue(self.mod.aggregate_results(results, expected_files=4)[0])
+        self.assertEqual(self.mod.aggregate_results(results, expected_files=4)[1], 360)
+        bad_rc = self.mod.aggregate_results([(0, 100), (1, 120), (0, 80), (0, 60)],
+                                            expected_files=4)
+        self.assertFalse(bad_rc[0], "任一片失败必须整单失败")
+        short = self.mod.aggregate_results(results[:3], expected_files=4)
+        self.assertFalse(short[0], "分片缺失（覆盖不全）必须整单失败")
+        zero = self.mod.aggregate_results([(0, 0)] * 4, expected_files=4)
+        self.assertFalse(zero[0], "零用例不得伪装成功")
+
+    def test_single_run_contract_unchanged(self):
+        self.assertEqual(self.mod.SUITE_LOCK_STALE_SECONDS, 1800)
+        self.assertEqual(self.mod.GUARD_ENV_VARS, GUARD_VARS)
+        src = RUNNER.read_text(encoding="utf-8")
+        self.assertIn('"discover", "-s", "tests"', src)
+        self.assertIn("build_clean_env", src)
+
+    def test_runner_remains_stdlib_only(self):
+        tree = __import__("ast").parse(RUNNER.read_text(encoding="utf-8"))
+        imported = set()
+        for node in __import__("ast").walk(tree):
+            if isinstance(node, __import__("ast").Import):
+                imported.update(a.name.split(".")[0] for a in node.names)
+            elif isinstance(node, __import__("ast").ImportFrom) and node.module:
+                imported.add(node.module.split(".")[0])
+        self.assertFalse(imported & {"socket", "urllib", "http", "yaml", "requests"})
+        self.assertTrue(imported <= {"json", "os", "pathlib", "re", "subprocess",
+                                     "sys", "time", "unittest", "__future__"},
+                        f"启动器引入非白名单 import：{imported}")
+
+
 if __name__ == "__main__":
     unittest.main()
