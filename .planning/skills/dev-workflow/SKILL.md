@@ -24,6 +24,7 @@ description: redteam-forge 开发流程总入口——续跑（继续执行 LLM 
 | 进度真源 | `.planning/execution_status.md` | 当前阶段/工单、决策日志、待拍板、人工验证、环境依赖、双机状态、handoff |
 | 自校验 | `scripts/validate_skill.py`（本技能） | 落位/范式/门活性三闸自证（运行命令见脚本头注） |
 | 上下文 | `AGENTS.md` | 核心规则/扩展规则/生成区资产索引（生成区禁手改） |
+| 外部技能原文（指针） | `~/.workbuddy/skills/matt-pocock-skills/`（39 套）· `~/.cc-switch/skills/`（pstack 7 套，均 disable-model-invocation） | 意图压实/验真/汇报方法论；按 §六 槽位显式点名调用，原文优先、一次一份，禁复制进仓库 |
 
 ## 三、核心执行调度模块
 
@@ -106,6 +107,9 @@ description: redteam-forge 开发流程总入口——续跑（继续执行 LLM 
 - P4：domain-modeling（含 ADR-FORMAT）
 - P5：codebase-design → retro
 - 实施故障按需：diagnosing-bugs；治理维护：framework-review（季度/映射变更）；本技能为唯一流程编排入口
+- P1 前意图压实（按需指针）：in-your-own-words（复述目标与真问题）→ reframe（术语含糊时）→ sharpen（工单提示词取「最原始材料 + 外部证据」两问）
+- P3 验收证据参照（引用不改判据）：create-verification-skill 的 Evidence 纪律——真实用户路径、自证一次再交付、cleanup 后证据存活；门-P3 判据仍以总控 §二 为准
+- P3 结论汇报（可选）：bro（去术语复述，面向非技术受众）
 
 ## 七、参考与验证脚本
 
