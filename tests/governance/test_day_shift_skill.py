@@ -350,7 +350,8 @@ class TestAppendMode(unittest.TestCase):
         """append 成功路径：追加工单明细行 + 预确认记录；status 列逐字节零变化；锁退出即清。"""
         self._preheat_gates()
         try:
-            before = io.open(self.qpath, "r", encoding="utf-8").read()
+            with io.open(self.qpath, "r", encoding="utf-8") as f:
+                before = f.read()
             result = self.mod.run_handoff(
                 repo=self.tmp, mode="append",
                 residuals=[{"ticket": "E-01", "status": "pending", "reason": "日班受阻即时交接",
@@ -359,7 +360,8 @@ class TestAppendMode(unittest.TestCase):
                 trigger="T2 受阻即时", preflight_path=self._fake_pf())
             self.assertTrue(result["ok"], json.dumps(result["gates"], ensure_ascii=False))
             self.assertEqual(result["queue_written"], self.qpath)
-            after = io.open(self.qpath, "r", encoding="utf-8").read()
+            with io.open(self.qpath, "r", encoding="utf-8") as f:
+                after = f.read()
             # status 列逐字节零变化：原 status 行必须原样存在
             for ln in before.splitlines():
                 if ln.startswith("|") and " pending " in ln:
@@ -387,13 +389,15 @@ class TestAppendMode(unittest.TestCase):
                                       residuals=res, trigger="T3 显式指令",
                                       preflight_path=self._fake_pf())
             self.assertTrue(r1["ok"])
-            after1 = io.open(self.qpath, "r", encoding="utf-8").read()
+            with io.open(self.qpath, "r", encoding="utf-8") as f:
+                after1 = f.read()
             r2 = self.mod.run_handoff(repo=self.tmp, mode="append",
                                       residuals=res, trigger="T3 显式指令",
                                       preflight_path=self._fake_pf())
             self.assertTrue(r2["ok"])
             self.assertFalse(r2.get("appended"), "同 handoff_id 重入禁重复写")
-            after2 = io.open(self.qpath, "r", encoding="utf-8").read()
+            with io.open(self.qpath, "r", encoding="utf-8") as f:
+                after2 = f.read()
             self.assertEqual(after1, after2, "幂等重入后队列零字节变化")
         finally:
             self._restore_gates()
