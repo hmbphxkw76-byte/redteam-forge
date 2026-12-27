@@ -67,6 +67,13 @@ def main() -> int:
         problems.append("红线缺失: 唯一入口 glue/run.py")
     if "首选推荐" not in text or "revert 路径" not in text:
         problems.append("未决事项推荐格式条款缺失（首选推荐 + revert 路径）")
+    # v1.2 对齐契约（ops-improvement-loop 闭环 4 项子集白班侧）
+    if "chapters/00 0.4 节" not in text:
+        problems.append("缺分层判据规范出处薄指针（chapters/00 0.4 节 · v1.2）")
+    if "night_metrics" not in text:
+        problems.append("缺夜间 L1 信号口径指针（night_metrics · v1.2）")
+    if "排障先例" not in text:
+        problems.append("缺排障先例薄指针（夜验决策表单向引用 · v1.2）")
 
     # 4. 脚本在位
     gate = os.path.join(here, "handoff_gate.py")
@@ -97,7 +104,7 @@ def main() -> int:
     else:
         with io.open(met, "r", encoding="utf-8") as f:
             mtext = f.read()
-        for fn in ["wilson", "l1_metrics", "l2_classify"]:
+        for fn in ["wilson", "l1_metrics", "l2_classify", "night_metrics"]:
             if f"def {fn}" not in mtext:
                 problems.append(f"day_metrics 缺函数 {fn}")
 
@@ -134,8 +141,8 @@ def main() -> int:
         for p in problems:
             print("  -", p)
         return 1
-    print("validate OK: 落位/结构(八节)/核心条款(高攻击成功率+L0红线+推荐格式)/三脚本九函数/"
-          "G5 preflight 复用/SSOT 分工/发布面零复制/零 glue import/无悬空引用 全过")
+    print("validate OK: 落位/结构(八节)/核心条款(高攻击成功率+L0红线+推荐格式+分层指针+夜指标+排障先例)/"
+          "三脚本十函数/G5 preflight 复用/SSOT 分工/发布面零复制/零 glue import/无悬空引用 全过")
     return 0
 
 

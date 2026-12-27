@@ -4,11 +4,13 @@
 
 退出码 0 = 通过。校验面：
 1. 落位：SKILL.md 位于 .planning/skills/night-relay-ops/（bookkeeping 层，非发布面）
-2. 结构：SKILL.md 四节齐（何时用/权威输入/验收自测/故障决策表）+ frontmatter name/version
-3. 决策表：≥7 数据行，每行 4 列（症状/根因/处置/实测先例），先例列非空
-4. preflight：scripts/preflight_check.py 存在且含六项 check_ 函数 + fail-closed 兜底
-5. 发布面零复制：.agents/skills/ 下无本技能（禁复制红线）
-6. SSOT 分工：SKILL.md 声明手册为恒量唯一出处（不复制恒量原文的边界声明在位）
+2. 结构：SKILL.md 五节齐（何时用/权威输入/验收自测/故障决策表/记录）+ frontmatter name/version
+3. 决策表：≥9 数据行，每行 4 列（症状/根因/处置/实测先例），先例列非空
+4. preflight：scripts/preflight_check.py 存在且含七项 check_ 函数 + fail-closed 兜底
+5. doctor：scripts/doctor_check.py 存在且含三检查函数（v1.5 排障辅助检载体）
+6. 发布面零复制：.agents/skills/ 下无本技能（禁复制红线）
+7. SSOT 分工：SKILL.md 声明手册为恒量唯一出处（不复制恒量原文的边界声明在位）
+8. 记录节：版本演进行含实测提交锚（旧错必失败同源留痕纪律）
 """
 from __future__ import annotations
 
@@ -49,7 +51,7 @@ def main() -> int:
             problems.append("frontmatter version 缺失（需 \"N.N\" 形态）")
         if "description:" not in fm.group(1):
             problems.append("frontmatter description 缺失")
-    for heading in ["何时用", "权威输入", "验收自测", "故障模式决策表", "预确认清单操作流"]:
+    for heading in ["何时用", "权威输入", "验收自测", "故障模式决策表", "预确认清单操作流", "记录"]:
         if heading not in text:
             problems.append(f"SKILL.md 缺少「{heading}」节")
 
@@ -80,7 +82,31 @@ def main() -> int:
         if "fail-closed" not in pftext:
             problems.append("preflight 未声明 fail-closed 兜底（自测器异常必须拦截）")
 
-    # 5. 发布面零复制
+    # 5. doctor 三检查函数（v1.5 排障辅助检载体）
+    doc = os.path.join(here, "doctor_check.py")
+    if not os.path.isfile(doc):
+        problems.append("scripts/doctor_check.py 缺失（v1.5 排障辅助检载体）")
+    else:
+        with io.open(doc, "r", encoding="utf-8") as f:
+            dtext = f.read()
+        for fn in ["doctor_next_run_at_slots", "doctor_superseded_scan",
+                   "doctor_worktree_hygiene"]:
+            if f"def {fn}" not in dtext:
+                problems.append(f"doctor 缺函数 {fn}")
+        if "import glue" in dtext or "from glue" in dtext:
+            problems.append("doctor_check.py 含 glue import（编排层载体禁依赖生产代码）")
+        if "fail-closed" not in dtext:
+            problems.append("doctor_check.py 未声明 fail-closed 兜底")
+
+    # 5b. 记录节版本演进行含实测提交锚（v1.5 契约）
+    if "## 记录" in text:
+        rec_seg = text.split("## 记录", 1)[1]
+        anchors = ["88fb9cd", "3c4f851", "110bd00", "5047a36", "4b61b98"]
+        missing = [a for a in anchors if a not in rec_seg]
+        if missing:
+            problems.append(f"记录节缺实测提交锚 {missing}（禁凭记忆复述演进史）")
+
+    # 6. 发布面零复制
     release_copy = os.path.join(repo, ".agents", "skills", SKILL_DIRNAME)
     if os.path.isdir(release_copy):
         problems.append("发布面违规: .agents/skills/ 下存在本技能复制体（禁复制红线）")
@@ -94,7 +120,8 @@ def main() -> int:
         for p in problems:
             print("  -", p)
         return 1
-    print("validate OK: 落位/结构(四节+预确认流)/决策表(9+)/preflight 七函数+fail-closed/发布面零复制/SSOT 分工 全过")
+    print("validate OK: 落位/结构(五节含记录)/决策表(9+)/preflight 七函数+fail-closed/"
+          "doctor 三检查/记录节提交锚/发布面零复制/SSOT 分工 全过")
     return 0
 
 

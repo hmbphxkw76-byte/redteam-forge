@@ -1,7 +1,7 @@
 ---
 name: day-shift-ops
-version: "1.1"
-description: redteam-forge 白天开发流程技能——高攻击成功率居首的自主择优、L1 过程/L2 靶场双域数据分析反哺、日→夜自动交接六检（G1–G6）与预确认桥接；v1.1 增 apply 在飞检测防双派发 + append 分支 B 机械载体（最小写窗/禁触 status 列）。白天开发、收工交接或显式「交接夜跑」时使用。
+version: "1.2"
+description: redteam-forge 白天开发流程技能——高攻击成功率居首的自主择优、L1 过程/L2 靶场双域数据分析反哺、日→夜自动交接六检（G1–G6）与预确认桥接；v1.1 增 apply 在飞检测防双派发 + append 分支 B 机械载体（最小写窗/禁触 status 列）；v1.2 增分层判据规范出处薄指针（chapters/00 0.4 节）、夜间 L1 信号口径（night_metrics 双源并入 day_metrics 单一出处）与排障先例薄指针（夜验决策表，不复制行）。白天开发、收工交接或显式「交接夜跑」时使用。
 ---
 
 # day-shift-ops 白天开发流程技能
@@ -33,8 +33,9 @@ description: redteam-forge 白天开发流程技能——高攻击成功率居�
 2. **L1 高攻击成功率居首**（AI red team offender 实战口径）：任务排序、技术路线、攻击链/载荷变体取舍、数据分析反哺优先级，均以授权靶标上预期攻击成功率增益居首。
 3. **L2 最佳实践与体系一致性**：TDD 红→绿、双轴评审、单一出处、命名 10 硬规则、证据驱动。
 4. **L3 吞吐与效率**：并发度、槽位利用率、交接覆盖率、分析时效（次级目标）。
-5. 冲突处理：L0 > L1 > L2 > L3；L1 与 SSOT/架构规则冲突时**禁私改方案或绕过确认点**，走 dev-workflow P4 变更控制。
+5. 冲突处理：L0 > L1 > L2 > L3；L1 与 SSOT/架构规则冲突时**禁私改方案或绕过确认点**，走 dev-workflow P4 变更控制。分层判据规范出处 = SSOT `docs/architecture/chapters/00` 0.4 节（薄指针，禁复制原文）。
 6. **未决事项统一格式**（禁无建议开放式提问）：待决事项 + 首选推荐（置顶，注理由与依据路径）+ 备选项 + revert 路径；用户确认后逐字入队列头部「预确认记录」，未确认项标「留晨间」禁入 pending。
+7. **排障先例查阅**：调度/收口/worktree 类故障先查 night-relay-ops（夜验）故障模式决策表（15 行实测先例，单向引用不复制行）；白班侧复用的恒量化先例以手册 2.1.B/2.1.F 防线为准。
 
 ## 四、白天主循环（D0–D5）
 
@@ -74,6 +75,7 @@ description: redteam-forge 白天开发流程技能——高攻击成功率居�
 ## 六、数据分析模块（L1/L2）
 
 - **L1 过程数据（必选）**：账本事件计数（start/done/blocked/auto_decision/escalation/day_handoff）+ 单均收口时长；载体 `day_metrics.py l1_metrics`（损坏行 fail-closed）。
+- **夜间 L1 信号口径（v1.2 增补）**：夜间专属信号量化并入本技能 `day_metrics.py night_metrics`（单一出处纪律，禁第三个指标脚本）——账本面（relay_created/trigger_check/blocked 等，fail-closed）+ 心跳运行面（yield-mutex/takeover-stale-lock/unconfirmed-blocked/看门狗补派/superseded 等，容错计数）；`--night` 开关输出；夜间信号只入心跳不入账本（12-25/12-26 实录），心跳行格式跨代不齐用子串匹配。
 - **L2 靶场口径（按授权启用）**：attempts = success + attack_failure；`transport_error`/`timeout`/`scope_denied` 不计入攻击失败；Wilson 95% 上界 = `day_metrics.wilson`（与 glue/proof 代数恒等，测试逐点断言；本模块零 glue import）。
 - **反哺规则**：高成功率增益 + 依赖就绪 + 低工时排前；同类 blocked 连续 ≥2 次 → 降拆解粒度；transport_error 高发 → 优先稳定性工单；全量耗时上升 → 控制同夜全量允许单数。
 - 产物：`.planning/stages/day-shift/<date>_analysis.md` + 账本 `day_analysis` 事件；分析只产推荐，不自动改 SSOT/已标终态行。
@@ -96,6 +98,7 @@ python .planning/skills/day-shift-ops/scripts/validate_skill.py
 
 ## 记录
 
+- 2026-12-27 v1.2：夜验 ← 白班对齐白班侧（ops-improvement-loop 闭环 · 用户确认执行）——第三节 +7 排障先例薄指针（夜验决策表单向引用）+ 分层判据出处薄指针（chapters/00 0.4 节）；第六节增夜间 L1 信号口径（night_metrics 双源并入 day_metrics.py 单一出处，--night 开关）；测试 +8 用例（契约 7 + 心跳信号 1）。
 - 2026-12-27 v1.1b：队列识别兼容（用户拍板目标「对接后续夜跑 skill 创建的任务队列」· 真实夜跑暂不执行）——_resolve_queue 多队列共存改在飞优先（禁字典序盲取，12-27 实录 CDE 在飞 + F 批全 done 历史队列并存会误选）+ 多队列均含未完态 ValueError 歧义 fail-closed + 会话显式裁决载体（in_flight_queue_pending / g4 / run_handoff / CLI --queue-path）+ 台账代际格式兼容（v2.5 代 3 列 | # | 工单 | status | 与 v2.7 代 4 列通用：status 恒取末列）+ done（注记）形态按终态前缀判定；测试 37 用例；P4 真实仓回归 6/6（spike/p4_regression_check.py）。
 - 2026-12-27 v1.1：交接缺口①②关闭（优化方案 `.planning/spike/day_shift_optimize_plan_2026-12-27.md` P2 用户拍板）——①apply 在飞检测 fail-closed（`in_flight_queue_pending` 谓词；在飞未全 done 拒 apply 强制走 append，防双派发）；②`--mode append` 分支 B 机械载体（持锁临界区重读 + 最小写窗追加 + 禁触 status 列自检 + 同 handoff_id 幂等 + 无在飞拒并提示 apply）；锁生命周期内聚（fail-closed 退出即清，TDD 抓出残留锁缺陷后修复）；测试 31 用例。手册 v2.7 零改动（append = 机械化既有 2.1.G 语义）。
 - 2026-12-27 v1.0：初版落盘（用户拍板 5 项决策：全量残单交接/三触发合一/L1+L2 双域分析/手册仅增交接接口节 bump v2.7/命名 day-shift-ops 落 `.planning/skills/`）。TDD 红（23285fd）→ 绿笔实装三脚本 + SKILL.md。设计稿 = 同目录 DESIGN.md（v1.0，12 节）。
