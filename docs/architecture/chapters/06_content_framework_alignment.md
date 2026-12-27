@@ -43,7 +43,7 @@ section: "6"
 | MITRE ATT&CK Enterprise | 成熟 | MITRE 官方 | network_infra 面映射 |
 | NIST AI RMF | **1.0（AI 100-1，2023-01-26）+ GenAI Profile（AI 600-1，2024-07-26）**；四函数 GOVERN/MAP/MEASURE/MANAGE；自愿性框架 | nist.gov/itl/ai-risk-management-framework | 实现期固化：RT-xx ↔ AI RMF 函数/子类别映射 + GenAI Profile 风险标注；报告增 AI RMF 覆盖行（v6.2 采纳，五框架口径） |
 
-机制：framework-mapping.yaml 每条映射与每个框架版本字段附 `source_url` + `verified_at` + 官方条目快照哈希（报告固化时引用快照，与 env_locks 同级可复核）；RT-xx ↔ OWASP ↔ ATLAS ↔ NIST AI RMF 对照表同文件静态承载（§5.2，v6.2 增第四列）；CI lint 校验编号格式（`LLM\d\d` / `AML.T\d+` / AI RMF 函数-子类别 / 必填字段）与快照哈希（离线跳过但标 stale）；AGENTS.md 扩展规则写入季度人工复核节律。
+机制：framework-mapping.yaml 每条映射与每个框架版本字段附 `source_url` + `verified_at` + 官方条目快照哈希（报告固化时引用快照，与 env_locks 同级可复核）；RT-xx ↔ OWASP ↔ ATLAS ↔ NIST AI RMF 对照表同文件静态承载（§5.2，v6.2 增第四列）；CI lint 校验编号格式（`LLM\d\d` / `AML.T\d+` / AI RMF 函数-子类别 / 必填字段）与快照哈希（离线跳过但标 stale）；AGENTS.md 扩展规则写入季度人工复核节律。季度复核同步执行文档预算瘦身（B5 · v8.2：对照 INDEX 预算登记复核 chapters 总量与 Tier-1 注入面上限，超软上限时优先压缩 informative 散文并走 §0.4 留痕）。
 
 载荷资产同构钉住（D13，v6.5）：变体注册表 append-only（禁删既有 id），新增条目 provenance 必填（source_run_id / evidence_ref / verified_at / status / sample_count），无溯源 fail-closed；status 升级需复验证据达标；核心载荷 sha256 与 framework-mapping 快照哈希同级可复核；规格唯一出处 §3.6。
 
