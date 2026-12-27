@@ -47,12 +47,12 @@ run 集合：`52073956380 / 52073291873 / 52072345395 / 52067477860 / 5206688038
 
 - warm path 两处统一：`python -m venv .venvs/pyrit` → `pip install --no-deps --no-index --find-links .wheelhouse -r config/engines/pyrit.lock`，随后 `pip freeze` 与 `pyrit.lock` 逐行比对（QA-B-05）。
 - 新载体 `scripts/verify_install_closure.py`：`constraints.txt` 精确锁 ⊆ `pyrit.lock` 且逐字相同；lock 全为 `==` 精确 pin、零 marker、零重复；wheelhouse 中每个 pin 均有对应 wheel（wheel 文件名归一化）；任一违反 exit 2（fail-closed）。
-- cold path：smoke 仍为唯一温化权威（`pip wheel -r config/constraints.txt -w .wheelhouse` 后离线精确装）；evidence 只读消费者 cold path 保留原在线安装，不抢温化权威、不写缓存。
+- cold-or-stale path（首轮 / 驱逐 / `restore-keys` 前缀回退到过期 wheelhouse）：闭包校验不过时，smoke 仍为唯一温化权威（`pip wheel -r config/constraints.txt -w .wheelhouse` 后重新校验，仍不过才 `exit 1`）；evidence 只读消费者回退原在线安装，不抢温化权威、不写缓存、不制造 CI 红噪声。
 - G8 步骤 1 Location 断言、ADR-004 隔离、`constraints.txt` 唯一基线、决策 165「venv 现场新建永不缓存」四项零变化。
 
 ### 2.3 去重复跑（不改回归语义）
 
-- `test_v15_3_4_5_6_carriers_rerun_green`（22.7 s）：保留决策 42 子进程隔离 / fail-loud / `Ran ≥35` 语义；同批载体在全量 discover 中已执行，故将绿路径的三载体**完整复跑**收敛为「独立解释器子进程 + 单模块探针 + 载体存在性/下限断言」，由契约测试锁定结构缝。若 P4 验证显示回归语义无法等价承接，则回退本项（数据完整性优先）。
+- `test_v15_3_4_5_6_carriers_rerun_green`（22.7 s）：**本会话不实施**。P4 前置判定显示任何收敛都会削弱决策 42 的「独立解释器子进程实跑三载体 + `Ran ≥35` 下限 + fail-loud 详情」回归语义；按「数据完整无缺 > 对齐最佳实践 > 效率提升最大化」裁定，保留 22.7 s 复跑，登记为后续可单列的独立 V15 验收 job 候选（需变更四 job 拓扑，P2-③ 未批准）。
 - V16 步骤与全量 discover 对 `test_payload_registry.py` 的 0.340 s 重复：收益低于改动风险，**本会话不动**（避免为效率牺牲数据完整性）。
 
 ### 2.4 本地全量分片

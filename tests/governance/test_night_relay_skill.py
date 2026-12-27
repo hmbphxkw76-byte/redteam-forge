@@ -246,5 +246,54 @@ class TestPrefireCompleteness(unittest.TestCase):
         self.assertTrue(ok, msg)
 
 
+class TestLedgerCheckpointOldErrorMustFail(unittest.TestCase):
+    """决策 179 · ops-improvement-loop P6「旧错必失败」L2 硬判据：
+    增量校验点必须仍能拦截历史错误类型（损坏行 / id 回退 / 前缀被改写 / 截断）。"""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="nro-checkpoint-")
+        os.makedirs(os.path.join(self.tmp, ".planning"))
+        self.ledger = os.path.join(self.tmp, ".planning", "execution_log.jsonl")
+        self.mod = _load("pf_cp", PREFLIGHT)
+        self._append([{"ts": "2026-12-25T10:00:00+08:00", "decision_id": 1}])
+        ok, msg = self.mod.check_ledger_integrity(self.tmp)
+        self.assertTrue(ok, msg)   # 建立好状态校验点
+        self.assertTrue(os.path.isfile(os.path.join(self.tmp, ".workbuddy",
+                                                   "ledger_checkpoint.json")))
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _append(self, records, raw=None):
+        with io.open(self.ledger, "a", encoding="utf-8", newline="") as f:
+            f.write(raw if raw is not None else
+                    "".join(json.dumps(r) + "\n" for r in records))
+
+    def test_incremental_path_actually_used(self):
+        self._append([{"ts": "2026-12-25T11:00:00+08:00", "decision_id": 2}])
+        ok, msg = self.mod.check_ledger_integrity(self.tmp)
+        self.assertTrue(ok, msg)
+        self.assertIn("增量段", msg, "append-only 新增段必须走增量解析")
+
+    def test_appended_corrupt_line_still_fails(self):
+        self._append(None, raw="{not-json\n")
+        ok, msg = self.mod.check_ledger_integrity(self.tmp)
+        self.assertFalse(ok, "校验点不得掩盖新增损坏行")
+        self.assertIn("FAIL", msg)
+
+    def test_appended_id_regression_still_fails(self):
+        self._append([{"ts": "2026-12-25T11:00:00+08:00", "decision_id": 0}])
+        ok, msg = self.mod.check_ledger_integrity(self.tmp)
+        self.assertFalse(ok)
+        self.assertIn("回退", msg)
+
+    def test_prefix_rewrite_falls_back_to_full_and_fails(self):
+        with io.open(self.ledger, "w", encoding="utf-8", newline="") as f:
+            f.write("{broken-prefix\n")
+        ok, msg = self.mod.check_ledger_integrity(self.tmp)
+        self.assertFalse(ok, "前缀哈希不匹配必须回退全量并拦截")
+        self.assertIn("全量", msg)
+
+
 if __name__ == "__main__":
     unittest.main()

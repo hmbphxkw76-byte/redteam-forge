@@ -11,22 +11,34 @@ CODEBUDDY_TOOL_CALL_ID 三变量齐全时，对 shutil.rmtree 按【单工具调
 即确定性豁免（守卫对子进程完全不激活）；CI 环境无宿主注入变量，零影响。
 
 用法（解释器必须是 .venvs/pyrit，QA-B-04）::
-    .venvs/pyrit/Scripts/python.exe scripts/run_full_suite.py            # 全量
+    .venvs/pyrit/Scripts/python.exe scripts/run_full_suite.py            # 全量（默认单发）
     .venvs/pyrit/Scripts/python.exe scripts/run_full_suite.py -v         # 透传 discover 参数
     .venvs/pyrit/Scripts/python.exe scripts/run_full_suite.py -p "test_x.py"
+    .venvs/pyrit/Scripts/python.exe scripts/run_full_suite.py --shards 4  # 分片并行（P2-④）
 
 行为：PYTHONPATH 清空（tests 非包 discover 纪律）+ 三个守卫激活变量摘除 + 其余环境
 原样保留 → 子进程 `python -m unittest discover -s tests <透传参数>` → 透传退出码。
 本脚本自身零业务逻辑（纯环境净化 + 进程包装）；pytest/python -m unittest 直跑不受
 本脚本影响（守卫坑位仅在宿主注入变量时存在）。
+
+分片（决策 179 · P2-④，数据完整无缺 > 效率提升最大化）：本地全量 920–1043 s 约为
+CI 同口径 162 s 的 6.2 倍，根因含 Windows 文件面 + 单进程串行 + 全局互斥锁。每片
+独立 `git worktree add --detach`，而 glue/run.py:54 / glue/retest.py:41 的
+REPO = Path(__file__).resolve().parents[1] 使 RUNS_ROOT / EXCHANGE_ROOT 随 worktree
+自然隔离 → 零 glue 代码、零 V1 边集改动，RCA 方案 B「共享目录禁并行互踩」语义不破。
+父进程聚合校验「分片文件全覆盖 + 全片 exit 0 + Ran N 总数 > 0」，否则整单失败；
+主树非干净状态拒绝分片（防测到 HEAD 旧代码）；清理仅在 porcelain 为空时 remove，
+禁 force。
 """
 
 import json
 import os
 import pathlib
+import re
 import subprocess
 import sys
 import time
+import unittest
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 
@@ -43,6 +55,9 @@ GUARD_ENV_VARS = (
 # （1359 用例 917–994s），取 1800s 防慢机误接管。
 SUITE_LOCK_PATH = str(REPO / "exchange" / ".full_suite.lock")
 SUITE_LOCK_STALE_SECONDS = 1800
+
+SHARD_ROOT = REPO / ".workbuddy" / "full_suite_shards"   # gitignore 运行面
+RAN_RE = re.compile(r"Ran (\d+) tests")
 
 
 class SuiteLock:
@@ -107,18 +122,168 @@ def build_clean_env(base_env) -> dict:
     return clean
 
 
+def discover_test_files(root=None) -> list[str]:
+    """全量文件集（排序稳定），分片全覆盖对账的唯一口径。"""
+    base = pathlib.Path(root) if root else REPO
+    return sorted(str(p.relative_to(base).as_posix())
+                  for p in (base / "tests").rglob("test_*.py"))
+
+
+def shard_files(files, shards: int, index: int) -> list[str]:
+    """确定性取模分片：各片互不相交且并集 == files（全覆盖，零重复）。"""
+    if shards < 1 or index < 0 or index >= shards:
+        raise ValueError(f"invalid shard spec: shards={shards} index={index}")
+    return [f for i, f in enumerate(files) if i % shards == index]
+
+
+def aggregate_results(results, expected_files: int) -> tuple[bool, int]:
+    """results = [(returncode, tests_run)]；全覆盖 + 全片绿 + 总数 > 0 方成功。"""
+    if expected_files < 1 or len(results) != expected_files:
+        return False, 0
+    total = sum(int(r[1]) for r in results)
+    ok = all(int(r[0]) == 0 for r in results) and total > 0
+    return ok, total
+
+
+def run_full(argv, cwd, env) -> int:
+    """原单发路径逐字保留：discover -s tests <透传参数>，退出码透传。"""
+    proc = subprocess.run(
+        [sys.executable, "-m", "unittest", "discover", "-s", "tests"] + argv,
+        cwd=str(cwd), env=env, shell=False)
+    return proc.returncode
+
+
+def run_shard(files, cwd) -> tuple[int, int]:
+    """子模式：按文件装载该片 TestSuite（tests 非包，显式 top_level_dir）。"""
+    loader = unittest.TestLoader()
+    suite = unittest.TestSuite()
+    for rel in files:
+        suite.addTests(loader.discover(str(cwd / "tests"),
+                                      pattern=pathlib.PurePosixPath(rel).name,
+                                      top_level_dir=str(cwd / "tests")))
+    result = unittest.TextTestRunner(verbosity=2).run(suite)
+    return (0 if result.wasSuccessful() else 1), result.testsRun
+
+
+def _git_status_clean(cwd) -> bool:
+    p = subprocess.run(["git", "-C", str(cwd), "status", "--porcelain"],
+                       capture_output=True, text=True, encoding="utf-8",
+                       errors="replace", shell=False)
+    return p.returncode == 0 and not p.stdout.strip()
+
+
+def run_sharded(shards: int, passthrough: list[str]) -> int:
+    """父编排：N 个独立 worktree 并行分片，聚合后按纪律清理。"""
+    if shards < 2:
+        print("FAIL: --shards 须 ≥2（单发请不带该参数）")
+        return 2
+    if not _git_status_clean(REPO):
+        print("FAIL: 主树非干净状态禁分片（worktree 取 HEAD，会测到旧代码——数据完整性优先）")
+        return 2
+    files = discover_test_files()
+    if not files:
+        print("FAIL: tests/ 下无 test_*.py（空集守卫）")
+        return 2
+    env = build_clean_env(os.environ)
+    log_dir = SHARD_ROOT / "logs"
+    log_dir.mkdir(parents=True, exist_ok=True)
+    dirs = [SHARD_ROOT / f"shard-{i}" for i in range(shards)]
+    results = []
+    try:
+        for d in dirs:
+            p = subprocess.run(["git", "-C", str(REPO), "worktree", "add", "--detach",
+                                str(d), "HEAD"], capture_output=True, text=True,
+                               encoding="utf-8", errors="replace", shell=False)
+            if p.returncode != 0:
+                print(f"FAIL: worktree 建立失败 {d}: {p.stderr.strip()[:200]}")
+                return 2
+        procs = []
+        for i, d in enumerate(dirs):
+            log = log_dir / f"shard-{i}.log"
+            fh = log.open("w", encoding="utf-8", errors="replace")
+            proc = subprocess.Popen(
+                [sys.executable, str(REPO / "scripts" / "run_full_suite.py"),
+                 "--shards", str(shards), "--shard-index", str(i)] + passthrough,
+                cwd=str(d), env=env, stdout=fh,
+                stderr=subprocess.STDOUT, shell=False)
+            procs.append((proc, fh, log))
+        for proc, fh, log in procs:
+            proc.wait()
+            fh.close()
+            text = log.read_text(encoding="utf-8", errors="replace")
+            m = RAN_RE.findall(text)
+            ran = int(m[-1]) if m else 0
+            fcount = re.findall(r"SHARD_FILES: (\d+)", text)
+            results.append((proc.returncode, ran,
+                            int(fcount[-1]) if fcount else 0))
+            print(f"SHARD {log.stem}: rc={proc.returncode} ran={ran} files={results[-1][2]}")
+    finally:
+        for d in dirs:
+            if d.is_dir() and _git_status_clean(d):
+                subprocess.run(["git", "-C", str(REPO), "worktree", "remove", str(d)],
+                               capture_output=True, text=True, shell=False)
+            elif d.is_dir():
+                print(f"WARN: {d} 非干净，保留 worktree 供人工核验（禁 force 清理）")
+        subprocess.run(["git", "-C", str(REPO), "worktree", "prune"],
+                       capture_output=True, text=True, shell=False)
+    covered = sum(r[2] for r in results)
+    ok, total = aggregate_results([(r[0], r[1]) for r in results], expected_files=shards)
+    ok = ok and covered == len(files) and len(results) == shards
+    print(f"SHARD_SUMMARY: shards={shards} files={covered}/{len(files)} "
+          f"tests={total} rc_all={'0' if ok else 'nonzero'}")
+    if not ok:
+        print("FAIL: 分片未全覆盖 / 存在失败片 / 零用例（整单失败，数据完整性优先）")
+        return 1
+    print("OK: 分片全覆盖 + 全片绿（与单发全量等价）")
+    return 0
+
+
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
+    shards = shard_index = None
+    passthrough = []
+    i = 0
+    while i < len(argv):
+        if argv[i] in ("--shards", "--shard-index") and i + 1 < len(argv):
+            try:
+                value = int(argv[i + 1])
+            except ValueError:
+                print(f"FAIL: {argv[i]} 须为整数")
+                return 2
+            if argv[i] == "--shards":
+                shards = value
+            else:
+                shard_index = value
+            i += 2
+        else:
+            passthrough.append(argv[i])
+            i += 1
+
     env = build_clean_env(os.environ)
+    if shard_index is not None:
+        if shards is None:
+            print("FAIL: --shard-index 须与 --shards 同用")
+            return 2
+        cwd = pathlib.Path.cwd()
+        files = shard_files(discover_test_files(cwd), shards, shard_index)
+        print(f"SHARD_FILES: {len(files)}")
+        lock = SuiteLock(str(cwd / "exchange" / ".full_suite.lock"))
+        lock.acquire()
+        try:
+            rc, ran = run_shard(files, cwd)
+        finally:
+            lock.release()
+        print(f"SHARD_RAN: {ran}")
+        return rc
+    if shards is not None:
+        return run_sharded(shards, passthrough)
+
     lock = SuiteLock(SUITE_LOCK_PATH)
     lock.acquire()                     # 并发全量互踩封死：持锁才跑（RCA 方案 B）
     try:
-        proc = subprocess.run(
-            [sys.executable, "-m", "unittest", "discover", "-s", "tests"] + argv,
-            cwd=str(REPO), env=env, shell=False)
+        return run_full(passthrough, REPO, env)
     finally:
         lock.release()
-    return proc.returncode
 
 
 if __name__ == "__main__":
