@@ -11,7 +11,14 @@
 三条判据（任一违反 exit 2，fail-closed）：
 1. `config/constraints.txt` 唯一基线的每个精确锁逐字出现在 `config/engines/pyrit.lock`；
 2. `pyrit.lock` 全为精确 `==` pin、零环境 marker、零重复（QA-B-05 freeze 128 行口径）；
-3. wheelhouse 中每个 pin 均有对应 wheel（PEP 427 文件名归一化，QA-B-05 逐行等价）。
+3. wheelhouse 中每个**基线 pin** 均有对应 wheel（PEP 427 文件名归一化）。
+
+平台口径（2026-12-27 P4 实测）：`pyrit.lock` 头部标明为 Windows `.venvs/pyrit`
+`pip freeze` 快照（含 `pywin32==312`）；Linux runner 的 `pip wheel -r config/constraints.txt`
+解析出较新的传递闭包（实测 250 个 wheel，其中 25/128 个 lock pin 无对应版本）。
+故 lock 只作**基线子集审计**，不是 Linux 安装输入；传递闭包的离线可满足性由 CI 的
+`pip install --dry-run --no-index --find-links .wheelhouse -r config/constraints.txt`
+证明。禁止把 Windows lock 当 Linux 完整闭包（数据完整无缺优先）。
 
 stdlib only · 零网络面 · 不写任何 tracked 文件 · 不修改任何锁定内容。
 """
@@ -104,8 +111,8 @@ def main(argv=None) -> int:
         print(f"FAIL: 锁定文件不可解析（fail-closed）: {exc}")
         return 2
     idx = wheel_index(args.wheelhouse)
-    errors = verify_pins(constraints, lock) + verify_wheels(lock, idx)
-    print(f"CLOSURE: constraints={len(constraints)} pins · lock={len(lock)} pins · "
+    errors = verify_pins(constraints, lock) + verify_wheels(constraints, idx)
+    print(f"CLOSURE: constraints={len(constraints)} pins · lock={len(lock)} pins(Windows 快照审计) · "
           f"wheels={sum(len(v) for v in idx.values())} entries")
     if errors:
         for err in errors[:10]:
@@ -114,7 +121,7 @@ def main(argv=None) -> int:
             print(f"... 其余 {len(errors) - 10} 条同类违规")
         print(f"FAIL: 离线闭包不完整（{len(errors)} 处）—— 拒绝放行")
         return 2
-    print("OK: constraints 唯一基线 ⊆ pyrit.lock 128 pin 完整闭包 ⊆ wheelhouse（QA-B-05）")
+    print("OK: constraints 唯一基线 ⊆ pyrit.lock（子集审计）且基线 pin 在 wheelhouse 全覆盖（QA-B-05）")
     return 0
 
 
