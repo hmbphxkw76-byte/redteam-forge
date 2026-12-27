@@ -7,6 +7,8 @@
 3. day_metrics：L1 账本指标解析 + L2 Wilson 上界（复用 glue/proof 口径，代数一致）
 4. validate_skill：结构断言对真实落盘 EXIT 0；发布面零复制
 5. SKILL.md：八节 + frontmatter + 高攻击成功率居首条款在位
+6. 缺口①②（优化方案 2026-12-27 P3）：apply 在飞检测双派发防线 +
+   append 分支 B 最小写窗（status 列逐字节零变化 + 锁零残留）
 
 宿主解释器可跑（零第三方依赖）；CI discover -s tests 自动拾取。
 本测试零 mcp 顶层 import；对 .planning/skills/day-shift-ops/ 落盘前 = 红笔（载体缺失必红）。
@@ -191,6 +193,242 @@ class TestDryRunNoWrite(unittest.TestCase):
         self.assertIn("fail-closed", msg)
 
 
+def _write_inflight_queue(repo: str, statuses: dict, with_cp_unfulfilled: bool = False):
+    """在 tmp 仓落一份在飞队列文件（statuses: {ticket: status}）。返回队列路径。"""
+    qdir = os.path.join(repo, ".planning", "stages", "night-relay")
+    os.makedirs(qdir, exist_ok=True)
+    qpath = os.path.join(qdir, "2026-12-26X_queue.md")
+    lines = ["# 2026-12-26X 夜队列", "", "## 状态台账", "",
+             "| # | 工单 | 交接原因 | status |",
+             "|---|---|---|---|"]
+    for i, (tk, st) in enumerate(statuses.items(), 1):
+        cp = ""
+        if with_cp_unfulfilled and tk == list(statuses)[0]:
+            cp = " 确认点: 架构调整类"
+        lines.append(f"| {i} | {tk} | 测试残单{cp} | {st} |")
+    lines += ["", "## 工单明细", ""]
+    for i, tk in enumerate(statuses, 1):
+        lines.append(f"{i}. {tk}: 测试残单")
+    with io.open(qpath, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+    return qpath
+
+
+class TestApplyInFlightDetection(unittest.TestCase):
+    """缺口①（优化方案 P2①）：apply 遇在飞队列未全 done → G4 fail-closed 拒，零写面。"""
+
+    def setUp(self):
+        self.mod = _load("dso_gate_if", GATE)
+        self.tmp = tempfile.mkdtemp(prefix="dso-if-")
+        os.makedirs(os.path.join(self.tmp, ".planning", "stages", "night-relay"))
+        os.makedirs(os.path.join(self.tmp, ".workbuddy"))
+        os.makedirs(os.path.join(self.tmp, ".planning", "documents"))
+        with io.open(os.path.join(self.tmp, ".planning", "documents",
+                                  "night-relay-ops.md"), "w", encoding="utf-8") as f:
+            f.write("版本：v2.7 | 测试手册头")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _preheat_gates(self):
+        """tmp 仓无 git 元数据，G1/G3 主分支口径必拦——隔离仓用 monkeypatch 双闸预热放行。"""
+        self._orig_g1, self._orig_g3 = self.mod.g1_current_state, self.mod.g3_tree_clean
+        self.mod.g1_current_state = lambda repo, allow_feature_branch=False: \
+            (True, "G1 PASS(test): 隔离仓预热放行")
+        self.mod.g3_tree_clean = lambda repo, allow_feature_branch=False: \
+            (True, "G3 PASS(test): 隔离仓预热放行")
+
+    def _restore_gates(self):
+        self.mod.g1_current_state, self.mod.g3_tree_clean = self._orig_g1, self._orig_g3
+
+    def test_apply_rejected_when_inflight_queue_not_all_done(self):
+        """在飞队列存在 pending → apply 拒（blocked_gate=G4）且零写面（防双派发）。"""
+        self._preheat_gates()
+        try:
+            qpath = _write_inflight_queue(self.tmp, {"D-01": "done", "D-02": "pending"})
+            result = self.mod.run_handoff(
+                repo=self.tmp, mode="apply",
+                residuals=[{"ticket": "E-01", "status": "pending", "reason": "r"}],
+                trigger="T1")
+            self.assertFalse(result["ok"])
+            self.assertEqual(result["blocked_gate"], "G4")
+            self.assertIn("在飞", result["gates"]["G4"]["msg"])
+            # 零写面：今日新队列不得出现
+            qdir = os.path.join(self.tmp, ".planning", "stages", "night-relay")
+            self.assertEqual(
+                [f for f in os.listdir(qdir) if f.endswith("day_queue.md")], [],
+                "apply 被拒后禁写新队列（防双派发）")
+            self.assertFalse(os.path.exists(
+                os.path.join(self.tmp, ".workbuddy", "night-relay.lock")),
+                "fail-closed 退出禁残留锁")
+            self.assertTrue(os.path.isfile(qpath), "在飞队列本身零改动")
+        finally:
+            self._restore_gates()
+
+    def _fake_pf(self) -> str:
+        pf = os.path.join(self.tmp, "fake_preflight.py")
+        with io.open(pf, "w", encoding="utf-8") as f:
+            f.write("import sys; sys.exit(0)\n")
+        return pf
+
+    def test_apply_allowed_when_no_inflight_queue(self):
+        """无在飞队列 → 分支 A 放行（既有语义回归护住）。"""
+        self._preheat_gates()
+        try:
+            result = self.mod.run_handoff(
+                repo=self.tmp, mode="apply",
+                residuals=[{"ticket": "E-01", "status": "pending", "reason": "r"}],
+                trigger="T1", preflight_path=self._fake_pf())
+            self.assertTrue(result["ok"], json.dumps(result["gates"], ensure_ascii=False))
+            self.assertTrue(result["queue_written"])
+            self.assertTrue(os.path.isfile(result["queue_written"]))
+        finally:
+            self._restore_gates()
+
+    def test_apply_allowed_when_inflight_all_done(self):
+        """在飞队列全 done → 分支 A 放行（新队列承载新一天残单）。"""
+        self._preheat_gates()
+        try:
+            _write_inflight_queue(self.tmp, {"D-01": "done"})
+            result = self.mod.run_handoff(
+                repo=self.tmp, mode="apply",
+                residuals=[{"ticket": "E-01", "status": "pending", "reason": "r"}],
+                trigger="T1", preflight_path=self._fake_pf())
+            self.assertTrue(result["ok"], json.dumps(result["gates"], ensure_ascii=False))
+            self.assertTrue(result["queue_written"])
+        finally:
+            self._restore_gates()
+
+    def test_dry_run_unaffected_by_inflight(self):
+        """dry_run 在在飞场景仍作全量校验（dry_run 零写面本就无双派发风险）。"""
+        self._preheat_gates()
+        try:
+            _write_inflight_queue(self.tmp, {"D-02": "pending"})
+            result = self.mod.run_handoff(
+                repo=self.tmp, mode="dry_run",
+                residuals=[{"ticket": "E-01", "status": "pending", "reason": "r"}],
+                trigger="T1", preflight_path=self._fake_pf())
+            self.assertTrue(result["ok"], json.dumps(result["gates"], ensure_ascii=False))
+        finally:
+            self._restore_gates()
+
+
+class TestAppendMode(unittest.TestCase):
+    """缺口②（优化方案 P2②）：--mode append 分支 B 机械载体（最小写窗 + status 零变化）。"""
+
+    def setUp(self):
+        self.mod = _load("dso_gate_ap", GATE)
+        self.tmp = tempfile.mkdtemp(prefix="dso-ap-")
+        os.makedirs(os.path.join(self.tmp, ".planning", "stages", "night-relay"))
+        os.makedirs(os.path.join(self.tmp, ".workbuddy"))
+        os.makedirs(os.path.join(self.tmp, ".planning", "documents"))
+        with io.open(os.path.join(self.tmp, ".planning", "documents",
+                                  "night-relay-ops.md"), "w", encoding="utf-8") as f:
+            f.write("版本：v2.7 | 测试手册头")
+        self.qpath = _write_inflight_queue(self.tmp, {"D-01": "done", "D-02": "pending"})
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _preheat_gates(self):
+        self._orig_g1, self._orig_g3 = self.mod.g1_current_state, self.mod.g3_tree_clean
+        self.mod.g1_current_state = lambda repo, allow_feature_branch=False: \
+            (True, "G1 PASS(test): 隔离仓预热放行")
+        self.mod.g3_tree_clean = lambda repo, allow_feature_branch=False: \
+            (True, "G3 PASS(test): 隔离仓预热放行")
+
+    def _restore_gates(self):
+        self.mod.g1_current_state, self.mod.g3_tree_clean = self._orig_g1, self._orig_g3
+
+    def _fake_pf(self) -> str:
+        pf = os.path.join(self.tmp, "fake_preflight.py")
+        with io.open(pf, "w", encoding="utf-8") as f:
+            f.write("import sys; sys.exit(0)\n")
+        return pf
+
+    def test_append_writes_ticket_line_and_confirmation_minimal_window(self):
+        """append 成功路径：追加工单明细行 + 预确认记录；status 列逐字节零变化；锁退出即清。"""
+        self._preheat_gates()
+        try:
+            before = io.open(self.qpath, "r", encoding="utf-8").read()
+            result = self.mod.run_handoff(
+                repo=self.tmp, mode="append",
+                residuals=[{"ticket": "E-01", "status": "pending", "reason": "日班受阻即时交接",
+                            "confirmation_point": "隔离 venv 引入锁定依赖",
+                            "confirmation_record": "预确认: 用户 2026-12-27 拍板按 D-05 决策执行"}],
+                trigger="T2 受阻即时", preflight_path=self._fake_pf())
+            self.assertTrue(result["ok"], json.dumps(result["gates"], ensure_ascii=False))
+            self.assertEqual(result["queue_written"], self.qpath)
+            after = io.open(self.qpath, "r", encoding="utf-8").read()
+            # status 列逐字节零变化：原 status 行必须原样存在
+            for ln in before.splitlines():
+                if ln.startswith("|") and " pending " in ln:
+                    self.assertIn(ln, after, "既有 status 行被改动（禁触台账 status 列）")
+            # 追加面正确
+            self.assertIn("E-01", after)
+            self.assertIn("预确认: 用户 2026-12-27 拍板按 D-05 决策执行", after)
+            self.assertIn("T2 受阻即时", after)
+            # 锁退出即清
+            self.assertFalse(os.path.exists(
+                os.path.join(self.tmp, ".workbuddy", "night-relay.lock")))
+            # 心跳留痕
+            hb = os.path.join(self.tmp, ".workbuddy", "night-relay-heartbeat.log")
+            self.assertTrue(os.path.isfile(hb))
+            self.assertIn("append ok", io.open(hb, "r", encoding="utf-8").read())
+        finally:
+            self._restore_gates()
+
+    def test_append_idempotent_same_handoff_id(self):
+        """同 handoff_id 重入只校验不重复写（幂等闸）。"""
+        self._preheat_gates()
+        try:
+            res = [{"ticket": "E-01", "status": "pending", "reason": "r"}]
+            r1 = self.mod.run_handoff(repo=self.tmp, mode="append",
+                                      residuals=res, trigger="T3 显式指令",
+                                      preflight_path=self._fake_pf())
+            self.assertTrue(r1["ok"])
+            after1 = io.open(self.qpath, "r", encoding="utf-8").read()
+            r2 = self.mod.run_handoff(repo=self.tmp, mode="append",
+                                      residuals=res, trigger="T3 显式指令",
+                                      preflight_path=self._fake_pf())
+            self.assertTrue(r2["ok"])
+            self.assertFalse(r2.get("appended"), "同 handoff_id 重入禁重复写")
+            after2 = io.open(self.qpath, "r", encoding="utf-8").read()
+            self.assertEqual(after1, after2, "幂等重入后队列零字节变化")
+        finally:
+            self._restore_gates()
+
+    def test_append_fails_closed_without_inflight_queue(self):
+        """无在飞队列可追 → 拒且提示改用 apply（分支语义互斥 fail-closed）。"""
+        self._preheat_gates()
+        try:
+            os.remove(self.qpath)
+            result = self.mod.run_handoff(
+                repo=self.tmp, mode="append",
+                residuals=[{"ticket": "E-01", "status": "pending", "reason": "r"}],
+                trigger="T1", preflight_path=self._fake_pf())
+            self.assertFalse(result["ok"])
+            self.assertEqual(result["blocked_gate"], "G4")
+            self.assertIn("apply", result["gates"]["G4"]["msg"])
+        finally:
+            self._restore_gates()
+
+    def test_append_rejects_unconfirmed_point(self):
+        """未兑现确认点工单拒（G4 既有语义复用，禁入 pending）。"""
+        self._preheat_gates()
+        try:
+            result = self.mod.run_handoff(
+                repo=self.tmp, mode="append",
+                residuals=[{"ticket": "E-01", "status": "pending", "reason": "r",
+                            "confirmation_point": "架构调整类确认点",
+                            "confirmation_record": None}],
+                trigger="T1", preflight_path=self._fake_pf())
+            self.assertFalse(result["ok"])
+            self.assertEqual(result["blocked_gate"], "G4")
+        finally:
+            self._restore_gates()
+
+
 class TestDayMetrics(unittest.TestCase):
     """L1 账本指标 + L2 Wilson 上界（复用 glue/proof 口径）。"""
 
@@ -279,6 +517,14 @@ class TestValidateSkillRealLayout(unittest.TestCase):
     def test_no_release_surface_copy(self):
         self.assertFalse(os.path.isdir(os.path.join(REPO, ".agents", "skills", "day-shift-ops")),
                          "禁复制红线：.agents/skills/ 无本技能")
+
+    def test_gate_has_inflight_predicate_and_append_mode(self):
+        """缺口①②载体在位：in_flight_queue_pending 谓词 + append 分支 + CLI mode 选项。"""
+        with io.open(GATE, "r", encoding="utf-8") as f:
+            src = f.read()
+        self.assertIn("def in_flight_queue_pending", src)
+        self.assertIn('"append"', src)
+        self.assertIn("--mode", src)
 
 
 class TestSkillMdContract(unittest.TestCase):
