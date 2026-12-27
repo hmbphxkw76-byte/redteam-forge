@@ -8,7 +8,7 @@
   F-01..F-05 功能完整性（frontmatter/四步循环/三层门/权威输入/记录节）
   S-01..S-10 规范符合性（落位/行数/禁绕过/规则表/无孤儿/纪律自洽/接线在位/防漂移规则/载体指针/现行态声明）
   G-01..G-03 门执行活性（三命令现跑 EXIT 0 = 落位即验证）
-  A-01..A-05 ASR 优先与分层门守恒（四载体条款/分层表/L0 一致/ch00 载体条款/契约文首原则）
+  A-01..A-06 ASR 优先与分层门守恒（四载体条款/分层表/L0 一致/ch00 载体条款/契约文首原则/预算载体在位）
 退出码：0 = 全部通过；1 = 存在失败；2 = 环境缺失（PyYAML 不可用）。
 """
 
@@ -222,6 +222,15 @@ def main() -> int:
     a05_ok = contract.is_file() and "第一原则" in contract_text[:600] \
         and "高攻击成功率" in contract_text[:600]
     check("A-05", a05_ok, "技能组合契约文首第一原则节在位（高 ASR 居首）")
+
+    # A-06 预算载体在位（R-GOV-10 登记于 fmt 规则表 + INDEX §五预算登记节 + lint 检查 8 活性）
+    fmt_rule10 = "R-GOV-10" in fmt_text and "预算门" in fmt_text
+    index_text = (ARCH / "INDEX.md").read_text(encoding="utf-8")
+    index_budget = "文档预算登记" in index_text and "手写面" in index_text
+    budget_probe = run_cmd([sys.executable, str(REPO / "scripts" / "lint_arch_refs.py")])
+    budget_active = budget_probe.returncode == 0 and "预算门全过" in budget_probe.stdout
+    check("A-06", fmt_rule10 and index_budget and budget_active,
+          "预算载体在位（fmt R-GOV-10 + INDEX §五登记 + lint 检查 8 活性）")
 
     # ── 输出 ────────────────────────────────────────────────────────────────
     width = max(len(cid) for cid, _, _ in RESULTS)
