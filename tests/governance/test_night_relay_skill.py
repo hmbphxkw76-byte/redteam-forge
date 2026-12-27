@@ -20,6 +20,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import pathlib
 import unittest
 _ROOT = next(p for p in pathlib.Path(__file__).resolve().parents
@@ -31,6 +32,8 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 SKILL = os.path.join(REPO, ".planning", "skills", "night-relay-ops")
 PREFLIGHT = os.path.join(SKILL, "scripts", "preflight_check.py")
 VALIDATE = os.path.join(SKILL, "scripts", "validate_skill.py")
+SKILL_MD = os.path.join(SKILL, "SKILL.md")
+DOCTOR = os.path.join(SKILL, "scripts", "doctor_check.py")
 
 
 def _load(name: str, path: str):
@@ -246,6 +249,21 @@ class TestPrefireCompleteness(unittest.TestCase):
         self.assertTrue(ok, msg)
 
 
+class TestSkillMdContract(unittest.TestCase):
+    """SKILL.md 结构契约（validate 内嵌断言的测试面镜像）。"""
+
+    def test_structure_and_ssot_boundary(self):
+        with io.open(SKILL_MD, "r", encoding="utf-8") as f:
+            text = f.read()
+        fm = text.startswith("---\n")
+        self.assertTrue(fm, "frontmatter 缺失")
+        for heading in ["何时用", "权威输入", "机制验收自测", "预确认清单操作流",
+                        "故障模式决策表", "自动验证"]:
+            self.assertIn(heading, text, f"缺少「{heading}」节")
+        self.assertIn("night-relay-ops.md", text)  # 手册恒量唯一出处分工声明
+        self.assertIn("preflight_check.py", text)
+
+
 class TestLedgerCheckpointOldErrorMustFail(unittest.TestCase):
     """决策 179 · ops-improvement-loop P6「旧错必失败」L2 硬判据：
     增量校验点必须仍能拦截历史错误类型（损坏行 / id 回退 / 前缀被改写 / 截断）。"""
@@ -293,6 +311,278 @@ class TestLedgerCheckpointOldErrorMustFail(unittest.TestCase):
         ok, msg = self.mod.check_ledger_integrity(self.tmp)
         self.assertFalse(ok, "前缀哈希不匹配必须回退全量并拦截")
         self.assertIn("全量", msg)
+
+
+class TestNightSkillV15Contract(unittest.TestCase):
+    """v1.5 对齐契约（ops-improvement-loop 闭环：夜验 ← 白班成熟度对齐 4 项子集）。
+
+    P1 缺口：①缺「记录」节（版本演进留痕散在 description）②分层判据无指针
+    ③决策表高频行无脚本化载体 ④夜间 L1 信号无量化口径（白班 day_metrics
+    仅覆盖账本日班事件面）。本契约逐项固化；旧错必失败 fixture 见 doctor 类。
+    """
+
+    def test_skill_md_has_records_section(self):
+        with io.open(SKILL_MD, "r", encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn("## 记录", text, "缺「记录」节（缺口①）")
+        self.assertIn('version: "1.5"', text, "frontmatter 版本须为 1.5")
+        fm = text.split("---")[1]
+        self.assertIn("记录节", fm, "description 须声明记录节")
+
+    def test_records_section_has_evolution_history(self):
+        """记录节必须承载 v1.0–v1.5 演进（锚点 = git log 实测提交）。"""
+        with io.open(SKILL_MD, "r", encoding="utf-8") as f:
+            text = f.read()
+        seg = text.split("## 记录", 1)[1]
+        for marker in ["v1.0", "v1.1", "v1.2", "v1.3", "v1.4", "v1.5"]:
+            self.assertIn(marker, seg, f"记录节缺 {marker} 演进行")
+        for anchor in ["88fb9cd", "3c4f851", "110bd00", "5047a36", "4b61b98"]:
+            self.assertIn(anchor, seg, f"记录节缺实测提交锚 {anchor}")
+
+    def test_layered_priority_thin_pointer(self):
+        """缺口②：分层判据薄指针（指 SSOT chapters/00 0.4 节，禁复制原文）。"""
+        with io.open(SKILL_MD, "r", encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn("chapters/00 0.4 节", text)
+        self.assertIn("分层判据", text)
+        self.assertNotIn("## 0.4", text, "禁复制 SSOT 原文（薄指针而非搬运）")
+
+    def test_no_dangling_anchor_form_in_skill_md(self):
+        """lint_arch_refs 坑位防线：SKILL.md 禁 §数字.数字 悬空形态。"""
+        with io.open(SKILL_MD, "r", encoding="utf-8") as f:
+            text = f.read()
+        import re
+        hits = re.findall(r"§\s*\d+\.\d+", text)
+        self.assertEqual(hits, [], f"SKILL.md 含 §数字.数字 悬空引用 {hits}")
+
+    def test_validate_exit_zero_with_v15(self):
+        out = subprocess.run(
+            [_host_python(), VALIDATE],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            timeout=60,
+        )
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+
+
+class TestDoctorCheckContract(unittest.TestCase):
+    """缺口③：决策表高频行机械化载体 doctor_check.py（F1/F2/F3）。
+
+    载体定位：preflight 七项之外的排障辅助检（advisory/门禁双模式独立开关），
+    零 glue import；旧错必失败 fixture 以真实历史错误形态构造。
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="nro-doctor-")
+        os.makedirs(os.path.join(self.tmp, ".planning"))
+        os.makedirs(os.path.join(self.tmp, ".workbuddy"))
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _ledger(self, records):
+        p = os.path.join(self.tmp, ".planning", "execution_log.jsonl")
+        with io.open(p, "w", encoding="utf-8") as f:
+            for r in records:
+                f.write(json.dumps(r) + "\n")
+        return p
+
+    def test_structure_functions_present(self):
+        with io.open(DOCTOR, "r", encoding="utf-8") as f:
+            src = f.read()
+        for fn in ["doctor_next_run_at_slots", "doctor_superseded_scan",
+                   "doctor_worktree_hygiene", "main"]:
+            self.assertIn(f"def {fn}", src)
+        self.assertNotIn("import glue", src, "编排层载体禁 glue import")
+        self.assertIn("fail-closed", src)
+
+    def test_worktree_hygiene_passes_single_main(self):
+        mod = _load("nro_doc1", DOCTOR)
+        ok, msg = mod.doctor_worktree_hygiene(self.tmp)
+        self.assertTrue(ok, msg)
+
+    def test_worktree_hygiene_flags_locked_worktree(self):
+        """旧错必失败 fixture：nru 残留实录（手册 2.1.B v2.5 防线对象）。
+
+        真实先例：12-25 #212 收口后 worktree redteam-forge-nru 残留引发用户疑虑。
+        """
+        wt = os.path.join(self.tmp, ".git", "worktrees", "redteam-forge-nru")
+        os.makedirs(wt)
+        with io.open(os.path.join(wt, "gitdir"), "w", encoding="utf-8") as f:
+            f.write("stub\n")
+        mod = _load("nro_doc2", DOCTOR)
+        ok, msg = mod.doctor_worktree_hygiene(self.tmp)
+        self.assertFalse(ok, "残留 worktree 必须拦截（旧错必失败）")
+        self.assertIn("redteam-forge-nru", msg)
+
+    def test_worktree_hygiene_ignores_prunable(self):
+        """prunable（目录已删的悬空记录）不算残留——git worktree prune 语义。"""
+        mod = _load("nro_doc3", DOCTOR)
+        wt = os.path.join(self.tmp, ".git", "worktrees", "redteam-forge-nru")
+        os.makedirs(wt)
+        with io.open(os.path.join(wt, "gitdir"), "w", encoding="utf-8") as f:
+            f.write("D:/nonexistent-dir-12345/redteam-forge-nru/.git\n")
+        ok, msg = mod.doctor_worktree_hygiene(self.tmp)
+        self.assertTrue(ok, msg)
+
+    def test_superseded_scan_advisory_on_clean_ledger(self):
+        mod = _load("nro_doc4", DOCTOR)
+        self._ledger([
+            {"ts": "2026-12-27T10:00:00+08:00", "event": "workorder_start", "ticket": "X"},
+            {"ts": "2026-12-27T11:00:00+08:00", "event": "workorder_done", "ticket": "X"},
+        ])
+        ok, msg = mod.doctor_superseded_scan(self.tmp)
+        self.assertTrue(ok, msg)
+
+    def test_superseded_scan_detects_duplicate_terminal(self):
+        """P1 实录：决策 166 文字引用 superseded 风险；协议 2.1.G 写序列化对象。
+
+        真实账本零实弹先例 → advisory 输出（不构成门禁），但形态必须可检出。
+        """
+        mod = _load("nro_doc5", DOCTOR)
+        self._ledger([
+            {"ts": "2026-12-27T10:00:00+08:00", "event": "workorder_done",
+             "workorder": "X", "order": "O-1", "detail": "done"},
+            {"ts": "2026-12-27T10:05:00+08:00", "event": "workorder_done",
+             "workorder": "X", "order": "O-1", "detail": "重复收口（竞态）"},
+        ])
+        ok, msg = mod.doctor_superseded_scan(self.tmp)
+        self.assertTrue(ok, "无实弹先例 → advisory 不拦截")
+        self.assertIn("advisory", msg.lower())
+        self.assertIn("O-1", msg, "须报出重复终态工单标识")
+
+    def test_superseded_scan_corrupt_ledger_fail_closed(self):
+        """账本损坏行 → doctor F2 fail-closed（与 day_metrics 同纪律）。"""
+        mod = _load("nro_doc6", DOCTOR)
+        p = os.path.join(self.tmp, ".planning", "execution_log.jsonl")
+        with io.open(p, "w", encoding="utf-8") as f:
+            f.write("{broken\n")
+        ok, msg = mod.doctor_superseded_scan(self.tmp)
+        self.assertFalse(ok, "损坏账本 fail-closed")
+        self.assertIn("FAIL", msg)
+
+    def test_next_run_at_slots_needs_automation_surface(self):
+        """F1 交互项脚本化边界：无 automation 注册面时 SKIP 语义（非 FAIL）。
+
+        S4-F 判据（注册后 nextRunAt == 目标首发）依赖 automation_update 返回值，
+        本载体只产出比对清单供会话执行——决策 158 锚点滑动实录的复检辅助。
+        """
+        mod = _load("nro_doc7", DOCTOR)
+        ok, msg = mod.doctor_next_run_at_slots(self.tmp)
+        self.assertTrue(ok, msg)
+        self.assertIn("SKIP", msg)
+
+    def test_doctor_main_exit_zero_on_real_repo(self):
+        """真仓实跑：主树当前健康态 → exit 0。"""
+        out = subprocess.run(
+            [_host_python(), DOCTOR, "--repo", REPO],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            timeout=60,
+        )
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+
+    def test_doctor_cli_check_selection(self):
+        """独立开关 --check f2,f3（F1 默认 SKIP 语义单独可选）。"""
+        out = subprocess.run(
+            [_host_python(), DOCTOR, "--repo", REPO, "--check", "f2,f3"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            timeout=60,
+        )
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("f2", out.stdout)
+        self.assertIn("f3", out.stdout)
+        self.assertNotIn("f1", out.stdout.replace("f2", "").replace("f3", ""),
+                         "--check 选择后未选项不得执行")
+
+
+class TestNightMetricsL1Contract(unittest.TestCase):
+    """缺口④：夜间 L1 信号量化口径（day_metrics.night_metrics 双源）。
+
+    账本面 fail-closed（损坏行 raise）；心跳运行面容错（缺失/损坏行
+    计数报出禁中断）——心跳是 gitignored 运行面，纪律与账本不同源。
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="nro-nm-")
+        os.makedirs(os.path.join(self.tmp, ".planning"))
+        os.makedirs(os.path.join(self.tmp, ".workbuddy"))
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _ledger(self, records):
+        p = os.path.join(self.tmp, ".planning", "execution_log.jsonl")
+        with io.open(p, "w", encoding="utf-8") as f:
+            for r in records:
+                f.write(json.dumps(r) + "\n")
+
+    def _heartbeat(self, lines):
+        p = os.path.join(self.tmp, ".workbuddy", "night-relay-heartbeat.log")
+        with io.open(p, "w", encoding="utf-8") as f:
+            for ln in lines:
+                f.write(ln + "\n")
+
+    def _load_metrics(self):
+        dm = os.path.join(REPO, ".planning", "skills", "day-shift-ops",
+                          "scripts", "day_metrics.py")
+        return _load("nro_nm_met", dm)
+
+    def test_night_metrics_account_ledger_only(self):
+        self._ledger([
+            {"ts": "2026-12-27T10:00:00+08:00", "event": "workorder_blocked",
+             "ticket": "X", "reason": "unconfirmed"},
+            {"ts": "2026-12-27T11:00:00+08:00", "event": "escalation", "ticket": "X"},
+        ])
+        self._heartbeat(["2026-12-27T10:05 yield-mutex he holder age 5min",
+                         "2026-12-27T11:05 takeover-stale-lock age 120min first_pending=Y"])
+        m = self._load_metrics().night_metrics(self.tmp)
+        self.assertEqual(m["ledger"]["workorder_blocked"], 1)
+        self.assertEqual(m["ledger"]["escalation"], 1)
+        self.assertEqual(m["ledger"]["events_total"], 2)
+        self.assertEqual(m["heartbeat"]["yield_mutex"], 1)
+        self.assertEqual(m["heartbeat"]["takeover_stale_lock"], 1)
+
+    def test_night_metrics_heartbeat_only(self):
+        self._heartbeat(["x yield-fresh", "x yield-inflight", "x superseded-abc"])
+        m = self._load_metrics().night_metrics(self.tmp)
+        self.assertEqual(m["heartbeat"]["yield_fresh"], 1)
+        self.assertEqual(m["heartbeat"]["yield_inflight"], 1)
+        self.assertEqual(m["heartbeat"]["superseded"], 1)
+        self.assertEqual(m["ledger"]["events_total"], 0)
+
+    def test_night_metrics_missing_ledger_fail_closed(self):
+        mod = self._load_metrics()
+        self._heartbeat(["x yield-mutex"])
+        with self.assertRaises(ValueError):
+            mod.night_metrics(self.tmp)
+
+    def test_night_metrics_corrupt_ledger_fail_closed(self):
+        p = os.path.join(self.tmp, ".planning", "execution_log.jsonl")
+        with io.open(p, "w", encoding="utf-8") as f:
+            f.write("{broken\n")
+        mod = self._load_metrics()
+        with self.assertRaises(ValueError):
+            mod.night_metrics(self.tmp)
+
+    def test_night_metrics_missing_heartbeat_tolerated(self):
+        """心跳缺失（未部署夜跑）= 全零，不 raise（运行面容错）。"""
+        self._ledger([{"ts": "2026-12-27T10:00:00+08:00",
+                       "event": "workorder_blocked", "ticket": "X"}])
+        m = self._load_metrics().night_metrics(self.tmp)
+        self.assertEqual(m["ledger"]["workorder_blocked"], 1)
+        self.assertEqual(sum(m["heartbeat"].values()), 0)
+
+    def test_night_metrics_corrupt_heartbeat_lines_counted(self):
+        """心跳损坏行计数报出禁中断（12-25 实测：混合时区格式属正常特性）。"""
+        self._heartbeat(["", "garbage line no signal", "x unconfirmed-blocked"])
+        m = self._load_metrics().night_metrics(self.tmp)
+        self.assertEqual(m["heartbeat"]["unconfirmed_blocked"], 1)
+        self.assertEqual(m["heartbeat"]["corrupt_or_empty_lines"], 2)
+
+    def test_night_metrics_watchdog_and_relay_created(self):
+        self._heartbeat(["wd: 看门狗有界补派 relay-1", "created relay-2 once"])
+        m = self._load_metrics().night_metrics(self.tmp)
+        self.assertEqual(m["heartbeat"]["watchdog_dispatch"], 1)
+        self.assertEqual(m["heartbeat"]["relay_created"], 1)
 
 
 if __name__ == "__main__":

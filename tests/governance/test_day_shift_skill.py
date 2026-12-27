@@ -706,5 +706,78 @@ class TestManualInterfaceSection(unittest.TestCase):
             self.assertIn(term, text)
 
 
+class TestDaySkillV12Contract(unittest.TestCase):
+    """v1.2 对齐契约（ops-improvement-loop 闭环 4 项子集 · 白班侧）。
+
+    ①-2 分层判据薄指针（规范出处 = SSOT chapters/00 0.4 节，禁复制原文）；
+    ①-4 night_metrics 并入 day_metrics.py 单一出处（禁新立第三个指标脚本）；
+    ①-4' 排障先例薄指针（P2 拍板：加，一行指向夜验决策表，禁复制行）。
+    """
+
+    def test_layered_priority_pointer_in_skill_md(self):
+        with io.open(SKILL_MD, "r", encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn("chapters/00 0.4 节", text, "缺分层判据薄指针（缺口②白班侧）")
+        self.assertIn("分层判据", text)
+
+    def test_night_metrics_pointer_in_skill_md(self):
+        with io.open(SKILL_MD, "r", encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn("night_metrics", text, "缺夜间 L1 指标口径指针（缺口④）")
+
+    def test_residual_precedent_pointer_line(self):
+        """P2 拍板（2026-12-27 确认含默认推荐口径）：加排障先例指针行。"""
+        with io.open(SKILL_MD, "r", encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn("night-relay-ops", text)
+        self.assertIn("排障先例", text)
+
+    def test_night_metrics_in_day_metrics_module(self):
+        """night_metrics 必须在 day_metrics.py（单一出处，禁新脚本）。"""
+        self.assertTrue(os.path.isfile(METRICS))
+        with io.open(METRICS, "r", encoding="utf-8") as f:
+            src = f.read()
+        self.assertIn("def night_metrics", src)
+        self.assertNotIn("night_metrics.py", src.replace("day_metrics.py", ""),
+                         "禁新立独立指标脚本")
+
+    def test_version_bump_12(self):
+        with io.open(SKILL_MD, "r", encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn('version: "1.2"', text)
+
+    def test_validate_exit_zero_with_v12(self):
+        out = subprocess.run(
+            [_host_python(), VALIDATE],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            timeout=60,
+        )
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+
+    def test_night_metrics_heartbeat_signal_counts(self):
+        """真实心跳先例形态（12-25/12-26/12-27 实录行抽样重构）。"""
+        mod = _load("dso_nm", METRICS)
+        tmp = tempfile.mkdtemp(prefix="dso-nm-")
+        try:
+            os.makedirs(os.path.join(tmp, ".planning"))
+            os.makedirs(os.path.join(tmp, ".workbuddy"))
+            p = os.path.join(tmp, ".planning", "execution_log.jsonl")
+            with io.open(p, "w", encoding="utf-8") as f:
+                f.write(json.dumps({"ts": "2026-12-27T03:00:00+08:00",
+                                    "event": "workorder_start", "ticket": "C-03"}) + "\n")
+            hb = os.path.join(tmp, ".workbuddy", "night-relay-heartbeat.log")
+            with io.open(hb, "w", encoding="utf-8") as f:
+                f.write("2026-12-27T03:07:20+08:00 | relay-030644 | trigger=recurring-0306 "
+                        "yield-mutex: lock held by relay-013631 (mtime 02:38:30, age 28.8min) | exiting\n")
+                f.write("2026-12-27T04:43:03 takeover-stale-lock relay-044228 "
+                        "(prev holder age 124.0min > 90min) first_pending=TBD\n")
+            m = mod.night_metrics(tmp)
+            self.assertEqual(m["heartbeat"]["yield_mutex"], 1)
+            self.assertEqual(m["heartbeat"]["takeover_stale_lock"], 1)
+            self.assertEqual(m["ledger"]["workorder_start"], 1)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
 if __name__ == "__main__":
     unittest.main()
