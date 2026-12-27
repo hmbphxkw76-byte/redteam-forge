@@ -98,15 +98,20 @@ def main() -> int:
                 problems.append(f"deprecated trigger reused: {token} ({stem})")
 
     whitelist = {e[1] for e in entries} | {CORE_WAKE_WORD}
-    for label, path in (("AGENTS.md", AGENTS), ("protocol copy", PROTOCOL)):
-        text = path.read_text(encoding="utf-8")
-        m = ENUM_RE.search(text)
-        if not m:
-            problems.append(f"{label}: missing whitelist enum")
-            continue
+    agents_text = AGENTS.read_text(encoding="utf-8")
+    # 协议副本保持完整白名单枚举行；AGENTS.md 转混合形态后按逐词在位校验
+    # （内核摘要的紧凑枚举不再匹配 ENUM_RE 单行正则——2026-12-27 用户拍板）
+    proto_text = PROTOCOL.read_text(encoding="utf-8") if PROTOCOL.is_file() else ""
+    m = ENUM_RE.search(proto_text)
+    if not m:
+        problems.append("protocol copy: missing whitelist enum")
+    else:
         enum = set(re.findall(r"`([^`]+)`", m.group(0)))
         if enum != whitelist:
-            problems.append(f"{label}: enum mismatch {sorted(enum ^ whitelist)}")
+            problems.append(f"protocol copy: enum mismatch {sorted(enum ^ whitelist)}")
+    for wake in whitelist:
+        if f"`{wake}`" not in agents_text:
+            problems.append(f"AGENTS.md: wake word missing {wake}")
 
     reg = SKILL_REGISTRY.read_text(encoding="utf-8") if SKILL_REGISTRY.is_file() else ""
     for stem, wake, _, _, _ in entries:
@@ -115,9 +120,30 @@ def main() -> int:
             problems.append(f"registry missing wake word {wake} for {stem}")
 
     # AGENTS.md 导航指针断言（v8.0 docs-slim）：手写区必须含 wake-words 目录指针
-    agents_text = AGENTS.read_text(encoding="utf-8")
     if "docs/agents/prompts/wake-words/" not in agents_text:
         problems.append("AGENTS.md: missing wake-words directory pointer")
+
+    # 协议载体混合形态断言（2026-12-27 用户拍板）：AGENTS.md 内核摘要 + 指针，
+    # 全文唯一出处 = PROTOCOL；三面守恒防漂移（agents_text/proto_text 已在上方读取）
+    if PROTOCOL.is_file():
+        # ① AGENTS.md 持针：唯一全文出处指针 + 内核四特征
+        for token in ("prompt-polishing-protocol.md", "唯一全文出处", "默认路径",
+                      "确认后执行", "固化位置"):
+            if token not in agents_text:
+                problems.append(f"AGENTS.md: protocol core missing token {token}")
+        # ② 副本全文性：四条编号条款 + 8 节契约正文特征字串（选正文独有、
+        #    不与固化条款描述行重叠的子串，防断言假绿——实弹验证修正）
+        for token in ("1. **默认路径**", "2. **例外", "3. **确认后执行**",
+                      "4. **固化位置**", "①目标与意图（含隐含需求）",
+                      "反例边界 / 负向约束", "唯一全文出处"):
+            if token not in proto_text:
+                problems.append(f"protocol copy: missing token {token}")
+        # ③ 副本不得退化为指针壳（全文条款计数下限）
+        proto_lines = len(proto_text.splitlines())
+        if proto_lines < 15:
+            problems.append(f"protocol copy: degenerated to pointer shell ({proto_lines} lines < 15)")
+    else:
+        problems.append("protocol copy missing: prompt-polishing-protocol.md")
 
     if problems:
         for p in problems:
