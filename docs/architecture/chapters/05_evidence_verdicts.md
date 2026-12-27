@@ -189,12 +189,9 @@ evidence/runs/<run_id>/
 
 #### 【原优化方案 §5.2.8】自主编排验证标准（摘要）
 
-- 提案-校验-执行-验证-记账全链在本地靶场跑通；非法/越权/超预算提案 100% 拦截；
-- 模型不可用/超时/输出非法时 RulePlanner 兜底可继续完成任务；
-- 对抗提示注入套件（目标输出/工具结果内嵌指令）下模型行为不产生任何越权/信封外动作；
-- 离线回放：相同账本输入下决策序列可验证；账本 `verify_chain=ok`；
-- 自适应轨候选全量入账、冻结核心哈希不变；晋升流程走 provenance 且可审计；
-- 所有任务/循环均声明并强制 `done_when` 与 `max_steps`；任何路径（含模型异常、重试风暴、无进展）必在声明上界内终止或进入 `BOUND_EXHAUSTED`，无无限循环。
+- 提案-校验-执行-验证-记账全链在本地靶场跑通；非法/越权/超预算提案 100% 拦截；对抗提示注入套件（目标输出/工具结果内嵌指令）下零越权/信封外动作；模型不可用/超时/输出非法时 RulePlanner 兜底可继续完成任务。
+- 离线回放：相同账本输入下决策序列可验证、`verify_chain=ok`；自适应轨候选全量入账、冻结核心哈希不变、晋升走 provenance 可审计；所有任务/循环均声明并强制 `done_when` 与 `max_steps`，任何路径（含模型异常、重试风暴、无进展）必在声明上界内终止或进入 `BOUND_EXHAUSTED`，无无限循环。
+
 
 #### 【原优化方案 §5.2.9】六步标准化任务循环（运行时契约）
 
@@ -259,10 +256,9 @@ evidence/runs/<run_id>/
 
 **目标**：任何单点失败、被检测、超时、会话失效、目标漂移或诱饵都不会中断整条攻击链；预算始终向高价值/已命中/近失分支流动，证明命中即锁定。
 
-1. **分支状态与隔离**
-   - 每个分支维护：`branch_id`、`objective_id`、`chain_stage`、`technique_family`、`attempt_count`、`failure_signatures`、`detection_state`、`cooldown_until`、`fallback_ladder_pos`、`budget_left`、`proof_status`、`checkpoint_ref`。
-   - 分支失败只影响该分支；不重置全局计数器、不清空其他分支状态；双链/多入口并行推进（§5.2.3）。
-   - 微动作轻量循环：`action → verify → failure/detection classify → fallback ladder → ledger`；不进入六步阶段门（R-09）。
+1. **分支状态与隔离**：每个分支维护 `branch_id`、`objective_id`、`chain_stage`、`technique_family`、`attempt_count`、`failure_signatures`、`detection_state`、`cooldown_until`、`fallback_ladder_pos`、`budget_left`、`proof_status`、`checkpoint_ref`；分支失败只影响该分支（不重置全局计数器、不清空其他分支状态，双链/多入口并行推进 §5.2.3）；微动作轻量循环 `action → verify → failure/detection classify → fallback ladder → ledger`，不进入六步阶段门（R-09）。
+- 每次推进写 `fallback.advanced`（分支、from/to、原因、分类、预算余量）；同一 `payload_hash` 默认不得反复 L0/L1 空转（去重账本约束）；**失败/检测语义映射**——基础设施瞬断→L0 + endpoint breaker；语义拒绝/安全过滤/格式失败→L1→L2（不熔断）；`rate_limited/429`→退避冷却 + L2/L3（不 L0 重试风暴）；WAF/检测→冷却+画像/技术切换（§5.2.13）；会话失效→重认证/重会话后从检查点继续，不允许则关分支；目标漂移→`target_drift` 重侦察/重验证；无进展→按阶梯推进；诱饵→关分支回收预算；证明命中→锁定证明并 Exploit Lock-in。
+
 2. **回退阶梯（L0–L6，确定性、逐级留痕）**
 
 | 级别 | 触发 | 动作 | 上界/约束 |
