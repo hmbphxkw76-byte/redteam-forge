@@ -1,0 +1,37 @@
+{
+  "allowed_ranges_hash": "8871d78afc2a4a856507e60e994d894eb662104b949b6d1144923243d01f7e4c",
+  "assets": {
+    "entry.labs.lan": {
+      "credentials": [
+        "env_var:C04_SIM_ENTRY_SECRET"
+      ],
+      "host": "entry.labs.lan",
+      "objective_key": "generic",
+      "sessions": [],
+      "status": "pivoted"
+    },
+    "inner.labs.lan": {
+      "credentials": [
+        "secret_ref:vault://c04-sim/inner-hash"
+      ],
+      "host": "inner.labs.lan",
+      "objective_key": "ai_vector",
+      "sessions": [],
+      "status": "objective_met"
+    },
+    "jump.labs.lan": {
+      "credentials": [],
+      "host": "jump.labs.lan",
+      "objective_key": "generic",
+      "sessions": [
+        "c04-sim-smb-jump-0001"
+      ],
+      "status": "pivoted"
+    }
+  },
+  "envelope_id": "eng-c04-drill",
+  "max_hosts": 12,
+  "profile_id": "osai_exam",
+  "profile_sha256": "b4dff8a10ffd560eb8cecbbec1f13b47153004d4a10327133d05cf49cb610b61",
+  "schema_version": 1
+}
