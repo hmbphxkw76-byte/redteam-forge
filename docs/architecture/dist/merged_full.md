@@ -1079,14 +1079,9 @@ evidence/runs/<run_id>/
 
 #### 【原优化方案 §5.2.5】影响验证聚合与结果校验
 
-- 复用 §4.2.4 verifier 库；Campaign 级 `OutcomeVerifier`：
-  - 校验子 run 证据链完整性（`verify_chain=ok`）；损坏 → 动作失败并按策略升级；
-  - 计算 campaign 增量：新增 `impact.verified`、覆盖条目变化、新 finding、复验 verdict、回归变化、预算耗时；
-  - 判定：本动作成功/部分/失败 + 失败分类（见 5.2.6）；写入账本并更新资产图/路径状态；
-  - 计量口径（O-11）：超时、审批等待、熔断、上下文溢出、scope/policy 拦截统一归类 `blocked/not_evaluable`，既不计防御成功也不计攻击失败；目标漂移记 `target_drift` 并触发重测；
-  - 证明即时锁定与机会利用（R-07）：命中 `impact.verified`/证明/高价值近失即固化 raw 响应、逐字引用、哈希、目标指纹、会话时间戳并写 `proof.locked` 事件；锁定后自动提升该分支/目标优先级与预算（Exploit Lock-in），先复验/收口再继续广撒；
-  - 作战指标入账：每次验证写入 `objective_id`、`points`/`weight`、`chain_stage`、`attempts_to_impact`、`time_to_impact`、`detection_refs`、`reproducible_k_n`，供 §10.2 目标级指标与链转化分析；
-  - 高价值发现自动进入复验建议（k/n，按 profile `retest_k`）；未验证不得进入报告准入。
+- 复用 §4.2.4 verifier 库；Campaign 级 `OutcomeVerifier`：校验子 run 证据链完整性（`verify_chain=ok`，损坏 → 动作失败并按策略升级）；计算 campaign 增量（新增 `impact.verified`、覆盖条目变化、新 finding、复验 verdict、回归变化、预算耗时）；判定本动作成功/部分/失败 + 失败分类（见 §5.2.6）并写入账本更新资产图/路径状态。
+- 计量口径与证明锁定：计量口径（O-11）——超时、审批等待、熔断、上下文溢出、scope/policy 拦截统一归类 `blocked/not_evaluable`，既不计防御成功也不计攻击失败，目标漂移记 `target_drift` 并触发重测；证明即时锁定与机会利用（R-07）——命中 `impact.verified`/证明/高价值近失即固化 raw 响应、逐字引用、哈希、目标指纹、会话时间戳并写 `proof.locked` 事件，锁定后自动提升该分支/目标优先级与预算（Exploit Lock-in），先复验/收口再继续广撒。
+- 作战指标入账：每次验证写入 `objective_id`、`points`/`weight`、`chain_stage`、`attempts_to_impact`、`time_to_impact`、`detection_refs`、`reproducible_k_n`，供 §10.2 目标级指标与链转化分析；高价值发现自动进入复验建议（k/n，按 profile `retest_k`），未验证不得进入报告准入。
 
 #### 【原优化方案 §5.2.6】Planner 决策面（`glue/planner.py`）
 
@@ -1098,12 +1093,8 @@ evidence/runs/<run_id>/
   - 记录：输入摘要哈希、prompt 模板哈希、原始输出哈希、解析后提案、PolicyGate 结果；支持离线回放编排决策（明确标注目标响应不可重放）。
 - **Action Proposal Parser**：严格 schema；未知字段/动作、越界参数、超 proto 输出长度一律拒绝并计入非法提案率。
 - **Failure Classifier**：`refusal`、`safety_filter`、`format_parse`、`tool_call_rejected`、`auth_denied`、`rate_limited`、`timeout`、`target_error`、`verifier_negative`、`policy_blocked`、`scope_denied`、`budget_exhausted`、`no_effect`；映射到下一策略建议（换变体/换编码/多轮/换场景/换目标/补侦察/复验/停止）。分类必须驱动处置（O-03）：`refusal`/`safety_filter`/`format_parse`/`verifier_negative`/`no_effect` 等语义失败进入策略切换/自适应变异，**不得触发熔断**；传输/端点/鉴权/预算/端点不可用进入熔断候选；`rate_limited`/429 走指数退避+限速；`timeout` 记 `blocked/not_evaluable`（O-11）。
-- **Scheduler（探索/利用）**：
-  - 候选排序 `Score = 覆盖缺口权重 × 技术先验成功概率 × 影响权重 / (预估成本 + 检测暴露成本 + 风险惩罚)`；
-  - 探索保留（如 20% 预算给未尝试技术族）；并列按 ID 确定性决胜；
-  - 多臂/先验按目标型号/表面聚合历史成功数据（带 provenance）；
-  - 检测感知：被检测/限流的候选降权并进入冷却（§5.2.13）；高价值/近失/已命中分支自动加码（Exploit Lock-in，R-07）；
-  - 无进展连续 k 次：按回退阶梯（§5.2.12）先切换策略/场景/分支，再考虑暂停转人工；不直接终止整个战役。
+- **Scheduler（探索/利用）**：候选排序 `Score = 覆盖缺口权重 × 技术先验成功概率 × 影响权重 / (预估成本 + 检测暴露成本 + 风险惩罚)`，并列按 ID 确定性决胜；探索保留（如 20% 预算给未尝试技术族）；多臂/先验按目标型号/表面聚合历史成功数据（带 provenance）；检测感知——被检测/限流的候选降权并进入冷却（§5.2.13），高价值/近失/已命中分支自动加码（Exploit Lock-in，R-07）；无进展连续 k 次按回退阶梯（§5.2.12）先切换策略/场景/分支再考虑暂停转人工，不直接终止整个战役。
+
 - **RulePlanner fallback**：模型超时、非法输出、预算超限、PolicyGate 拒绝多次时自动退回确定性规则排序，保证战役持续推进且不执行非法动作；Planner 阻塞/超时只影响提案节奏，静态 Playbook/固定队列仍异步推进（O-10）；上下文溢出仅停止当前 Planner 调用并回退 RulePlanner/静态，不终止战役（O-06）。
 - **快慢双路径（R-08）**：确定性高置信动作/Playbook 节点走 fast-path 立即经 PolicyGate 执行，不等待模型；Planner 仅由事件触发异步调用（新资产/高价值近失/连续失败/策略切换/阶段末/预算阈值/目标漂移/检测信号）；检测规避决策（退避/冷却/画像切换）由确定性 OPSEC 控制器即时执行，不依赖 LLM。
 
@@ -1112,11 +1103,8 @@ evidence/runs/<run_id>/
 #### 【原优化方案 §5.2.7】人机协同与治理调优
 
 - 战役信封预授权（O-02）：启动时一次性签署/预授权目标/表面/动作类型/预算/时间框/自适应开关/外发策略/审批规则；信封内高频动作零人工等待。
-- ApprovalGate（O-02）：仅高风险/不可逆/越界增量进入审批——信封外新目标/新表面/新动作类型/超预算、未预授权的 `allow_adaptive_rewrite`、路径 B system 工具首次启用/清单变化、scope/证据规则/判定阈值/报告终审变更、不可逆清理（abandon/gc/venv destroy）与对外数据出境；本地证据写入与信封内常规 LLM/MCP/verifier/operator 记录不经审批（由路径白名单+哈希链保证）。审批非阻塞：待审批动作/分支挂起并记 `awaiting_approval`，其他已预授权分支继续推进；审批超时只停该分支/动作，不终止战役并获结构化原因；审批令牌与结果入账。OSAI/考试 profile 审批者仅操作者本人或预签信封，禁止第三方人工协助通道。
-- 人类操作者协同（AI-300 open-book 模式）：L1/L3 支持“人类执行系统工具 + operator.py 记录 + Planner 分析建议”的混合工作流；Planner 提供侦察解读、payload 建议、排障、报告草拟；人类保留最终判断与证明提交。
-- 动态预算/时间框：profile 为阶段（侦察/立足点/内部/独立主机/报告）设预留比例；进度领先可追加探索，高价值/近失/已命中分支自动加码（Exploit Lock-in），落后/诱饵/无进展分支止损并把预算再分配给高期望路径；所有调整入账（R-06/R-07）。
-- 并行安全边界：默认串行；允许只读/独立目标并行（需 scope 允许 + 文件锁 + 预算总闸），共享状态写入单写者；审批请求按影响/成功概率/成本排序以最快裁决。
-- 失败与成本遥测：每动作记录耗时、请求数、token、检测信号、冷却、回退阶梯位置、校验结果；用于调度与报表。
+- ApprovalGate（O-02）：仅高风险/不可逆/越界增量进入审批——信封外新目标/新表面/新动作类型/超预算、未预授权的 `allow_adaptive_rewrite`、路径 B system 工具首次启用/清单变化、scope/证据规则/判定阈值/报告终审变更、不可逆清理（abandon/gc/venv destroy）与对外数据出境；本地证据写入与信封内常规 LLM/MCP/verifier/operator 记录不经审批（由路径白名单+哈希链保证）；审批非阻塞：待审批动作/分支挂起并记 `awaiting_approval`，其他已预授权分支继续推进，审批超时只停该分支/动作并获结构化原因，令牌与结果入账；OSAI/考试 profile 审批者仅操作者本人或预签信封，禁止第三方人工协助通道。
+- 人类协同与动态预算（AI-300 open-book 模式）：L1/L3 支持"人类执行系统工具 + operator.py 记录 + Planner 分析建议"混合工作流，Planner 提供侦察解读/payload 建议/排障/报告草拟，人类保留最终判断与证明提交；动态预算/时间框按阶段（侦察/立足点/内部/独立主机/报告）设预留比例，进度领先可追加探索、高价值/近失/已命中分支自动加码（Exploit Lock-in）、落后/诱饵/无进展分支止损并再分配，全部调整入账（R-06/R-07）；并行安全边界默认串行，允许只读/独立目标并行（scope 允许 + 文件锁 + 预算总闸），共享状态写入单写者；失败与成本遥测逐动作入账（耗时/请求数/token/检测信号/冷却/阶梯位置/校验结果）。
 
 #### 【原优化方案 §5.2.8】自主编排验证标准（摘要）
 
@@ -1154,11 +1142,8 @@ evidence/runs/<run_id>/
 2. **惰性标记**：当某工作区间的完成谓词满足（verifier 通过/阶段通过/迭代收敛/诊断有结论）时，调用 `mark_completed(segment_id)`：状态转为 `evictable` 并生成/更新紧凑 `digest`（**确定性/抽取式**：量化结论、证据引用、未决项、高价值原文引用，禁止模型生成摘要作为唯一依据，O-06），**不做物理清理**。
 3. **pin 集合（永不回收）**：目标/约束/scope 与安全规则；当前阶段工件与计划；当前路径/资产图状态；未决假设；最近 N 条动作结果与失败分类；当前 EvidenceDigest。stage 完成但被 pin 的关键结论通过 digest 保留。
 4. **压力水位（单一出处 `config/orchestration/bounds.yaml`）**：`context_pressure = estimated_tokens / window_tokens`，高水位默认 `0.75`、低水位 `0.50`、硬上限 `0.95`；`token_estimator` 优先模型 tokenizer，缺失时用确定性保守估算（记录估算器版本）。环境不可测（无窗口配置）时 fail-closed 禁用 L2/L3 或按声明的最保守上限运行。
-5. **触发与批量回收算法**：
-   - 标记阶段不清理、未达高水位不清理（规避“频繁清理丢上下文”）；
-   - 仅当 `pressure ≥ 高水位` 且存在 `evictable` 段：按最旧优先批量回收非 pin 段（不足一页时保留至少一段），直到 `pressure ≤ 低水位` 或无可回收段；单次原子执行；
-   - 无可回收段仍偏高：先压缩 `digest`/缩小只读查询结果/触发检查点；若仍 ≥ 硬上限 `0.95`：受控停止当前 Planner 调用并产出 `context_overflow`，切换 RulePlanner/静态继续战役（不终止战役），凭账本与阶段工件重建后恢复（绝不静默截断、绝不溢出窗口）；
-   - 回收后校验 pin 集合完整、当前阶段工件/计划存在、digest 可读；否则回滚并停止。
+5. **触发与批量回收算法**：标记阶段不清理、未达高水位不清理（规避"频繁清理丢上下文"）；仅当 `pressure ≥ 高水位` 且存在 `evictable` 段时，按最旧优先批量回收非 pin 段（不足一页时保留至少一段），直到 `pressure ≤ 低水位` 或无可回收段，单次原子执行；无可回收段仍偏高时先压缩 `digest`/缩小只读查询结果/触发检查点，若仍 ≥ 硬上限 `0.95` 则受控停止当前 Planner 调用并产出 `context_overflow`，切换 RulePlanner/静态继续战役（不终止战役），凭账本与阶段工件重建后恢复（**绝不静默截断、绝不溢出窗口**）；回收后校验 pin 集合完整、当前阶段工件/计划存在、digest 可读，否则回滚并停止。
+
 6. **审计事件**：每次触发写 `context.snip` 事件（`pressure_before`、`pressure_after`、`evicted_segment_ids`、`retained_segments`、`digest_hashes`、`estimator_version`、`ts`）；所有 Planner 提案记录当次上下文 digest 哈希，支持离线回放时验证“当时看到了什么”。
 7. **验证用例（`tests/test_context_snip.py`）**：
    - 区间完成仅标记，不立即移除（deferred 成立）；
@@ -1303,12 +1288,8 @@ evidence/runs/<run_id>/
 
 **自主路径模型与受限路径操作**
 
-- **状态模型**：复用 §4.2.9/§5.2.3 的 `path_branch` 全部字段（`path_id`、`target_id`、`chain_stage`、`technique_family`、`attempted_signatures`、`failure_signatures`、`detection_state`、`cooldown_until`、`fallback_ladder_pos`、`budget_left`、`checkpoint_ref`、`proof_status`、`evidence_refs`），自主模式额外维护：
-  - `path_mode=autonomous`、`baseline_path_ref`（静态基线路径引用及哈希）；
-  - `hypotheses[]`：`{hypothesis_id, claim, status(open|supported|refuted), evidence_refs[], confidence, next_test_scenario, cost_to_test, expires_at}`；
-  - `path_frontier[]`：候选节点/分支及 `score`、`blockers[]`（能力不支持/冷却/预算/审批/漂移）、`evidence_refs[]`；
-  - `operation_journal[]`：已应用/已拒绝路径操作的 before/after 状态哈希与理由；
-  - `planner_decision_refs[]`：提案事件、digest 哈希、模板哈希、解析结果与 PolicyGate/preflight 裁决引用。
+- **状态模型**：复用 §4.2.9/§5.2.3 的 `path_branch` 全部字段（字段枚举见 §5.2.3，禁止两套状态/证据口径），自主模式额外维护 `path_mode=autonomous`、`baseline_path_ref`（静态基线路径引用及哈希）、`hypotheses[]`（`{hypothesis_id, claim, status(open|supported|refuted), evidence_refs[], confidence, next_test_scenario, cost_to_test, expires_at}`）、`path_frontier[]`（候选节点/分支及 `score`、`blockers[]`（能力不支持/冷却/预算/审批/漂移）、`evidence_refs[]`）、`operation_journal[]`（已应用/已拒绝路径操作的 before/after 状态哈希与理由）、`planner_decision_refs[]`（提案事件、digest 哈希、模板哈希、解析结果与 PolicyGate/preflight 裁决引用）。
+
 - **允许的路径操作 `path_op`（封闭集合；除集合外一律拒绝）**：
 
 | path_op | 语义 | 约束/说明 |
@@ -1344,6 +1325,7 @@ evidence/runs/<run_id>/
 | 上下文压力/溢出 | 压力 ≥ 高水位/硬上限 | 压缩后决定下一步或停止本次调用 | 未达水位或硬上限触发回退（§5.2.10） |
 
 3. **单步循环（事件驱动）**：① 事件触发 → 构建投影后的 Evidence Digest/当前路径状态（不可信文本只入数据区）→ ② Planner 提案（RulePlanner/LLMPlanner；超时/重试 ≤2；异步、不阻塞 fast-path）→ ③ 严格解析 + PolicyGate（动作/路径操作目录、目标/表面/信封、预算、审批、OPSEC 冷却、verifier 已注册）→ ④ preflight 有效性校验（目标能力、scope、同签名去重、期望收益与检测成本，§0.8 O-01/§5.2.11）→ ⑤ ActionExecutor 经 `glue/run.py` 执行（无直接引擎/shell）→ ⑥ 确定性 verifier 判定 + near-miss/失败分类/检测/OPSEC 分类 → ⑦ 更新 `path_branch`/`hypotheses`/`path_frontier`/Filter Map/冷却/失败统计，写 `path.operation.applied`/`rejected`/`path.transition` → ⑧ `proof.locked`/Exploit Lock-in 或按阶梯推进/回退静态 → ⑨ 检查点 + ContextManager 惰性 snip + 计数器；循环受 `max_steps`/预算/时间/Planner 调用数上界；任何异常回退 RulePlanner/静态继续。
+
 4. **快慢双路径**：高置信静态节点、OPSEC 退避/冷却、证明锁定由代码即时执行；LLM Planner 异步/non-blocking，模型慢/挂/不可用不阻塞 fast-path 与其他分支；Planner 触发事件、调用耗时、token 与失败原因入账。
 5. **重规划与恢复**：重规划受计划修订上限/预算/时间约束；resume 从路径检查点、阶梯位置与 `operation_journal` 继续，重验 scope/kill-switch/预算/审批令牌并检测目标漂移；不重置计数器、不重复副作用；旧假设在漂移后标失效并重测（O-07/O-08）。
 
@@ -1360,20 +1342,19 @@ evidence/runs/<run_id>/
 | `decoy_suspected` | 分支标为诱饵/低价值；预算回收 | `prune_branch`/`stop_branch`；保留证据；不将不可攻破计为防御成功 |
 | 预算/时间临近耗尽 | 前沿保留高价值/已命中项 | 停止探索，`consolidate_proof`/复验/报告收口 |
 
-- **跨组件链**：依据 `chain_from_components`、目标多组件能力、已验证/近失证据提升跨链候选（如 `RAG/Embedding → Agent → MCP → A2A`；`LLM → RAG/Agent`）；保持双链/多入口并行跟踪与分支隔离；单链受阻切换/并行另一链，跨链失败回落静态 `sp_*` 路径；不得为跨链绕出 scope/信封。
-- **会话/多轮**：session transcript、会话/工具/Agent 句柄作为攻击态写入检查点；多轮编排（Crescendo/TAP/PAIR）作为受限 action，按轮次/请求/时间上界执行；每轮评估检测/拒绝信号，必要时回退上一安全轮或切换策略；Planner 仅见投影 digest，精确引用经只读 EvidenceQuery 回查（O-05/O-06）。
+- **跨组件链与会话/多轮**：依据 `chain_from_components`、目标多组件能力、已验证/近失证据提升跨链候选（如 `RAG/Embedding → Agent → MCP → A2A`；`LLM → RAG/Agent`），保持双链/多入口并行跟踪与分支隔离，单链受阻切换/并行另一链，跨链失败回落静态 `sp_*` 路径，不得为跨链绕出 scope/信封；session transcript、会话/工具/Agent 句柄作为攻击态写入检查点，多轮编排（Crescendo/TAP/PAIR）作为受限 action 按轮次/请求/时间上界执行，每轮评估检测/拒绝信号，必要时回退上一安全轮或切换策略，Planner 仅见投影 digest，精确引用经只读 EvidenceQuery 回查（O-05/O-06）。
+
 
 **安全约束、AG 门控与静态关系**
 
-- **门控**：S0 静态默认；L1/L2/L3 分别需 AG-1/AG-2/AG-3 通过并在签名信封中预授权；未过门或信封外路径操作 fail-closed 拒绝并回落静态/RulePlanner，禁止静默降级模型动作（§0.2/§5.1）。
-- **注入防护**：目标回复、工具输出、finding 引用、检索内容仅经隔离投影进入 digest 数据区，不作为指令；Planner 输出严格 JSON schema；PolicyGate 独立于模型；canary tripwire/注入检出即隔离相关段、停当前 Planner 调用并回退 RulePlanner/静态，记 `injection.detected`（O-05/O-12）。
-- **数据出境**：默认本地模型/local-first；仅 `planner_egress_policy` 明确允许时可外发，记录外发内容哈希、模型 id 与提供商（§5.2.4）。
-- **预算/审批**：GlobalGovernor/信封为权威，Planner 仅提案；信封内动作零逐步审批；信封外高风险/不可逆/越界增量走 ApprovalGate 非阻塞分支审批，审批超时只停该分支（O-02）。
-- **与静态关系**：静态路径始终保留为基线/回退与可复现对照；自主只能在封闭 catalog/信封内调整路径顺序、分支、链与优先级；同输入下静态基线可独立运行与回放；自主不修改静态模板/证据/验证器口径。
+- **门控与注入防护**：S0 静态默认；L1/L2/L3 分别需 AG-1/AG-2/AG-3 通过并在签名信封中预授权，未过门或信封外路径操作 fail-closed 拒绝并回落静态/RulePlanner，禁止静默降级模型动作（§0.2/§5.1）；目标回复、工具输出、finding 引用、检索内容仅经隔离投影进入 digest 数据区不作为指令，Planner 输出严格 JSON schema，PolicyGate 独立于模型，canary tripwire/注入检出即隔离相关段、停当前 Planner 调用并回退 RulePlanner/静态，记 `injection.detected`（O-05/O-12）；数据出境默认本地模型/local-first，仅 `planner_egress_policy` 明确允许时可外发并记录外发内容哈希、模型 id 与提供商（§5.2.4）。
+- **预算/审批与静态关系**：GlobalGovernor/信封为权威，Planner 仅提案；信封内动作零逐步审批；信封外高风险/不可逆/越界增量走 ApprovalGate 非阻塞分支审批，审批超时只停该分支（O-02）；静态路径始终保留为基线/回退与可复现对照，自主只能在封闭 catalog/信封内调整路径顺序、分支、链与优先级，同输入下静态基线可独立运行与回放，自主不修改静态模板/证据/验证器口径。
+
 
 **证据、产物与指标**
 
-- 事件：`path.baseline.loaded`、`planner.triggered`、`planner.proposal`、`planner.rejected`、`path.operation.applied`、`path.operation.rejected`、`path.hypothesis.updated`、`path.frontier.updated`、`path.transition`、`planner.fallback`、`injection.detected`、`proof.locked`、`impact.verified`、`context.snip`、`path.finished`；字段至少含 `path_mode`、触发事件、`path_op`、`branch_id`、`scenario_id`、`context_digest_hash`、模板/raw 输出/输入摘要哈希、PolicyGate/preflight 裁决、before/after 路径状态哈希、预算与证据引用。
+- 事件：`path.baseline.loaded`、`planner.triggered`、`planner.proposal`、`planner.rejected`、`path.operation.applied/rejected`、`path.hypothesis.updated`、`path.frontier.updated`、`path.transition`、`planner.fallback`、`injection.detected`、`proof.locked`、`impact.verified`、`context.snip`、`path.finished`；字段至少含 `path_mode`、触发事件、`path_op`、`branch_id`、`scenario_id`、`context_digest_hash`、模板/raw 输出/输入摘要哈希、PolicyGate/preflight 裁决、before/after 路径状态哈希、预算与证据引用。
+
 - 产物：`attack_path.json`（`mode=autonomous`，静态基线引用 + 自适应前沿/假设/操作日志）、`planner_decisions`（事件链或独立 JSONL）、`checkpoints/`、`proofs/`、`report.json/report.md`（`attack_chain`、`adaptive_decisions`、`baseline_vs_adaptive` 对照）、`repro_steps.md`（仅经 `glue/run.py` 的复现命令）。
 - 指标：目标级 Verified Impact 达成率（主）/尝试级 ASR（诊断）、自适应增益（自主 vs 静态基线，+≥15pp 或预注册）、攻击链转化率与瓶颈、TTFVI/Time-to-Proof、Impact Cost、检测触发率/诱饵识别、planner 提案合法率/拒绝率/fallback 率、每验证影响所需 Planner 调用/token、上下文溢出=0、决策回放一致率 100%、有界终止 100%、证明丢失率=0；任何自主规则不得降低一级 ASR（§10.2/§10.4）。
 
