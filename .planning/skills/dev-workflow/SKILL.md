@@ -108,7 +108,7 @@ description: redteam-forge 开发流程总入口——续跑（继续执行 LLM 
 - P5：codebase-design → retro
 - 实施故障按需：diagnosing-bugs；治理维护：framework-review（季度/映射变更）；本技能为唯一流程编排入口
 - P1 前意图压实（按需指针）：in-your-own-words（复述目标与真问题）→ reframe（术语含糊时）→ sharpen（工单提示词取「最原始材料 + 外部证据」两问）
-- P3 验收证据参照（引用不改判据）：create-verification-skill 的 Evidence 纪律——真实用户路径、自证一次再交付、cleanup 后证据存活；门-P3 判据仍以总控 §二 为准
+- P3 验收证据（已升 L2 · 决策 177）：create-verification-skill 的 Evidence 纪律——真实用户路径、自证一次再交付、cleanup 后证据存活；门-T/门-P3 判据以总控 §二 为准
 - P3 结论汇报（可选）：bro（去术语复述，面向非技术受众）
 
 ## 七、参考与验证脚本

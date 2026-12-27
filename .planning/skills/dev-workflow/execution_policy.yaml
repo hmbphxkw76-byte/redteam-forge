@@ -2,10 +2,19 @@
 # 参数唯一出处（方案 §0.2）：SKILL.md / references 只引用键名，不复写数值。
 # 参数缺失或解析失败时的行为 = 回退串行单 Agent + 保留全部门与人工确认点（fail-closed）
 # 键名 snake_case（方案 §7.3 规则 9）；结构变更递增 schema_version（R9）
+# schema_version 4（2026-12-27）：v3→v4 仅新增 gate_evidence_self_prove（验证载体
+# 端到端自证硬判据 · L2 决策 177，门-T/门-P3 双落点，判据原文见总控 §二）；既有键语义不变。
 # schema_version 3（2026-12-19）：v2→v3 仅新增 rule_r03_doc_linkage_gate（文档联动门，
 #   ARCH-SSOT-001 P3 落地，半自动——人工确认后方可写入）；既有键语义不变。
 
-schema_version: 3
+schema_version: 4
+
+# ── 门判据增量（L2 · 决策 177）：判据语义唯一出处 = 总控 §二，此处仅调度开关 ──
+gate_evidence_self_prove:
+  enabled: true                          # false = 回退 L1 提示性引用（fail-closed 缺省为 true）
+  gates: [gate-T, gate-P3]               # 双落点（用户拍板 2026-12-27）
+  requirement: end_to_end_self_run_once  # 启动→检查→驱动→留证据→清理→清理后证据存活
+  evidence_survives_cleanup: true
 
 defaults:
   log_path: .planning/execution_log.jsonl
