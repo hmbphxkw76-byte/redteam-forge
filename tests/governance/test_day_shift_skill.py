@@ -433,6 +433,85 @@ class TestAppendMode(unittest.TestCase):
             self._restore_gates()
 
 
+class TestQueueResolutionCompat(unittest.TestCase):
+    """队列识别兼容性（用户 2026-12-27 指令：夜跑队列将全部重排，day-shift-ops 必须与
+    夜跑 skill 产出的新队列正确对接）——多队列共存选择 + 代际格式变体。"""
+
+    def setUp(self):
+        self.mod = _load("dso_gate_qr", GATE)
+        self.tmp = tempfile.mkdtemp(prefix="dso-qr-")
+        os.makedirs(os.path.join(self.tmp, ".planning", "stages", "night-relay"))
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _queue(self, name: str, table: list[str]) -> str:
+        qpath = os.path.join(self.tmp, ".planning", "stages", "night-relay", name)
+        with io.open(qpath, "w", encoding="utf-8") as f:
+            f.write("\n".join(table) + "\n")
+        return qpath
+
+    def test_multi_queue_picks_inflight_not_lexical_last(self):
+        """全 done 历史队列 + 在飞队列并存 → 识别在飞队列（禁按字典序盲取）。"""
+        # 字典序更大（'_' > 'C'）但全 done 的历史队列（v2.5 代 3 列表）
+        self._queue("2026-12-27_queue.md", [
+            "# 夜队列", "| # | 工单 | status |", "|---|---|---|",
+            "| F1 | 修复 | done（PR 1227-F1 · 注记） |",
+        ])
+        # 字典序更小但在飞的 CDE 队列（4 列表）
+        expect = self._queue("2026-12-27CDE_queue.md", [
+            "# CDE 队列", "| # | 工单 | 前置依赖 | status |", "|---|---|---|---|",
+            "| D-01 | 前置 | — | done（PR 1227-D01 · 注记） |",
+            "| D-02 | 残单 | D-01 | pending |",
+        ])
+        has_inflight, has_pending, qpath = self.mod.in_flight_queue_pending(self.tmp)
+        self.assertTrue(has_inflight)
+        self.assertTrue(has_pending)
+        self.assertEqual(os.path.basename(qpath), os.path.basename(expect))
+
+    def test_done_with_annotation_not_inflight(self):
+        """done（注记）形态（夜跑台账真实写法）不算未完态——3 列表全 done → 无在飞。"""
+        self._queue("2026-12-27_queue.md", [
+            "# 夜队列", "| # | 工单 | status |", "|---|---|---|",
+            "| F1 | 修复 | done（PR 1227-F1 · CI 四绿 · 全量 EXIT 0） |",
+            "| F2 | 复跑 | done（全量 1622 · 955.042s） |",
+        ])
+        has_inflight, has_pending, qpath = self.mod.in_flight_queue_pending(self.tmp)
+        self.assertFalse(has_inflight)
+        self.assertFalse(has_pending)
+
+    def test_three_col_and_four_col_tables_both_parsed(self):
+        """3 列与 4 列代际台账同被解析（夜跑 skill 队列格式兼容）。"""
+        self._queue("2026-12-27A_queue.md", [
+            "# A", "| # | 工单 | status |", "|---|---|---|",
+            "| X1 | 残单 | pending |",
+        ])
+        has_inflight, has_pending, _ = self.mod.in_flight_queue_pending(self.tmp)
+        self.assertTrue(has_inflight and has_pending)
+        # 4 列表
+        qdir = os.path.join(self.tmp, ".planning", "stages", "night-relay")
+        os.remove(os.path.join(qdir, "2026-12-27A_queue.md"))
+        self._queue("2026-12-27B_queue.md", [
+            "# B", "| # | 工单 | 前置依赖 | status |", "|---|---|---|---|",
+            "| X2 | 残单 | — | blocked |",
+        ])
+        has_inflight, has_pending, _ = self.mod.in_flight_queue_pending(self.tmp)
+        self.assertTrue(has_inflight and has_pending)
+
+    def test_multi_queue_both_unfinished_fail_closed(self):
+        """多队列并存且均含未完态 → ValueError 歧义（fail-closed 交会话裁决，禁自动猜测）。"""
+        self._queue("2026-12-27A_queue.md", [
+            "# A", "| # | 工单 | status |", "|---|---|---|",
+            "| X1 | 残单 | pending |",
+        ])
+        self._queue("2026-12-27B_queue.md", [
+            "# B", "| # | 工单 | status |", "|---|---|---|",
+            "| X2 | 残单 | pending |",
+        ])
+        with self.assertRaises(ValueError):
+            self.mod.in_flight_queue_pending(self.tmp)
+
+
 class TestDayMetrics(unittest.TestCase):
     """L1 账本指标 + L2 Wilson 上界（复用 glue/proof 口径）。"""
 
