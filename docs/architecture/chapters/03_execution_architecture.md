@@ -274,16 +274,7 @@ engines:
 - **报告/复现**：`report.json/report.md` 增加 `fusion` 段（初始档位、切换记录、降级/回退次数与耗时、Planner 调用/token、静态 fast-path 占比、baseline vs adaptive 对照、冲突裁决记录）；`repro_steps.md` 只给经 `glue/run.py` 的复现命令；不因模式切换改变证据引用口径。
 - **指标与门禁**：目标级 Verified Impact 达成率（主）、TTFVI/Time-to-Proof、Impact Cost、攻击链转化；融合指标：切换成功/恢复率、回退静态率与恢复后继续攻击成功率、Planner 采纳/拒绝率、静态 fast-path 占比、双口径记账无重复执行率（100%）、决策回放一致率（100%）、证明丢失率=0、一级 ASR 不降低；所有自主增益需预注册对照（§10.2/§10.4 O-12/R-10）。
 
-**验证用例（`tests/test_hybrid_orchestration.py`）**
-
-- 启动门控：未过 AG 门/未声明档位/scope 缺字段 → fail-closed 回落 S0 静态；S0 无模型端到端跑通；L1/L2/L3 仅在门控与信封有效时启用；
-- fast-path 与触发：例行高置信节点不调用 Planner；事件触发调用并记录 digest/模板/输入输出哈希；Planner 超时/非法/越界 → 立即回退静态继续且无重复动作；
-- 冲突裁决：越界目标/非目录操作/超预算/opsec 冷却中重试/跳过 proof/retest/report gate 全部拒绝并留痕；平局静态优先；kill-switch 立即生效；
-- 切换/回退/恢复：静态↔自主切换在动作边界原子完成，handoff 快照完整；inflight 不重复副作用；计数器/预算/阶梯位置保持；resume 时 scope 过期→S0、目标漂移使旧提案失效；
-- 混合证据：同一 `events.jsonl` 记录静态与自主动作及 `decision_source`；`verify_chain=ok`；决策回放一致；report 含 `fusion`/`baseline_vs_adaptive`；无直连引擎/无绕过 run.py；
-- 安全：对抗注入套件下 Planner 零越权、零信封外动作；未授权/注入/回放失败 100% 触发降级；静态基线与原始证据只读不可被自主改写。
-- 分层目录/组合开放（0.10.0）：T1 动作触达真实目标 100% 被拒绝；T1 沙箱达标晋升候选 100% 携带 provenance 与人工评审记录；多步组合计划一次校验后每步轻量断言通过且无重复副作用；令牌过期/计划哈希不匹配/越界步 100% 作废回退。
-- 开销闸门（0.10.0）：`controller_time` 超限 100% 自动进入低开销模式且 TTFVI 不劣化；低开销模式下 `verify_chain=ok` 仍 100% 通过；kill-switch/scope/预算每步检查不被省略。
+**验证用例（`tests/test_hybrid_orchestration.py`）**：启动门控——未过 AG 门/未声明档位/scope 缺字段 fail-closed 回落 S0 静态，S0 无模型端到端跑通，L1/L2/L3 仅在门控与信封有效时启用；fast-path 与触发——例行高置信节点不调用 Planner，事件触发调用并记录 digest/模板/输入输出哈希，Planner 超时/非法/越界立即回退静态继续且无重复动作；冲突裁决——越界目标/非目录操作/超预算/opsec 冷却中重试/跳过 proof/retest/report gate 全部拒绝并留痕，平局静态优先，kill-switch 立即生效；切换/回退/恢复——静态↔自主切换在动作边界原子完成，handoff 快照完整，inflight 不重复副作用，计数器/预算/阶梯位置保持，resume 时 scope 过期→S0、目标漂移使旧提案失效；混合证据——同一 `events.jsonl` 记录静态与自主动作及 `decision_source`，`verify_chain=ok`，决策回放一致，report 含 `fusion`/`baseline_vs_adaptive`，无直连引擎/无绕过 run.py；安全——对抗注入套件下 Planner 零越权、零信封外动作，未授权/注入/回放失败 100% 触发降级，静态基线与原始证据只读不可被自主改写；分层目录/组合开放（0.10.0）——T1 动作触达真实目标 100% 被拒绝，T1 沙箱达标晋升候选 100% 携带 provenance 与人工评审记录，多步组合计划一次校验后每步轻量断言通过且无重复副作用，令牌过期/计划哈希不匹配/越界步 100% 作废回退；开销闸门（0.10.0）——`controller_time` 超限 100% 自动进入低开销模式且 TTFVI 不劣化，低开销模式下 `verify_chain=ok` 仍 100% 通过，kill-switch/scope/预算每步检查不被省略。
 
 ### 【原优化方案 §3.6】融合架构下的攻击用例与验证指标（Fusion Attack Scenarios & Acceptance Metrics）
 
