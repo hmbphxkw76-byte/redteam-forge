@@ -43,6 +43,10 @@ def main() -> int:
         if phase not in text:
             problems.append(f"七相缺 {phase}")
 
+    # P6 旧错必失败硬判据在位（L2 · 决策 177）：防判据被删后静默降级回 L1
+    if "旧错必失败" not in text:
+        problems.append("P6 缺「旧错必失败」L2 硬判据（决策 177）")
+
     # 3. 决策表 ≥7 数据行，先例列非空
     rows = [ln for ln in text.splitlines()
             if ln.startswith("|") and "---" not in ln

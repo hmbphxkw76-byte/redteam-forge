@@ -1,5 +1,6 @@
 # 自动化执行总控（skill-driven-engagement-platform · 配套设计 v0.2.1）
 
+> 版本：v1.1｜日期：2026-12-27｜门判据 L2 升级（决策 177）：门-T 判据③与门-P3 判据③追加「验证载体/验证流程改动须附端到端自证实跑证据（cleanup 后证据存活）」（源自 create-verification-skill 自证纪律 · 用户拍板门-T+门-P3 双落点）；状态机/门结构/红线其余语义零改动。
 > 版本：v1.0.1｜日期：2026-12-25｜v1.0.1 结构对齐增补（CI static-checks F-06/S-05 slug 条件断言修复 · 夜跑队列 1226-M4 收口波及）：v1.0 实例化时 slug 行尚未置位，本地 validate_skill 按无活跃需求态放行（需求级断言跳过）；slug 置位与 MC 同 PR 落盘后，校验器断言升级——补 §〇 续跑入口 + §九 9.2/9.3/9.4 子节与 9.7 附录注记（F-06 锚点）；状态机/门判据/红线语义零改动，纯结构增补。
 > 版本：v1.0｜日期：2026-12-25｜初始化（夜跑队列 1226-M4 · 决策 160② slug 绑定）：以归档先例 `.planning/archive/topics/llm-security-optimization/requirements/automated_execution_master_control.md` 为格式基准实例化本需求级总控；状态机 = 设计 §九 阶段 A→E；门-P1 已 PASS（`A/gate-P1-A-2026-12-24.md` 判据 ①–④ 4/4）；SSOT 版本引用 **v7.7**（CI 版本一致步骤依赖——ci.yml P1-2 slug 动态校验：本文件须含现势 SSOT 版本串，漂移即 fail-closed）。
 > **地位声明**：本文件是执行编排工具（需求级流程文件 · bookkeeping 层），不是事实源。规格只引用《skill_driven_engagement_platform_design.md》v0.2.1（下称"设计"，路径 `.planning/requirements/skill-driven-engagement-platform/`）；执行层架构与治理以 `docs/architecture/INDEX.md`（v7.7，下称"SSOT"——INDEX.md + chapters/ 为架构唯一事实源）为准。冲突以设计/SSOT 原文为准；本文件禁含 SSOT 语义改写，发现规格问题一律走 P4 变更控制（SSOT chapters/00 §0.4），禁止就地私改。
@@ -59,8 +60,8 @@ A 契约与治理（当前）→ B skill 契约与编译样板 → C 多主机�
 | 门 | 时机 | 自动判据（全部满足即自动放行） | 失败处置 |
 |---|---|---|---|---|
 | 门-P1 | P1 产出后 | 已判定 **PASS 4/4**（条目↔设计 §九 行数一致零遗漏 / 歧义清零 / 工单三要素齐 + done_when/max_steps / 红线核对含 glue 落位）；记录 `.planning/stages/skill-driven-engagement-platform/A/gate-P1-A-2026-12-24.md` | 有缺口 → 补齐后重跑本门 |
-| 门-T | 每工单完成 | ① 关联测试绿（TDD 红→绿或纯文档单注明免跑理由）；② 契约/schema 负例先行（三负例拒收）；③ 三闸 + validate_skill×2 全绿；④ SSOT 版本三处一致（INDEX / AGENTS.md / 本文引用） | 不绿 → 修复重跑；方案缺口 → P4 |
-| 门-P3 | 阶段 E 收尾 | ① 条目覆盖率 100%；② code-review 双轴评审记录完成（以设计 v0.2.1 章节号为基线）；③ 测试实跑绿 + CI 四 job 绿 + 版本一致 | 评审发现方案级偏差 → P4 |
+| 门-T | 每工单完成 | ① 关联测试绿（TDD 红→绿或纯文档单注明免跑理由）；② 契约/schema 负例先行（三负例拒收）；③ 三闸 + validate_skill×2 全绿 + 验证载体/验证流程改动须附端到端自证实跑证据（cleanup 后证据存活 · L2 决策 177）；④ SSOT 版本三处一致（INDEX / AGENTS.md / 本文引用） | 不绿 → 修复重跑；方案缺口 → P4 |
+| 门-P3 | 阶段 E 收尾 | ① 条目覆盖率 100%；② code-review 双轴评审记录完成（以设计 v0.2.1 章节号为基线）；③ 测试实跑绿 + CI 四 job 绿 + 版本一致 + 验证载体端到端自证实跑证据（cleanup 后证据存活 · L2 决策 177） | 评审发现方案级偏差 → P4 |
 
 门禁记录模板与落点同先例：`.planning/stages/skill-driven-engagement-platform/<stage>/<门>-<阶段>-<时间>.md`（标题/判定对象/结论/判据逐项表/失败项与补救去向/记录）。
 

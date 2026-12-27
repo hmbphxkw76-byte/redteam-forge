@@ -27,7 +27,7 @@ description: redteam-forge 运维治理闭环技能——发现运维问题、�
 **P3 隔离实施**：按 2.5 节写面所有权表认领写面 → 与在飞执行体零交集时 worktree 隔离（`git worktree add ../<repo>-<topic> -b chore/<topic> origin/main`）→ 实施修订。
 **P4 验证对齐（多层闸门）**：① 组件自测（validate_skill / 单测）② 集成闸（lint_arch_refs + generate_arch_docs --check + generate_index --check）③ **回归原始问题**（修复是否真的解决 P0 暴露的问题——禁只测组件不管原始症状）④ 无回归（现有测试全绿）。
 **P5 收口迁移**：PR → CI 全绿 → base 核验 → merge（rebase 优先 / 拒则树等价核验后 squash）→ 主目录 pull → **terminal_state_check.py 真仓实跑 exit 0** → worktree 清理（porcelain 空才 remove，禁盲 force）。
-**P6 沉淀晋升**：按载体分级表定级 → 决策表行必附实测先例 → 达晋升触发即改恒量 → 跨会话记忆（MemoryUpdate）与项目日志兜底。
+**P6 沉淀晋升**：按载体分级表定级 → 决策表行必附实测先例 → 达晋升触发即改恒量 → 跨会话记忆（MemoryUpdate）与项目日志兜底。**旧错必失败（L2 硬判据 · 决策 177）**：每条新增机械检查（lint/类型/测试/决策表行）必须在真实历史错误上复跑并证明会拦截；无先例可复现的检查不得入册。
 
 ## 三、载体分级与晋升管线
 
