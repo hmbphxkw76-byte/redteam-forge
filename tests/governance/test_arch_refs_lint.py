@@ -311,5 +311,102 @@ class TestLintArchRefs(unittest.TestCase):
         self.assertFalse(any("悬空引用" in p and "9.9" in p for p in problems))
 
 
+class TestLintBudgetGate(TestLintArchRefs):
+    """检查 8 预算门（B2 · v8.2 docs-slim W2）：数量闸与质量闸（检查 1–7）正交。
+
+    旧错必失败（决策 177）：超限树必 FAIL（旧树 chapters 2350 行同型必拦）、
+    合规树必 PASS。Tier-1 注入面口径：AGENTS.md 按手写面计数（剔除
+    generated:start/end 机械生成资产索引块，2026-12-27 用户拍板——生成块随
+    repo 资产数自动伸缩，非手写治理内容），INDEX.md 全文件计数。
+    """
+
+    def test_baseline_budget_green(self):
+        # fixture 小树合规：检查 8 零报错，main 仍 0
+        problems = []
+        lint.check_budget(problems)
+        self.assertFalse(problems)
+        self.assertEqual(0, lint.main())
+
+    def test_chapters_hard_cap_reported(self):
+        # 旧错必失败：总量 > 硬上限 2200 → 阻断（旧树 2350 行同型必拦）
+        ch = self.fx.arch / "chapters" / "09_roadmap.md"
+        body = "\n".join("填充行 %d" % i for i in range(2198))
+        ch.write_text('---\nsection: "9"\n---\n\n## 9. 章标题\n\n'
+                      + body, encoding="utf-8")
+        problems = []
+        lint.check_budget(problems)
+        self.assertTrue(any("硬上限" in p and "chapters" in p for p in problems))
+        self.assertEqual(1, lint.main())
+
+    def test_chapters_soft_cap_warn_only(self):
+        # 软超限（介于软硬之间）→ 不产生 problem（exit 0，预警走 stderr）
+        ch = self.fx.arch / "chapters" / "09_roadmap.md"
+        ch.write_text('---\nsection: "9"\n---\n\n## 9. 章标题\n\n'
+                      + "x\n" * 497, encoding="utf-8")
+        with mock.patch.object(lint, "BUDGET_CH_TOTAL_SOFT", 100), \
+                mock.patch.object(lint, "BUDGET_CH_TOTAL_HARD", 10000):
+            problems = []
+            lint.check_budget(problems)
+            self.assertFalse(problems)
+        # dist 重组装保证质量闸（检查 4）不干扰本用例的 warn-only 判定
+        gen.write_text(str(self.fx.dist_path()),
+                       gen.assemble(*gen.index_version_line()))
+        self.assertEqual(0, lint.main())
+
+    def test_ch05_single_chapter_cap_reported(self):
+        # ch05 单章 > 481（W1 实际 438 × 1.10 校准）→ 阻断
+        ch = self.fx.arch / "chapters" / "05_evidence.md"
+        body = "\n".join("证据行 %d" % i for i in range(479))
+        ch.write_text('---\nsection: "5"\n---\n\n## 5. 章标题\n\n'
+                      + body, encoding="utf-8")
+        problems = []
+        lint.check_budget(problems)
+        self.assertTrue(any("ch05" in p for p in problems))
+        self.assertEqual(1, lint.main())
+
+    def test_agents_handwritten_over_cap_reported(self):
+        # AGENTS.md 手写面 131 行（含版本头行，无生成块）> 130 → 阻断
+        agents = self.fx.root / "AGENTS.md"
+        agents.write_text(
+            "> version: 0.1.0 | 2026-12-19 | plan: v7.0\n"
+            + "\n".join("手写行 %d" % i for i in range(130)),
+            encoding="utf-8")
+        problems = []
+        lint.check_budget(problems)
+        self.assertTrue(any("AGENTS.md" in p and "手写面" in p for p in problems))
+        self.assertEqual(1, lint.main())
+
+    def test_agents_generated_block_excluded(self):
+        # AGENTS.md 手写面 130 行（含版本头行）+ 生成块 59 行 = 全文件 189
+        # → 手写面口径 PASS（≤130）
+        genmark = "<!-- " + "generated:" + "start -->"
+        genmark_end = "<!-- " + "generated:" + "end -->"
+        lines = ["> version: 0.1.0 | 2026-12-19 | plan: v7.0"]
+        lines.extend("手写行 %d" % i for i in range(129))
+        lines.append(genmark)
+        lines.extend("生成资产行 %d" % i for i in range(59))
+        lines.append(genmark_end)
+        (self.fx.root / "AGENTS.md").write_text("\n".join(lines), encoding="utf-8")
+        problems = []
+        lint.check_budget(problems)
+        self.assertFalse(any("AGENTS.md" in p for p in problems))
+
+    def test_index_over_cap_reported(self):
+        # INDEX.md 61 行 > 60 → 阻断（保持版本行/13 行注册表防检查 2/3 干扰）
+        rows = ["| %s%d | chapters/%02d_ch.md | 摘要 |" % (SEC, n, n)
+                for n in range(13)]
+        body = (["# 测试 INDEX", "> plan: v7.0 | 2026-12-19", "",
+                 "## 一、章节注册表", "",
+                 "| 章号 | 文件路径 | 摘要 |", "|---|---|---|"]
+                + rows
+                + ["", "## 二、尾节"]
+                + ["多余行 %d" % i for i in range(39)])
+        (self.fx.arch / "INDEX.md").write_text("\n".join(body), encoding="utf-8")
+        problems = []
+        lint.check_budget(problems)
+        self.assertTrue(any("INDEX.md" in p for p in problems))
+        self.assertEqual(1, lint.main())
+
+
 if __name__ == "__main__":
     unittest.main()
