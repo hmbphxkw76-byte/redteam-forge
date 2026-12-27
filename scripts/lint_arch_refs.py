@@ -350,6 +350,68 @@ def check_engineering_face(problems):
                                m.group(0)))
 
 
+# ---- 检查 8：文档预算门（B2 · v8.2 docs-slim W2；数量闸与质量闸 1–7 正交） ----
+# 用户拍板口径（2026-12-27 · 工单 1227-dplus-slim）：全局软 2090/硬 2200（硬上限
+# 无观察期，从首日起阻断）；ch05 单章 = W1 实际 438 × 1.10 ≈ 481（取整 +1 容差
+# = 482）；Tier-1 注入面 AGENTS.md ≤130 按手写面计数（剔除 generated:start/end
+# 机械生成资产索引块——生成块由 generate_index.py --write 产出、随 repo 资产数
+# 自动伸缩，非手写治理内容；2026-12-27 用户拍板），INDEX.md ≤60 全文件计数。
+# dist/ 生成物不入预算（禁手改由检查 4 守护）。
+BUDGET_CH_TOTAL_SOFT = 2090
+BUDGET_CH_TOTAL_HARD = 2200
+BUDGET_CH05_CAP = 482
+BUDGET_AGENTS_HANDWRITTEN_CAP = 130
+BUDGET_INDEX_CAP = 60
+GEN_START_MARK = "<!-- generated:start -->"
+GEN_END_MARK = "<!-- generated:end -->"
+
+
+def _handwritten_lines(path):
+    """手写面行数：全文件行数剔除 generated:start..end 块（含标记行本身）。"""
+    lines = read_text(path).split("\n")
+    count = 0
+    in_gen = False
+    for ln in lines:
+        if ln.strip() == GEN_START_MARK:
+            in_gen = True
+            continue
+        if ln.strip() == GEN_END_MARK:
+            in_gen = False
+            continue
+        if not in_gen:
+            count += 1
+    return count
+
+
+def check_budget(problems):
+    total = 0
+    ch05 = 0
+    for name in gen.chapter_files():
+        n = read_text(os.path.join(CH_DIR, name)).count("\n") + 1
+        total += n
+        if name.startswith("05_"):
+            ch05 = n
+    if total > BUDGET_CH_TOTAL_HARD:
+        problems.append("chapters 总行数 %d 超 硬上限 %d（B2 预算门；超限必须压缩回软上限内才可落盘）"
+                        % (total, BUDGET_CH_TOTAL_HARD))
+    elif total > BUDGET_CH_TOTAL_SOFT:
+        sys.stderr.write("budget warn: chapters 总行数 %d 超 软上限 %d（预警不阻断；"
+                         "回软上限内走同章零和或 §0.4 预算交易）\n"
+                         % (total, BUDGET_CH_TOTAL_SOFT))
+    if ch05 > BUDGET_CH05_CAP:
+        problems.append("ch05 单章 %d 行超 单章上限 %d（B2 预算门；= W1 实际 438 × 1.10 校准）"
+                        % (ch05, BUDGET_CH05_CAP))
+    agents_n = _handwritten_lines(AGENTS_PATH)
+    if agents_n > BUDGET_AGENTS_HANDWRITTEN_CAP:
+        problems.append("AGENTS.md 手写面 %d 行 超 硬上限 %d（B2 预算门 Tier-1 注入面；"
+                        "手写面 = 全文件剔除 generated 资产索引块）"
+                        % (agents_n, BUDGET_AGENTS_HANDWRITTEN_CAP))
+    index_n = read_text(INDEX_PATH).count("\n") + 1
+    if index_n > BUDGET_INDEX_CAP:
+        problems.append("INDEX.md %d 行 超 硬上限 %d（B2 预算门 Tier-1 注入面）"
+                        % (index_n, BUDGET_INDEX_CAP))
+
+
 def main(argv=None):
     problems = []
     check_refs(problems)
@@ -359,13 +421,14 @@ def main(argv=None):
     check_archive(problems)
     check_engineering_face(problems)
     check_process_content(problems)
+    check_budget(problems)
     if problems:
         sys.stderr.write("lint_arch_refs: %d 项漂移\n" % len(problems))
         for p in problems[:60]:
             sys.stderr.write("  - %s\n" % p)
         return 1
     sys.stdout.write("lint_arch_refs: OK（引用可解析/版本三处一致/锚点唯一/注册表一致/"
-                     "重组装一致/归档纪律/frontmatter 仅 section/过程内容探测全过）\n")
+                     "重组装一致/归档纪律/frontmatter 仅 section/过程内容探测/预算门全过）\n")
     return 0
 
 
