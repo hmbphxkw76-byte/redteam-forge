@@ -1,7 +1,7 @@
 ---
 name: night-relay-ops
-version: "1.4"
-description: redteam-forge 夜跑/定时自动化 campaign 技能——夜跑部署、实例化验收、调度排障或机制修订时使用：机制验收自测七项机械执行（锁原子性/隔离面/账本完整性/收口路径/兜底链/调度锚点/预确认完备性），故障模式决策表（锚点滑动/保护分支钩子/锚点 lint/账本序列化/rebase 拒收 squash 回退/worktree 生命周期/中断恢复协议/夜间未预确认确认点 fail-closed），预确认清单操作流（无人值守特别规则），收口即验证。
+version: "1.5"
+description: redteam-forge 夜跑/定时自动化 campaign 技能——夜跑部署、实例化验收、调度排障或机制修订时使用：机制验收自测七项机械执行（锁原子性/隔离面/账本完整性/收口路径/兜底链/调度锚点/预确认完备性），故障模式决策表（锚点滑动/保护分支钩子/锚点 lint/账本序列化/rebase 拒收 squash 回退/worktree 生命周期/中断恢复协议/夜间未预确认确认点 fail-closed），排障辅助检 doctor_check.py 三检查（F1 调度锚点清单/F2 superseded advisory/F3 worktree 残留门禁），预确认清单操作流（无人值守特别规则），记录节（版本演进实测锚点），收口即验证。
 ---
 
 # night-relay-ops 夜跑运维技能
@@ -9,6 +9,7 @@ description: redteam-forge 夜跑/定时自动化 campaign 技能——夜跑部
 > 定位：bookkeeping 层流程技能（参照 dev-workflow / framework-review 形态），不是事实源。**协议恒量唯一出处 = `.planning/documents/night-relay-ops.md`（v2.5+）**；本技能 = 恒量的机械化验收器 + 排障决策表，不复制恒量原文（禁凭记忆复述）。
 > 落点：`.planning/skills/night-relay-ops/`；不得复制到 `.agents/skills/`（固定 20 攻击技能，受方案 §6.2 / V2 / G2 / G4 约束）。
 > 调用：夜跑部署前（S4 门槛）、触发/调度异常排障时、机制修订后复检时；由夜跑部署会话或显式输入「跑夜跑验收自测」触发。
+> 分层判据（择优冲突裁决）：冲突处理优先级 L0 硬约束 > L1 高攻击成功率居首 > L2 最佳实践与体系一致性 > L3 吞吐效率；规范出处 = SSOT `docs/architecture/chapters/00` 0.4 节（薄指针，禁复制原文；同型先例 = day-shift-ops 第三节）。
 
 ## 一、何时用
 
@@ -84,10 +85,29 @@ description: redteam-forge 夜跑/定时自动化 campaign 技能——夜跑部
 .venvs/pyrit/Scripts/python.exe .planning/skills/night-relay-ops/scripts/validate_skill.py
 ```
 
-退出码 0 = 通过。自校验含：落位（.planning/skills/ 非发布面）、结构（SKILL.md 四节 + 决策表 ≥9 行 + 3.3 预确认操作流）、preflight 七项函数在位、决策表实测先例列非空、禁发布面复制（.agents/skills/ 无本技能）。
+退出码 0 = 通过。自校验含：落位（.planning/skills/ 非发布面）、结构（SKILL.md 五节 + 记录节 + 决策表 ≥9 行 + 3.3 预确认操作流）、preflight 七项函数在位、doctor 三检查函数在位、决策表实测先例列非空、禁发布面复制（.agents/skills/ 无本技能）。
+
+排障辅助检（v1.5 增补 · 决策表高频行机械化载体，不替代 preflight 七项）：
+
+```bash
+.venvs/pyrit/Scripts/python.exe .planning/skills/night-relay-ops/scripts/doctor_check.py [--repo R] [--check f1,f2,f3]
+```
+
+- F1 调度锚点比对清单（决策 158 实录复检辅助 · SKIP 语义，比对由会话执行）
+- F2 superseded 风险扫描（手册 2.1.G 写序列化对象 · advisory——真实账本零实弹先例，按旧错必失败硬判据不得门禁；账本损坏行 fail-closed）
+- F3 worktree 残留门禁（12-25 nru 实录 · 手册 2.1.B 防线 · 旧错必失败，残留即 exit 1）
 
 ## 六、与手册分工边界
 
 - 手册（documents/night-relay-ops.md）：协议恒量 + 每夜参数 + 实例化六步 + 实例台账（**变更走手册版本 bump，不私改本技能**）
 - 本技能：恒量的机械验收器（preflight_check.py）+ 排障决策表（实测先例沉淀）+ 结构自校验
 - automation prompt：运行时唯一执行依据（恒量逐字入 prompt；本技能只服务部署前验收与排障，不替代 prompt）
+
+## 记录
+
+- 2026-12-27 v1.5：夜验 ← 白班成熟度对齐（ops-improvement-loop 闭环 4 项子集 · 用户确认执行）——①补「记录」节（本节；validate 结构断言四节→五节含记录节）；②分层判据薄指针（定位行，指 SSOT chapters/00 0.4 节，不复制）；③决策表高频行机械化载体 `scripts/doctor_check.py` 三检查（F1 锚点比对清单 SKIP 语义 / F2 superseded advisory（真实账本零实弹先例，P1 复核裁定不得门禁）/ F3 worktree 残留门禁 · 旧错必失败 fixture = nru 残留 + 损坏账本 + 重复终态形态）；④夜间 L1 信号量化并入 day_metrics.night_metrics（单一出处纪律，禁第三个指标脚本）；本侧同步 wake-words 入口版本 1.5。
+- 2026-12-27（回溯补记）v1.4：CI 失败处置分叉晋升恒量（手册 2.1.F v2.6 噪声归因最低证据门槛 + Admin merge 前置根因闭环三件 · 决策 163）+ 决策表 +2 行；提交锚 4b61b98。
+- 2026-12-26（回溯补记）v1.3：v2.5 闭环治理同步（2.1.F 收口路径恒定化 + 2.1.B worktree 清理防线 + 2.5 写面所有权 + S4 版本对齐）；提交锚 5047a36。
+- 2026-12-25（回溯补记）v1.2：决策表 +3 行（rebase 拒收 squash 回退 #207 / worktree 生命周期 / 中断恢复协议）；提交锚 110bd00。
+- 2026-12-25（回溯补记）v1.1：无人值守特别规则（预确认清单操作流 + 2.1.E unconfirmed-blocked fail-closed）+ preflight 六→七项（G 项 prefire）+ 决策表 9 行；提交锚 3c4f851。
+- 2026-12-25（回溯补记）v1.0：初版（手册 2.4 节六项自测机械化 preflight_check.py + 决策表 9 行实测先例 + validate 结构自校验）；开发实录自抓 4 处实现缺陷全数转测试；提交锚 88fb9cd。

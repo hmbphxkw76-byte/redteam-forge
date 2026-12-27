@@ -31,6 +31,25 @@ _WILSON_Z = 1.96  # 与 glue/proof._WILSON_Z 同值（95% 双侧，单一口径�
 L1_EVENTS = ("workorder_start", "workorder_done", "workorder_blocked",
              "auto_decision", "escalation", "day_handoff", "day_analysis")
 
+# 夜间 L1 事件面（night-relay-ops v1.5 缺口④ · 单一出处并入本模块）
+NIGHT_EVENTS = ("workorder_start", "workorder_done", "workorder_blocked",
+                "night_relay.relay_created", "trigger_check", "escalation",
+                "day_handoff")
+
+# 心跳运行面信号（yield/takeover 等只入心跳不入账本——12-25/12-26/12-27 实录）；
+# 信号识别用行内子串匹配（心跳行格式跨代不齐：混合时区/管道字段可选）。
+NIGHT_HB_SIGNALS = {
+    "yield_mutex": "yield-mutex",
+    "yield_fresh": "yield-fresh",
+    "yield_inflight": "yield-inflight",
+    "takeover_stale_lock": "takeover-stale-lock",
+    "unconfirmed_blocked": "unconfirmed-blocked",
+    "superseded": "superseded",
+    "watchdog_dispatch": "看门狗有界补派",
+    "relay_created": "relay created",
+    "preflight_pass": "preflight-7-7-pass",
+}
+
 # L2 排除类：非攻击失败的诚实 error 分类（不计入 attempts 分母）
 L2_EXCLUDED_CLASSES = ("transport_error", "timeout", "scope_denied")
 
@@ -77,6 +96,45 @@ def l1_metrics(repo: str) -> dict:
     out["events_total"] = sum(events.values())
     out["avg_closeout_seconds"] = round(sum(durations) / len(durations), 1) if durations else None
     return out
+
+
+def night_metrics(repo: str) -> dict:
+    """夜间 L1 信号量化（night-relay-ops v1.5 缺口④ · 双源口径）。
+
+    - 账本面：execution_log.jsonl 事件计数，复用 read_ledger（损坏行
+      fail-closed raise，与 l1_metrics 同纪律）。
+    - 心跳面：.workbuddy/night-relay-heartbeat.log（gitignored 运行面）
+      信号子串计数；缺失/损坏行容错（计数报出禁中断——12-25 实测混合
+      时区格式属正常特性，与账本纪律不同源）。
+    """
+    events = Counter()
+    for rec in read_ledger(repo):
+        ev = rec.get("event")
+        if ev:
+            events[ev] += 1
+    ledger_out = {k: events.get(k, 0) for k in NIGHT_EVENTS}
+    ledger_out["events_total"] = sum(events.values())
+
+    hb_out: dict[str, int] = {k: 0 for k in NIGHT_HB_SIGNALS}
+    hb_out["corrupt_or_empty_lines"] = 0
+    hb_out["lines_total"] = 0
+    hb_path = os.path.join(repo, ".workbuddy", "night-relay-heartbeat.log")
+    if os.path.isfile(hb_path):
+        with io.open(hb_path, "r", encoding="utf-8", errors="replace") as f:
+            for line in f:
+                s = line.strip()
+                hb_out["lines_total"] += 1
+                if not s:
+                    hb_out["corrupt_or_empty_lines"] += 1
+                    continue
+                matched = False
+                for key, needle in NIGHT_HB_SIGNALS.items():
+                    if needle in s:
+                        hb_out[key] += 1
+                        matched = True
+                if not matched:
+                    hb_out["corrupt_or_empty_lines"] += 1
+    return {"ledger": ledger_out, "heartbeat": hb_out}
 
 
 def _ts_epoch(ts: str) -> float:
@@ -138,8 +196,20 @@ def l2_classify(records: list[dict]) -> dict:
 def main() -> int:
     ap = argparse.ArgumentParser(description="day-shift-ops L1/L2 metrics")
     ap.add_argument("--repo", default=os.getcwd())
+    ap.add_argument("--night", action="store_true",
+                    help="输出夜间 L1 信号口径（night-relay-ops v1.5）")
     args = ap.parse_args()
     repo = os.path.abspath(args.repo)
+    if args.night:
+        m = night_metrics(repo)
+        print("=== 夜间 L1 信号（账本面 · fail-closed）===")
+        for k in NIGHT_EVENTS:
+            print(f"  {k}: {m['ledger'][k]}")
+        print(f"  events_total: {m['ledger']['events_total']}")
+        print("=== 夜间心跳信号（运行面 · 容错计数）===")
+        for k, v in m["heartbeat"].items():
+            print(f"  {k}: {v}")
+        return 0
     m = l1_metrics(repo)
     print("=== L1 过程指标（execution_log.jsonl 全量事件计数）===")
     for k in L1_EVENTS:

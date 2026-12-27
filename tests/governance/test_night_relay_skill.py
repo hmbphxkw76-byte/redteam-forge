@@ -347,13 +347,20 @@ class TestNightSkillV15Contract(unittest.TestCase):
         self.assertIn("分层判据", text)
         self.assertNotIn("## 0.4", text, "禁复制 SSOT 原文（薄指针而非搬运）")
 
-    def test_no_dangling_anchor_form_in_skill_md(self):
-        """lint_arch_refs 坑位防线：SKILL.md 禁 §数字.数字 悬空形态。"""
+    def test_no_dangling_anchor_form_in_v15_additions(self):
+        """lint_arch_refs 坑位防线（v1.5 新增段聚焦）：存量 §2.1/§2.2/§6.2
+        可解析于 chapters/02/06 命名空间（CI 绿态在案，禁误伤）；新增段
+        （记录节 + 分层判据行）禁 §N.N 形态，指针须用「0.4 节」形态。"""
+        import re
         with io.open(SKILL_MD, "r", encoding="utf-8") as f:
             text = f.read()
-        import re
-        hits = re.findall(r"§\s*\d+\.\d+", text)
-        self.assertEqual(hits, [], f"SKILL.md 含 §数字.数字 悬空引用 {hits}")
+        self.assertNotIn("§0.4", text, "v1.5 分层指针须用「0.4 节」形态")
+        rec_seg = text.split("## 记录", 1)[1]
+        hits = re.findall(r"§\s*\d+\.\d+", rec_seg)
+        self.assertEqual(hits, [], f"记录节含 §N.N 悬空引用 {hits}")
+        layer_line = next(ln for ln in text.splitlines()
+                          if "分层判据" in ln and "chapters/00" in ln)
+        self.assertEqual(re.findall(r"§\s*\d+\.\d+", layer_line), [])
 
     def test_validate_exit_zero_with_v15(self):
         out = subprocess.run(
@@ -404,11 +411,17 @@ class TestDoctorCheckContract(unittest.TestCase):
         """旧错必失败 fixture：nru 残留实录（手册 2.1.B v2.5 防线对象）。
 
         真实先例：12-25 #212 收口后 worktree redteam-forge-nru 残留引发用户疑虑。
+        git 真态语义：gitdir 指向存在路径 = 在册 worktree（残留）；指向不存在
+        路径 = prunable（prune 语义不算残留）。
         """
         wt = os.path.join(self.tmp, ".git", "worktrees", "redteam-forge-nru")
         os.makedirs(wt)
-        with io.open(os.path.join(wt, "gitdir"), "w", encoding="utf-8") as f:
+        target = os.path.join(self.tmp, "redteam-forge-nru", ".git")
+        os.makedirs(os.path.join(self.tmp, "redteam-forge-nru"))
+        with io.open(target, "w", encoding="utf-8") as f:
             f.write("stub\n")
+        with io.open(os.path.join(wt, "gitdir"), "w", encoding="utf-8") as f:
+            f.write(target + "\n")
         mod = _load("nro_doc2", DOCTOR)
         ok, msg = mod.doctor_worktree_hygiene(self.tmp)
         self.assertFalse(ok, "残留 worktree 必须拦截（旧错必失败）")
@@ -488,10 +501,9 @@ class TestDoctorCheckContract(unittest.TestCase):
             timeout=60,
         )
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
-        self.assertIn("f2", out.stdout)
-        self.assertIn("f3", out.stdout)
-        self.assertNotIn("f1", out.stdout.replace("f2", "").replace("f3", ""),
-                         "--check 选择后未选项不得执行")
+        self.assertIn("F2", out.stdout)
+        self.assertIn("F3", out.stdout)
+        self.assertNotIn("F1", out.stdout, "--check 选择后未选项不得执行")
 
 
 class TestNightMetricsL1Contract(unittest.TestCase):
@@ -542,7 +554,12 @@ class TestNightMetricsL1Contract(unittest.TestCase):
         self.assertEqual(m["heartbeat"]["takeover_stale_lock"], 1)
 
     def test_night_metrics_heartbeat_only(self):
-        self._heartbeat(["x yield-fresh", "x yield-inflight", "x superseded-abc"])
+        self._ledger([])  # 合法空账本（零事件）；账本缺失另行 fail-closed 测
+        self._heartbeat([
+            "x yield-fresh (lock age 4min fresh)",
+            "x yield-inflight (holder dispatching F1)",
+            "x superseded-abc 退出不覆盖",
+        ])
         m = self._load_metrics().night_metrics(self.tmp)
         self.assertEqual(m["heartbeat"]["yield_fresh"], 1)
         self.assertEqual(m["heartbeat"]["yield_inflight"], 1)
@@ -573,13 +590,18 @@ class TestNightMetricsL1Contract(unittest.TestCase):
 
     def test_night_metrics_corrupt_heartbeat_lines_counted(self):
         """心跳损坏行计数报出禁中断（12-25 实测：混合时区格式属正常特性）。"""
-        self._heartbeat(["", "garbage line no signal", "x unconfirmed-blocked"])
+        self._ledger([])  # 合法空账本
+        self._heartbeat(["", "garbage line no signal", "x unconfirmed-blocked fail-closed"])
         m = self._load_metrics().night_metrics(self.tmp)
         self.assertEqual(m["heartbeat"]["unconfirmed_blocked"], 1)
         self.assertEqual(m["heartbeat"]["corrupt_or_empty_lines"], 2)
 
     def test_night_metrics_watchdog_and_relay_created(self):
-        self._heartbeat(["wd: 看门狗有界补派 relay-1", "created relay-2 once"])
+        self._ledger([])  # 合法空账本
+        self._heartbeat([
+            "wd: 看门狗有界补派 relay-1（同期 ≤1/全晚 ≤2/无效即停）",
+            "chain relay created: once relay-1227-once-D02 at 11:00 (+12min)",
+        ])
         m = self._load_metrics().night_metrics(self.tmp)
         self.assertEqual(m["heartbeat"]["watchdog_dispatch"], 1)
         self.assertEqual(m["heartbeat"]["relay_created"], 1)
