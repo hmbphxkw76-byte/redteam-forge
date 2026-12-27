@@ -85,6 +85,13 @@ def main() -> int:
             problems.append("SKILL.md 未声明 preflight_check.py 复用（G5 契约）")
         if "fail-closed" not in gtext:
             problems.append("handoff_gate 未声明 fail-closed 兜底")
+        # 缺口①②载体（优化方案 2026-12-27 P2）：在飞检测谓词 + append 分支
+        if "def in_flight_queue_pending" not in gtext:
+            problems.append("handoff_gate 缺在飞检测谓词 in_flight_queue_pending（缺口①）")
+        if '"append"' not in gtext:
+            problems.append("handoff_gate 缺 append 分支（缺口②分支 B 机械载体）")
+        if "禁触台账 status 列" not in gtext and "status 列" not in gtext:
+            problems.append("handoff_gate 缺 status 列独占写面红线声明")
     if not os.path.isfile(met):
         problems.append("scripts/day_metrics.py 缺失")
     else:

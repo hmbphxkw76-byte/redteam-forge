@@ -1,7 +1,7 @@
 ---
 name: day-shift-ops
-version: "1.0"
-description: redteam-forge 白天开发流程技能——高攻击成功率居首的自主择优、L1 过程/L2 靶场双域数据分析反哺、日→夜自动交接六检（G1–G6）与预确认桥接；白天开发、收工交接或显式「交接夜跑」时使用。
+version: "1.1"
+description: redteam-forge 白天开发流程技能——高攻击成功率居首的自主择优、L1 过程/L2 靶场双域数据分析反哺、日→夜自动交接六检（G1–G6）与预确认桥接；v1.1 增 apply 在飞检测防双派发 + append 分支 B 机械载体（最小写窗/禁触 status 列）。白天开发、收工交接或显式「交接夜跑」时使用。
 ---
 
 # day-shift-ops 白天开发流程技能
@@ -64,12 +64,12 @@ description: redteam-forge 白天开发流程技能——高攻击成功率居�
 | G5 机制验收七项 | night-relay-ops preflight EXIT 0（七项全过） | `g5_preflight_seven` |
 | G6 锚点与版本 | 注册后 nextRunAt == 目标首发（validFrom = 目标首发−1h）；在飞 prompt 版本代差显式声明 | `g6_anchor_version`（交互项） |
 
-### 5.3 两种落盘分支（防双发）
+### 5.3 两种落盘分支（防双发 · v1.1 载体化）
 
-- **分支 A（无在飞队列或全 done）**：写新队列（五节骨架 = `build_queue_skeleton`，同日多次交接用后缀防覆盖）→ `automation_update` 注册四件套（派发机/追踪器 recurring + 部署单 once；接力单由派发机自建）→ 核验 nextRunAt → 账本 `day_handoff`。
-- **分支 B（在飞队列未全 done）**：**不新建四件套**；按写序列化（fetch + 重读最新副本 + 最小写窗）追加残单行与预确认记录；他方已标终态 → superseded 退出不覆盖（手册 2.1.G）。
-- 幂等：同一 handoff_id 重入只校验不重复写；dry_run 模式零写面（不写队列、不碰锁、不注册 automation）。
-- 失败语义：六检任一 FAIL → 账本 `day_handoff` 失败事件 + 心跳留痕，不重试不等待人工，残单留晨间。
+- **分支 A（在飞队列不存在或全 done）**：`handoff_gate.py --mode apply` 写新队列（五节骨架 = `build_queue_skeleton`，同日多次交接用后缀防覆盖）→ `automation_update` 注册四件套（派发机/追踪器 recurring + 部署单 once；接力单由派发机自建）→ 核验 nextRunAt → 账本 `day_handoff`。**v1.1 在飞检测 fail-closed**：apply 检测到在飞队列存在未全 done 工单 → 直接拒（blocked_gate=G4），强制改走 append（防双派发，唯一派发依据恒量）；载体谓词 `in_flight_queue_pending`。
+- **分支 B（在飞队列未全 done）**：`handoff_gate.py --mode append` 机械载体——六检 → 持锁进临界区 → 重读在飞队列 → 最小写窗追加（工单明细行续号 + 预确认记录入授权节）→ 台账一致性自检。**红线：禁触台账 status 列（执行层独占写面，手册 2.5）**，追加后自检既有 status 行逐字节零变化；同 handoff_id 重入幂等零重复写；无在飞队列可追 → 拒并提示改用 apply（分支互斥 fail-closed）。
+- 幂等：同一 handoff_id 重入只校验不重复写；dry_run 模式零写面（不写队列、不碰锁、不注册 automation，不因在飞拒）。
+- 失败语义：六检任一 FAIL → 账本 `day_handoff` 失败事件 + 心跳留痕，不重试不等待人工，残单留晨间；**锁退出即清**（本方持锁无论成败退出前释放，库级内聚禁残留）。
 
 ## 六、数据分析模块（L1/L2）
 
@@ -96,4 +96,5 @@ python .planning/skills/day-shift-ops/scripts/validate_skill.py
 
 ## 记录
 
+- 2026-12-27 v1.1：交接缺口①②关闭（优化方案 `.planning/spike/day_shift_optimize_plan_2026-12-27.md` P2 用户拍板）——①apply 在飞检测 fail-closed（`in_flight_queue_pending` 谓词；在飞未全 done 拒 apply 强制走 append，防双派发）；②`--mode append` 分支 B 机械载体（持锁临界区重读 + 最小写窗追加 + 禁触 status 列自检 + 同 handoff_id 幂等 + 无在飞拒并提示 apply）；锁生命周期内聚（fail-closed 退出即清，TDD 抓出残留锁缺陷后修复）；测试 31 用例。手册 v2.7 零改动（append = 机械化既有 2.1.G 语义）。
 - 2026-12-27 v1.0：初版落盘（用户拍板 5 项决策：全量残单交接/三触发合一/L1+L2 双域分析/手册仅增交接接口节 bump v2.7/命名 day-shift-ops 落 `.planning/skills/`）。TDD 红（23285fd）→ 绿笔实装三脚本 + SKILL.md。设计稿 = 同目录 DESIGN.md（v1.0，12 节）。
