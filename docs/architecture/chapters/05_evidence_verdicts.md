@@ -1,9 +1,5 @@
 ---
 section: "5"
-status: 已实施
-source: 定稿方案v6.8 §5
-supplement: LLM优化v0.10.0 §5
-supplement_status: 已实施
 ---
 
 ## 5. 证据链机制（AR-2 修复；证据层自研，ADR-001 v3）
@@ -81,7 +77,7 @@ evidence/runs/<run_id>/
 
 ---
 
-<!-- llm-opt-supplement:start | source: 最终LLM安全优化方案.md v0.10.0 §5 | status: 待实施（WP 区间见 INDEX 吸收映射表） -->
+<!-- llm-opt-supplement:start | source: 最终LLM安全优化方案.md v0.10.0 §5-->
 
 ## 【原优化方案 §5】自主编排优化设计方案（Model-driven）
 

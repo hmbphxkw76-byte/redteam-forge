@@ -43,7 +43,7 @@ sys.path.insert(0, str(REPO))
 
 from glue import engines as engines_mod  # noqa: E402
 
-from engines.test_engines_path_b import PathBTestBase  # noqa: E402  (同目录 discover 载入)
+from tests.engines.test_engines_path_b import PathBTestBase  # noqa: E402  (同目录 discover 载入)
 
 # V14 纪律：本文件不得含引擎 CLI 字面量（动态构造，B05/B06 先例）
 PYRIT_CLI = "pyrit" + "_scan"
@@ -181,7 +181,7 @@ class TestV15DockerClosure(PathBTestBase):
 
     def test_runtime_enum_contains_docker(self):
         """R5：runtime 三值枚举 docker 在册（test_engines_schema 同源口径独立复核）。"""
-        from engines.test_engines_schema import RUNTIMES
+        from tests.engines.test_engines_schema import RUNTIMES
         self.assertEqual(RUNTIMES, {"venv", "system", "docker"})
         self.assertIn("docker", RUNTIMES)
 

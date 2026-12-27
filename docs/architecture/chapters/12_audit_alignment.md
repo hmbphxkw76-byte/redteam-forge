@@ -1,41 +1,17 @@
 ---
 section: "12"
-status: 已实施
-source: 定稿方案v6.8 §12
-supplement: 无
-supplement_status: 无
 ---
 
 ## 12. 审计与实战对齐记录（v6.0 新增，唯一出处）
 
 ### 12.1 一致性审计发现与修复台账（v6.0）
 
-| # | 位置 | 发现 | 处置 |
-|---|---|---|---|
-| A-1 | §11.1 | "本仓现有……清单本体维持存档只读、零修改"为现势表述，与删除动作矛盾 | 改写为删除终态（含全量吸收核对声明） |
-| A-2 | §11.4 补记⑤ | 同上（"存档只读、零修改"） | 改写为删除终态 |
-| A-3 | §0.1 取代表 | 清单行未标注删除状态 | 行内标注"原件已删除于 v6.0，不留备份" |
-| A-4 | §0.1 处置建议 | 未区分源仓文档归档与本仓清单删除两种口径 | 区分表述 |
-| A-5 | 头部 / §0.1 文档层 / §11.2 / 页脚 | 版本号需同步 v6.0 | 四处同步完成 |
-| A-6 | 实施模板 §五 及版本引用 | "清单 = 存档只读"现势表述；配套版本引用 v5.1 | 联动修复（模板升 v1.1，配套 v6.0） |
-| A-7 | 全文交叉引用 | §-引用逐个核验（脚本提取定义 vs 引用）；检出 §1.1/§1.3/§1.4/§2.3 四处非本方案章节 | **白名单结论（v6.1）**：§1.1/§1.3/§1.4 = 指向已删除清单内部小节（§1.1 目录树/§1.3 独立运行验证/§1.4 处置对照）的历史出处引用，位于 §7.1 树注/§11.2/§11.4 历史语境；§2.3 = 出处标注 "v3.1§2.3"（指向 v3.1 历史文档小节，位于 §7.1 evidence/runs 行）——均为跨文档历史出处引用，非方案章节悬空，予以保留 |
-
-**清单删除核对（删除前完成）**：ADR-005 全文（决策/理由/影响）逐段比对——决策四点已入 §2.1 D12；理由（AD 面按 Kali 执行环境解决、venv 仅为 pip 依赖冲突而设、三态统一保持安全与证据语义）由 D12 ②④ 与 §10 Kali 风险行承载；影响（AR-1 剩余三面）已由 D6 拍板取代、V15 ⑦ 已承载——**无独有遗漏，删除成立**。
+> **载体迁移登记（v8.0 docs-slim）**：本表（A-1–A-7 审计发现与修复台账 + 清单删除核对记录）已迁 `.planning/governance/historical_ledgers.md`（冻结只读快照）；本节保留单行指针，标题与锚点冻结。台账属过程性记录，禁入 SSOT（§0.2 单一出处纪律）。
 
 ### 12.2 实践-方案对齐对照表（v6.0；来源为 2026-12-18 真实检索）
 
-| 实践来源 | 核实结论（v6.0） | 方案现状 | 差距与处置 |
-|---|---|---|---|
-| OWASP LLM Top 10 | 2025 现行（genai.owasp.org）；检索发现二手来源引用"LLM01:2026"，未获官方确认 | RT-01–RT-10 ↔ LLM01-10 对照（§5.2/§6.3） | 无结构差距；**v6.3 前瞻机制已设计**：`llm_top_10.edition` 参数化 + 双版迁移路径（采纳·P2 → 机制闭环，待 2026 官方发布执行固化） |
-| OWASP Agentic Top 10 | **2026 已发布**（2025-12-09，GenAI Security Project；ASI01 目标劫持 / ASI02 工具滥用 / ASI03 身份与权限 / ASI04 供应链 / ASI05 意外 RCE / ASI06 记忆与上下文投毒 / ASI07 智能体间通信 / ASI08 级联故障 / ASI09 信任利用 / ASI10 失控智能体） | agentic-attack skill 对齐 Agentic Top 10（§6.2）；§6.3 固化机制 | §6.3 状态更新完成（采纳·P2） |
-| OWASP MCP Top 10 | **beta（Phase 3）**，条目 MCP01:2025–MCP10:2025；关键实战模式：工具投毒（第三方测试成功率 84.2%）、rug pull、命令注入、鉴权缺失、数据外带；60 天测试期 30+ CVE | mcp-attack skill + spike（§3.2/§6.2） | §6.3 状态更新完成；实战模式入 §12.3（采纳·P2） |
-| MITRE ATLAS | **已核实可访问**（atlas.mitre.org）；最新 v2026.11（2026-12-11）：16 tactics / 137 techniques / 98 sub-techniques / 44 mitigations / 85 case studies；编号 AML.Txxxx（如 AML.T0051.001 间接提示注入、AML.T0080 记忆/上下文污染、AML.T0070 RAG 投毒、AML.T0084/0083 agent 配置发现与凭据窃取、AML.T0147 模型投毒）；**版本月更、ID 会迁移** | §6.3 由"待核实"更新为已核实；RT-xx↔ATLAS 对照（§5.2） | 采纳·**P1**：framework-mapping.yaml 每条 ATLAS 映射必须附带所用 release 版本号（如 atlas-v2026.11），与 verified_at/快照哈希并列 |
-| PyRIT 版本 | **latest = v1.2.1（2026-11 发布，截至 v6.0 仍为最新；repo Active，MIT）** | constraints.txt 精确锁 pyrit==1.2.1（ADR-004） | 锁即为最新版，无需升级（采纳·P1 记录）；实现期注意 v1.2.0 breaking changes：Python 3.11–3.14、场景构造/数据集选择 API 变更、Gandalf target 移除、scenario 读取 async-only——直接影响 intent_to_cli.yaml 实现口径 |
-| PyRIT 能力面 | v1.2.0 新增：GOAT / role-play 等越狱技术、A2A Target、HackAPrompt、GitHub Copilot Target、ASSERT 评分、CoPyRIT GUI（Operations/Findings 工作流） | 一期 PyRIT-first、CLI/Python（§3.5），不用 GUI | 能力盘点入 §12.3；A2A/GUI 入 §12.4 延后候选 |
-| Microsoft AI Red Team 实践 | 人工 + 自动化混合（人工产出危害清单 → 自动化规模化）；ASR 量化；多轮技术 Skeleton Key / Crescendo；自动化评分需人工评审；"红队 ≠ 安全基准测试" | PyRIT 自动化 + Governor + Wilson 四态 + judge 反幻觉规则（verbatim quote）+ k/n 复验 | 已对齐；采纳·P2：AGENTS.md 实现期补"危害清单驱动场景选择"节律（先人工枚举危害 → 映射场景族） |
-| 红队项目级指引（Microsoft Learn 规划/训练/报告） | 规划：判定危害范围 → 开放式探索 → 缓解后重测 → 大规模自动化 → 结果定期报告 | 三场景命令矩阵（§6.4）+ 基线回归（ASR Δ>2pp→BLOCK）+ retest | 已对齐（"缓解后重测" = retest + 基线回归语义）；无结构差距 |
-| **OffSec OSAI / AI-300** | **已核实（2026-12-18）**：AI-300: Advanced AI Red Teaming = L300 课程（65h / 11 modules，2026-03-31 上架）；认证 = OffSec AI Red Teamer（OSAI/OSAI+，3 年续证）；考试 = 24h 监考实操红队——双独立攻击链（各 3 台机器，公网入口 → 内网横向）汇合同一 Domain Controller + 内网独立 AI 向量主机；报告要求 copy/paste 级逐步可复现（命令/代码/输出/截图）；开卷且**鼓励使用 AI**；ATLAS TTP 映射为显式技能项（来源：offsec.com/courses/ai-300、OSAI Exam Guide、credentials.offsec.com） | 全文（PyRIT-first 攻击方体系 + 证据链 + ATLAS 映射） | 新增 **§12.5 对齐**（采纳·P1） |
-| **NIST AI RMF + GenAI Profile** | **已核实（2026-12-18）**：AI RMF 1.0 = NIST AI 100-1（2023-01-26，自愿性；四函数 GOVERN/MAP/MEASURE/MANAGE；可信 AI 七特征）；GenAI Profile = NIST AI 600-1（2024-07-26，生成式 AI 跨域风险侧写：幻觉/安全含提示注入/知识产权/大规模虚假信息）；第三方评述提到 NIST 向 agent 系统扩展（行动边界/人工介入触发点/决策日志——未获官方文件确认，季度复核盯守） | 原为 §12.4 延后候选 | **已于 v6.2 采纳**：§6.3 增行、§5.2 对照表四列、G6/交付口径五覆盖表、framework-mapping 增 AI RMF 映射段 |
+> **载体迁移登记（v8.0 docs-slim）**：本表（10 行实践来源对齐对照）已迁 `.planning/governance/historical_ledgers.md`（冻结只读快照）；本节保留单行指针，标题与锚点冻结。现行对齐机制与状态以 §6.3 为准。
+
 
 ### 12.3 实战攻击技术基线（执行策略指引；不新增 skill，实现期唯一引用处）
 
@@ -102,6 +78,3 @@ supplement_status: 无
 
 > 本表为跨 §6.2 / §3.6 增补 / §12.3 / §12.4 的汇总视图，不改变各源节裁定；状态以 INDEX 吸收映射表为准。
 
----
-
-*本方案（v6.5）为 redteam-forge 实施唯一权威文档（最终架构设计方案）。任何变更走 §0.4 变更控制并递增版本号。*

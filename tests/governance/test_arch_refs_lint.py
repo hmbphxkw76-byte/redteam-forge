@@ -35,7 +35,7 @@ CHAPTER_SLUGS = [
     "audit",
 ]
 
-SUP_CHAPTERS = (0, 5, 10)  # 带待实施增补的假章（覆盖注册表/frontmatter 一致分支）
+SUP_CHAPTERS = (0, 5, 10)  # 带增补区定界符的假章（覆盖标记行/注册表分支）
 
 AGENTS_TEXT = "> version: 0.1.0 | 2026-12-19 | plan: v7.0\n\n# 测试 AGENTS\n"
 
@@ -47,25 +47,25 @@ ARCHIVED_TEXT = (
 
 def chapter_text(num):
     sup = num in SUP_CHAPTERS
-    fm = (
-        "---\n"
-        'section: "%d"\n'
-        "status: 已实施\n"
-        "source: 定稿方案v6.8\n"
-        "supplement: %s\n"
-        "supplement_status: %s\n"
-        "---\n\n"
-    ) % (num, "LLM优化v0.10.0" if sup else "无", "待实施" if sup else "无")
+    # v8.0 schema：frontmatter 仅 {section}（R-GOV-01/09）
+    fm = '---\nsection: "%d"\n---\n\n' % num
     body = "## %d. 章标题\n\n### %d.1 子节\n\n正文段落。\n" % (num, num)
+    if sup:
+        # 装饰标题带锚点 N.1（与 §N.1 子节同值：装饰标题天然不参与锚点集——
+        # HEAD_RE 匹配任意编号标题；冻结清单必须含 N.1 才能解析限定词引用）
+        body += (
+            "<!-- llm-opt-supplement:start | source: 测试源v0.1 -->\n\n"
+            "### 【测试源 §%d.1】增补正文\n\n增补段落。\n\n"
+            "<!-- llm-opt-supplement:end -->\n" % num
+        )
     return fm + body
 
 
 def index_text():
-    rows = ["| 章号 | 文件路径 | status | 来源 | 摘要 |", "|---|---|---|---|---|"]
+    rows = ["| 章号 | 文件路径 | 摘要 |", "|---|---|---|"]
     for n, slug in enumerate(CHAPTER_SLUGS):
-        status = "已实施＋待实施增补" if n in SUP_CHAPTERS else "已实施"
-        rows.append("| %s%d | chapters/%02d_%s.md | %s | 测试源 | 摘要 %d |"
-                    % (SEC, n, n, slug, status, n))
+        rows.append("| %s%d | chapters/%02d_%s.md | 摘要 %d |"
+                    % (SEC, n, n, slug, n))
     return ("# 测试架构 SSOT INDEX\n\n"
             "> plan: v7.0 | 2026-12-19 | 测试 INDEX\n\n"
             "## 一、章节注册表\n\n" + "\n".join(rows) + "\n")
@@ -231,6 +231,49 @@ class TestLintArchRefs(unittest.TestCase):
         lint.check_engineering_face(problems)
         self.assertFalse(problems)
         self.assertEqual(0, lint.main())
+
+    def test_process_content_changelog_row_reported(self):
+        # D-2 检查 7（v8.0）：docs/ 章文件出现版本台账行 → 报错
+        ch = self.fx.arch / "chapters" / "11_governance.md"
+        ch.write_text(
+            '---\nsection: "11"\n---\n\n## 11. 治理\n\n| 版本 | 日期 | 变更 |\n'
+            "| v5.0 | 2026-12-18 | 初版 |\n", encoding="utf-8")
+        problems = []
+        lint.check_process_content(problems)
+        self.assertTrue(any("过程内容" in p and "v5.0" in p for p in problems))
+        self.assertEqual(1, lint.main())
+
+    def test_process_content_ledger_row_reported(self):
+        # D-2 检查 7：评审/审计台账行（S-xx / A-x / Cx 形态）→ 报错
+        ch = self.fx.arch / "chapters" / "12_audit.md"
+        ch.write_text(
+            '---\nsection: "12"\n---\n\n## 12. 审计\n\n| 建议ID | 定级 |\n'
+            "| S-AR-1 | P0 |\n", encoding="utf-8")
+        problems = []
+        lint.check_process_content(problems)
+        self.assertTrue(any("过程内容" in p and "S-AR-1" in p for p in problems))
+
+    def test_process_content_migration_pointer_allowed(self):
+        # D-2 检查 7：单行指针（载体迁移登记句式）放行，基线保持全绿
+        ch = self.fx.arch / "chapters" / "11_governance.md"
+        ch.write_text(
+            '---\nsection: "11"\n---\n\n## 11.2 版本记录\n\n'
+            "> " + "载体迁移登记（v8.0）" + "：逐版记录迁治理载体。\n",
+            encoding="utf-8")
+        problems = []
+        lint.check_process_content(problems)
+        self.assertFalse(problems)
+
+    def test_frontmatter_extra_field_reported(self):
+        # R-GOV-01/09（v8.0）：frontmatter 出现保留集外字段 → 报错
+        ch = self.fx.arch / "chapters" / "03_execution.md"
+        ch.write_text(
+            '---\nsection: "3"\nstatus: 已实施\n---\n\n## 3. 章\n\n### 3.1 子节\n\n正文。\n',
+            encoding="utf-8")
+        problems = []
+        lint.check_registry(problems)
+        self.assertTrue(any("保留集外字段" in p for p in problems))
+        self.assertEqual(1, lint.main())
 
     def test_freeze_resolves_plan_refs(self):
         # T2 单源化后（v7.6 转正登记，见冻结清单头注）：冻结清单 = 唯一补充锚点源。

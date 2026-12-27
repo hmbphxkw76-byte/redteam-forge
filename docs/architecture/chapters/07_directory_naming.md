@@ -1,9 +1,5 @@
 ---
 section: "7"
-status: 已实施
-source: 定稿方案v6.8 §7
-supplement: 无
-supplement_status: 无
 ---
 
 ## 7. 目录结构与命名（唯一出处）

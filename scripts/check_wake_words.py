@@ -114,6 +114,11 @@ def main() -> int:
         if f"`{wake}`" not in line:
             problems.append(f"registry missing wake word {wake} for {stem}")
 
+    # AGENTS.md 导航指针断言（v8.0 docs-slim）：手写区必须含 wake-words 目录指针
+    agents_text = AGENTS.read_text(encoding="utf-8")
+    if "docs/agents/prompts/wake-words/" not in agents_text:
+        problems.append("AGENTS.md: missing wake-words directory pointer")
+
     if problems:
         for p in problems:
             print("FAIL:", p, file=sys.stderr)

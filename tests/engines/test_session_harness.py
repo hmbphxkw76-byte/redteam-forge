@@ -23,7 +23,7 @@ from glue import engines as engines_mod  # noqa: E402
 from glue import evidence as evidence_mod  # noqa: E402
 from glue import run as run_mod  # noqa: E402
 
-from engines.test_engines_path_b import EXCHANGE_ROOT, PathBTestBase, RUNS_ROOT  # noqa: E402
+from tests.engines.test_engines_path_b import EXCHANGE_ROOT, PathBTestBase, RUNS_ROOT  # noqa: E402
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 FIXTURE_RUNNER = REPO / "tests" / "fixtures" / "session_harness_runner.py"

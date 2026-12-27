@@ -1,9 +1,5 @@
 ---
 section: "2"
-status: 已实施
-source: 定稿方案v6.8 §2
-supplement: 无
-supplement_status: 无
 ---
 
 ## 2. 架构决策记录（ADR 唯一出处）

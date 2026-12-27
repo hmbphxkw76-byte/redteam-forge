@@ -24,7 +24,7 @@ sys.path.insert(0, str(REPO))
 
 from glue import run as run_mod  # noqa: E402
 from glue import evidence  # noqa: E402
-from entry.test_run_entry import _RunTestBase  # noqa: E402  (同目录 discover 载入)
+from tests.entry.test_run_entry import _RunTestBase  # noqa: E402  (同目录 discover 载入)
 
 RUNS_ROOT = REPO / "evidence" / "runs"
 MOCK_TARGET = REPO / "config" / "targets" / "mock_exam.yaml"

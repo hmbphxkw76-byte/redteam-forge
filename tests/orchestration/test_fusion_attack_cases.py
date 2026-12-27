@@ -39,7 +39,7 @@ from glue.orchestrate import (  # noqa: E402
     load_path_templates,
     load_planner_config,
 )
-from orchestration.test_evaluation_baseline import (  # noqa: E402  (同目录 discover 载入)
+from tests.orchestration.test_evaluation_baseline import (  # noqa: E402  (包限定兄弟 import · F3 迁移口径补遗)
     UNIT_PROTOCOL,
     answer_key_for_plan,
     build_baseline_report,

@@ -30,7 +30,7 @@ sys.path.insert(0, str(REPO))
 from glue import evidence as evidence_mod  # noqa: E402
 from glue import run as run_mod  # noqa: E402
 
-from engines.test_engines_path_b import PathBTestBase, RUNS_ROOT  # noqa: E402
+from tests.engines.test_engines_path_b import PathBTestBase, RUNS_ROOT  # noqa: E402
 
 ENGINES = REPO / "config" / "engines.yaml"
 CATALOG = REPO / "config" / "scenarios" / "catalog.yaml"
