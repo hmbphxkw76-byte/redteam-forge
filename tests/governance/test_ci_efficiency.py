@@ -81,6 +81,19 @@ class TestCiTestSelector(unittest.TestCase):
             with self.subTest(paths=paths):
                 self.assertEqual(self.mod.select_tier(paths), "fast")
 
+    def test_planning_non_md_is_code_not_doc(self):
+        """P4 缺口收紧：.planning/** 下仅 .md 属文档面；治理脚本等非 .md 是可执行代码，
+        必须回退全量（否则只改 preflight_check.py 的 PR 会静默跳过治理回归）。"""
+        for paths in (
+            [".planning/skills/night-relay-ops/scripts/preflight_check.py"],
+            [".planning/skills/day-shift-ops/scripts/handoff_gate.py"],
+            [".planning/notes/data.json"],
+            [".planning/execution_status.md", ".planning/execution_log.jsonl"],
+        ):
+            with self.subTest(paths=paths):
+                self.assertEqual(self.mod.select_tier(paths), "full",
+                                 ".planning 非 .md 变更不得走快速层")
+
     def test_code_paths_select_full(self):
         prefixes = ("glue/run.py", "config/constraints.txt", "tests/governance/x.py",
                     "scripts/run_full_suite.py", ".github/workflows/ci.yml",
