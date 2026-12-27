@@ -84,6 +84,21 @@ run 集合：`52073956380 / 52073291873 / 52072345395 / 52067477860 / 5206688038
 
 **回滚路径**：`ci.yml` 单文件还原即可撤销 2.1/2.2；`scripts/run_full_suite.py` 不发生 `--shards` 参数时行为与旧版逐字等价；检查点文件位于 gitignore 运行面，删除即回退全量解析。
 
+## 三·B、P4 实测证据（run 52079903091，2026-12-27 08:14Z，四 job 全绿）
+
+| 项 | 实测 | 对基线 | 判定 |
+|---|---|---|---|
+| 步骤 9（代码 PR，fail-closed full） | 116.0 s / `Ran 1828 tests in 114.813s` / `SELECTOR: tier=full changed=12 reason=fail-closed full` | 1801 → 1828（净增 27 条新契约，零缩水） | PASS |
+| smoke 重建（warm path） | 40.0 s（dry-run 闭包证明 ~4 s + 离线解包安装 ~30 s） | 49.9 → 40.0（−20%） | 部分（见下） |
+| evidence 重建（warm path） | 45.0 s | 43.6 → 45.0（持平） | 部分（见下） |
+| 在线 `.whl.metadata`（安装本体） | 0 次（唯一命中行是 ci.yml 注释文本，非 pip 行为） | 125 → 0 | PASS |
+| 闭包校验 | `CLOSURE: constraints=2 pins · lock=128 pins(Windows 快照审计) · wheels=127 entries` → `OK` | — | PASS |
+| QA-B-05 | `pip freeze` 含 `pyrit==1.2.1`（基线落实） | — | PASS |
+
+**重建步未达 ≤10 s 的诚实归因（数据完整性优先，不虚报）**：P4 修正后 warm path 从「`--no-deps` 逐 wheel 落盘」改为「`--no-index` 离线解析 + 完整解包安装」，解包 127 包（pyarrow 62.7 MB / scipy 35.3 MB / numpy 15.7 MB）本身约占 30 s，是平台等价性的必要成本；`--no-deps` 路径在首轮 CI 已实测不可行（Windows pyrit.lock 快照 ≠ Linux 传递闭包，23 pin 缺 wheel）。**如需 ≥90%（≤5 s），唯一剩余路径是决策 165 红线内的既有动作集无法达成，须未来以「缓存已安装 venv（O2）」或「uv 并行解包」立项**——本轮 P2-② 已裁定不触红线，如实登记未达项。
+
+**选测器 P4 收紧（本轮红→绿补丁 b9945a4→5336193）**：`.planning/**` 下仅 `.md` 算文档面；治理脚本（`skills/*/scripts/*.py`）与 jsonl 账本等非 .md 一律回退全量——否则只改 `preflight_check.py` 的 PR 会静默跳过 `test_night_relay_skill` 治理回归。
+
 ## 四、不动面（红线）
 
 `.agents/skills/` 固定 20 项、冻结载荷核心与 `.txt` 字节、`config/constraints.txt` 与 `config/engines/pyrit.lock` 锁定内容、`docs/architecture/` SSOT 规格原文、ADR-004 / QA-B-05 / G8 步骤 1 / 决策 42 隔离语义 / 决策 165 红线 / 决策 166 四 job 拓扑、`main` 四条 required checks、`glue/run.py` 单一入口、`run_full_suite.py` 三变量净化与互斥锁语义、git hooks。
