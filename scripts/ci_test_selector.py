@@ -70,20 +70,29 @@ def changed_files(base: str, head: str = "HEAD", cwd=None) -> list[str] | None:
     return [line.strip() for line in proc.stdout.splitlines() if line.strip()]
 
 
-def select_tier(paths) -> str:
-    """影响面 → 层级；无法确定一律 'full'（fail-closed，禁静默跳过回归）。"""
+def classify_paths(paths) -> tuple[str, str]:
+    """影响面 → (层级, 判定理由)；无法确定一律 'full'（fail-closed，禁静默跳过回归）。"""
     if not paths:
-        return "full"
+        return "full", "fail-closed full (no/unknown diff)"
     for raw in paths:
         p = str(raw).replace("\\", "/").strip()
         parts = pathlib.PurePosixPath(p).parts
-        if (not p or p.startswith("/") or ".." in parts
-                or p.startswith(CODE_PREFIXES)):
-            return "full"
-        if p.startswith(DOC_ONLY_PREFIX) or p.endswith(".md"):
+        if not p or p.startswith("/") or ".." in parts:
+            return "full", "fail-closed full (invalid/escape path)"
+        if p.startswith(CODE_PREFIXES):
+            return "full", "code-impact full"
+        if p.endswith(".md"):
             continue
-        return "full"
-    return "fast"
+        if p.startswith(DOC_ONLY_PREFIX):
+            # P4 收紧：.planning/** 下仅 .md 是文档面；治理脚本（skills/*/scripts/*.py）、
+            # jsonl 账本等非 .md 是可执行/数据面，必须全量（禁静默跳过治理回归）。
+            return "full", "code-impact full (planning non-md)"
+        return "full", "fail-closed full (unrecognized path)"
+    return "fast", "doc-only diff"
+
+
+def select_tier(paths) -> str:
+    return classify_paths(paths)[0]
 
 
 def full_command(sys_executable: str = None) -> list[str]:
@@ -117,9 +126,9 @@ def main(argv=None) -> int:
     paths = None
     if args.tier == "auto":
         paths = changed_files(args.base, args.head)
-        tier = select_tier(paths)
+        tier, reason = classify_paths(paths)
         print(f"SELECTOR: tier={tier} changed={len(paths) if paths is not None else 'N/A'} "
-              f"reason={'doc-only diff' if tier == 'fast' else 'fail-closed full'}")
+              f"reason={reason}")
     else:
         tier = args.tier
         print(f"SELECTOR: tier={tier} (explicit)")
