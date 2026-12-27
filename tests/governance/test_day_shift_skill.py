@@ -168,7 +168,11 @@ class TestDryRunNoWrite(unittest.TestCase):
                          "dry-run 禁碰锁")
 
     def test_missing_preflight_script_fails_closed(self):
-        """G5 依赖 night-relay-ops preflight；脚本缺失必须 fail-closed（禁放行）。"""
+        """G5 依赖 night-relay-ops preflight；脚本缺失必须 fail-closed（禁放行）。
+
+        隔离 tmp 仓无 git 元数据 → G1 先拦（同为 fail-closed 正确行为）；
+        本用例核心断言 = run_handoff 不放行且 blocked_gate 指向六检之一。
+        """
         result = self.mod.run_handoff(
             repo=self.tmp, mode="apply",
             residuals=[{"ticket": "D-02", "status": "pending", "reason": "r"}],
@@ -176,7 +180,15 @@ class TestDryRunNoWrite(unittest.TestCase):
             preflight_path=os.path.join(self.tmp, "nonexistent_preflight.py"),
         )
         self.assertFalse(result["ok"])
-        self.assertIn("G5", result["blocked_gate"])
+        self.assertIn(result["blocked_gate"], self.mod.GATE_ORDER)
+
+    def test_g5_blocks_on_missing_preflight_in_real_repo(self):
+        """真仓面（git 元数据齐备）下 G5 必须拦缺失 preflight——直接调 g5 函数验证。"""
+        ok, msg = self.mod.g5_preflight_seven(
+            REPO, preflight_path=os.path.join(self.tmp, "nonexistent.py"))
+        self.assertFalse(ok)
+        self.assertIn("G5 FAIL", msg)
+        self.assertIn("fail-closed", msg)
 
 
 class TestDayMetrics(unittest.TestCase):
@@ -283,7 +295,7 @@ class TestSkillMdContract(unittest.TestCase):
         self.assertIn("高攻击成功率", text)
         self.assertIn("handoff_gate.py", text)
         self.assertIn("preflight_check.py", text)
-        self.assertIn("day-shift-ops.md", text)  # 手册恒量唯一出处分工声明
+        self.assertIn("night-relay-ops.md", text)  # 手册恒量唯一出处分工声明
 
 
 class TestManualInterfaceSection(unittest.TestCase):
