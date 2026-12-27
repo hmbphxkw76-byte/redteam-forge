@@ -1,6 +1,6 @@
 # `.planning/` 编排层目录说明
 
-> version: 1.1 | 2026-12-25 | 定位：本目录属编排层 bookkeeping（入 git、不入分发面），**不是事实源**。架构事实源 = `docs/architecture/INDEX.md`（plan: v7.7）+ `chapters/`；需求事实源 = 主需求 llm-security-optimization 已归档（archive/topics/ 下 · 2026-12-25 N7；锚点经冻结清单登记）。本目录结构变更不升 SSOT plan 版本（无架构语义变更，`chapters/`/`INDEX.md` 仅机械路径迁移）。
+> version: 1.1 | 2026-12-25 | 定位：本目录属编排层 bookkeeping（入 git、不入分发面），**不是事实源**。架构事实源 = `docs/architecture/INDEX.md`（plan: v8.0）+ `chapters/`；需求事实源 = 主需求 llm-security-optimization 已归档（archive/topics/ 下 · 2026-12-25 N7；锚点经冻结清单登记）。本目录结构变更不升 SSOT plan 版本（无架构语义变更，`chapters/`/`INDEX.md` 仅机械路径迁移）。**编排固定入口 = `.planning/governance/skill-combination-contract.md`（最佳技能组合契约，第一原则 = 高攻击成功率居首）；SSOT 变更记录唯一编辑点 = `.planning/governance/architecture_changelog.md`（v8.0 起）。**
 
 ## 1. 四层结构（唯一事实标准）
 
@@ -18,7 +18,7 @@
 │   ├── stages/                      #   A–F 工单与条目清单
 │   ├── topics/dev-workflow-alignment/  # 闭环专题四件套
 │   └── *.md                         #   4 个 legacy 快照（指针头留顶层）
-├── skills/                          # 工具层：治理/流程技能（现役 7 个，登记与防通胀不建清单见 §7）
+├── skills/                          # 工具层：治理/流程技能（现役 8 个，登记与防通胀不建清单见 §7）
 ├── documents/                       # 文档层：可复制提示词全文（当前唯一 = 必清，跨 IDE 用）
 └── spike/                           # 冻结不动（硬引用见 §5）
 ```
@@ -32,7 +32,7 @@
 | 需求层 | `requirements/<需求 slug>/` | **自包含**：方案 + 模板 + 总控 + 降级留档同目录；新会话入口与执行机预置清单已并入总控 §〇 / §九 9.7 |
 | 产物层 | `stages/<需求 slug>/<stage>/` | **空是常态**；阶段 A 开跑后落条目清单/工单集/门禁记录，收口即迁 `archive/` |
 | 历史层 | `archive/`（含 `stages/`、`topics/`） | **只读**；顶层 4 快照必须带指针头（`已归档` + `权威去向`）；活文档禁引具体归档文件为权威来源 |
-| 工具层 | `skills/` | 治理/流程技能（现役 7 个，登记与防通胀不建清单见 §7），权威输入表只引用 SSOT / 需求层路径 |
+| 工具层 | `skills/` | 治理/流程技能（现役 8 个，登记与防通胀不建清单见 §7），权威输入表只引用 SSOT / 需求层路径 |
 | 文档层 | `documents/` | 跨 IDE 可复制提示词全文（现两份：`repo-sync-clean.md` = 必清九步 + A–G 细则；`night-relay-ops.md` = 夜跑协议恒量唯一出处，技能只引用不复制）；入 git、不入发布面、不是架构事实源；与 skills/ 的 dev-workflow 不重叠 |
 | 冻结层 | `spike/` | 原地不动；`config/engines*.lock`、`config/targets/mcp_server.schema.yaml`、`tests/test_mcp_target_schema.py` 与冻结章 `ch08:41` / `ch11:28-29` 硬引用其路径 |
 

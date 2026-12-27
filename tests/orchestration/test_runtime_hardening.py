@@ -53,7 +53,7 @@ from glue.orchestrate import (  # noqa: E402
     run_hybrid_campaign,
     run_static_campaign,
 )
-from orchestration.test_hybrid_orchestration import (  # noqa: E402  (同目录 discover 载入)
+from tests.orchestration.test_hybrid_orchestration import (  # noqa: E402  (同目录 discover 载入)
     CAP_LLM,
     GATES_ALL,
     FakeSpawn,

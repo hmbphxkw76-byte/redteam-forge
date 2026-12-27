@@ -276,7 +276,7 @@ def main() -> int:
     anchors = [
         (plan_text, ["### 0.2 单一出处纪律", "### 0.4 变更控制", "### 4.3 唯一入口纪律",
                      "### 7.1 完整目录树", "### 7.3 命名规范", "## 9. 实施顺序"]),
-        (index_text, ["plan: v7.7", "唯一真实事实源（SSOT）", "§ 号冻结"]),
+        (index_text, ["plan: v8.0", "唯一真实事实源（SSOT）", "§ 号冻结"]),
     ]
     if has_active_req:
         anchors += [
@@ -342,6 +342,7 @@ def main() -> int:
     bad_slug = sorted(d for d in type_subdirs if not slug_re.match(d))
     allowed_top = {
         "requirements", "stages", "archive", "skills", "documents", "spike",
+        "governance",  # v8.0 docs-slim：SSOT 变更记录/历史台账/技能组合契约治理载体
     }
     top_dirs = sorted(
         p.name for p in PLANNING.iterdir()

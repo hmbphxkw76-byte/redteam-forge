@@ -1,9 +1,5 @@
 ---
 section: "3"
-status: 已实施
-source: 定稿方案v6.8 §3
-supplement: LLM优化v0.10.0 §3
-supplement_status: 已实施
 ---
 
 ## 3. 执行架构
@@ -146,7 +142,7 @@ engines:
 
 ---
 
-<!-- llm-opt-supplement:start | source: 最终LLM安全优化方案.md v0.10.0 §3 | status: 待实施（WP 区间见 INDEX 吸收映射表） -->
+<!-- llm-opt-supplement:start | source: 最终LLM安全优化方案.md v0.10.0 §3-->
 
 ## 【原优化方案 §3】总体架构
 

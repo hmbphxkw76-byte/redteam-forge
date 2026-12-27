@@ -1,6 +1,6 @@
 # 实施对齐与验证提示词模板（skill-driven-engagement-platform · 配套设计 v0.2.1）
 
-> 版本：v1.0｜日期：2026-12-25｜配套权威：《skill_driven_engagement_platform_design.md》v0.2.1（下称"设计"，路径 `.planning/requirements/skill-driven-engagement-platform/`）；上游基线：`docs/architecture/INDEX.md`（SSOT v7.7，下称"SSOT"——INDEX.md + chapters/ 为架构唯一事实源）。
+> 版本：v1.0｜日期：2026-12-25｜配套权威：《skill_driven_engagement_platform_design.md》v0.2.1（下称"设计"，路径 `.planning/requirements/skill-driven-engagement-platform/`）；上游基线：`docs/architecture/INDEX.md`（SSOT v8.0，下称"SSOT"——INDEX.md + chapters/ 为架构唯一事实源）。
 > **地位声明**：本模板是设计的实施配套工具（需求级流程文件 · bookkeeping 层），不是第二事实源。一切规格只引用设计章节号；矩阵中的"摘要"仅为定位提示，冲突时以设计原文为准。涉及执行层架构（glue 文件清单、目录树、命名、V1 边集、schema_version）时以 SSOT 为最终权威。
 > **使用总则**：五个提示词块均可整块拷贝到新会话直接使用，仅需填入 ⟨…⟩ 填空字段；流程编排经 `.planning/skills/dev-workflow` 驱动；发现设计问题一律走 P4（SSOT §0.4 变更控制），任何位置不允许就地私改设计。
 > **红线总纲（全程有效）**：唯一执行入口 `glue/run.py`、禁直连引擎（SSOT §4.3）；新增编排模块全部落 `glue/`（0.9.0 用户拍板）；命名 10 硬规则（SSOT §7.3）；单一出处纪律（SSOT §0.2）；V1 边集变更仅限登记型工单（设计 §九 A-04）；禁 --purge --apply。

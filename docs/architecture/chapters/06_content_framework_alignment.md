@@ -1,9 +1,5 @@
 ---
 section: "6"
-status: 已实施
-source: 定稿方案v6.8 §6
-supplement: LLM优化v0.10.0 §6+§7+§8
-supplement_status: 已实施
 ---
 
 ## 6. 内容层与框架对齐
@@ -61,7 +57,7 @@ supplement_status: 已实施
 
 ---
 
-<!-- llm-opt-supplement:start | source: 最终LLM安全优化方案.md v0.10.0 §6+§7+§8 | status: 待实施（WP 区间见 INDEX 吸收映射表） -->
+<!-- llm-opt-supplement:start | source: 最终LLM安全优化方案.md v0.10.0 §6+§7+§8-->
 
 ## 【原优化方案 §6】OffSec OSAI AI-300 对齐设计
 

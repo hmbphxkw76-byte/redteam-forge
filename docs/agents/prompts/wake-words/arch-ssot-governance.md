@@ -2,7 +2,7 @@
 wake_word: 必核
 aliases: ["按 arch-ssot-governance 检查"]
 skill_source: .planning/skills/arch-ssot-governance/SKILL.md
-skill_version: "1.3"
+skill_version: "2.0"
 ---
 
 # 必核（arch-ssot-governance）唤醒词入口

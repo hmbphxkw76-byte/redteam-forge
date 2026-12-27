@@ -37,7 +37,7 @@ sys.path.insert(0, str(REPO))
 from glue import evidence as evidence_mod  # noqa: E402
 from glue import run as run_mod  # noqa: E402
 
-from engines.test_engines_path_b import PathBTestBase, RUNS_ROOT  # noqa: E402  (同目录 discover 载入)
+from tests.engines.test_engines_path_b import PathBTestBase, RUNS_ROOT  # noqa: E402  (同目录 discover 载入)
 
 HARNESS_SCRIPT = REPO / ".agents" / "skills" / "mcp-attack" / "scripts" / "mcp_harness_runner.py"
 FIXTURE_HARNESS = REPO / "tests" / "fixtures" / "mcp_harness_fixture_runner.py"

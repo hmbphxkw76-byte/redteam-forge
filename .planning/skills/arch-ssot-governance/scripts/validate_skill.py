@@ -6,8 +6,9 @@
 
 断言维度（范式对齐 dev-workflow validate_skill.py）：
   F-01..F-05 功能完整性（frontmatter/四步循环/三层门/权威输入/记录节）
-  S-01..S-08 规范符合性（落位纪律/行数上限/禁绕过命令/规则表完备/references 无孤儿/纪律自洽/接线在位/防漂移规则在位）
+  S-01..S-10 规范符合性（落位/行数/禁绕过/规则表/无孤儿/纪律自洽/接线在位/防漂移规则/载体指针/现行态声明）
   G-01..G-03 门执行活性（三命令现跑 EXIT 0 = 落位即验证）
+  A-01..A-05 ASR 优先与分层门守恒（四载体条款/分层表/L0 一致/ch00 载体条款/契约文首原则）
 退出码：0 = 全部通过；1 = 存在失败；2 = 环境缺失（PyYAML 不可用）。
 """
 
@@ -165,6 +166,62 @@ def main() -> int:
     g3 = run_cmd([sys.executable, str(REPO / "scripts" / "generate_index.py"), "--check"])
     check("G-03", g3.returncode == 0,
           f"generate_index --check rc={g3.returncode} {g3.stdout.strip()[:60]}")
+
+    # ── S-09/S-10 + A-01..A-05（v2.0 docs-slim：载体指针 + 分层门 + ASR 判据）──
+    changelog = PLANNING / "governance" / "architecture_changelog.md"
+    changelog_text = changelog.read_text(encoding="utf-8") if changelog.is_file() else ""
+    ch00 = (ARCH / "chapters" / "00_charter_change_control.md").read_text(encoding="utf-8")
+    contract = PLANNING / "governance" / "skill-combination-contract.md"
+    contract_text = contract.read_text(encoding="utf-8") if contract.is_file() else ""
+    agents_text = (REPO / "AGENTS.md").read_text(encoding="utf-8")
+
+    # S-09 变更记录载体指针在位（SKILL 引用 changelog 路径 + ch11 §11.2 指针形态）
+    ch11 = (ARCH / "chapters" / "11_document_governance.md").read_text(encoding="utf-8")
+    s09_ok = (
+        changelog.is_file()
+        and "governance/architecture_changelog.md" in skill_text
+        and "载体迁移登记" in ch11
+        and "architecture_changelog.md" in ch11
+    )
+    check("S-09", s09_ok, "变更记录载体指针在位（changelog 载体存在 + SKILL/ch11 §11.2 指针）")
+
+    # S-10 目标态转现行态声明（unified-format 头部「转为现行态」句式 + 契约载体存在）
+    s10_ok = (
+        "转为「现行态契约」" in fmt_text and contract.is_file()
+    )
+    check("S-10", s10_ok, "R-GOV 目标态已转现行态声明 + 技能组合契约载体存在")
+
+    # A-01 ASR 优先条款在位（四载体：fmt §七 / SKILL / ch00 §0.4 / AGENTS.md）
+    a01_ok = all(
+        "高攻击成功率" in t or "ASR" in t
+        for t in (fmt_text, skill_text, ch00, agents_text)
+    ) and all("ASR 影响" in t for t in (changelog_text, ch00))
+    check("A-01", a01_ok, "ASR 优先条款四载体在位 + changelog ASR 影响字段")
+
+    # A-02 分层变更门在位（L0–L3 表 + S-EX-3 轻量通道三载体同源）
+    a02_ok = all(
+        k in t for t in (fmt_text, ch00) for k in ("L0 硬约束", "L1 架构语义", "L2 已知面扩展", "L3 零语义")
+    ) and "S-EX-3" in ch00 and "L0 硬约束" in contract_text
+    check("A-02", a02_ok, "分层变更门 L0–L3 三载体在位（fmt/ch00/契约）+ S-EX-3 轻量通道")
+
+    # A-03 L0 清单与 AGENTS.md 核心规则一致性（run.py 唯一入口 + scope fail-closed 交集非空）
+    a03_ok = (
+        "glue/run.py" in ch00 and "run.py" in agents_text
+        and "scope" in ch00 and "fail-closed" in agents_text.lower()
+        and "V1 边集" in ch00
+    )
+    check("A-03", a03_ok, "L0 清单与 AGENTS.md 核心规则一致（run.py/scope fail-closed/V1 交集）")
+
+    # A-04 ch00 §0.4 载体条款在位（六步 + changelog 载体路径出现在 §0.4 正文）
+    s04 = re.search(r"### 0\.4 变更控制.*?(?=### 0\.5|## )", ch00, re.S)
+    a04_ok = bool(s04) and "architecture_changelog.md" in s04.group(0) \
+        and "分层变更门" in s04.group(0)
+    check("A-04", a04_ok, "ch00 §0.4 嵌入分层门 + changelog 载体条款")
+
+    # A-05 契约文首原则节在位（第一原则 = 高攻击成功率居首，位于文首 header 区）
+    a05_ok = contract.is_file() and "第一原则" in contract_text[:600] \
+        and "高攻击成功率" in contract_text[:600]
+    check("A-05", a05_ok, "技能组合契约文首第一原则节在位（高 ASR 居首）")
 
     # ── 输出 ────────────────────────────────────────────────────────────────
     width = max(len(cid) for cid, _, _ in RESULTS)

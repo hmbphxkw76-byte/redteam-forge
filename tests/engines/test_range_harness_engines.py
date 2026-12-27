@@ -43,7 +43,7 @@ sys.path.insert(0, str(REPO))
 from glue import evidence as evidence_mod  # noqa: E402
 from glue import run as run_mod  # noqa: E402
 
-from engines.test_engines_path_b import (  # noqa: E402  (同目录 discover 载入)
+from tests.engines.test_engines_path_b import (  # noqa: E402  (同目录 discover 载入)
     KEYS, PathBTestBase, RUNS_ROOT, sign_scope,
 )
 

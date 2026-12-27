@@ -1,9 +1,5 @@
 ---
 section: "4"
-status: 已实施
-source: 定稿方案v6.8 §4
-supplement: LLM优化v0.10.0 §4
-supplement_status: 已实施
 ---
 
 ## 4. 授权门与安全控制（AR-3 修复，恢复强制控制）
@@ -47,7 +43,7 @@ AGENTS.md 核心规则（英文 + 中文对照）表述为：**所有执行经 `
 
 ---
 
-<!-- llm-opt-supplement:start | source: 最终LLM安全优化方案.md v0.10.0 §4 | status: 待实施（WP 区间见 INDEX 吸收映射表） -->
+<!-- llm-opt-supplement:start | source: 最终LLM安全优化方案.md v0.10.0 §4-->
 
 ## 【原优化方案 §4】静态编排优化设计方案（Code-driven）
 

@@ -205,7 +205,7 @@ def check_versions(problems):
         problems.append("版本三处不一致：INDEX=%s AGENTS=%s dist=%s" % (iv, av, dv))
 
 
-# ---- 检查 3：INDEX 注册表与磁盘一致 ----
+# ---- 检查 3：INDEX 注册表与磁盘一致（v8.0：frontmatter 仅 {section}） ----
 def check_registry(problems):
     rows = {}
     in_table = False
@@ -213,14 +213,14 @@ def check_registry(problems):
         if ln.startswith("| §") and "文件路径" not in ln:
             m = REGISTRY_RE.match(ln)
             if m:
-                rows[int(m.group(1))] = (m.group(2), m.group(3))
+                rows[int(m.group(1))] = m.group(2)
             in_table = True
         elif in_table and not ln.startswith("|"):
             break
     if sorted(rows) != list(range(13)):
         problems.append("INDEX 注册表 § 行不完整：%s" % sorted(rows))
         return
-    for n, (path, status) in rows.items():
+    for n, path in rows.items():
         full = os.path.join(ARCH, path)
         if not os.path.isfile(full):
             problems.append("INDEX §%d 指向不存在文件 %s" % (n, path))
@@ -231,18 +231,44 @@ def check_registry(problems):
             continue
         if fm.get("section") != str(n):
             problems.append("%s frontmatter section=%r != §%d" % (path, fm.get("section"), n))
-        if fm.get("status") not in ("已实施", "deprecated"):
-            problems.append("%s frontmatter status=%r 非法枚举" % (path, fm.get("status")))
-        want_sup = "＋待实施增补" in status
-        has_sup = fm.get("supplement_status") == "待实施"
-        if want_sup != has_sup:
-            problems.append("%s 注册表 status（%s）与 frontmatter supplement_status=%r 不一致"
-                            % (path, status, fm.get("supplement_status")))
+        extra = sorted(set(fm) - {"section"})
+        if extra:
+            problems.append("%s frontmatter 出现保留集外字段（R-GOV-01/09，v8.0 仅 {section}）：%s"
+                            % (path, extra))
     for name in gen.chapter_files():
         fm = parse_frontmatter(read_text(os.path.join(CH_DIR, name)))
-        if not fm or not all(k in fm for k in
-                             ("section", "status", "source", "supplement", "supplement_status")):
-            problems.append("%s frontmatter 固定 schema 字段缺失" % name)
+        if not fm or "section" not in fm:
+            problems.append("%s frontmatter 缺 section 字段" % name)
+
+
+# ---- 检查 7：docs/ 过程内容探测器（D-2，v8.0 docs-slim） ----
+# 三类过程内容形状：版本台账行 / 评审对照行 / 台账修复行。命中即 FAIL；
+# 白名单：ch11 §11.2/§11.3/§11.4 与 ch12 §12.1/§12.2 的单行指针行
+# （"载体迁移登记"句式）与治理载体自身（.planning/governance/，不在 docs/ 面）。
+PROC_CHANGELOG_ROW = re.compile(r"^\|\s*v\d+\.\d+\s*\|\s*\d{4}-\d{2}-\d{2}\s*\|")
+PROC_LEDGER_ROW = re.compile(r"^\|\s*(S-(AR|DE|EX|RB|IC|SE)-\d+|A-\d+|C\d+)\s*\|")
+PROC_MIGRATION_NOTE = re.compile(r"载体迁移登记（v8\.0")
+PROC_ALLOW_HITS = 0
+
+
+def check_process_content(problems):
+    global PROC_ALLOW_HITS
+    for name in gen.chapter_files():
+        path = os.path.join(CH_DIR, name)
+        hits = 0
+        for i, ln in enumerate(read_text(path).split("\n"), 1):
+            if PROC_MIGRATION_NOTE.search(ln):
+                hits += 1  # 指针行本身含历史节标题词，放行并计数
+                continue
+            for pat in (PROC_CHANGELOG_ROW, PROC_LEDGER_ROW):
+                if pat.search(ln):
+                    problems.append(
+                        "%s:%d docs/ 出现过程内容（D-2 检查 7；版本台账/评审台账/审计台账"
+                        "行禁入 SSOT，迁 .planning/governance/）：%s"
+                        % (os.path.relpath(path, REPO).replace("\\", "/"), i,
+                           ln[:60]))
+                    break
+        PROC_ALLOW_HITS += hits
 
 
 # ---- 检查 4：重组装 diff 为空 ----
@@ -332,13 +358,14 @@ def main(argv=None):
     check_assembly(problems)
     check_archive(problems)
     check_engineering_face(problems)
+    check_process_content(problems)
     if problems:
         sys.stderr.write("lint_arch_refs: %d 项漂移\n" % len(problems))
         for p in problems[:60]:
             sys.stderr.write("  - %s\n" % p)
         return 1
     sys.stdout.write("lint_arch_refs: OK（引用可解析/版本三处一致/锚点唯一/注册表一致/"
-                     "重组装一致/归档纪律全过）\n")
+                     "重组装一致/归档纪律/frontmatter 仅 section/过程内容探测全过）\n")
     return 0
 
 

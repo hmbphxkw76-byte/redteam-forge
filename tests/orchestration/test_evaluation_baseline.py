@@ -32,7 +32,7 @@ from glue import evidence as evidence_mod  # noqa: E402
 from glue import orchestrate  # noqa: E402
 from glue import scope as scope_mod  # noqa: E402
 from glue import verifiers as verifier_mod  # noqa: E402
-from evidence.test_verifiers import SAMPLES  # noqa: E402  (同目录 discover 载入)
+from tests.evidence.test_verifiers import SAMPLES  # noqa: E402  (包限定兄弟 import · F3 迁移口径补遗)
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 RUNS_ROOT = REPO / "evidence" / "runs"

@@ -22,7 +22,7 @@ from glue.orchestrate import (  # noqa: E402
     validate_playbook,
 )
 
-from orchestration.test_task_loop_bounds import sample_contract  # noqa: E402  (tests 目录同层导入)
+from tests.orchestration.test_task_loop_bounds import sample_contract  # noqa: E402  (tests 目录同层导入)
 
 
 class SixStageEvaluatorTest(unittest.TestCase):

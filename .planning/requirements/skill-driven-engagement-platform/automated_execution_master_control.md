@@ -3,7 +3,7 @@
 > 版本：v1.1｜日期：2026-12-27｜门判据 L2 升级（决策 177）：门-T 判据③与门-P3 判据③追加「验证载体/验证流程改动须附端到端自证实跑证据（cleanup 后证据存活）」（源自 create-verification-skill 自证纪律 · 用户拍板门-T+门-P3 双落点）；状态机/门结构/红线其余语义零改动。
 > 版本：v1.0.1｜日期：2026-12-25｜v1.0.1 结构对齐增补（CI static-checks F-06/S-05 slug 条件断言修复 · 夜跑队列 1226-M4 收口波及）：v1.0 实例化时 slug 行尚未置位，本地 validate_skill 按无活跃需求态放行（需求级断言跳过）；slug 置位与 MC 同 PR 落盘后，校验器断言升级——补 §〇 续跑入口 + §九 9.2/9.3/9.4 子节与 9.7 附录注记（F-06 锚点）；状态机/门判据/红线语义零改动，纯结构增补。
 > 版本：v1.0｜日期：2026-12-25｜初始化（夜跑队列 1226-M4 · 决策 160② slug 绑定）：以归档先例 `.planning/archive/topics/llm-security-optimization/requirements/automated_execution_master_control.md` 为格式基准实例化本需求级总控；状态机 = 设计 §九 阶段 A→E；门-P1 已 PASS（`A/gate-P1-A-2026-12-24.md` 判据 ①–④ 4/4）；SSOT 版本引用 **v7.7**（CI 版本一致步骤依赖——ci.yml P1-2 slug 动态校验：本文件须含现势 SSOT 版本串，漂移即 fail-closed）。
-> **地位声明**：本文件是执行编排工具（需求级流程文件 · bookkeeping 层），不是事实源。规格只引用《skill_driven_engagement_platform_design.md》v0.2.1（下称"设计"，路径 `.planning/requirements/skill-driven-engagement-platform/`）；执行层架构与治理以 `docs/architecture/INDEX.md`（v7.7，下称"SSOT"——INDEX.md + chapters/ 为架构唯一事实源）为准。冲突以设计/SSOT 原文为准；本文件禁含 SSOT 语义改写，发现规格问题一律走 P4 变更控制（SSOT chapters/00 §0.4），禁止就地私改。
+> **地位声明**：本文件是执行编排工具（需求级流程文件 · bookkeeping 层），不是事实源。规格只引用《skill_driven_engagement_platform_design.md》v0.2.1（下称"设计"，路径 `.planning/requirements/skill-driven-engagement-platform/`）；执行层架构与治理以 `docs/architecture/INDEX.md`（v8.0，下称"SSOT"——INDEX.md + chapters/ 为架构唯一事实源）为准。冲突以设计/SSOT 原文为准；本文件禁含 SSOT 语义改写，发现规格问题一律走 P4 变更控制（SSOT chapters/00 §0.4），禁止就地私改。
 > **续跑方式**：任意新会话引用本文件 → 读 `.planning/execution_status.md`（本需求经头部 `active_requirement_slug: skill-driven-engagement-platform` 定位）→ 按本文状态机定位当前工单续行；按 §五 单写者协议落账。
 
 ## 〇、续跑入口（新会话提示词正文 · 先例 §〇 同型）
@@ -16,11 +16,11 @@
 工作目录：D:\文档\GitHub\redteam-forge
 
 一、唯一权威（只引用路径与章节号，禁止凭记忆复述规格）
-- 架构 SSOT：docs/architecture/INDEX.md（v7.7；chapters 00–12 为架构唯一事实源；变更控制 = chapters/00 §0.4）
+- 架构 SSOT：docs/architecture/INDEX.md（v8.0；chapters 00–12 为架构唯一事实源；变更控制 = chapters/00 §0.4）
 - 设计：.planning/requirements/skill-driven-engagement-platform/skill_driven_engagement_platform_design.md（v0.2.1）
 - 进度真源：.planning/execution_status.md（双机状态 / 决策日志 / 待拍板队列 / handoff）
 - 编排：.planning/requirements/skill-driven-engagement-platform/automated_execution_master_control.md（本文）
-- 上下文：AGENTS.md（核心规则/扩展规则/资产索引；plan:v7.7）
+- 上下文：AGENTS.md（核心规则/扩展规则/资产索引；plan:v8.0）
 - 流程技能：.planning/skills/dev-workflow/SKILL.md（唯一流程编排入口）+ .planning/skills/framework-review/SKILL.md（维护期/季度复核）
 
 二、环境（已就绪，禁止重复安装）

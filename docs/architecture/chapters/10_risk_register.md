@@ -1,9 +1,5 @@
 ---
 section: "10"
-status: 已实施
-source: 定稿方案v6.8 §10
-supplement: LLM优化v0.10.0 §11
-supplement_status: 已实施
 ---
 
 ## 10. 风险登记簿
@@ -24,7 +20,7 @@ supplement_status: 已实施
 
 ---
 
-<!-- llm-opt-supplement:start | source: 最终LLM安全优化方案.md v0.10.0 §11 | status: 待实施（WP 区间见 INDEX 吸收映射表） -->
+<!-- llm-opt-supplement:start | source: 最终LLM安全优化方案.md v0.10.0 §11-->
 
 ## 【原优化方案 §11】风险、对策与非目标
 

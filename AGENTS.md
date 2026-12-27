@@ -1,4 +1,4 @@
-> version: 0.2.0 | 2026-12-25 | plan: v7.7
+> version: 0.2.0 | 2026-12-25 | plan: v8.0
 > 架构 SSOT: docs/architecture/INDEX.md (plan: v7.7)
 
 # AI Red Team Offensive
@@ -39,7 +39,19 @@ morning reports with revert paths.
 （尽量减少人工干预：执行体自主决策并择优执行——高攻击成功率居首（AI red team
 offender 实战口径）、对齐最佳实践与体系一致性；人工确认仅限架构调整重大事项
 （SSOT 升版、V1 边集/glue 运行时变更、目录重构、ADR 级阈值）；下指令即授权，
-晨报事后审计留痕、可回退。）
+晨报事后审计留痕、可回退。变更分层门与 ASR 判据规范出处 = chapters/00 §0.4；
+技能编排契约 = .planning/governance/skill-combination-contract.md。）
+
+## Skill Wake-Word Entry Points（技能唤醒词入口 · v8.0）
+
+Whitelist wake words: `必清` (repo clean) + `白班`/`夜验`/`必核`/`必优`/`必开`
+(five skill entries). Full entry texts live in
+`docs/agents/prompts/wake-words/`; normative single source = each
+`.planning/skills/<name>/SKILL.md`; mechanical guard =
+`scripts/check_wake_words.py`.
+（技能唤醒词白名单 = `必清` + 五技能入口 `白班`/`夜验`/`必核`/`必优`/`必开`；
+入口全文见 `docs/agents/prompts/wake-words/`，规范单一出处 = 各
+`.planning/skills/<name>/SKILL.md`，机械校验 = scripts/check_wake_words.py。）
 
 ## 交互协议：默认提示词润色（2026-12-03 用户设定，强制；2026-12-27 确认保留并增补）
 
