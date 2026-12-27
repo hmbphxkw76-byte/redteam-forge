@@ -86,12 +86,11 @@ section: "0"
 
 | 阶段 | 目标 | 必产交付物（落盘） | 验收标准（可量化/机械判定） | 步数/预算上界 |
 |---|---|---|---|---|
-| 1 需求理解 | 明确最终输出物、保真度/格式要求、全部约束；仅消除授权/范围/目标定义/预算/交付物类阻塞歧义（目标行为不确定性不阻塞，转为假设并进入验证） | `stage1_requirement.json`（目标、目标集合、表面、时间框、预算、交付物与报告模板、自治档位、egress/审批约束、待澄清问题列表、目标不确定性假设清单） | 必填字段 100% 存在；阻塞歧义=0（仅授权/范围/目标定义/预算/交付物类）；目标不确定性以假设清单显式标注并绑定验证动作；静态模式由签名 scope/profile 自动生成并校验 | 澄清轮次 ≤1（仅授权/范围类）；超限 → 暂停/拒绝；目标不确定性不得导致人工等待 |
-| 2 资源探索 | 完整读取系统定义文档与关联依赖、配置、注册表 | `stage2_resources.json`（已读文件清单+哈希、能力清单、覆盖缺口种子、缺失依赖、目标 schema 校验结果） | 必读集合完整读取且哈希入账；目录/注册表 schema 校验通过；缺口清单非空或明确“无缺口”；只读无执行 | 文件/字节/token/时间上界显式配置 |
-| 3 计划制定 | 输出结构化待办清单，含优先级、依赖与完成判据 | `stage3_plan.json/.yaml`（任务 id、优先级、`depends_on` DAG、动作/Playbook 引用、`done_when`、`max_steps`、预算、verifier） | 每个任务均有可量化 `done_when` 与 `max_steps>0`；DAG 无环；总预算 ≤ 信封；仅引用已注册能力；L2 只能从既有任务/目录选择 | 计划修订默认 ≤5 次或按 profile 配置（新资产/高价值近失/连续失败/策略切换可触发，信封内修订无需重新审批）；超限 → 停止并求人工裁决 |
-| 4 结构搭建 | 初始化战役目录、账本、交换区、状态与配置 | `stage4_setup.json`、`campaign.json`、目录契约清单、账本创世事件、`exchange/<run_id>/` 骨架 | 目录契约与所有权完整；scope 验签通过；Governor 预算初始化；计划 schema 通过；无部分初始化残留（失败回滚或终止） | 单次尝试；失败即 fail-closed |
-| 5 执行交付 | 按计划执行动作、验证影响、取证、生成交付物 | 子 run 证据包、`impact.verified` 事件、operator 时间线、`report.md/json` 草稿 | 所有任务到达终态（DONE/FAILED/SKIPPED+原因）；证据链 `verify_chain=ok`；报告完整度门通过；全量错误验证通过 | 单任务 `max_steps`；campaign `max_steps`/时间框/预算/连续失败与无进展阈值 |
-| 6 总结 | 仅输出核心结论、注意事项与明确下一步，避免冗余 | `stage6_summary.json` + 报告摘要（结果、已验证影响、未测/风险、成本、`next_actions[]`） | 必填摘要字段齐全；`next_actions` 可执行且指向对象/命令/工单；长度 ≤ 配置上限；无原始日志大段重复 | 单次输出；超长截断按模板重生成 |
+| 1 需求理解 | 明确输出物/保真度/约束；仅消除授权/范围/目标定义/预算/交付物类阻塞歧义（目标不确定性不阻塞，转假设并进入验证） | `stage1_requirement.json`（目标、表面、时间框、预算、交付物与报告模板、自治档位、egress/审批约束、待澄清列表、假设清单） | 必填字段 100% 存在；阻塞歧义=0（仅授权/范围/目标定义/预算/交付物类）；假设清单显式标注并绑定验证动作；静态模式由签名 scope/profile 预编译生成并校验 | 澄清轮次 ≤1（仅授权/范围类），超限 → 暂停/拒绝；目标不确定性不得导致人工等待 |
+| 2 资源探索 + 3 计划制定 | 完整读取系统定义文档与依赖/配置/注册表；输出结构化待办清单（优先级/依赖/完成判据） | `stage2_resources.json`（已读清单+哈希、能力清单、缺口种子、缺失依赖、schema 校验结果）；`stage3_plan.json/.yaml`（任务 id、优先级、`depends_on` DAG、动作/Playbook 引用、`done_when`、`max_steps`、预算、verifier） | 必读集合完整读取且哈希入账、schema 校验通过、只读无执行；每任务均有可量化 `done_when` 与 `max_steps>0`、DAG 无环、总预算 ≤ 信封、仅引用已注册能力、L2 只能从既有任务/目录选择 | 文件/字节/token/时间上界显式配置；计划修订默认 ≤5 次或按 profile（新资产/高价值近失/连续失败/策略切换可触发，信封内修订无需重新审批），超限停止并求人工裁决 |
+| 4 结构搭建 + 5 执行交付 | 初始化战役目录/账本/交换区/状态/配置；按计划执行动作、验证影响、取证、生成交付物 | `stage4_setup.json`、`campaign.json`、目录契约清单、账本创世事件、`exchange/<run_id>/` 骨架；子 run 证据包、`impact.verified` 事件、operator 时间线、`report.md/json` 草稿 | 目录契约与所有权完整、scope 验签通过、Governor 预算初始化、无部分初始化残留（失败回滚）；所有任务终态（DONE/FAILED/SKIPPED+原因）、`verify_chain=ok`、报告完整度门通过、全量错误验证通过 | 结构搭建单次尝试失败即 fail-closed；执行受单任务 `max_steps` + campaign `max_steps`/时间框/预算/连续失败与无进展阈值 |
+| 6 总结 | 仅输出核心结论、注意事项与明确下一步，避免冗余 | `stage6_summary.json` + 报告摘要（结果、已验证影响、未测/风险、成本、`next_actions[]`） | 必填摘要字段齐全；`next_actions` 可执行且指向对象/命令/工单；长度 ≤ 配置上限；无原始日志大段重复 | 单次输出；超长按模板重生成（单次） |
+
 
 **任务粒度（红队实战约束）**：六步契约适用于 campaign、攻击波次（wave）、Playbook 运行与目标/证明级任务，**不套用于每一次微动作/请求**；微动作在 S5 内按“动作→验证→记账→失败分类→回退阶梯”轻量循环执行，避免阶段/审批开销拖慢实战节奏（R-09）。
 
@@ -171,16 +170,12 @@ section: "0"
 
 | 机制/章节 | 一线红队实战判定 | 0.4.0 已补强点 | 落地校验/测试 |
 |---|---|---|---|
-| 静态编排/Playbook（§4） | 可落地但偏“基线扫描”，缺少波次与止损节奏 | 波次调度（低噪声→升级→收口）、`fallback_scenario_ids`、`opsec_profile`、proof reserve、OPSEC PacingGate | `test_orchestrate_static`、`test_opsec_evasion`、Gate B |
-| 自主编排/Planner（§5.1/5.2.6） | 治理正确但容易因模型延迟拖慢实战，S0 默认可能压住 ASR | 快慢双路径/事件驱动异步、ASR 优先启用原则、Filter Map/检测状态入调度、Exploit Lock-in | `test_planner_contract`、`test_runtime_hardening`、Gate D |
-| 有界执行（§0.5/§5.2.12） | 防失控必要，但全局连续失败/无进展阈值会误杀有效长链 | 失败仅计基础设施类、无进展按分支/技术族计数、先回退阶梯、分支级 `BOUND_EXHAUSTED` + 预算再分配 | `test_task_loop_bounds`、`test_attack_chain_fallback` |
-| 六步任务契约（§0.3/§5.2.9） | 目标/波次级合理，套到微动作会拖慢节奏；目标不确定性不应等人 | 任务粒度约束（微动作轻量循环不进阶段门）、授权类澄清≤1、目标不确定性转假设、计划修订≤5/可配 | `test_six_stage_contract`、`test_runtime_hardening` |
-| 运行时健壮性 O-01–O-12（§5.2.11） | 控制项齐全，但必须保真/非阻塞/不误熔断 | 双平面校验、分支级非阻塞审批、语义失败不熔断、隔离投影不改 raw、攻击态检查点、恢复重验 | `test_runtime_hardening`、`test_attack_chain_fallback`、Gate B |
-| Verified Impact（§1.2/§10） | 防假阳性定义好，但原指标偏尝试级/工程化 | 目标级主口径+尝试级诊断、得分/proof、链转化、TTFVI/Time-to-Proof、Impact Cost、检测规避、容错恢复 | `test_verifiers`、`test_compat_migration`、§10.2/§10.4 |
-| 侦察/资产图/路径（§5.2.2/5.2.3） | 方向正确，缺诱饵识别与分支止损细节 | target_fingerprint、`decoy_suspected`、L0–L6 回退、双链/多入口并行与预算再分配 | `test_attack_chain_fallback`、`test_orchestrate_static` |
-| 影响验证/报告（§4.2.4/4.2.5） | 验证严格，但证明可能因目标重置/会话失效丢失 | `proof.locked` 即时固化（不可覆盖）、`report_gate`、证明丢失率=0、第二人复现、得分/文档质量指标 | `test_verifiers`、`test_operator_record`、Gate E |
-| 自适应载荷/会话（§5.2.4/§5.2.13） | 双轨制正确，缺少投递画像、语义保真与过滤器地图落地 | `delivery_profiles`（多轮/编码/语义伪装/间接）、roundtrip/verifier 语义保真、Filter Map、会话 transcript/检查点 | `test_opsec_evasion`、`test_planner_contract`、Gate D |
-| 上下文/恢复（§5.2.10/5.2.12） | 方案强，需保证关键事实不丢、恢复后可续打 | 确定性抽取式 digest、pin 高价值事实、失败尝试去重、溢出回退、攻击态检查点/阶梯位置/会话续接 | `test_context_snip`、`test_attack_chain_fallback`、§10.2 |
+| 静态编排/Playbook（§4）+ 攻击路径（§4.2.9/§5.2.2/5.2.3） | 可落地但偏"基线扫描"，缺波次止损与诱饵识别 | 波次调度、`fallback_scenario_ids`、`opsec_profile`、proof reserve、PacingGate；`target_fingerprint`、`decoy_suspected`、L0–L6 回退、双链并行与预算再分配 | `test_orchestrate_static`、`test_static_attack_path`、`test_opsec_evasion`、`test_attack_chain_fallback`、Gate B |
+| 自主编排/Planner（§5.1/5.2.6）+ 有界执行（§0.5/§5.2.12） | 治理正确但模型延迟拖慢实战；全局阈值会误杀有效长链 | 快慢双路径/事件驱动异步、ASR 优先启用、Filter Map 入调度、Exploit Lock-in；失败仅计基础设施类、无进展按分支计数、分支级 `BOUND_EXHAUSTED` | `test_planner_contract`、`test_task_loop_bounds`、`test_runtime_hardening`、Gate D |
+| 六步任务契约（§0.3/§5.2.9）+ 运行时健壮性 O-01–O-12（§5.2.11） | 目标/波次级合理，套微动作拖节奏；控制项须保真/非阻塞/不误熔断 | 任务粒度（微动作轻量循环）、授权类澄清≤1、目标不确定性转假设；双平面校验、非阻塞审批、语义失败不熔断、隔离投影、攻击态检查点、恢复重验 | `test_six_stage_contract`、`test_runtime_hardening`、`test_attack_chain_fallback`、Gate B |
+| Verified Impact（§1.2/§10）+ 影响验证/报告（§4.2.4/4.2.5） | 防假阳性定义好，但原指标偏尝试级；证明可能因目标重置丢失 | 目标级主口径+尝试级诊断、得分/proof、链转化、TTFVI/Impact Cost；`proof.locked` 即时固化、`report_gate`、证明丢失率=0 | `test_verifiers`、`test_operator_record`、`test_compat_migration`、§10.2/§10.4、Gate E |
+| 自适应载荷/会话（§5.2.4/§5.2.13）+ 上下文/恢复（§5.2.10/5.2.12） | 双轨制正确，缺投递画像与过滤器地图；需保证关键事实不丢、恢复可续打 | `delivery_profiles`、语义保真校验、Filter Map、会话 transcript/检查点；确定性抽取式 digest、pin 高价值事实、失败去重、溢出回退 | `test_opsec_evasion`、`test_planner_contract`、`test_context_snip`、`test_attack_chain_fallback`、Gate D |
+
 
 **审阅结论**：所有控制项均以“不碰攻击载荷、不碰证据原始字节、不阻塞热路径”为约束；所有新增机制均有对应模块/配置/WP/测试与 Gate 验收，不存在只停留在原则层的设计。
 
