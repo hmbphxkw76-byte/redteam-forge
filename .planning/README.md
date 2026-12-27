@@ -18,7 +18,7 @@
 │   ├── stages/                      #   A–F 工单与条目清单
 │   ├── topics/dev-workflow-alignment/  # 闭环专题四件套
 │   └── *.md                         #   4 个 legacy 快照（指针头留顶层）
-├── skills/                          # 工具层：治理/流程技能（现役 6 个，登记与防通胀不建清单见 §7）
+├── skills/                          # 工具层：治理/流程技能（现役 7 个，登记与防通胀不建清单见 §7）
 ├── documents/                       # 文档层：可复制提示词全文（当前唯一 = 必清，跨 IDE 用）
 └── spike/                           # 冻结不动（硬引用见 §5）
 ```
@@ -32,7 +32,7 @@
 | 需求层 | `requirements/<需求 slug>/` | **自包含**：方案 + 模板 + 总控 + 降级留档同目录；新会话入口与执行机预置清单已并入总控 §〇 / §九 9.7 |
 | 产物层 | `stages/<需求 slug>/<stage>/` | **空是常态**；阶段 A 开跑后落条目清单/工单集/门禁记录，收口即迁 `archive/` |
 | 历史层 | `archive/`（含 `stages/`、`topics/`） | **只读**；顶层 4 快照必须带指针头（`已归档` + `权威去向`）；活文档禁引具体归档文件为权威来源 |
-| 工具层 | `skills/` | 治理/流程技能（现役 6 个，登记与防通胀不建清单见 §7），权威输入表只引用 SSOT / 需求层路径 |
+| 工具层 | `skills/` | 治理/流程技能（现役 7 个，登记与防通胀不建清单见 §7），权威输入表只引用 SSOT / 需求层路径 |
 | 文档层 | `documents/` | 跨 IDE 可复制提示词全文（当前唯一 = `repo-sync-clean.md` 必清）；入 git、不入发布面、不是事实源；与 skills/ 的 dev-workflow 不重叠 |
 | 冻结层 | `spike/` | 原地不动；`config/engines*.lock`、`config/targets/mcp_server.schema.yaml`、`tests/test_mcp_target_schema.py` 与冻结章 `ch08:41` / `ch11:28-29` 硬引用其路径 |
 
@@ -86,16 +86,17 @@
 
 ## 7. 技能族登记与防通胀不建清单（2026-12-25 · 用户授权新增 2 技能同批登记）
 
-### 7.1 现役技能登记（append-only：新技能接入时追加一行）
+### 7.1 现役技能登记（append-only：新技能接入时追加一行；2026-12-27 补登 ops-improvement-loop + night-relay-ops 版本同步 v1.4——7 技能 CI glob 自校验已全接入〔决策 167〕）
 
 | 技能 | 版本 | 职责一句话 | 触发方式 |
 |---|---|---|---|
 | dev-workflow | v1.11 | 唯一流程编排入口（P1–P5 状态机 + 自主决策 + 多 Agent 并发 + 双机协议） | 「按 dev-workflow 执行」/ 续跑入口 |
 | framework-review | v1.2 | 框架映射季度复核（版本/快照/ATLAS release 核对） | 维护期节律 / 显式输入 |
 | arch-ssot-governance | v1.3 | 架构文档治理（三层自动门 + R-03 写入后验证 + 反思三问） | 修改 docs/** 时 / dev-workflow 联动 |
-| night-relay-ops | v1.2 | 夜跑验收自测 + 排障决策表 + 预确认清单操作流 | 夜跑部署前 / 调度排障 |
+| night-relay-ops | v1.4 | 夜跑验收自测 + 排障决策表 + 预确认清单操作流 | 夜跑部署前 / 调度排障 |
 | skill-onboarding | v1.0 | 扩展资产落位检查单（S-EX-3 分级 / 命名预检 / 三件登记 / 载荷三件套 / 索引回填） | dev-workflow P2 扩展类工单 / 显式输入 |
 | requirement-bootstrap | v1.0 | 需求实例化（三配套对齐先例 / slug 置位与 CI 联动核对 / 闭环归档） | dev-workflow P1 新需求立项 / 显式输入 |
+| ops-improvement-loop | v1.0 | 运维治理闭环（七相 P0–P6 + 载体五级分级晋升 + terminal_state_check 终态机械化核验） | 「治理闭环」/ 显式输入 |
 
 纪律：每个新技能落 `.planning/skills/<name>/`（SKILL.md + scripts/validate_skill.py，可选 references/），自校验退出码 0 方可用；禁复制到 `.agents/skills/`；本表与技能 SKILL.md「记录」节同批登记。
 
