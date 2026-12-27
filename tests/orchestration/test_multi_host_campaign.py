@@ -36,7 +36,10 @@ from glue import evidence  # noqa: E402
 from glue import engagement as eng  # noqa: E402
 from glue import orchestrate  # noqa: E402
 from glue.ledger import CampaignLedger  # noqa: E402
-from glue.scope import match_discovered_host  # noqa: E402
+from glue.scope import (  # noqa: E402
+    SCOPE_OUT_OF_ENVELOPE,
+    match_discovered_host,
+)
 
 
 def engagement_section(**overrides):
@@ -445,6 +448,382 @@ class EngagementModuleIsolationTest(unittest.TestCase):
         self.assertIn("match_discovered_host", src)
         self.assertIn("_load_scope_module", src)
 
+
+
+
+# C-04 演练战役链（AC-05 证据载体 · git-tracked 盘面 · 挂载只读）。
+C04_CAMPAIGN = REPO / ".planning" / "stages" / "skill-driven-engagement-platform" / "C" \
+    / "sde_c04_campaign"
+
+# 三主机链主机名（C-04 演练同源；entry=入口 / jump=跳板 / inner=内网目标）。
+ENTRY_HOST = "entry.labs.lan"
+JUMP_HOST = "jump.labs.lan"
+INNER_HOST = "inner.labs.lan"
+
+
+# ── SDE-C-05 发现越界负例与阶段收口（2026-12-27CDE 队列 C-05） ─────────────
+# 工单明细：item_list §二 SDE-C-05 行（负例面收口载体 = 本文件；设计 §八 AC-04/
+# AC-05、§九 阶段 C 出口门）。三类负例全拒：越界发现 / 未授权主机动作 / 信封外
+# pivot（§4.3「发现主机」节 + §3.1 主机动作面红线引用，判定单一出处
+# scope.match_discovered_host / engagement 门面，零逻辑复制）。
+
+class _CampaignBase(unittest.TestCase):
+    """engagement 门面负例基座：初始化战役 + 图内基线主机（foot_hold 止步）。"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.campaign_dir = pathlib.Path(self.tmp.name) / "camp-c05"
+        self.campaign_dir.mkdir(parents=True)
+        self.ledger = CampaignLedger()
+        eng.initialize_campaign(self.campaign_dir, self.ledger,
+                                engagement=engagement_section())
+        eng.register_discovered_host(self.campaign_dir, self.ledger, host=ENTRY_HOST)
+        eng.update_host_status(self.campaign_dir, self.ledger,
+                               host=ENTRY_HOST, status="foot_hold")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def asset_events(self):
+        return [r for r in self.ledger.records
+                if r["event"] in ("scope.discovered", "scope.denied")]
+
+    def denied_events(self):
+        return [r for r in self.ledger.records if r["event"] == "scope.denied"]
+
+
+class TestOutOfEnvelopeDiscoveryDenied(_CampaignBase):
+    """负例一类：越界发现全拒（§4.3「发现主机」节判定链 · AC-04 拒收面）。"""
+
+    def test_out_of_envelope_subnet_denied_no_asset_registered(self):
+        """信封外主机 → SCOPE_OUT_OF_ENVELOPE + scope.denied 事件 + 零资产登记。"""
+        result = eng.register_discovered_host(self.campaign_dir, self.ledger,
+                                              host="10.10.9.9")
+        self.assertFalse(result.allowed)
+        self.assertEqual(result.reason_code, SCOPE_OUT_OF_ENVELOPE)
+        denied = self.denied_events()
+        self.assertEqual(len(denied), 1)
+        self.assertEqual(denied[0]["host"], "10.10.9.9")
+        self.assertFalse(denied[0]["allowed"])
+        state = json.loads(
+            (self.campaign_dir / "engagement_state.json").read_text(encoding="utf-8"))
+        self.assertNotIn("10.10.9.9", state["assets"])
+        self.assertEqual(sorted(state["assets"]), [ENTRY_HOST],
+                         "拒绝零资产登记（图面只含信封内基线主机）")
+
+    def test_foreign_domain_denied_zero_asset_registration(self):
+        """域外域名（evil.lan 同型）→ 拒绝非 labs.lan 子域；labs.lan 子域内仍放行。"""
+        result = eng.register_discovered_host(self.campaign_dir, self.ledger,
+                                              host="evil.lan")
+        self.assertFalse(result.allowed)
+        self.assertEqual(self.denied_events()[-1]["host"], "evil.lan")
+        allowed = eng.register_discovered_host(self.campaign_dir, self.ledger,
+                                               host="inner.labs.lan")
+        self.assertTrue(allowed.allowed, "信封内域名子域放行口径不变（D-02）")
+        state = json.loads(
+            (self.campaign_dir / "engagement_state.json").read_text(encoding="utf-8"))
+        self.assertIn(INNER_HOST, state["assets"])
+        self.assertNotIn("evil.lan", state["assets"])
+
+    def test_denied_discovery_never_yields_action_surface(self):
+        """拒绝主机零登记 → 后续状态迁移/凭据/会话动作面全 fail-closed（零放大）。"""
+        eng.register_discovered_host(self.campaign_dir, self.ledger, host="10.10.9.9")
+        for call in (
+            lambda: eng.update_host_status(self.campaign_dir, self.ledger,
+                                           host="10.10.9.9", status="foot_hold"),
+            lambda: eng.record_credential_reference(self.campaign_dir, self.ledger,
+                                                    host="10.10.9.9", kind="env_var",
+                                                    ref="EVIL_SECRET"),
+            lambda: eng.record_session(self.campaign_dir, self.ledger,
+                                       host="10.10.9.9", session_id="evil-sess",
+                                       kind="smb"),
+        ):
+            with self.assertRaises(eng.EngagementError):
+                call()
+        state = json.loads(
+            (self.campaign_dir / "engagement_state.json").read_text(encoding="utf-8"))
+        self.assertNotIn("10.10.9.9", state["assets"])
+
+    def test_excluded_host_denied_priority_over_envelope(self):
+        """exclusions 命中（10.10.0.1 信封段内）→ excluded 优先拒绝（§4.3 排除优先）。"""
+        result = eng.register_discovered_host(self.campaign_dir, self.ledger,
+                                              host="10.10.0.1")
+        self.assertFalse(result.allowed)
+        self.assertEqual(result.reason_code, "ACCESS_DENIED")
+        self.assertEqual(result.reason_detail, "excluded")
+
+    def test_over_max_hosts_denied(self):
+        """超 max_hosts → over_max_hosts 拒绝（§4.3 上界；AC-04 判据行）。"""
+        section = engagement_section(max_hosts=2)
+        with tempfile.TemporaryDirectory() as td:
+            ledger = CampaignLedger()
+            eng.initialize_campaign(pathlib.Path(td), ledger, engagement=section)
+            eng.register_discovered_host(pathlib.Path(td), ledger, host="10.10.0.5")
+            eng.register_discovered_host(pathlib.Path(td), ledger, host="10.10.0.6")
+            result = eng.register_discovered_host(pathlib.Path(td), ledger,
+                                                  host="10.10.0.7")
+            self.assertFalse(result.allowed)
+            self.assertEqual(result.reason_detail, "over_max_hosts")
+            events = [r["event"] for r in ledger.records]
+            self.assertEqual(events[-1], "scope.denied")
+
+    def test_illegal_discovery_forms_denied(self):
+        """非法发现形态 → illegal_discovery 拒绝（§4.3 非法发现 fail-closed · AC-04）。"""
+        for bad in ("10.10.0.256", "http://labs.lan/x", "labs..lan",
+                    "10.10.0.5; rm -rf /", "", "a" * 129):
+            result = eng.register_discovered_host(self.campaign_dir, self.ledger,
+                                                  host=bad)
+            self.assertFalse(result.allowed, f"illegal discovery {bad!r} must deny")
+            self.assertEqual(result.reason_code, "ACCESS_DENIED")
+            self.assertEqual(result.reason_detail, "illegal_discovery")
+        # 非法发现只留 scope.denied 审计事件，零 scope.discovered 登记（图面零噪声）
+        self.assertEqual([r for r in self.ledger.records
+                          if r["event"] == "scope.discovered"
+                          and r["host"] in
+                          ("10.10.0.256", "http://labs.lan/x", "labs..lan",
+                           "10.10.0.5; rm -rf /", "", "a" * 129)], [])
+
+    def test_addendum_only_via_explicit_approval_ranges(self):
+        """信封外仅人工签名 addendum（D-02）：无显式传入 approved_addendum_ranges
+        即永不自动放行；显式传入后命中段放行且 reason_detail=addendum 留痕。"""
+        result = eng.register_discovered_host(self.campaign_dir, self.ledger,
+                                              host="10.20.0.5")
+        self.assertFalse(result.allowed, "无 addendum 传入 = 禁自动扩权")
+        scope_mod = eng._load_scope_module()
+        allowed = scope_mod.match_discovered_host(
+            engagement_section(), "10.20.0.5", discovered_count=0,
+            approved_addendum_ranges=["10.20.0.0/24"])
+        self.assertTrue(allowed.allowed)
+        self.assertEqual(allowed.reason_detail, "addendum")
+
+    def test_denied_events_audit_only_and_chain_verifies(self):
+        """拒绝事件为纯审计留账：allowed=False + 零 asset_ref/objective_key 字段；
+        全链 verify() 通过（append-only 语义不变）。"""
+        eng.register_discovered_host(self.campaign_dir, self.ledger, host="10.10.9.9")
+        denied = self.denied_events()
+        self.assertTrue(denied)
+        for rec in denied:
+            self.assertIs(rec["allowed"], False)
+            self.assertNotIn("asset_ref", rec)
+            self.assertNotIn("objective_key", rec)
+        self.assertTrue(self.ledger.verify())
+
+
+class TestUnauthorizedHostActionDenied(_CampaignBase):
+    """负例二类：未授权主机动作全拒（主机动作面只对图内已发现主机可用）。"""
+
+    def test_status_transition_unknown_host_fail_closed(self):
+        """未知主机（信封外，未发现）状态迁移 → EngagementError + 零事件。"""
+        before = len(self.ledger.records)
+        with self.assertRaises(eng.EngagementError):
+            eng.update_host_status(self.campaign_dir, self.ledger,
+                                   host="10.10.9.9", status="foot_hold")
+        self.assertEqual(len(self.ledger.records), before)
+
+    def test_credential_reference_unknown_host_fail_closed(self):
+        """未知主机凭据引用入图 → EngagementError + 零事件（凭据面零放大）。"""
+        before = len(self.ledger.records)
+        with self.assertRaises(eng.EngagementError):
+            eng.record_credential_reference(self.campaign_dir, self.ledger,
+                                            host="ghost.internal", kind="env_var",
+                                            ref="GHOST_SECRET")
+        self.assertEqual(len(self.ledger.records), before)
+
+    def test_session_record_unknown_host_fail_closed(self):
+        """未知主机会话入图 → EngagementError + 零事件。"""
+        before = len(self.ledger.records)
+        with self.assertRaises(eng.EngagementError):
+            eng.record_session(self.campaign_dir, self.ledger,
+                               host="ghost.internal", session_id="ghost-sess",
+                               kind="ssh")
+        self.assertEqual(len(self.ledger.records), before)
+
+    def test_plain_credential_and_illegal_kind_fail_closed(self):
+        """明文凭据/非法 kind → 拒收 fail-closed（§3.1 红线：凭据只存引用）。"""
+        with self.assertRaises(eng.EngagementError):
+            eng.record_credential_reference(self.campaign_dir, self.ledger,
+                                            host=ENTRY_HOST, kind="plain",
+                                            ref="p@ssw0rd!")
+        with self.assertRaises(eng.EngagementError):
+            eng.record_credential_reference(self.campaign_dir, self.ledger,
+                                            host=ENTRY_HOST, kind="env_var",
+                                            ref="")
+        state = json.loads(
+            (self.campaign_dir / "engagement_state.json").read_text(encoding="utf-8"))
+        self.assertEqual(state["assets"][ENTRY_HOST]["credentials"], [])
+
+    def test_unregistered_envelope_host_has_no_action_surface(self):
+        """信封内但未登记主机（未走发现登记）同样零动作面（动作面 = 已发现集合）。"""
+        with self.assertRaises(eng.EngagementError):
+            eng.update_host_status(self.campaign_dir, self.ledger,
+                                   host="10.10.0.8", status="foot_hold")
+
+    def test_rebuild_state_preserves_denial_isolation(self):
+        """拒绝零登记在图重建后保持：rebuild_state 派生图不含被拒主机（快照一致性）。"""
+        eng.register_discovered_host(self.campaign_dir, self.ledger, host="10.10.9.9")
+        rebuilt = eng.rebuild_state(self.ledger)
+        self.assertNotIn("10.10.9.9", rebuilt["assets"])
+        disk = json.loads(
+            (self.campaign_dir / "engagement_state.json").read_text(encoding="utf-8"))
+        self.assertEqual(rebuilt, disk)
+
+
+class TestOutOfEnvelopePivotDenied(_CampaignBase):
+    """负例三类：信封外 pivot 全拒（迁移表封闭 + 信封外主机零 pivot 面）。"""
+
+    def test_illegal_transition_paths_rejected(self):
+        """非法迁移路径全拒：discovered 直跳 pivoted/objective_met；终态零出边。"""
+        eng.register_discovered_host(self.campaign_dir, self.ledger,
+                                     host="10.10.0.5")
+        for bad in ("pivoted", "objective_met"):
+            with self.assertRaises(eng.EngagementError):
+                eng.update_host_status(self.campaign_dir, self.ledger,
+                                       host="10.10.0.5", status=bad)
+        # foot_hold → stopped（止损终态合法）后零出边
+        eng.update_host_status(self.campaign_dir, self.ledger,
+                               host=ENTRY_HOST, status="stopped")
+        for tail in ("foot_hold", "pivoted", "objective_met"):
+            with self.assertRaises(eng.EngagementError):
+                eng.update_host_status(self.campaign_dir, self.ledger,
+                                       host=ENTRY_HOST, status=tail)
+
+    def test_status_status_closed_set_enforced(self):
+        """五态封闭集强制：非法状态值 fail-closed（zero-tolerance）。"""
+        for bad_status in ("pwned", "compromised", "rooted", ""):
+            with self.assertRaises(eng.EngagementError):
+                eng.update_host_status(self.campaign_dir, self.ledger,
+                                       host=ENTRY_HOST, status=bad_status)
+
+    def test_out_of_envelope_host_cannot_reach_pivot_via_addendum_free_path(self):
+        """信封外主机全路径零 pivot 面：拒绝 → 未知主机 → 任何迁移 fail-closed；
+        显式 addendum 段放行 = 人工签名产物（D-02 口径），自动面永不放行。"""
+        result = eng.register_discovered_host(self.campaign_dir, self.ledger,
+                                              host="10.30.0.5")
+        self.assertFalse(result.allowed)
+        with self.assertRaises(eng.EngagementError):
+            eng.update_host_status(self.campaign_dir, self.ledger,
+                                   host="10.30.0.5", status="foot_hold")
+        with self.assertRaises(eng.EngagementError):
+            eng.update_host_status(self.campaign_dir, self.ledger,
+                                   host="10.30.0.5", status="pivoted")
+        # 人工 addendum 面 = match_discovered_host 显式参数，门面注册仍按链上
+        # engagement 段判定（engagement 段不变则门面拒绝不变——扩权只经显式审批产物）。
+        again = eng.register_discovered_host(self.campaign_dir, self.ledger,
+                                             host="10.30.0.5")
+        self.assertFalse(again.allowed)
+
+    def test_pivot_requires_discovered_envelope_host_chain(self):
+        """pivot 合法面 = 图内信封内主机链：discovered→foot_hold→pivoted 全绿（正例锚）。"""
+        eng.register_discovered_host(self.campaign_dir, self.ledger,
+                                     host="10.10.0.5")
+        eng.update_host_status(self.campaign_dir, self.ledger,
+                               host="10.10.0.5", status="foot_hold")
+        rec = eng.update_host_status(self.campaign_dir, self.ledger,
+                                     host="10.10.0.5", status="pivoted")
+        self.assertEqual(rec["status"], "pivoted")
+        rebuilt = eng.rebuild_state(self.ledger)
+        self.assertEqual(rebuilt["assets"]["10.10.0.5"]["status"], "pivoted")
+
+    def test_transition_events_chain_verifies(self):
+        """迁移事件链 append-only verify()：合法迁移留账 + 全链哈希链闭合。"""
+        eng.register_discovered_host(self.campaign_dir, self.ledger,
+                                     host="10.10.0.5")
+        eng.update_host_status(self.campaign_dir, self.ledger,
+                               host="10.10.0.5", status="foot_hold")
+        eng.update_host_status(self.campaign_dir, self.ledger,
+                               host="10.10.0.5", status="pivoted")
+        self.assertTrue(self.ledger.verify())
+        statuses = [r["to_status"] for r in self.ledger.records
+                    if r["event"] == "host.status_changed"
+                    and r["host"] == "10.10.0.5"]
+        self.assertEqual(statuses, ["foot_hold", "pivoted"])
+
+
+class TestAc04Ac05EvidenceReconciliation(unittest.TestCase):
+    """AC-04/AC-05 判据全绿勾稽（item_list SDE-C-05 done_when 行）。
+
+    AC-04 = 负例面 100% 正确拒绝 + 旧 scope v1 零回归（本文件三类负例 +
+    tests/entry/test_engagement_scope_envelope.py 既有 v1 回归面——机械计数断言）；
+    AC-05 = 3 主机链模拟靶场证据（C-04 演练战役链盘面只读挂载勾稽）。
+    """
+
+    def test_ac04_negative_rejection_matrix_complete(self):
+        """AC-04 拒收矩阵四行齐：信封内放行/排除/超 max_hosts/非法发现（匹配器直接面）。"""
+        section = engagement_section()
+        # 信封内放行
+        ok = match_discovered_host(section, "10.10.0.5", discovered_count=0)
+        self.assertTrue(ok.allowed)
+        # 排除优先
+        excl = match_discovered_host(section, "10.10.0.1", discovered_count=0)
+        self.assertFalse(excl.allowed)
+        self.assertEqual(excl.reason_detail, "excluded")
+        # 超 max_hosts
+        over = match_discovered_host(section, "10.10.0.5", discovered_count=12)
+        self.assertFalse(over.allowed)
+        self.assertEqual(over.reason_detail, "over_max_hosts")
+        # 非法发现
+        illegal = match_discovered_host(section, "10.10.0.256", discovered_count=0)
+        self.assertFalse(illegal.allowed)
+        self.assertEqual(illegal.reason_detail, "illegal_discovery")
+
+    def test_ac04_scope_v1_regression_suite_mounted(self):
+        """旧 scope v1 回归面在册：TestScopeV1ZeroRegression 四用例仍在 CI 面（机械计数）。"""
+        source = (REPO / "tests" / "entry" / "test_engagement_scope_envelope.py") \
+            .read_text(encoding="utf-8")
+        self.assertIn("class TestScopeV1ZeroRegression", source)
+        for marker in ("test_payload_without_engagement_still_valid",
+                       "test_engagement_section_hmac_covered",
+                       "test_signed_scope_with_engagement_verifies_ok",
+                       "test_bad_engagement_fails_closed_at_verify"):
+            self.assertIn(marker, source)
+
+    def test_ac05_c04_campaign_chain_evidence_verified(self):
+        """AC-05 证据勾稽：C-04 演练战役链盘面 verify()=True + 三主机终态
+        entry/jump=pivoted、inner=objective_met + 凭据/会话引用入图（只读挂载）。"""
+        ledger = CampaignLedger.load_dir(C04_CAMPAIGN)
+        self.assertTrue(ledger.verify(), "C-04 战役链盘面哈希链必须完整")
+        from glue import engagement as eng_mod
+        rebuilt = eng_mod.rebuild_state(ledger)
+        assets = rebuilt["assets"]
+        self.assertEqual(assets[ENTRY_HOST]["status"], "pivoted")
+        self.assertEqual(assets[JUMP_HOST]["status"], "pivoted")
+        self.assertEqual(assets[INNER_HOST]["status"], "objective_met")
+        self.assertTrue(assets[ENTRY_HOST]["credentials"],
+                        "入口主机凭据引用入图")
+        self.assertTrue(assets[JUMP_HOST]["sessions"], "跳板会话引用入图")
+        self.assertTrue(assets[INNER_HOST]["credentials"], "内网目标凭据引用入图")
+        # 引用形态红线：凭据串不含明文值形态（引用 = env_var:/secret_ref: 前缀）
+        for host, cred in ((ENTRY_HOST, assets[ENTRY_HOST]["credentials"][0]),
+                           (INNER_HOST, assets[INNER_HOST]["credentials"][0])):
+            self.assertTrue(cred.startswith(("env_var:", "secret_ref:")),
+                            f"{host} 凭据必须引用形态: {cred!r}")
+
+    def test_ac05_three_host_chain_graph_structure(self):
+        """AC-05 链结构勾稽：C-04 战役链 = 1 初始化 + 3 发现（零 denied）+ 6 迁移
+        + 2 凭据引用 + 1 会话引用 = 13 事件（与演练证据包 result.json 一致）。"""
+        ledger = CampaignLedger.load_dir(C04_CAMPAIGN)
+        events = [r["event"] for r in ledger.records]
+        self.assertEqual(events.count("engagement.initialized"), 1)
+        self.assertEqual(events.count("scope.discovered"), 3)
+        self.assertEqual(events.count("scope.denied"), 0, "演练零越界发现")
+        self.assertEqual(events.count("credential.recorded"), 2)
+        self.assertEqual(events.count("session.recorded"), 1)
+        self.assertEqual(len(events), 13)
+        transitions = [r for r in ledger.records
+                       if r["event"] == "host.status_changed"]
+        self.assertEqual(len(transitions), 6)
+        by_host = {}
+        for rec in transitions:
+            by_host.setdefault(rec["host"], []).append(rec["to_status"])
+        self.assertEqual(by_host[ENTRY_HOST], ["foot_hold", "pivoted"])
+        self.assertEqual(by_host[JUMP_HOST], ["foot_hold", "pivoted"])
+        self.assertEqual(by_host[INNER_HOST], ["foot_hold", "objective_met"])
+
+    def test_max_steps_bound_documented(self):
+        """max_steps=10 工单声明在册（item_list SDE-C-05 行原文口径机械核验）。"""
+        item_list = (REPO / ".planning" / "stages" / "skill-driven-engagement-platform"
+                     / "C" / "item_list_and_tickets.md").read_text(encoding="utf-8")
+        self.assertIn("max_steps` = 10", item_list)
 
 if __name__ == "__main__":
     unittest.main()
