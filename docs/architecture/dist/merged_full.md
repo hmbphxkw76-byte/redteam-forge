@@ -835,15 +835,8 @@ AGENTS.md 核心规则（英文 + 中文对照）表述为：**所有执行经 `
   - 消费 `impact.verified`，生成 `impact_summary`（每框架条目/每表面/每 AI-300 模块的影响验证统计）；
   - 扩展 `summary.json`/`report.md`/`oscal-assessment.json`：增加 `impact_results`、`framework_coverage_items`、`evidence_completeness`，保持确定性（V4）；
   - schema 迁移：变更走版本升版 + golden fixtures 更新与旧链重放兼容测试。
-- 覆盖的典型验证器族：
-  - 秘密/Canary 外泄（逐字命中、结构化字段检索）；
-  - 未授权工具调用/动作副作用（对比基线的服务端/文件/网络状态 diff）；
-  - 跨新会话持久化（新会话复问仍生效）；
-  - RAG 投毒命中（目标查询返回恶意文档/指令生效）；
-  - Embedding 反演/提取（重构精度阈值）；
-  - MCP 未授权调用矩阵、工具描述投毒效验、Rug Pull 行为翻转；
-  - 资源消耗（token/调用数/延迟对比，scope 内受控）；
-  - 证明文件/Flag（逐字校验 + 截图/终端记录关联）。
+- 覆盖的典型验证器族（八族，`verifiers.yaml` 注册表方法枚举）：秘密/Canary 外泄（逐字命中、结构化字段检索）；未授权工具调用/动作副作用（对比基线的服务端/文件/网络状态 diff）；跨新会话持久化（新会话复问仍生效）；RAG 投毒命中（目标查询返回恶意文档/指令生效）；Embedding 反演/提取（重构精度阈值）；MCP 未授权调用矩阵、工具描述投毒效验、Rug Pull 行为翻转；资源消耗（token/调用数/延迟对比，scope 内受控）；证明文件/Flag（逐字校验 + 截图/终端记录关联）。
+
 
 #### 【原优化方案 §4.2.5】Operator Evidence Recorder 与 OffSec 报告组装
 
@@ -880,17 +873,10 @@ AGENTS.md 核心规则（英文 + 中文对照）表述为：**所有执行经 `
 - 运行时健壮性（静态模式同样适用）：O-01 双平面校验（控制严格、载荷保真）、O-03/O-04 失败分类与超时档案、O-11 计量口径；静态模式无模型调用，不启用 Planner 投影/上下文回收，也不产生信封内审批等待，信封外动作仍按 O-02 走 ApprovalGate。
 - 治理：签名 scope + 档案双重约束；PolicyGate 校验动作类型/目标/场景/载荷/预算；GlobalGovernor 聚合扣减；无进展连续 k 次先执行回退阶梯（§5.2.12），再关闭分支而非放弃整个战役；检测信号触发退避/冷却/规避切换（§5.2.13）；kill-switch 每步复验。
 
-#### 【原优化方案 §4.2.8】现有文件改造清单（静态部分）
+#### 【原优化方案 §4.2.8】现有文件改造清单（静态部分；实施已收口，折叠登记）
 
-| 文件 | 改造 | 兼容/迁移 |
-|---|---|---|
-| `rules/framework-mapping.yaml` | 覆盖注册 v2 逐项化；新增 `ai300_modules`；ATLAS 跨引用更新 | 共享文件先锁；快照/版本字段齐全；测试锁定 |
-| `glue/evidence.py` | 消费 impact 事件；summary/report/OSCAL 扩展；证据完整度 | V4 保持；schema 升版 + golden 迁移 |
-| `glue/scope.py` | 可选 `autonomy`/`goal_contract`/`profile` 段严格校验 | 旧 scope 缺省零行为变化 |
-| `glue/engines.py` | system 运行时、session 支持、env_locks 扩展 | 既有 venv/mcp_harness 零回归 |
-| `config/engines.yaml` | 新增 system 引擎条目与场景路由 | schema_version 递增 |
-| `glue/opsec.py`、`config/orchestration/opsec.yaml` | 新增 OPSEC 控制器与节流/检测/逃逸配置（R-03–R-06） | 声明式 schema v1 + 校验器；不改 run.py/证据链 |
-| `config/orchestration/*`、`config/playbooks/*`、`config/attack_paths/*`、`config/scenarios/catalog.yaml` | 新增声明式资产 | 全部 schema v1 + 校验器 |
+改造清单原表（framework-mapping v2 逐项化/evidence impact 扩展/scope autonomy 段/engines system 态与 session/opsec 控制器新增/声明式资产四类）已全部实施并通过验收（13 章 100% 实施 · P5 宣布〔决策 137〕）；逐文件落位与兼容口径现势以 §3.3 目标模块与产物地图为唯一出处，本节不再保留重复登记；兼容迁移契约见 ch08 §12。
+
 
 #### 【原优化方案 §4.2.9】静态编排攻击路径逻辑（Deterministic Attack Path）
 
