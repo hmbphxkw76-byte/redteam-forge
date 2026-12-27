@@ -146,33 +146,13 @@ engines:
 
 ## 【原优化方案 §3】总体架构
 
-### 【原优化方案 §3.1】双层嵌套编排
+### 【原优化方案 §3.1】双层嵌套编排（结构登记）
 
-```
-┌─────────────────────────────────────────────────────────────────────┐
-│ L2 自主编排层（Model-driven，受限决策）                               │
-│ Campaign Orchestrator：状态机 · PolicyGate · GlobalGovernor          │
-│ Planner(LLM) · Recon/AssetGraph · AttackPath · FailureFeedback ·     │
-│ Scheduler · ApprovalGate · DecisionLedger · CampaignReporter         │
-└───────────────┬─────────────────────────────────────┬───────────────┘
-                │ ①只读状态/证据摘要                    │ ②提案动作（封闭 schema）
-                ▼                                     ▼
-┌───────────────────────────────┐   ┌──────────────────────────────────┐
-│ L1 静态编排层（Code-driven）   │   │ 同一个 PolicyGate / Governor     │
-│ Playbook DAG · Profile ·       │◄──│ 校验 → 执行 → 验证 → 记账        │
-│ Scenario Catalog · Verifiers · │   └──────────────────────────────────┘
-│ Operator Recorder · Report     │
-└───────────────┬───────────────┘
-                │ 仅 argv 数组子进程调用（无 import 边、无 shell）
-                ▼
-┌─────────────────────────────────────────────────────────────────────┐
-│ L0 现有执行与证据基座（保持不变）                                     │
-│ glue/run.py 唯一入口 · glue/retest.py · glue/engines.py ·            │
-│ glue/scope.py · glue/payloads.py · glue/evidence.py ·                │
-│ config/engines.yaml · glue/intent_to_cli.yaml ·                      │
-│ rules/framework-mapping.yaml · config/targets/*.schema.yaml · skills │
-└─────────────────────────────────────────────────────────────────────┘
-```
+- **L2 自主编排层（Model-driven，受限决策）**：Campaign Orchestrator 承载状态机、PolicyGate、GlobalGovernor、Planner(LLM)、Recon/AssetGraph、AttackPath、FailureFeedback、Scheduler、ApprovalGate、DecisionLedger、CampaignReporter。
+- **L1 静态编排层（Code-driven）**：Playbook DAG、Profile、Scenario Catalog、Verifiers、Operator Recorder、Report——地面真值与原子能力库。
+- **L0 现有执行与证据基座（保持不变）**：`glue/run.py` 唯一入口、`glue/retest.py`、`glue/engines.py`、`glue/scope.py`、`glue/payloads.py`、`glue/evidence.py`、`config/engines.yaml`、`glue/intent_to_cli.yaml`、`rules/framework-mapping.yaml`、`config/targets/*.schema.yaml`、skills。
+- **层间接口（仅两条）**：L2→共享的同一个 PolicyGate/Governor（校验→执行→验证→记账）只发①只读状态/证据摘要与②封闭 schema 提案动作；L1→L0 仅 argv 数组子进程调用（无 import 边、无 shell）。
+
 
 ### 【原优化方案 §3.2】静态编排 vs 自主编排职责边界
 

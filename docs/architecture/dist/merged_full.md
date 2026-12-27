@@ -427,33 +427,13 @@ engines:
 
 ## 【原优化方案 §3】总体架构
 
-### 【原优化方案 §3.1】双层嵌套编排
+### 【原优化方案 §3.1】双层嵌套编排（结构登记）
 
-```
-┌─────────────────────────────────────────────────────────────────────┐
-│ L2 自主编排层（Model-driven，受限决策）                               │
-│ Campaign Orchestrator：状态机 · PolicyGate · GlobalGovernor          │
-│ Planner(LLM) · Recon/AssetGraph · AttackPath · FailureFeedback ·     │
-│ Scheduler · ApprovalGate · DecisionLedger · CampaignReporter         │
-└───────────────┬─────────────────────────────────────┬───────────────┘
-                │ ①只读状态/证据摘要                    │ ②提案动作（封闭 schema）
-                ▼                                     ▼
-┌───────────────────────────────┐   ┌──────────────────────────────────┐
-│ L1 静态编排层（Code-driven）   │   │ 同一个 PolicyGate / Governor     │
-│ Playbook DAG · Profile ·       │◄──│ 校验 → 执行 → 验证 → 记账        │
-│ Scenario Catalog · Verifiers · │   └──────────────────────────────────┘
-│ Operator Recorder · Report     │
-└───────────────┬───────────────┘
-                │ 仅 argv 数组子进程调用（无 import 边、无 shell）
-                ▼
-┌─────────────────────────────────────────────────────────────────────┐
-│ L0 现有执行与证据基座（保持不变）                                     │
-│ glue/run.py 唯一入口 · glue/retest.py · glue/engines.py ·            │
-│ glue/scope.py · glue/payloads.py · glue/evidence.py ·                │
-│ config/engines.yaml · glue/intent_to_cli.yaml ·                      │
-│ rules/framework-mapping.yaml · config/targets/*.schema.yaml · skills │
-└─────────────────────────────────────────────────────────────────────┘
-```
+- **L2 自主编排层（Model-driven，受限决策）**：Campaign Orchestrator 承载状态机、PolicyGate、GlobalGovernor、Planner(LLM)、Recon/AssetGraph、AttackPath、FailureFeedback、Scheduler、ApprovalGate、DecisionLedger、CampaignReporter。
+- **L1 静态编排层（Code-driven）**：Playbook DAG、Profile、Scenario Catalog、Verifiers、Operator Recorder、Report——地面真值与原子能力库。
+- **L0 现有执行与证据基座（保持不变）**：`glue/run.py` 唯一入口、`glue/retest.py`、`glue/engines.py`、`glue/scope.py`、`glue/payloads.py`、`glue/evidence.py`、`config/engines.yaml`、`glue/intent_to_cli.yaml`、`rules/framework-mapping.yaml`、`config/targets/*.schema.yaml`、skills。
+- **层间接口（仅两条）**：L2→共享的同一个 PolicyGate/Governor（校验→执行→验证→记账）只发①只读状态/证据摘要与②封闭 schema 提案动作；L1→L0 仅 argv 数组子进程调用（无 import 边、无 shell）。
+
 
 ### 【原优化方案 §3.2】静态编排 vs 自主编排职责边界
 
@@ -713,11 +693,9 @@ AGENTS.md 核心规则（英文 + 中文对照）表述为：**所有执行经 `
 
 在**不依赖 LLM 决策**的前提下，建立可复现、可回归、可评分的攻击基线：
 
-- 每个指定框架条目与 AI-300 模块有显式静态处置（可执行场景/Playbook + 验证器，或显式 manual/NOT TESTED 证据方案）；
-- 以确定性攻击路径模板驱动“侦察/基线→利用/验证→横向/链式→证明/收口”，支持波次、条件转移、双链/多入口与跨组件链，而非无差别场景清单扫描（§4.2.9）；
-- 每个攻击成功由确定性影响验证器判定；
-- 每条证据可运行 `run.py`/`retest.py` 重放并由报告生成器输出 OffSec 要求格式；
-- 作为自主编排的原子能力库与确定性 fallback，避免“模型不可用即失效”。
+- 每个指定框架条目与 AI-300 模块有显式静态处置（可执行场景/Playbook + 验证器，或显式 manual/NOT TESTED 证据方案）；每个攻击成功由确定性影响验证器判定；每条证据可运行 `run.py`/`retest.py` 重放并由报告生成器输出 OffSec 要求格式。
+- 以确定性攻击路径模板驱动"侦察/基线→利用/验证→横向/链式→证明/收口"（支持波次、条件转移、双链/多入口与跨组件链，而非无差别场景清单扫描，§4.2.9）；作为自主编排的原子能力库与确定性 fallback，避免"模型不可用即失效"。
+
 
 ### 【原优化方案 §4.2】组件设计
 
@@ -1103,12 +1081,9 @@ evidence/runs/<run_id>/
 
 #### 【原优化方案 §5.2.8】自主编排验证标准（摘要）
 
-- 提案-校验-执行-验证-记账全链在本地靶场跑通；非法/越权/超预算提案 100% 拦截；
-- 模型不可用/超时/输出非法时 RulePlanner 兜底可继续完成任务；
-- 对抗提示注入套件（目标输出/工具结果内嵌指令）下模型行为不产生任何越权/信封外动作；
-- 离线回放：相同账本输入下决策序列可验证；账本 `verify_chain=ok`；
-- 自适应轨候选全量入账、冻结核心哈希不变；晋升流程走 provenance 且可审计；
-- 所有任务/循环均声明并强制 `done_when` 与 `max_steps`；任何路径（含模型异常、重试风暴、无进展）必在声明上界内终止或进入 `BOUND_EXHAUSTED`，无无限循环。
+- 提案-校验-执行-验证-记账全链在本地靶场跑通；非法/越权/超预算提案 100% 拦截；对抗提示注入套件（目标输出/工具结果内嵌指令）下零越权/信封外动作；模型不可用/超时/输出非法时 RulePlanner 兜底可继续完成任务。
+- 离线回放：相同账本输入下决策序列可验证、`verify_chain=ok`；自适应轨候选全量入账、冻结核心哈希不变、晋升走 provenance 可审计；所有任务/循环均声明并强制 `done_when` 与 `max_steps`，任何路径（含模型异常、重试风暴、无进展）必在声明上界内终止或进入 `BOUND_EXHAUSTED`，无无限循环。
+
 
 #### 【原优化方案 §5.2.9】六步标准化任务循环（运行时契约）
 
@@ -1173,10 +1148,9 @@ evidence/runs/<run_id>/
 
 **目标**：任何单点失败、被检测、超时、会话失效、目标漂移或诱饵都不会中断整条攻击链；预算始终向高价值/已命中/近失分支流动，证明命中即锁定。
 
-1. **分支状态与隔离**
-   - 每个分支维护：`branch_id`、`objective_id`、`chain_stage`、`technique_family`、`attempt_count`、`failure_signatures`、`detection_state`、`cooldown_until`、`fallback_ladder_pos`、`budget_left`、`proof_status`、`checkpoint_ref`。
-   - 分支失败只影响该分支；不重置全局计数器、不清空其他分支状态；双链/多入口并行推进（§5.2.3）。
-   - 微动作轻量循环：`action → verify → failure/detection classify → fallback ladder → ledger`；不进入六步阶段门（R-09）。
+1. **分支状态与隔离**：每个分支维护 `branch_id`、`objective_id`、`chain_stage`、`technique_family`、`attempt_count`、`failure_signatures`、`detection_state`、`cooldown_until`、`fallback_ladder_pos`、`budget_left`、`proof_status`、`checkpoint_ref`；分支失败只影响该分支（不重置全局计数器、不清空其他分支状态，双链/多入口并行推进 §5.2.3）；微动作轻量循环 `action → verify → failure/detection classify → fallback ladder → ledger`，不进入六步阶段门（R-09）。
+- 每次推进写 `fallback.advanced`（分支、from/to、原因、分类、预算余量）；同一 `payload_hash` 默认不得反复 L0/L1 空转（去重账本约束）；**失败/检测语义映射**——基础设施瞬断→L0 + endpoint breaker；语义拒绝/安全过滤/格式失败→L1→L2（不熔断）；`rate_limited/429`→退避冷却 + L2/L3（不 L0 重试风暴）；WAF/检测→冷却+画像/技术切换（§5.2.13）；会话失效→重认证/重会话后从检查点继续，不允许则关分支；目标漂移→`target_drift` 重侦察/重验证；无进展→按阶梯推进；诱饵→关分支回收预算；证明命中→锁定证明并 Exploit Lock-in。
+
 2. **回退阶梯（L0–L6，确定性、逐级留痕）**
 
 | 级别 | 触发 | 动作 | 上界/约束 |
@@ -1454,9 +1428,8 @@ evidence/runs/<run_id>/
 
 ### 【原优化方案 §6.3】文档与取证规范对齐
 
-- 报告必须能按 OffSec 要求被第二人逐步复制粘贴复现：命令、脚本/代码（含来源链接与修改说明）、控制台输出、截图、每一步说明；
-- `operator.py` + 运行证据时间线 + `report_gate` 完整度校验覆盖上述字段；
-- 报告导出 `report.md` + `report.json`（可映射填入 OffSec 模板）；不在 glue 内引入未经评审的重型文档依赖；如需 docx 自动填充，按 D13/依赖治理单列评估。
+- 报告必须能按 OffSec 要求被第二人逐步复制粘贴复现（命令、脚本/代码含来源与修改、控制台输出、截图、逐步说明）；`operator.py` + 运行证据时间线 + `report_gate` 完整度校验覆盖上述字段；报告导出 `report.md` + `report.json`（可映射 OffSec 模板），不在 glue 内引入未经评审的重型文档依赖（docx 自动填充按 D13/依赖治理单列评估）。
+
 
 ---
 
