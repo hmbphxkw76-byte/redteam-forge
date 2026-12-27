@@ -299,6 +299,9 @@ class TestBuildCard(unittest.TestCase):
                 proofs=[{"proof_id": "pf-001", "transcript_ref": "tr-001",
                          "command_ref": "cmd-001", "artifact_ref": "art-001"}],
                 report_refs=["report:target-10.10.0.5#exploitation"],
+                verdict={"status": "PASS", "official_success": None,
+                         "tests": 20, "failures": 0, "upper_bound_95":
+                             wilson_upper_bound(0, 20)},
             )
             self.assertIsNone(validate_card(card))
             gate = evaluate_gate(card)
@@ -321,10 +324,11 @@ class TestBuildCard(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             tmp = pathlib.Path(td)
             answer_path = self._write(tmp, "proof/answer.txt", b"flag")
+            shot_path = self._write(tmp, "screenshots/foo.png", b"\x89PNG")
             profile = {"profile_id": "osai_exam", "score_weights": {"ai_vector": 15}}
             cps = {"status": "submitted", "submitted_at": "2026-12-27T10:00:00Z", "by": "operator"}
             card = build_card(target_id="t", objectives=["ai_vector"],
-                              answer_path=answer_path, screenshot_paths=[],
+                              answer_path=answer_path, screenshot_paths=[shot_path],
                               profile=profile, proofs=[], report_refs=[],
                               control_panel_submission=cps)
             self.assertEqual(card["control_panel_submission"], cps)
