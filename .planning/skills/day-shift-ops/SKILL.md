@@ -1,0 +1,99 @@
+---
+name: day-shift-ops
+version: "1.0"
+description: redteam-forge 白天开发流程技能——高攻击成功率居首的自主择优、L1 过程/L2 靶场双域数据分析反哺、日→夜自动交接六检（G1–G6）与预确认桥接；白天开发、收工交接或显式「交接夜跑」时使用。
+---
+
+# day-shift-ops 白天开发流程技能
+
+> 定位：bookkeeping 层流程技能，不是事实源。开发状态机 = `dev-workflow`（P1–P5 唯一编排入口，本技能 D3/D4 直接引用其流程）；夜跑协议恒量唯一出处 = `.planning/documents/night-relay-ops.md`（本技能只调用其 preflight 与队列格式，不复制恒量原文，禁凭记忆复述）。本技能 = 白天高吞吐组织 + 数据分析反哺 + 日→夜交接契约。
+> 落点：`.planning/skills/day-shift-ops/`；不得复制到 `.agents/skills/`（该目录固定 20 攻击技能，受方案 6.2 节 / V2 / G2 / G4 约束）。
+> 调用：日班会话显式输入「白天开发」/「交接夜跑」，或收工自动触发（T1）；设计依据 = `DESIGN.md`（本目录 v1.0，用户 2026-12-27 拍板 5 项决策）。
+
+## 一、何时用
+
+- 白天组织开发迭代（现势核查 → 数据分析排序 → 拆解 → 实施 → 收口）且需与夜跑链衔接
+- 收工/受阻时把残单（pending / blocked / deferred / 孤儿 in_progress）自动交接给夜跑执行
+- 需要日班吞吐、夜跑执行与攻击成功率数据的分析反哺时（排序与拆解粒度决策）
+
+## 二、权威输入（只引用，不复述规格）
+
+| 角色 | 路径 | 用途 |
+|---|---|---|
+| 夜跑协议恒量 | `.planning/documents/night-relay-ops.md` | 恒量原文/队列五节/预确认/收口路径（本技能交接闸门引用对象） |
+| 开发状态机 | `.planning/skills/dev-workflow/SKILL.md` | P1–P5 流程、门-T/门-P3、R-01/R-02（D3/D4 引用，不复制） |
+| 进度真源 | `.planning/execution_status.md` + `.planning/execution_log.jsonl` | 当前 frontier、决策日志、事件账本（L1 数据源） |
+| 队列台账 | `.planning/stages/night-relay/<date>_queue.md` | 在飞夜队列（分支 B 追加对象）/ 残单来源 |
+| 交接载体 | 本技能 `scripts/handoff_gate.py` + `scripts/day_metrics.py` | G1–G6 六检、残单分类、队列骨架、L1/L2 指标 |
+| 夜跑验收器 | `.planning/skills/night-relay-ops/scripts/preflight_check.py` | G5 复用：机制验收七项（EXIT 0 方过） |
+
+## 三、核心原则（择优判据 · 硬约束优先）
+
+1. **L0 硬约束（不可权衡）**：签名 scope fail-closed、唯一入口 `glue/run.py`、SSOT 唯一出处、V1 边集、账本 append-only 单写者、凭据不入库、保护分支恒走 PR、禁 force push / --no-verify / --purge --apply。
+2. **L1 高攻击成功率居首**（AI red team offender 实战口径）：任务排序、技术路线、攻击链/载荷变体取舍、数据分析反哺优先级，均以授权靶标上预期攻击成功率增益居首。
+3. **L2 最佳实践与体系一致性**：TDD 红→绿、双轴评审、单一出处、命名 10 硬规则、证据驱动。
+4. **L3 吞吐与效率**：并发度、槽位利用率、交接覆盖率、分析时效（次级目标）。
+5. 冲突处理：L0 > L1 > L2 > L3；L1 与 SSOT/架构规则冲突时**禁私改方案或绕过确认点**，走 dev-workflow P4 变更控制。
+6. **未决事项统一格式**（禁无建议开放式提问）：待决事项 + 首选推荐（置顶，注理由与依据路径）+ 备选项 + revert 路径；用户确认后逐字入队列头部「预确认记录」，未确认项标「留晨间」禁入 pending。
+
+## 四、白天主循环（D0–D5）
+
+1. **D0 现势核查（只读）**：fetch + main/PR/锁/心跳/队列/worktree/porcelain/账本末尾——禁凭记忆续步。
+2. **D1 数据分析与排序**：跑 `day_metrics.py` 产 L1/L2 指标 → 按第三节判据输出《日班排序推荐表》（每单附首选+理由+备选+revert）。
+3. **D2 快速拆解与预确认清单**：按手册 S1 粒度（单小时可完成、可独立收口、判据可机械核验）；逐单标注确认点（无/预确认项/留晨间项）。
+4. **D3 高吞吐实施**：按 dev-workflow R-01/R-02 执行；worktree 隔离；共享文件登记占用；全量单发纪律不放松。
+5. **D4 验证与收口**：门-P3 双轴评审 + 真实证据包审计；收口走手册 2.1.F 恒定路径（PR → CI 四 job → checks/base 核验 → rebase 优先/树等价 squash）。
+6. **D5 交接闸门**：三触发任一成立 → 运行 `handoff_gate.py`（六检）→ 按分支 A/B 落盘 → 账本 `day_handoff` 事件。
+
+## 五、交接契约（核心）
+
+### 5.1 三触发与残单分类
+
+- **T1 收工自动**（用户收工指令/日间窗口结束/frontier 空）；**T2 受阻即时**（夜间链路可解除的 blocked；根因未知留晨间）；**T3 显式指令**（「交接夜跑」）。
+- 分类口径：`pending`/`blocked`/`deferred` → 交接；`in_progress` 有开放 PR → 白天续收（收工未并交接为续收单）；无 PR 且 start 超 150min → 遗弃接管口径交接；新鲜孤儿 → 白天续收。
+- 载体：`handoff_gate.py classify_residual`（机械判定，禁临场自行分类）。
+
+### 5.2 交接六检（G1–G6，任一不过 fail-closed）
+
+| 检 | 判据 | 载体函数 |
+|---|---|---|
+| G1 现势核查 | fetch OK · HEAD==origin/main · 主树净 · 队列目录在位 | `g1_current_state` |
+| G2 锁仲裁 | 新鲜锁（≤90min）让行记心跳 yield-handoff；陈旧锁（>90min）takeover-stale-lock；apply 模式本方原子建锁 | `g2_lock_arbitration` |
+| G3 树与写面净 | porcelain 空 + worktree 唯一（非空禁 force，手册 2.1.B 防线） | `g3_tree_clean` |
+| G4 队列与预确认 | 残单确认点全兑现 + 既有队列预确认完备（未确认项禁入 pending，手册 2.3.D） | `g4_queue_and_prefire` |
+| G5 机制验收七项 | night-relay-ops preflight EXIT 0（七项全过） | `g5_preflight_seven` |
+| G6 锚点与版本 | 注册后 nextRunAt == 目标首发（validFrom = 目标首发−1h）；在飞 prompt 版本代差显式声明 | `g6_anchor_version`（交互项） |
+
+### 5.3 两种落盘分支（防双发）
+
+- **分支 A（无在飞队列或全 done）**：写新队列（五节骨架 = `build_queue_skeleton`，同日多次交接用后缀防覆盖）→ `automation_update` 注册四件套（派发机/追踪器 recurring + 部署单 once；接力单由派发机自建）→ 核验 nextRunAt → 账本 `day_handoff`。
+- **分支 B（在飞队列未全 done）**：**不新建四件套**；按写序列化（fetch + 重读最新副本 + 最小写窗）追加残单行与预确认记录；他方已标终态 → superseded 退出不覆盖（手册 2.1.G）。
+- 幂等：同一 handoff_id 重入只校验不重复写；dry_run 模式零写面（不写队列、不碰锁、不注册 automation）。
+- 失败语义：六检任一 FAIL → 账本 `day_handoff` 失败事件 + 心跳留痕，不重试不等待人工，残单留晨间。
+
+## 六、数据分析模块（L1/L2）
+
+- **L1 过程数据（必选）**：账本事件计数（start/done/blocked/auto_decision/escalation/day_handoff）+ 单均收口时长；载体 `day_metrics.py l1_metrics`（损坏行 fail-closed）。
+- **L2 靶场口径（按授权启用）**：attempts = success + attack_failure；`transport_error`/`timeout`/`scope_denied` 不计入攻击失败；Wilson 95% 上界 = `day_metrics.wilson`（与 glue/proof 代数恒等，测试逐点断言；本模块零 glue import）。
+- **反哺规则**：高成功率增益 + 依赖就绪 + 低工时排前；同类 blocked 连续 ≥2 次 → 降拆解粒度；transport_error 高发 → 优先稳定性工单；全量耗时上升 → 控制同夜全量允许单数。
+- 产物：`.planning/stages/day-shift/<date>_analysis.md` + 账本 `day_analysis` 事件；分析只产推荐，不自动改 SSOT/已标终态行。
+
+## 七、红线（违者即停）
+
+- 所有执行经 `glue/run.py`；本技能两个脚本属编排层工具（零生产代码改动，零引擎 CLI 调用）。
+- 夜跑执行层/监控层/部署层恒量禁改；交接只写队列与账本，不改恒量语义（手册 2.6 节接口条款为准）。
+- 锁唯一载体 = `.workbuddy/night-relay.lock`（gitignored；落盘前 check-ignore 复验）；日班普通开发不持锁，仅 D5 临界区持锁。
+- 未确认确认点禁入夜队列 pending；夜间 unconfirmed-blocked fail-closed 防线不因交接豁免。
+- 账本 append-only 单写者；写前 fetch + 重读 + 最小写窗；发现 superseded 退出不覆盖。
+
+## 八、自动验证
+
+```bash
+python .planning/skills/day-shift-ops/scripts/validate_skill.py
+```
+
+退出码 0 = 通过（落位/frontmatter/八节/六检函数/残单分类/手册接口条款/发布面零复制/禁 glue import）。测试载体 = `tests/governance/test_day_shift_skill.py`（21 用例：六检结构、分类矩阵、骨架、dry-run 零写面、L1/L2 口径、Wilson 恒等、手册接口、发布面红线）。
+
+## 记录
+
+- 2026-12-27 v1.0：初版落盘（用户拍板 5 项决策：全量残单交接/三触发合一/L1+L2 双域分析/手册仅增交接接口节 bump v2.7/命名 day-shift-ops 落 `.planning/skills/`）。TDD 红（23285fd）→ 绿笔实装三脚本 + SKILL.md。设计稿 = 同目录 DESIGN.md（v1.0，12 节）。
