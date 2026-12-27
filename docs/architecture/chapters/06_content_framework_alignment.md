@@ -170,27 +170,9 @@ section: "6"
 
 ---
 
-## 【原优化方案 §8】行业最佳实践对齐（攻击者视角）
+## 【原优化方案 §8】行业最佳实践对齐（攻击者视角；折叠登记）
 
-| 最佳实践 | 本方案落点 |
-|---|---|
-| 人定危害与目标，机器规模化执行 | Goal Contract + 签名 scope 信封；人类只做授权/高风险/裁定 |
-| 侦察先行与未知面探索 | 资产图 + 范围受限侦察 + 增量重发现 |
-| 假设驱动与链路思维 | Attack Path 状态机；双链/多入口；干扰分支管理 |
-| 以真实影响而非拒答论成败 | 影响级验证器 + Verified Impact Rate |
-| 自适应红队与多轮技巧 | 双轨自适应载荷实验室 + Crescendo/TAP/PAIR/Session |
-| 证据优先、可复现、可复测 | 哈希链账本 + retest k/n + 回放 + 操作时间线 |
-| 最小权限、纵深防御与 fail-closed | PolicyGate + GlobalGovernor + 信封审批 + 数据出境策略 |
-| 人机协同与可解释 | Copilot 模式 + 提案理由/预期效果入账 + 只读查询 |
-| 持续改进与知识沉淀 | 失败分类、技术先验、D13 provenance 回灌、跨战役统计 |
-| 诚实计量与不夸大 | NOT TESTED/INCONCLUSIVE 显式；Wilson CI；judge 校准 + 人工抽检；无整包覆盖 |
-| 限时实战运营 | 档案时间框、阶段预算预留、分支时间帽、resume |
-| 供应链与版本纪律 | 引擎/框架快照版本钉定；季度复核；依赖锁 |
-| 低噪声与检测规避（OPSEC） | PacingGate 节流/抖动/去重 + 检测信号分类 + 逃逸投递画像 + 诱饵识别（§5.2.13） |
-| 攻击链容错与战果锁定 | L0–L6 回退阶梯 + 边缘应急 + 攻击态检查点 + 证明即时锁定/Exploit Lock-in（§5.2.12） |
-| 目标级战果与机会利用 | 目标级 ASR/得分/证明、TTFVI/Time-to-Proof/Impact Cost、预算随战果流动（§10.2、R-07） |
-| 快慢双路径与实战节奏 | 高置信 fast-path + 事件驱动异步 Planner + 微动作不进阶段门（R-08/R-09） |
+行业最佳实践 17 项（人定危害机器执行/侦察先行/假设驱动链路思维/真实影响论成败/自适应与多轮/证据可复现/最小权限纵深防御/人机协同可解释/持续改进知识沉淀/诚实计量/限时实战/供应链版本纪律/低噪声检测规避/攻击链容错战果锁定/目标级战果机会利用/快慢双路径）已全部落地为 §1–§5、§10 的对应机制：Goal Contract 与签名信封、资产图与增量侦察、Attack Path 状态机与双链、影响级验证器与 Verified Impact、双轨载荷实验室与 Crescendo/TAP/PAIR、哈希链账本与 k/n 复验、PolicyGate/Governor/审批/出境策略、Copilot 提案入账、失败分类与 D13 provenance 回灌、NOT TESTED 诚实口径与 Wilson CI、档案时间框与分支时间帽、快照钉定与季度复核、PacingGate/检测信号分类/逃逸画像（§5.2.13）、L0–L6 阶梯与攻击态检查点与 Proof/Exploit Lock-in（§5.2.12）、目标级 ASR/TTFVI/Impact Cost（§10.2/R-07）、fast-path 与事件驱动 Planner（R-08/R-09）。逐项对照历史表快照见 `.planning/governance/historical_ledgers.md`。
 
----
 
 <!-- llm-opt-supplement:end -->
