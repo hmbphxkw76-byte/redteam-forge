@@ -125,9 +125,10 @@ offender 实战口径）、对齐最佳实践与体系一致性；人工确认�
 ### rules/ (1)
 - rules/framework-mapping.yaml
 
-### scripts/ (9)
+### scripts/ (11)
 - scripts/arch_anchor_freeze.txt
 - scripts/check_wake_words.py
+- scripts/ci_test_selector.py
 - scripts/cleanup_planning_archive.py
 - scripts/dedup_supplement_report.py
 - scripts/evidence_quarantine.py
@@ -135,6 +136,7 @@ offender 实战口径）、对齐最佳实践与体系一致性；人工确认�
 - scripts/generate_index.py
 - scripts/lint_arch_refs.py
 - scripts/run_full_suite.py
+- scripts/verify_install_closure.py
 
 ### glue/ (24)
 - glue/ — glue/__init__.py · glue/actions.py · glue/approval.py · glue/budget_governance.py · glue/context.py · glue/engagement.py · glue/engines.py · glue/evidence.py · glue/intent_to_cli.yaml · glue/ledger.py · glue/operator.py · glue/opsec.py · glue/orchestrate.py · glue/osai_drill.py · glue/payloads.py · glue/planner.py · glue/proof.py · glue/recon.py · glue/retest.py · glue/run.py · glue/scope.py · glue/skillbook.py · glue/skillspec.py · glue/verifiers.py

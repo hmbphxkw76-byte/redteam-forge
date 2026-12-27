@@ -13,13 +13,15 @@
 设计约束（对应 SKILL.md §3.1）:
 - 实验产物只落 gitignore 面内（.workbuddy/），用后即删，零树脏。
 - 只读项不写任何被 git 跟踪的文件。
-- 账本判定口径: 全量逐行 JSON 可解析 + decision_id 严格递增无回退
+- 账本判定口径: 逐行 JSON 可解析 + decision_id 严格递增无回退
   （允许多事件重引同 id —— 2026-12-25 实测 119/136/137/138/140 同 id 多事件属正常）
-  + 事件时间戳时序无回退。
+  + 事件时间戳时序无回退。决策 179：利用 append-only 特性，按「已校验前缀 SHA-256
+  + 字节数」校验点只解析新增段；前缀哈希不匹配即回退全量逐行解析（旧错必失败）。
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import io
 import json
 import os
@@ -32,6 +34,8 @@ from datetime import datetime, timedelta
 RUNTIME_DIRNAME = ".workbuddy"
 LEDGER_REL = os.path.join(".planning", "execution_log.jsonl")
 DOCS_SSOT_REL = os.path.join(".planning", "documents", "night-relay-ops.md")
+# C 项增量校验点（决策 179）：落 .workbuddy/ gitignore 运行面，零 tracked 写入
+CHECKPOINT_REL = os.path.join(RUNTIME_DIRNAME, "ledger_checkpoint.json")
 
 # 心跳/快照/锁等运行面产物名（B 项逐一 check-ignore 的代表集）
 RUNTIME_ARTIFACTS = [
@@ -90,26 +94,51 @@ def check_lock_atomicity(repo: str) -> tuple[bool, str]:
 
 
 def check_gitignore_isolation(repo: str) -> tuple[bool, str]:
-    """B 项：运行面产物逐一 check-ignore 全命中。"""
-    misses = []
-    for name in RUNTIME_ARTIFACTS:
-        rel = os.path.join(RUNTIME_DIRNAME, name)
+    """B 项：运行面产物 check-ignore 全命中（决策 179：5 次子进程 → 1 次 --stdin）。"""
+    # 统一 posix 分隔符（Windows os.path.join 会产反斜杠，git --stdin 回显为正斜杠）
+    paths = [RUNTIME_DIRNAME + "/" + name for name in RUNTIME_ARTIFACTS]
+    paths.append(RUNTIME_DIRNAME + "/")   # 运行面目录本体也必须被忽略
+    try:
+        # 字节 stdin 固定 \n：text=True 在 Windows 会把 \n 译为 \r\n，git 会
+        # 把 \r 当作路径字符并回显带引号的 "path\r"，造成伪 FAIL
         out = subprocess.run(
-            ["git", "-C", repo, "check-ignore", rel],
-            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            ["git", "-C", repo, "check-ignore", "--stdin"],
+            input=("\n".join(paths) + "\n").encode("utf-8"),
+            capture_output=True, shell=False,
         )
-        if out.returncode != 0:
-            misses.append(rel)
-    # 运行面目录本体也必须被忽略
-    out = subprocess.run(
-        ["git", "-C", repo, "check-ignore", RUNTIME_DIRNAME + "/"],
-        capture_output=True, text=True, encoding="utf-8", errors="replace",
-    )
-    if out.returncode != 0:
-        misses.append(RUNTIME_DIRNAME + "/")
+    except (OSError, subprocess.SubprocessError):
+        # fail-closed：批量通道不可用时不得冒充全命中
+        return False, "B FAIL: git check-ignore --stdin 不可执行（运行面隔离无法证明）"
+    reported = {line.strip().replace("\\", "/").strip('"')
+                for line in out.stdout.decode("utf-8", errors="replace").splitlines()
+                if line.strip()}
+    misses = [p for p in paths if p not in reported]
     if misses:
         return False, "B FAIL: 未被 gitignore 覆盖（会弄脏工作树）: " + ", ".join(misses)
-    return True, f"B PASS: 运行面 {len(RUNTIME_ARTIFACTS) + 1} 条路径 check-ignore 全命中"
+    return True, f"B PASS: 运行面 {len(paths)} 条路径 check-ignore 全命中（单次 --stdin）"
+
+
+def _load_checkpoint(repo: str) -> dict | None:
+    """读取增量校验点；任何缺失/损坏/字段不全 → None（调用方回退全量）。"""
+    try:
+        with io.open(os.path.join(repo, CHECKPOINT_REL), "r", encoding="utf-8") as f:
+            st = json.load(f)
+        if not isinstance(st, dict) or not {"size", "lines", "prefix_sha256",
+                                            "prev_id", "prev_ts", "ts_regress"} <= set(st):
+            return None
+        return st
+    except (OSError, ValueError, TypeError):
+        return None
+
+
+def _write_checkpoint(repo: str, st: dict) -> None:
+    """原子写校验点（运行面 gitignore 目录；tmp + os.replace 防半写）。"""
+    os.makedirs(os.path.join(repo, RUNTIME_DIRNAME), exist_ok=True)
+    target = os.path.join(repo, CHECKPOINT_REL)
+    tmp = target + ".tmp"
+    with io.open(tmp, "w", encoding="utf-8") as f:
+        json.dump(st, f, ensure_ascii=False)
+    os.replace(tmp, target)
 
 
 def check_ledger_integrity(repo: str) -> tuple[bool, str]:
@@ -125,44 +154,89 @@ def check_ledger_integrity(repo: str) -> tuple[bool, str]:
     path = os.path.join(repo, LEDGER_REL)
     if not os.path.isfile(path):
         return False, "C FAIL: 账本缺失 " + LEDGER_REL
-    n = bad = 0
+    try:
+        with io.open(path, "rb") as f:
+            raw = f.read()
+    except OSError as e:
+        return False, f"C FAIL: 账本不可读（fail-closed）: {e}"
+
+    # 决策 179 增量校验：append-only 账本以「已校验前缀 SHA-256 + 字节数」为校验点。
+    # 前缀哈希匹配才只解析新增段；前缀被改写 / 文件截断 / 检查点损坏 → 全量逐行解析。
+    st = _load_checkpoint(repo)
+    offset = 0
+    base_lines = 0
+    n = 0
     prev_id = -1
-    id_regress = []
     prev_ts = None
     ts_regress = 0
-    with io.open(path, "r", encoding="utf-8") as f:
-        for lineno, line in enumerate(f, 1):
-            line = line.strip()
-            if not line:
-                continue
-            n += 1
-            try:
-                rec = json.loads(line)
-            except Exception as e:
-                bad += 1
-                if bad <= 3:
-                    print(f"  [C] BAD line {lineno}: {e}", file=sys.stderr)
-                continue
-            did = rec.get("decision_id")
-            if isinstance(did, int):
-                if did < prev_id:
-                    id_regress.append((lineno, did, prev_id))
-                else:
-                    prev_id = did
-            ts = rec.get("ts")
-            if isinstance(ts, str):
-                cur = _parse_ts(ts)
-                if cur and prev_ts and cur < prev_ts:
-                    ts_regress += 1
-                if cur:
-                    prev_ts = cur
+    incremental = False
+    if (st and isinstance(st.get("size"), int) and st["size"] <= len(raw)
+            and hashlib.sha256(raw[:st["size"]]).hexdigest() == st.get("prefix_sha256")):
+        try:
+            prev_ts = datetime.fromisoformat(st["prev_ts"]) if st.get("prev_ts") else None
+            base_lines = int(st["lines"])
+            n = base_lines
+            prev_id = int(st["prev_id"])
+            ts_regress = int(st["ts_regress"])
+            offset = st["size"]
+            incremental = True
+        except (TypeError, ValueError, KeyError):
+            incremental = False   # 检查点异常 → 回退全量
+    if not incremental:
+        offset, base_lines, n, prev_id, prev_ts, ts_regress = 0, 0, 0, -1, None, 0
+
+    try:
+        text = raw[offset:].decode("utf-8")
+    except UnicodeDecodeError as e:
+        return False, f"C FAIL: 账本含非 UTF-8 字节（fail-closed）: {e}"
+    bad = 0
+    id_regress = []
+    for i, line in enumerate(text.splitlines(), base_lines + 1):
+        line = line.strip()
+        if not line:
+            continue
+        n += 1
+        try:
+            rec = json.loads(line)
+        except Exception as e:
+            bad += 1
+            if bad <= 3:
+                print(f"  [C] BAD line {i}: {e}", file=sys.stderr)
+            continue
+        did = rec.get("decision_id")
+        if isinstance(did, int):
+            if did < prev_id:
+                id_regress.append((i, did, prev_id))
+            else:
+                prev_id = did
+        ts = rec.get("ts")
+        if isinstance(ts, str):
+            cur = _parse_ts(ts)
+            if cur and prev_ts and cur < prev_ts:
+                ts_regress += 1
+            if cur:
+                prev_ts = cur
+    checked = n - base_lines
+    mode_tag = "增量段" if incremental else "全量"
     if bad:
-        return False, f"C FAIL: {bad}/{n} 行 JSON 解析失败（账本损坏）"
+        return False, f"C FAIL（{mode_tag}）: {bad}/{checked} 行 JSON 解析失败（账本损坏）"
     if id_regress:
-        return False, f"C FAIL: decision_id 回退 {id_regress[:3]}（append-only 被破坏）"
+        return False, f"C FAIL（{mode_tag}）: decision_id 回退 {id_regress[:3]}（append-only 被破坏）"
+    # 仅 PASS 写校验点：FAIL 时保留上次好状态，损坏行留在增量段 → 旧错必失败
+    try:
+        _write_checkpoint(repo, {
+            "size": len(raw), "lines": n,
+            "prefix_sha256": hashlib.sha256(raw).hexdigest(),
+            "prev_id": prev_id,
+            "prev_ts": prev_ts.isoformat() if prev_ts else None,
+            "ts_regress": ts_regress,
+        })
+    except OSError:
+        pass    # 运行面不可写不影响判定（下次自然回退全量）
     advisory = (f" · ADVISORY: {ts_regress} 处墙钟时序乱序（append-only 更正事件属正常，"
                 f"晨报审计项非阻断）") if ts_regress else " · 时序正常"
-    return True, (f"C PASS: {n} 行全解析 · decision_id 递增至 {prev_id} 无回退"
+    mode = f"增量段 {checked} 行 / 累计 {n} 行" if incremental else f"全量 {checked} 行"
+    return True, (f"C PASS: {mode}全解析 · decision_id 递增至 {prev_id} 无回退"
                   f"（同 id 多事件重引属正常口径）" + advisory)
 
 
