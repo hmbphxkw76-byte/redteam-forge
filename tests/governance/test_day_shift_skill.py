@@ -511,6 +511,71 @@ class TestQueueResolutionCompat(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.mod.in_flight_queue_pending(self.tmp)
 
+    def test_explicit_queue_path_overrides_ambiguity(self):
+        """歧义场景会话显式裁决（queue_path 覆盖）→ 按指定队列判定（手册 2.1.G 会话裁决载体）。"""
+        self._queue("2026-12-27A_queue.md", [
+            "# A", "| # | 工单 | status |", "|---|---|---|",
+            "| X1 | 残单 | pending |",
+        ])
+        bpath = self._queue("2026-12-27B_queue.md", [
+            "# B", "| # | 工单 | status |", "|---|---|---|",
+            "| X2 | 残单 | pending |",
+        ])
+        # 自动解析 → 歧义
+        with self.assertRaises(ValueError):
+            self.mod.in_flight_queue_pending(self.tmp)
+        # 显式裁决 B → 按 B 判定
+        has_inflight, has_pending, qpath = self.mod.in_flight_queue_pending(
+            self.tmp, queue_path=bpath)
+        self.assertTrue(has_inflight and has_pending)
+        self.assertEqual(os.path.basename(qpath), "2026-12-27B_queue.md")
+
+    def test_append_explicit_queue_path_writes_target(self):
+        """append 显式队列路径 → 追加写入裁决目标（歧义场景对接真实在飞队列）。"""
+        self.mod2 = _load("dso_gate_qp2", GATE)
+        tmp2 = tempfile.mkdtemp(prefix="dso-qp2-")
+        try:
+            os.makedirs(os.path.join(tmp2, ".planning", "stages", "night-relay"))
+            os.makedirs(os.path.join(tmp2, ".workbuddy"))
+            os.makedirs(os.path.join(tmp2, ".planning", "documents"))
+            with io.open(os.path.join(tmp2, ".planning", "documents",
+                                      "night-relay-ops.md"), "w", encoding="utf-8") as f:
+                f.write("版本：v2.7 | 测试手册头")
+            legacy = os.path.join(tmp2, ".planning", "stages", "night-relay", "2026-12-26E_queue.md")
+            with io.open(legacy, "w", encoding="utf-8") as f:
+                f.write("# 历史队列\n| # | 工单 | status |\n|---|---|---|\n"
+                        "| E4 | 旧单 | blocked（注记：已恢复 done） |\n")
+            target = os.path.join(tmp2, ".planning", "stages", "night-relay", "2026-12-27CDE_queue.md")
+            with io.open(target, "w", encoding="utf-8") as f:
+                f.write("# 在飞队列\n| # | 工单 | 前置依赖 | status |\n|---|---|---|---|\n"
+                        "| D-02 | 残单 | D-01 | pending |\n\n## 工单明细\n\n1. D-02: 残单\n")
+            self._orig_g1, self._orig_g3 = self.mod2.g1_current_state, self.mod2.g3_tree_clean
+            self.mod2.g1_current_state = lambda repo, allow_feature_branch=False: \
+                (True, "G1 PASS(test)")
+            self.mod2.g3_tree_clean = lambda repo, allow_feature_branch=False: \
+                (True, "G3 PASS(test)")
+            pf = os.path.join(tmp2, "fake_preflight.py")
+            with io.open(pf, "w", encoding="utf-8") as f:
+                f.write("import sys; sys.exit(0)\n")
+            try:
+                result = self.mod2.run_handoff(
+                    repo=tmp2, mode="append",
+                    residuals=[{"ticket": "E-01", "status": "pending", "reason": "r"}],
+                    trigger="T3 显式指令", preflight_path=pf,
+                    queue_path=target)
+                self.assertTrue(result["ok"], json.dumps(result["gates"], ensure_ascii=False))
+                self.assertEqual(result["queue_written"], target)
+                with io.open(target, "r", encoding="utf-8") as f:
+                    after = f.read()
+                self.assertIn("E-01", after)
+                with io.open(legacy, "r", encoding="utf-8") as f:
+                    self.assertNotIn("E-01", f.read(), "非裁决目标队列禁被写入")
+            finally:
+                self.mod2.g1_current_state, self.mod2.g3_tree_clean = \
+                    self._orig_g1, self._orig_g3
+        finally:
+            shutil.rmtree(tmp2, ignore_errors=True)
+
 
 class TestDayMetrics(unittest.TestCase):
     """L1 账本指标 + L2 Wilson 上界（复用 glue/proof 口径）。"""

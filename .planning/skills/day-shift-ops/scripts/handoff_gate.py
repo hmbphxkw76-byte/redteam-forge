@@ -134,65 +134,111 @@ def g3_tree_clean(repo: str, allow_feature_branch: bool = False) -> tuple[bool, 
 
 
 def _resolve_queue(repo: str) -> str:
+    """队列文件解析（兼容口径 · 用户 2026-12-27 目标：对接夜跑 skill 创建的队列）：
+
+    - 单队列 → 直接返回；
+    - 多队列并存 → 优先含未完态工单的在飞队列（禁按字典序盲取——12-27 实录：
+      CDE 在飞 + F 批全 done 历史队列并存，字典序取 '_' > 'C' 会误选历史队列）；
+    - 多队列均含未完态 → ValueError 歧义 fail-closed（交会话裁决，禁自动猜测）；
+    - 多队列均全 done → 取 mtime 最新（历史队列无写面，dry_run/apply 判定等价）。
+    """
     qdir = os.path.join(repo, QUEUE_DIR_REL)
     cands = sorted(glob.glob(os.path.join(qdir, "*_queue.md")))
-    return cands[-1] if cands else ""
+    if len(cands) <= 1:
+        return cands[-1] if cands else ""
+    scored = []
+    for c in cands:
+        inflight, pending = _queue_inflight_state(c)
+        scored.append((inflight, pending, os.path.getmtime(c), c))
+    unfinished = [s for s in scored if s[0]]
+    if len(unfinished) > 1:
+        raise ValueError(
+            f"队列歧义 fail-closed: {len(unfinished)} 个队列均含未完态工单 "
+            f"({', '.join(os.path.basename(s[3]) for s in unfinished)})"
+            "——交会话裁决目标队列，禁自动猜测")
+    if unfinished:
+        return unfinished[-1][3]
+    return max(cands, key=os.path.getmtime)
 
 
-def in_flight_queue_pending(repo: str) -> tuple[bool, str, str]:
-    """在飞队列判定（优化方案 P2① 载体）：返回 (has_inflight, has_pending, queue_path)。
+def _queue_inflight_state(queue_path: str) -> tuple[bool, bool]:
+    """单队列在飞态解析（代际格式兼容）：返回 (has_inflight, has_pending)。
 
-    has_inflight = 存在队列文件且至少一行台账工单非 done；
-    has_pending  = 该队列存在 pending/blocked/deferred 未完态工单（双派发风险源）。
-    台账解析只认「| N | 工单 | ... | status |」形态行；空目录/无队列 → (False, False, "")。
+    台账列形态兼容（夜跑 skill 历史队列实录）：
+    - v2.5 代 3 列：| # | 工单 | status |
+    - v2.7 代 4 列：| # | 工单 | 前置依赖 | status |
+    - status 语义：done 前缀（含 done（注记）形态）= 终态；pending/blocked/deferred/
+      in_progress = 未完态（其余未知值按未完态保守处理，不漏判在飞）。
     """
-    queue = _resolve_queue(repo)
-    if not queue:
-        return False, False, ""
     has_inflight = False
     has_pending = False
-    with io.open(queue, "r", encoding="utf-8") as f:
+    with io.open(queue_path, "r", encoding="utf-8") as f:
         for ln in f:
             s = ln.strip()
             if not (s.startswith("|") and s.endswith("|")):
                 continue
             cells = [c.strip() for c in s.strip("|").split("|")]
-            if len(cells) < 4 or cells[0] == "#" or set(cells[0]) <= set("-"):
-                continue  # 表头/分隔行
-            ticket, status = cells[1], cells[3].lower()
-            if ticket in ("工单",) or status in ("status",):
+            if len(cells) < 3 or cells[0] == "#":
                 continue
-            if status == "done":
+            if set(cells[0]) <= set("-") or cells[0] in ("工单",):
+                continue  # 分隔行/误切表头
+            status = cells[-1].lower()  # 3/4 列通用：status 恒为最后一列
+            if status.startswith("done"):
                 continue
             has_inflight = True
-            if status in ("pending", "blocked", "deferred"):
+            if status in ("pending", "blocked", "deferred", "in_progress"):
                 has_pending = True
+    return has_inflight, has_pending
+
+
+def in_flight_queue_pending(repo: str, queue_path: str | None = None) -> tuple[bool, str, str]:
+    """在飞队列判定（优化方案 P2① 载体 + 兼容口径）：返回 (has_inflight, has_pending, queue_path)。
+
+    has_inflight = 存在队列文件且至少一行台账工单非 done；
+    has_pending  = 该队列存在 pending/blocked/deferred 未完态工单（双派发风险源）；
+    多队列共存 → _resolve_queue 兼容口径选择（在飞优先/歧义 fail-closed）；
+    queue_path 显式指定 → 会话裁决口径（手册 2.1.G），跳过自动解析（歧义场景对接真实目标队列）。
+    """
+    if queue_path:
+        if not os.path.isfile(queue_path):
+            raise ValueError(f"显式队列路径不存在（fail-closed）: {queue_path}")
+        has_inflight, has_pending = _queue_inflight_state(queue_path)
+        return has_inflight, has_pending, queue_path
+    try:
+        queue = _resolve_queue(repo)
+    except ValueError:
+        raise
+    if not queue:
+        return False, False, ""
+    has_inflight, has_pending = _queue_inflight_state(queue)
     return has_inflight, has_pending, queue
 
 
 def g4_queue_and_prefire(repo: str, residuals: list[dict],
-                         mode: str = "apply") -> tuple[bool, str]:
+                         mode: str = "apply",
+                         queue_path: str | None = None) -> tuple[bool, str]:
     """G4 队列五节 + 预确认完备 + 在飞检测（复用 night-relay-ops preflight G 项语义，
     内联同口径实现，免 subprocess 依赖；口径逐字对齐 preflight_check.check_prefire_completeness）。
 
     在飞检测（优化方案 P2①，fail-closed）：
     - apply：在飞队列存在未全 done 工单 → 拒（防双派发，唯一派发依据恒量），强制走 append；
     - append：无在飞队列可追 → 拒并提示改用 apply（分支语义互斥）；
-    - dry_run：不因在飞拒（零写面本就无双派发风险，仍作全量校验）。
+    - dry_run：不因在飞拒（零写面本就无双派发风险，仍作全量校验）；
+    - queue_path 显式裁决（手册 2.1.G）：跳过自动解析，按会话指定队列判定。
     """
     for t in residuals:
         cp = t.get("confirmation_point")
         if cp and not t.get("confirmation_record") and not t.get("left_for_morning"):
             return False, (f"G4 FAIL: 工单 {t.get('ticket')} 带未兑现确认点「{cp}」——"
                            "补预确认记录或改标留晨间（未确认项禁入 pending，手册 2.3.D）")
-    has_inflight, has_pending, queue = in_flight_queue_pending(repo)
+    has_inflight, has_pending, queue = in_flight_queue_pending(repo, queue_path=queue_path)
     if mode == "apply" and has_pending:
         return False, (f"G4 FAIL: 在飞队列未全 done（含未完态工单）: {queue}——"
                        "apply 禁另写并行队列（防双派发，唯一派发依据恒量）；改走 append 分支 B")
     if mode == "append" and not has_inflight:
         return False, ("G4 FAIL: append 无在飞队列可追（分支 B 前提不成立）——"
                        "改用 --mode apply 走分支 A 新建队列")
-    queue2 = _resolve_queue(repo)
+    queue2 = queue_path or _resolve_queue(repo)
     if not queue2:
         return True, "G4 PASS(有保留): 无既有队列（分支 A 新建五节队列）"
     unfulfilled = 0
@@ -389,11 +435,13 @@ def _release_lock_if_held(repo: str, result: dict) -> None:
 
 def run_handoff(repo: str, mode: str, residuals: list[dict], trigger: str,
                 preflight_path: str | None = None,
-                allow_feature_branch: bool = False) -> dict:
+                allow_feature_branch: bool = False,
+                queue_path: str | None = None) -> dict:
     """六检主入口。dry_run 只校验零写面；apply 分支 A 写新队列（automation 注册属会话职责）；
     append 分支 B 持锁最小写窗追加重读后的在飞队列（禁触 status 列）。
 
     allow_feature_branch=True：worktree/分支隔离场景（G1 改核祖先关系，G1/G3 放行工单产物）。
+    queue_path：会话显式裁决目标队列（手册 2.1.G；多队列歧义场景对接真实在飞队列）。
     """
     if mode not in ("dry_run", "apply", "append"):
         raise ValueError(f"未知 mode: {mode}（合法: dry_run|apply|append）")
@@ -421,8 +469,8 @@ def run_handoff(repo: str, mode: str, residuals: list[dict], trigger: str,
         _heartbeat(repo, "day-handoff blocked at G3")
         _release_lock_if_held(repo, result)
         return result
-    # G4（含在飞检测，mode 感知）
-    ok, msg = g4_queue_and_prefire(repo, residuals, mode=mode)
+    # G4（含在飞检测，mode 感知；queue_path 会话裁决）
+    ok, msg = g4_queue_and_prefire(repo, residuals, mode=mode, queue_path=queue_path)
     result["gates"]["G4"] = {"ok": ok, "msg": msg}
     if not ok:
         result["blocked_gate"] = "G4"
@@ -464,8 +512,8 @@ def run_handoff(repo: str, mode: str, residuals: list[dict], trigger: str,
                 f.write(result["skeleton"])
             result["queue_written"] = qpath
     elif mode == "append":
-        # 临界区内重读在飞队列（写序列化：G1 fetch 已做，此处取最新副本）
-        queue = _resolve_queue(repo)
+        # 临界区内重读目标队列（写序列化：G1 fetch 已做；queue_path 显式裁决优先）
+        queue = queue_path or _resolve_queue(repo)
         if not queue:
             result["ok"] = False
             result["blocked_gate"] = "G4"
@@ -518,6 +566,8 @@ def main() -> int:
     ap.add_argument("--trigger", default="T1 收工自动")
     ap.add_argument("--allow-feature-branch", action="store_true",
                     help="worktree/分支隔离场景：G1 改核祖先关系并放行工单内未提交产物")
+    ap.add_argument("--queue-path", default=None,
+                    help="会话显式裁决目标队列（多队列歧义场景，手册 2.1.G；默认自动解析）")
     ap.add_argument("--preflight-path", default=None)
     args = ap.parse_args()
     repo = os.path.abspath(args.repo)
@@ -527,7 +577,8 @@ def main() -> int:
             residuals = json.load(f)
     result = run_handoff(repo=repo, mode=args.mode, residuals=residuals,
                          trigger=args.trigger, preflight_path=args.preflight_path,
-                         allow_feature_branch=args.allow_feature_branch)
+                         allow_feature_branch=args.allow_feature_branch,
+                         queue_path=args.queue_path)
     for g in GATE_ORDER:
         if g in result["gates"]:
             info = result["gates"][g]
