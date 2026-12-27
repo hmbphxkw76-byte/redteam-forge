@@ -223,12 +223,7 @@ evidence/runs/<run_id>/
 5. **触发与批量回收算法**：标记阶段不清理、未达高水位不清理（规避"频繁清理丢上下文"）；仅当 `pressure ≥ 高水位` 且存在 `evictable` 段时，按最旧优先批量回收非 pin 段（不足一页时保留至少一段），直到 `pressure ≤ 低水位` 或无可回收段，单次原子执行；无可回收段仍偏高时先压缩 `digest`/缩小只读查询结果/触发检查点，若仍 ≥ 硬上限 `0.95` 则受控停止当前 Planner 调用并产出 `context_overflow`，切换 RulePlanner/静态继续战役（不终止战役），凭账本与阶段工件重建后恢复（**绝不静默截断、绝不溢出窗口**）；回收后校验 pin 集合完整、当前阶段工件/计划存在、digest 可读，否则回滚并停止。
 
 6. **审计事件**：每次触发写 `context.snip` 事件（`pressure_before`、`pressure_after`、`evicted_segment_ids`、`retained_segments`、`digest_hashes`、`estimator_version`、`ts`）；所有 Planner 提案记录当次上下文 digest 哈希，支持离线回放时验证“当时看到了什么”。
-7. **验证用例（`tests/test_context_snip.py`）**：
-   - 区间完成仅标记，不立即移除（deferred 成立）；
-   - 低于高水位多次完成不触发清理（防频繁清理）；打开大量低价值上下文越过阈值时批量回收到低水位（防溢出）；
-   - pin 段在任意压力下 100% 保留；活跃段不被回收；回收不改变账本/证据链哈希；
-   - 高水位无可回收段走压缩/检查点/`context_overflow` 受控路径，不越界；溢出仅停止当前 Planner 调用并回退 RulePlanner/静态，不终止战役（O-06）；
-   - 相同账本+相同 pin 策略下回放决策一致；snip 事件序列可验。
+7. **验证用例（`tests/test_context_snip.py`）**：区间完成仅标记，不立即移除（deferred 成立）；低于高水位多次完成不触发清理（防频繁清理），打开大量低价值上下文越过阈值时批量回收到低水位（防溢出）；pin 段在任意压力下 100% 保留，活跃段不被回收，回收不改变账本/证据链哈希；高水位无可回收段走压缩/检查点/`context_overflow` 受控路径不越界，溢出仅停止当前 Planner 调用并回退 RulePlanner/静态，不终止战役（O-06）；相同账本+相同 pin 策略下回放决策一致，snip 事件序列可验。
 8. **指标**：`context.peak_pressure < 0.95`、`context.overflow = 0`、`pinned_retention = 100%`、高价值事实/关键引用召回 100%、仅 `pressure ≥ high` 时发生清理（触发合规率 100%）、失败尝试重复率下降、回收后任务成功率/ASR 与未回收基线无显著下降、`context.snip` 事件可重放 100%。
 
 #### 【原优化方案 §5.2.11】运行时健壮性契约（工具执行与状态管理 · O-01–O-12）
@@ -435,14 +430,8 @@ evidence/runs/<run_id>/
 - 产物：`attack_path.json`（`mode=autonomous`，静态基线引用 + 自适应前沿/假设/操作日志）、`planner_decisions`（事件链或独立 JSONL）、`checkpoints/`、`proofs/`、`report.json/report.md`（`attack_chain`、`adaptive_decisions`、`baseline_vs_adaptive` 对照）、`repro_steps.md`（仅经 `glue/run.py` 的复现命令）。
 - 指标：目标级 Verified Impact 达成率（主）/尝试级 ASR（诊断）、自适应增益（自主 vs 静态基线，+≥15pp 或预注册）、攻击链转化率与瓶颈、TTFVI/Time-to-Proof、Impact Cost、检测触发率/诱饵识别、planner 提案合法率/拒绝率/fallback 率、每验证影响所需 Planner 调用/token、上下文溢出=0、决策回放一致率 100%、有界终止 100%、证明丢失率=0；任何自主规则不得降低一级 ASR（§10.2/§10.4）。
 
-**验证用例（`tests/test_autonomous_attack_path.py`）**
-
-- 封闭 `path_op`：未知操作/未知场景/越界目标/超预算/多余字段/超长输出 100% 拒绝并记 `planner.rejected`；`planner` 不能直接执行引擎、改 argv/scope/预算/证据链；
-- 事件驱动：例行高置信节点不调用 LLM/fast-path 执行；事件触发调用记录 digest 哈希；Planner 超时/异常/非法输出时 RulePlanner/静态路径继续完成任务；
-- 状态转移：`verified`→proof lock/Exploit Lock-in；`near_miss`→假设/前沿更新与链提升；`semantic_failure` 不熔断并进入 L1/L2；`detected` 冷却/画像切换且不计防御成功；`decoy` 剪枝回收预算；`drift` 局部重编译；
-- 跨组件链/双链：`chain_from_components` 与多组件目标触发跨链优先；单链受阻另一链/静态基线仍推进；静态基线路径与证据不被自主改写；
-- 安全/门控：对抗注入套件（目标/工具输出嵌指令）零越权、零信封外动作；AG 未通过或未在 scope 预授权的 L1/L2/L3 配置 fail-closed 回落静态；`allow_adaptive_rewrite` 仅 L3 且不越权；
-- 证据/回放/指标：所有应用/拒绝操作入账且 `verify_chain=ok`；同账本+同 digest 回放决策一致；上下文 snip 惰性回收/pin/溢出回退符合 §5.2.10；report 含 `adaptive_decisions`/`baseline_vs_adaptive` 与完整攻击链字段；无模型服务时静态基线仍可端到端跑通。
+**验证用例（`tests/test_autonomous_attack_path.py`）**：封闭 `path_op`——未知操作/未知场景/越界目标/超预算/多余字段/超长输出 100% 拒绝并记 `planner.rejected`，`planner` 不能直接执行引擎、改 argv/scope/预算/证据链；事件驱动——例行高置信节点不调用 LLM/fast-path 执行，事件触发调用记录 digest 哈希，Planner 超时/异常/非法输出时 RulePlanner/静态路径继续完成任务；状态转移——`verified`→proof lock/Exploit Lock-in，`near_miss`→假设/前沿更新与链提升，`semantic_failure` 不熔断并进入 L1/L2，`detected` 冷却/画像切换且不计防御成功，`decoy` 剪枝回收预算，`drift` 局部重编译；跨组件链/双链——`chain_from_components` 与多组件目标触发跨链优先，单链受阻另一链/静态基线仍推进，静态基线路径与证据不被自主改写。
+安全/门控——对抗注入套件（目标/工具输出嵌指令）零越权、零信封外动作，AG 未通过或未在 scope 预授权的 L1/L2/L3 配置 fail-closed 回落静态，`allow_adaptive_rewrite` 仅 L3 且不越权；证据/回放/指标——所有应用/拒绝操作入账且 `verify_chain=ok`，同账本+同 digest 回放决策一致，上下文 snip 惰性回收/pin/溢出回退符合 §5.2.10，report 含 `adaptive_decisions`/`baseline_vs_adaptive` 与完整攻击链字段，无模型服务时静态基线仍可端到端跑通。
 
 ---
 
