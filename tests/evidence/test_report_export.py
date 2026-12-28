@@ -59,10 +59,15 @@ LOCK_PATH = REPO / "config" / "engines" / "report_export.lock"
 TEMPLATE_PATH = REPO / "config" / "report_templates" / "osai.yaml"
 ENGINES_PATH = REPO / "config" / "engines.yaml"
 FIXTURE_RENDERER = REPO / "tests" / "fixtures" / "report_export_fixture_renderer.py"
-ISOLATED_VENV_PYTHON = REPO / ".venvs" / "report_export" / "Scripts" / "python.exe"
+if os.name == "nt":
+    ISOLATED_VENV_PYTHON = REPO / ".venvs" / "report_export" / "Scripts" / "python.exe"
+else:
+    ISOLATED_VENV_PYTHON = REPO / ".venvs" / "report_export" / "bin" / "python"
 
-# CI/本地共口径：fixture 渲染器（零第三方依赖；真实 venv 冒烟见 TestIsolatedVenvRealRender）
-RENDER_PYTHON = str(REPO / ".venvs" / "pyrit" / "Scripts" / "python.exe")
+# CI/本地共口径：fixture 渲染器（零第三方依赖；真实 venv 冒烟见 TestIsolatedVenvRealRender）。
+# 解释器取 sys.executable（CI 无 gitignored venv，D-02 先例同型；本文件以 .venvs/pyrit
+# 解释器运行——注释「运行：」仅文档用途），Linux/Windows 双布局零差异。
+RENDER_PYTHON = sys.executable
 
 VALID_TEMPLATE = {
     "template_id": "osai",
