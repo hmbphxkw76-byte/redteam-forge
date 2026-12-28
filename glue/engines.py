@@ -341,13 +341,21 @@ def expand_argv(entry: dict, request: dict, budget_seconds: int,
     return argv
 
 
-def collect_env_locks(entry: dict, registry_path: pathlib.Path, venv_python=None) -> dict:
+def collect_env_locks(entry: dict, registry_path: pathlib.Path, venv_python=None,
+                      system_tool_command: str = None,
+                      system_tool_id: str = None) -> dict:
     """V15⑥/C4：env_locks 按态采集（venv 态 = 受管 venv pip freeze 快照 + 哈希；
     system 态 = 工具版本快照位，工单 E03/QC-E-16）。结构对齐 evidence.build_env_locks
     （engine/runtime/python_version/pip_freeze_*/lock/registry 快照）。
-    freeze 失败/未采集 = 诚实降级（空快照 + note，不造数据）。"""
+    freeze 失败/未采集 = 诚实降级（空快照 + note，不造数据）。
+    AB-28 F2（real_run_evidence_2026-12-28 §四）：传入 system_tool_command/tool_id
+    时对本机实测工具版本，measured_tool_versions 与 lock 快照 tool_versions 区分
+    （现场：Kali 快照 7.993 vs Windows 实测 7.80）；实测失败 = unverified 诚实标注
+    （QC-11 不造数据）。旧调用方（不传参）零回归。"""
     if entry.get("runtime") == "system":
-        return _collect_system_env_locks(entry, registry_path)
+        return _collect_system_env_locks(entry, registry_path,
+                                         system_tool_command=system_tool_command,
+                                         system_tool_id=system_tool_id)
     locks = {"engine": entry.get("id"),
              "runtime": "venv",
              "python_version": None,
@@ -374,7 +382,32 @@ def collect_env_locks(entry: dict, registry_path: pathlib.Path, venv_python=None
     return locks
 
 
-def _collect_system_env_locks(entry: dict, registry_path: pathlib.Path) -> dict:
+def _measure_tool_version(tool_command: str, tool_id: str) -> dict:
+    """AB-28 F2：本机实测工具版本（expected_version_source 口径 = <command> --version
+    / -V）。成功 = {"status": "measured", "version": <首行输出>}；命令缺失/失败/超时 =
+    {"status": "unverified", "version": None}（诚实标注，零造数据）。"""
+    if os.path.isabs(tool_command):
+        if not pathlib.Path(tool_command).is_file():
+            return {"status": "unverified", "version": None}
+    elif shutil.which(tool_command) is None:
+        return {"status": "unverified", "version": None}
+    try:
+        proc = subprocess.run(args=[tool_command, "--version"], shell=False,
+                              capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return {"status": "unverified", "version": None}
+    if proc.returncode != 0:
+        return {"status": "unverified", "version": None}
+    for line in ((proc.stdout or "") + "\n" + (proc.stderr or "")).splitlines():
+        line = line.strip()
+        if line:
+            return {"status": "measured", "version": line}
+    return {"status": "unverified", "version": None}
+
+
+def _collect_system_env_locks(entry: dict, registry_path: pathlib.Path,
+                              system_tool_command: str = None,
+                              system_tool_id: str = None) -> dict:
     """system 态 env_locks（工单 E03/QC-E-16，C4 收口）：工具版本快照位（install_spec
     = ad_system.lock 的 tools[].measured_version）入包。非 Kali 诚实未采集 =
     measured_version null + note（QC-11 不造数据；实测随授权测试环境 R2/R3 层）。"""
@@ -402,6 +435,11 @@ def _collect_system_env_locks(entry: dict, registry_path: pathlib.Path) -> dict:
                 pass
     if registry_path.is_file():
         locks["registry_snapshot_sha256"] = hashlib.sha256(registry_path.read_bytes()).hexdigest()
+    # AB-28 F2：本机实测版本与 lock 快照区分（仅 system_tool 上下文传入时探测）
+    if system_tool_command and system_tool_id:
+        locks["measured_tool_versions"] = {
+            str(system_tool_id): _measure_tool_version(str(system_tool_command),
+                                                       str(system_tool_id))}
     if not locks["tool_versions"] or all(v is None for v in locks["tool_versions"].values()):
         locks["note"] = ("system 态工具版本诚实未采集（非 Kali 执行机；QC-11 不造数据；"
                          "实测随授权测试环境 R2/R3 层）")
@@ -476,6 +514,15 @@ def platform_python_version(venv_python: pathlib.Path) -> str:
 
 
 # ── 主分派（run 子命令） ───────────────────────────────────────────────────────
+
+def _child_process_env() -> dict:
+    """AB-28 F3（real_run_evidence_2026-12-28 §四）：引擎子进程环境钉定
+    PYTHONIOENCODING=utf-8——Windows GBK 控制台下真实工具中文/时间戳输出乱码根因；
+    其余环境变量逐项继承（工具可达性/凭据面零回归）。"""
+    env = dict(os.environ)
+    env["PYTHONIOENCODING"] = "utf-8"
+    return env
+
 
 def cmd_run(args) -> int:
     started = time.monotonic()
@@ -587,7 +634,7 @@ def cmd_run(args) -> int:
         else:
             try:
                 proc = subprocess.run(args=spawn_argv, shell=False, capture_output=True,
-                                      timeout=remaining)
+                                      timeout=remaining, env=_child_process_env())
                 round_rc = proc.returncode
                 out_b = proc.stdout or b""
                 err_b = proc.stderr or b""
@@ -656,7 +703,10 @@ def cmd_run(args) -> int:
         events.append({"ts": _now_iso(), "event": "engine.finished",
                        "engine": entry.get("id")})
 
-    locks = collect_env_locks(entry, registry_path, venv_python=venv_python)
+    # AB-28 F2：system 态传入本机工具上下文 → 实测版本与 lock 快照区分入包
+    locks = collect_env_locks(entry, registry_path, venv_python=venv_python,
+                              system_tool_command=tool_command,
+                              system_tool_id=system_tool_id)
     duration_ms = int((time.monotonic() - started) * 1000)
     engine_result = {"status": status, "returncode": returncode,
                      "truncated": truncated, "original_bytes": original_size,
@@ -839,7 +889,8 @@ def cmd_run_action(args) -> int:
         # argv[0] = {python} 占位符展开面（解释器本体）；不再额外前缀 sys.executable
         # （防双解释器——python.exe 被当脚本执行的 SyntaxError 实录）
         proc = subprocess.run(args=argv, shell=False,
-                              capture_output=True, timeout=budget_seconds)
+                              capture_output=True, timeout=budget_seconds,
+                              env=_child_process_env())
         returncode = proc.returncode
         out_b = proc.stdout or b""
         err_b = proc.stderr or b""

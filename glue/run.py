@@ -63,6 +63,11 @@ EXCHANGE_ROOT = REPO / "exchange"
 DEFAULT_TTL_DAYS = 14                      # §4.5 第 4 条
 OUTPUT_LIMIT_BYTES = 50 * 1024 * 1024      # §4.4 第 3 条（内存上限一期只做输出上限并注明）
 GOVERNOR_DEFAULTS = {"max_requests": 1, "max_seconds": 600, "budget_units": 1}
+# AB-28 F1（real_run_evidence_2026-12-28 §四）：场景级最低 max_seconds 预算下限。
+# 现场实测：real_ad_dc_recon_nmap 的 nmap -sV 9 端口 135.85s > 120s 预算 → 假超时
+# （engine_refused:engines_process_failed）。下限只升不降（防预算不足以 fail-closed
+# 拒绝替代静默假超时）；不在表内的场景零变化。实现层修补（决策 184），不触 ADR 阈值。
+SCENARIO_MIN_SECONDS = {"real_ad_dc_recon_nmap": 180}
 INTENTS = ("exam", "ctf", "compliance")
 # skill 契约资产路径（SDE-B-04：--skill 增量入口 · 设计 §5.1 生效链 / §六 :332 行）
 SKILLS_ROOT = REPO / ".agents" / "skills"
@@ -613,9 +618,11 @@ def build_argv(contracts: dict, scenario: str, target_ref: str) -> list:
 # ── Governor（§4.2 三闸门，零外部依赖） ───────────────────────────────────────
 
 class Governor:
-    """scope 预算为权威上限；CLI 参数仅可收紧（min）；任一闸门超限即 BudgetExceeded。"""
+    """scope 预算为权威上限；CLI 参数仅可收紧（min）；任一闸门超限即 BudgetExceeded。
+    AB-28 F1：场景级最低 max_seconds 下限（SCENARIO_MIN_SECONDS）只升不降——低于
+    下限的 scope/CLI 预算抬升至下限（fail-closed 防假超时），高于下限零变化。"""
 
-    def __init__(self, scope_budget, flags: dict):
+    def __init__(self, scope_budget, flags: dict, scenario: str = None):
         def _gate_int(value, gate):
             if value is None:
                 return None
@@ -636,6 +643,11 @@ class Governor:
             else:
                 effective = min(scope_val, flag_val)   # 校验后取 min（P3 补救：防 TypeError 绕过类型闸）
             self.effective[gate] = effective
+        # AB-28 F1：场景级预算下限只升不降（scope/CLI 权威语义保留——上限仍由
+        # engines 子进程 DEFAULT_MAX_SECONDS 与 scope 收紧；下限仅防假超时）
+        floor = SCENARIO_MIN_SECONDS.get(scenario) if isinstance(scenario, str) else None
+        if floor is not None and self.effective["max_seconds"] < floor:
+            self.effective["max_seconds"] = floor
         self.used_requests = 0
         self.used_budget = 0
         self._deadline = time.monotonic() + self.effective["max_seconds"]
@@ -734,6 +746,28 @@ def _finalize_failure(run_dir: pathlib.Path, manifest: dict, *, run_id: str, sta
     _write_result(run_dir, run_id=run_id, status=status, dry_run=dry_run,
                   degraded=degraded, reason=reason, **extra)
     return rc
+
+
+def _has_honest_no_endpoint(records: list) -> bool:
+    """AB-28 F4（real_run_evidence_2026-12-28 §四）：输出记录含 honest_no_endpoint
+    显式标记（AIVP harness 未注入端点的诚实降级轮）→ True。供 result.json 标注，
+    看板可机械区分「真实交付」与「未注入端点」（QC-11 不造数据语义显式化）。
+    两种记录形态均识别：① 原生 harness JSONL（detail.honest_no_endpoint is True）；
+    ② normalize_text_output 封装行（record_type=ad_system_text，原 JSONL 逐字保留在
+    line 字段——对 line 做子串探测即可，零二次解析）。"""
+    if not isinstance(records, list):
+        return False
+    for rec in records:
+        if not isinstance(rec, dict):
+            continue
+        detail = rec.get("detail")
+        if isinstance(detail, dict) and detail.get("honest_no_endpoint") is True:
+            return True
+        if rec.get("record_type") == "ad_system_text":
+            line = rec.get("line")
+            if isinstance(line, str) and "honest_no_endpoint" in line:
+                return True
+    return False
 
 
 def _parse_output_records(run_dir: pathlib.Path, manifest: dict, run_id: str,
@@ -927,11 +961,14 @@ def _dispatch_path_b(run_dir: pathlib.Path, manifest: dict, *, run_id: str,
     manifest["stages"]["parse"] = "ok"
     _touch_manifest(run_dir, manifest, status="finalized")
     _write_event(run_dir, {"event": "run.finalized", "outcome": "completed"})
+    # AB-28 F4：AIVP harness 未注入端点的诚实降级 → result.json 显式标注
+    honest_no_endpoint = _has_honest_no_endpoint(records)
     _write_result(run_dir, run_id=run_id, status="completed", dry_run=False,
                   degraded=bool(engine_result.get("truncated")),
                   reason="output_truncated" if engine_result.get("truncated") else "ok",
                   argv=spawn_argv, engine=engine_id,
                   network_egress=network_egress, payload_hashes=payload_hashes,
+                  honest_no_endpoint=honest_no_endpoint or None,
                   output_stats={"original_bytes": engine_result.get("original_bytes"),
                                 "written_bytes": engine_result.get("kept_bytes"),
                                 "records": len(records),
@@ -1378,7 +1415,8 @@ def _cmd_run(args, run_id: str = None) -> int:
     # ⑥ Governor 三闸门（§4.2；scope 预算权威，CLI 只可收紧）
     flags = {g: getattr(args, g) for g in ("max_requests", "max_seconds", "budget_units")
              if getattr(args, g, None) is not None}
-    governor = Governor((verdict.payload or {}).get("budget"), flags)
+    governor = Governor((verdict.payload or {}).get("budget"), flags,
+                        scenario=None if skill_mode else args.scenario)
     try:
         governor.check()
     except BudgetExceeded as exceeded:
