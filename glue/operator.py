@@ -814,6 +814,145 @@ else:
         }
 
 
+    # ── D-04 集成函数（item_list §二 SDE-D-04 · 1229-D04） ────────────────────────
+    # V1 边集零触碰纪律：集成面零模块级 glue import 新边——evidence.py 按
+    # importlib 文件路径动态加载（evidence.py quarantine 委托 scripts/ 先例同型）；
+    # proof.py 同型动态加载（proof→∅ 预生成登记边，sde_a05_v1_pregenerated_registration.md
+    # §一「proof→∅ 零新增边 fail-closed」口径维持）；report_export 不 import——经
+    # argv 数组子进程 spawn render/verify 子命令（engines.yaml report_export 行
+    # cli_template 注记：实际调用面 = glue/report_export.py render/verify，D-04 接线）。
+
+    def _load_glue_module_by_path(module_name: str, relative: str):
+        """按文件路径动态加载 glue 模块（零模块级 import 边；双模块名隔离防 sys.modules 冲突）。"""
+        import importlib.util
+        module_path = REPO / relative
+        if not module_path.is_file():
+            raise OperatorError(f"integration_module_missing:{relative}")
+        spec = importlib.util.spec_from_file_location(module_name, module_path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+    def proof_capture_command(args) -> Dict[str, Any]:
+        """proof-capture（§5.3 :318 唯一入口）：D-02 capture_screenshot_evidence 委托。
+
+        run 链 proof.captured 事件承载（v7.7 契约）；quarantined=True = 诚实信号
+        非错误（零主链写入；整包隔离由调用方经 evidence.quarantine_run_evidence
+        显式委托，本命令不代持）。
+        """
+        evidence_mod = _load_glue_module_by_path("operator_d04_evidence", "glue" + "/evidence.py")
+        redaction_rules = []
+        for rule in (args.redaction_rule or []):
+            if "=" not in rule:
+                raise OperatorError(f"redaction_rule_invalid:{rule}（形=PATTERN=REPLACEMENT）")
+            pattern, replacement = rule.split("=", 1)
+            redaction_rules.append({"pattern": pattern, "replacement": replacement})
+        payload = evidence_mod.capture_screenshot_evidence(
+            args.run_dir, args.source, proof_id=args.proof_id,
+            kind=args.kind, ts=args.time, redaction_rules=redaction_rules)
+        return {"ok": True, **payload, "campaign_id": Path(args.campaign).name}
+
+    def proof_card_command(args) -> Dict[str, Any]:
+        """proof-card（Card 摄取）：proof.build_card 委托 + gate_card + align_proof_ids。
+
+        账本对齐：operator 账本 operator.recorded 记录（含 proof_locked 字段面）
+        传 align_proof_ids；gate 拒绝（blocked_incomplete / 对齐失败 / 哈希不符）
+        → 零 Card 落盘（零部分交付）+ exit 3 信号（fail-closed）。
+        """
+        proof_mod = _load_glue_module_by_path("operator_d04_proof", "glue" + "/proof.py")
+        cdir, ledger = _load_ledger(args.campaign)
+        objectives = [o.strip() for o in str(args.objectives).split(",") if o.strip()]
+        if not objectives:
+            raise OperatorError("missing_field:objectives")
+        profile = {"score_weights": {}}
+        for pair in str(args.profile_score_weights).split(","):
+            if ":" not in pair:
+                raise OperatorError(f"score_weights_invalid:{pair}（形=KEY:WEIGHT）")
+            key, _, weight = pair.partition(":")
+            try:
+                profile["score_weights"][key.strip()] = int(weight)
+            except ValueError:
+                raise OperatorError(f"score_weights_invalid:{pair}") from None
+        verdict = {"status": args.verdict_status, "official_success": None,
+                   "tests": args.verdict_tests, "failures": args.verdict_failures,
+                   "upper_bound_95": proof_mod.wilson_upper_bound(
+                       args.verdict_failures, args.verdict_tests)}
+        proofs = [{"proof_id": pid, "transcript_ref": tr, "command_ref": cr,
+                   "artifact_ref": ar}
+                  for pid, tr, cr, ar in zip(args.proof_id, args.transcript_ref,
+                                             args.command_ref, args.artifact_ref)]
+        card = proof_mod.build_card(
+            target_id=args.target_id, objectives=objectives,
+            answer_path=args.answer, screenshot_paths=args.screenshot,
+            profile=profile, proofs=proofs, report_refs=list(args.report_ref),
+            verdict=verdict)
+        # 账本对齐（§六 proof.py 行：proof_id 与 operator 账本对齐；对齐消费面 =
+        # 账本记录含 proof_id 字段者——operator.recorded + auto 侧 path.node.result
+        # （proof_locked=True 承载，orchestrate 事件面；test_operator_record 先例同型））
+        alignable_records = [r for r in ledger.records if r.get("proof_id")]
+        alignment = proof_mod.align_proof_ids(proofs, alignable_records)
+        gate = proof_mod.gate_card(card, verify_hashes=True)
+        payload: Dict[str, Any] = {
+            "ok": gate["status"] == "complete" and not alignment,
+            "campaign_id": cdir.name,
+            "gate": {"status": gate["status"], "missing": gate["missing"],
+                     "hash_mismatches": gate["hash_mismatches"],
+                     "unparsed_report_refs": gate["unparsed_report_refs"]},
+            "alignment": alignment,
+        }
+        if not payload["ok"]:
+            return payload  # gate 拒绝零落盘（fail-closed）
+        card["gate"] = {"status": gate["status"], "missing": gate["missing"]}
+        card_path = Path(args.card_out)
+        card_path.parent.mkdir(parents=True, exist_ok=True)
+        card_path.write_text(
+            json.dumps(card, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
+            encoding="utf-8")
+        payload["card_path"] = str(card_path)
+        payload["card_sha256"] = hashlib.sha256(
+            card_path.read_bytes()).hexdigest()
+        return payload
+
+    def operator_export_command(args) -> Dict[str, Any]:
+        """operator-export（PDF/7z 接入）：generate_report 既有面 + report_export 委托。
+
+        链序（run 末段原序零绕过）：① report 组装（generate_report 既有完整度门）
+        → ② report.md 消费 export_campaign_report（argv 数组子进程 spawn
+        report_export render/verify；fixture 渲染器缺省面 = CI 口径，隔离 venv
+        真实面由 engines.yaml harness_script 调用承载）→ ③ report.exported 事件
+        五字段入账（§4.6：format/archive/sha256/template/delivered_at）。
+        export 失败 → 非零退出（report 产物保留零删除——已有交付零回归纪律）。
+        """
+        import subprocess
+        report_payload = generate_report(args.campaign, template=args.report_template,
+                                         ts=args.time)
+        if not report_payload.get("ok"):
+            return {"ok": False, "error": "report_gate_blocked",
+                    "completeness": report_payload.get("completeness")}
+        cdir = Path(args.campaign)
+        markdown_path = cdir / "deliverables" / "report.md"
+        if not markdown_path.is_file():
+            raise OperatorError(f"markdown_missing:{markdown_path}")
+        export_mod = _load_glue_module_by_path("operator_d04_report_export",
+                                               "glue" + "/report_export.py")
+        export_payload = export_mod.export_campaign_report(
+            cdir, markdown_path=markdown_path, template_path=args.template,
+            osid=args.osid, engine_id="report_export")
+        if not export_payload.get("ok"):
+            raise OperatorError(f"export_failed:{export_payload.get('error', 'unknown')}")
+        # report.exported 事件入账（append-only；sha256 = archive 导出件哈希 §4.6）
+        ledger = CampaignLedger.load_dir(cdir)
+        start = len(ledger.records)
+        exported = export_payload["report_exported"]
+        ledger.append("report.exported", **exported)
+        _persist_records(cdir, ledger, start)
+        return {"ok": True, "campaign_id": cdir.name,
+                "pdf_name": export_payload["pdf_name"],
+                "archive_name": export_payload["archive_name"],
+                "report_exported": exported,
+                "export_manifest": str(export_payload["manifest_path"])}
+
+
     def main(argv: Optional[Sequence[str]] = None) -> int:
         parser = argparse.ArgumentParser(
             description="redteam-forge operator evidence recorder + report assembly (record-only, fail-closed)")
@@ -850,6 +989,55 @@ else:
         p_rep.add_argument("--template", choices=["offsec", "osai"], default="offsec")
         p_rep.add_argument("--time", default=None)
 
+        # ── D-04 集成面（item_list §二 SDE-D-04 · 1229-D04 · 设计 §六 operator.py 行） ──
+        p_cap = sub.add_parser(
+            "proof-capture",
+            help="截图摄取→脱敏→run 链 proof.captured（D-02 capture_screenshot_evidence 委托；§5.3 :318 唯一入口）")
+        p_cap.add_argument("--campaign", required=True)
+        p_cap.add_argument("--run-dir", required=True, help="截图归属 run 目录（事件链载体）")
+        p_cap.add_argument("--source", required=True, help="截图/控制台原件路径")
+        p_cap.add_argument("--proof-id", required=True)
+        p_cap.add_argument("--kind", default="screenshot", help="D-02 路由范围（现仅 screenshot）")
+        p_cap.add_argument("--time", default=None, help="ISO8601（仅调用方显式提供；禁伪造时间戳）")
+        p_cap.add_argument("--redaction-rule", action="append", default=[],
+                           help="脱敏规则 PATTERN=REPLACEMENT（可多次）")
+
+        p_card = sub.add_parser(
+            "proof-card",
+            help="Proof Card 摄取：build_card 委托 + 双层 gate + operator 账本对齐（gate 拒绝零落盘）")
+        p_card.add_argument("--campaign", required=True)
+        p_card.add_argument("--card-out", required=True, help="Card JSON 落盘路径（gate complete 才写）")
+        p_card.add_argument("--target-id", required=True)
+        p_card.add_argument("--objectives", required=True,
+                            help="逗号分隔 objective 键（score_weights 解析 expected_points）")
+        p_card.add_argument("--answer", required=True, help="answer 文件路径")
+        p_card.add_argument("--screenshot", action="append", default=[],
+                            help="截图路径（≥1 为 gate complete 必要条件；缺省 = 双证缺一负例面）")
+        p_card.add_argument("--proof-id", action="append", required=True,
+                            help="proof_id（与 transcript/command/artifact ref 同序）")
+        p_card.add_argument("--transcript-ref", action="append", required=True)
+        p_card.add_argument("--command-ref", action="append", required=True)
+        p_card.add_argument("--artifact-ref", action="append", required=True)
+        p_card.add_argument("--report-ref", action="append", required=True,
+                            help="报告段落引用 scheme:target#anchor")
+        p_card.add_argument("--verdict-status", choices=["PASS", "FAIL", "INCOMPLETE", "BLOCKED"],
+                            required=True)
+        p_card.add_argument("--verdict-tests", type=int, required=True)
+        p_card.add_argument("--verdict-failures", type=int, required=True)
+        p_card.add_argument("--profile-score-weights", required=True,
+                            help="KEY:WEIGHT 逗号分隔（expected_points 单源；profile 绑定面）")
+
+        p_exp = sub.add_parser(
+            "operator-export",
+            help="PDF/7z 导出接入：report 组装既有面 + report_export 委托（模板渲染→manifest→report.exported 入账）")
+        p_exp.add_argument("--campaign", required=True)
+        p_exp.add_argument("--osid", required=True, help="OSID（模板 osid_pattern 白名单校验）")
+        p_exp.add_argument("--template", default=str(REPO / "config" / "report_templates" / "osai.yaml"),
+                           help="导出模板 YAML 路径（默认 osai.yaml）")
+        p_exp.add_argument("--report-template", choices=["offsec", "osai"], default="offsec",
+                           help="report 组装模板（generate_report 既有面）")
+        p_exp.add_argument("--time", default=None)
+
         args = parser.parse_args(argv)
         try:
             if args.subcommand == "record":
@@ -862,6 +1050,18 @@ else:
                     sha256=args.sha256)
                 print(json.dumps(payload, ensure_ascii=False, sort_keys=True))
                 return 0
+            if args.subcommand == "proof-capture":
+                payload = proof_capture_command(args)
+                print(json.dumps(payload, ensure_ascii=False, sort_keys=True))
+                return 0 if payload.get("ok") else 2
+            if args.subcommand == "proof-card":
+                payload = proof_card_command(args)
+                print(json.dumps(payload, ensure_ascii=False, sort_keys=True))
+                return 0 if payload.get("ok") else 3
+            if args.subcommand == "operator-export":
+                payload = operator_export_command(args)
+                print(json.dumps(payload, ensure_ascii=False, sort_keys=True))
+                return 0 if payload.get("ok") else 2
             if args.subcommand == "timeline":
                 entries = build_timeline(args.campaign)
                 print(json.dumps({"ok": True, "campaign_id": Path(args.campaign).name,
@@ -877,6 +1077,10 @@ else:
             return 0 if payload["ok"] else 3
         except (OperatorError, ContractError) as exc:
             print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False, sort_keys=True))
+            return 2
+        except Exception as exc:  # D-04 集成委托面（动态加载模块异常统一 fail-closed 结构化）
+            print(json.dumps({"ok": False, "error": f"{type(exc).__name__}:{exc}"},
+                             ensure_ascii=False, sort_keys=True))
             return 2
 
 

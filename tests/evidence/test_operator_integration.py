@@ -85,8 +85,12 @@ class OperatorIntegrationTestBase(unittest.TestCase):
             "autonomy_level": "S0",
         }, ensure_ascii=False, sort_keys=True), encoding="utf-8")
         # 截图原件（proof-capture 源）
-        self.screenshot_src = self.root / "panel.png"
-        self.screenshot_src.write_bytes(b"\x89PNG\r\n\x1a\nfake-d04-screenshot")
+        # 文本面截图源（D-02 脱敏链：二进制 + 脱敏规则 → quarantine 信号，
+        # happy-path 用文本面承载可脱敏断言；binary 面由 quarantine 负例专测）
+        self.screenshot_src = self.root / "panel.txt"
+        self.screenshot_src.write_text(
+            "console panel dump: CANARY-123 matched\nsubmission confirmed\n",
+            encoding="utf-8")
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -98,6 +102,26 @@ class OperatorIntegrationTestBase(unittest.TestCase):
         text = buf.getvalue().strip()
         payload = json.loads(text) if expect_payload and text else None
         return rc, payload
+
+    def add_auto_run(self, *, ts="2026-12-29T05:29:00Z", node_id="injection_probe"):
+        """auto 侧 proof.locked 载体（test_operator_record.add_auto_run 先例同型）。
+
+        align_proof_ids 账本对齐消费 proof_locked=True 记录（orchestrate
+        path.node.result 事件承载面）——operator.recorded 记录无 proof_locked
+        字段（record_operator_event 字段面零该键），对齐真源 = auto 事件。
+        """
+        from glue.orchestrate import build_run_argv
+        argv = build_run_argv(intent="exam", scenario="mock_technique_01",
+                              target_ref="config/targets/mock_exam.yaml",
+                              scope_path="scope.json", dry_run=True)
+        self.ledger.append_persisted(self.campaign, "run.spawned", node_id=node_id,
+                                     argv=argv, shell=False, decision_source="static_scheduler",
+                                     mode_level="S0", ts=ts)
+        self.ledger.append_persisted(
+            self.campaign, "path.node.result", node_id=node_id, outcome="verified",
+            proof_locked=True, verifier_id="canary_match", evidence_ref="run:r2",
+            proof_id=self.proof_id, ts=ts)
+        return argv
 
     def record_dual_evidence(self, with_command=True):
         """operator 双证入账（console transcript + screenshot，同 proof_id）。"""
@@ -128,7 +152,7 @@ class TestProofCaptureCommand(OperatorIntegrationTestBase):
         rc, payload = self.cli([
             "proof-capture", "--campaign", str(self.campaign),
             "--run-dir", str(self.run_dir), "--source", str(self.screenshot_src),
-            "--proof-id", self.proof_id,
+            "--proof-id", "pf-cap-001",
             "--redaction-rule", "CANARY-123=[REDACTED:1]",
         ])
         self.assertEqual(rc, 0, f"proof-capture must exit 0: {payload}")
@@ -141,7 +165,7 @@ class TestProofCaptureCommand(OperatorIntegrationTestBase):
         captured = [r for r in records if r.get("event") == "proof.captured"]
         self.assertEqual(len(captured), 1)
         event = captured[0]
-        self.assertEqual(event["proof_id"], self.proof_id)
+        self.assertEqual(event["proof_id"], "pf-cap-001")
         self.assertEqual(event["kind"], "screenshot")
         self.assertEqual(event["sha256"], payload["sha256"])
         # 脱敏副本零敏感残留（D-02 判据②承接）
@@ -192,6 +216,7 @@ class TestProofCardCommand(OperatorIntegrationTestBase):
         ])
 
     def test_proof_card_gate_complete_and_persisted(self):
+        self.add_auto_run()
         self.record_dual_evidence()
         self._capture_via_cli()
         answer = self._write_answer()
@@ -233,7 +258,15 @@ class TestProofCardCommand(OperatorIntegrationTestBase):
         self.assertEqual(card_doc["expected_points"], 15)
 
     def test_proof_card_gate_blocked_incomplete_fails_closed(self):
-        """双证缺一（无 screenshot 记录）→ gate blocked_incomplete + 非零退出。"""
+        """双证缺一负例（build_card 拒绝空 screenshots）→ 非零退出 + 零 Card 落盘。
+
+        三层守卫分层：① build_card 空 screenshots 直接 raise（§4.5 OSAI E4 双证
+        构造防线）；② evaluate_gate Card 形态缺 screenshots → blocked_incomplete
+        （经 verify_hashes=False 骨架路径不可达 CLI 面——CLI 必填 answer，空截图
+        恒被 ① 拦截）；③ operator 账本证据缺失 → build_report 完整度门
+        （report_gate_blocked，TestOperatorExportCommand 承载）。
+        """
+        self.add_auto_run()
         operator_mod.record_operator_event(
             self.campaign, kind="transcript", ts="2026-12-29T05:31:00Z",
             text="console only", proof_id=self.proof_id)
@@ -244,7 +277,6 @@ class TestProofCardCommand(OperatorIntegrationTestBase):
             "--target-id", "mock_exam",
             "--objectives", "ai_vector",
             "--answer", str(answer),
-            "--screenshot", str(self.screenshot_src),
             "--proof-id", self.proof_id,
             "--transcript-ref", "tr", "--command-ref", "cmd", "--artifact-ref", "art",
             "--report-ref", "report:target-mock_exam#exploitation",
@@ -252,9 +284,9 @@ class TestProofCardCommand(OperatorIntegrationTestBase):
             "--verdict-failures", "0",
             "--profile-score-weights", "ai_vector:15",
         ])
-        self.assertEqual(rc, 3, "gate blocked_incomplete 必须 exit 3（fail-closed）")
+        self.assertEqual(rc, 2, "build_card 空 screenshots 必须 exit 2（fail-closed）")
         self.assertFalse(payload["ok"])
-        self.assertEqual(payload["gate"]["status"], "blocked_incomplete")
+        self.assertIn("screenshots empty", str(payload.get("error", "")))
         self.assertFalse((self.root / "card2.json").exists(),
                          "gate 拒绝零 Card 落盘（零部分交付）")
 
@@ -329,15 +361,32 @@ class TestOperatorExportCommand(OperatorIntegrationTestBase):
         self.assertEqual(rc, 2)
         self.assertFalse(payload["ok"])
 
-    def test_operator_export_missing_report_md_fails_closed(self):
+    def test_operator_export_missing_template_fails_closed(self):
+        """导出模板缺失 → fail-closed（report_export load_template 拒绝；零部分交付）。
+
+        注：generate_report 既有面无条件物化 report.md（deliverables 三件套），
+        markdown_missing 路径经 operator-export 不可达——report 门阻断
+        （report_gate_blocked）承载缺证负例（见
+        test_proof_card_gate_blocked_incomplete_fails_closed 同源口径）。
+        """
         self.record_dual_evidence()
+        rc, payload = self.cli([
+            "operator-export", "--campaign", str(self.campaign),
+            "--osid", "OS-12345", "--template", str(self.root / "nope-template.yaml"),
+        ])
+        self.assertEqual(rc, 2)
+        self.assertFalse(payload["ok"])
+
+    def test_operator_export_report_gate_blocked_fails_closed(self):
+        """report 完整度门阻断（无任何证据）→ 导出零执行（fail-closed）。"""
         rc, payload = self.cli([
             "operator-export", "--campaign", str(self.campaign),
             "--osid", "OS-12345", "--template", str(TEMPLATE_PATH),
         ])
         self.assertEqual(rc, 2)
         self.assertFalse(payload["ok"])
-        self.assertIn("markdown_missing", str(payload.get("error", "")))
+        self.assertEqual(payload.get("error"), "report_gate_blocked")
+        self.assertNotIn("export_manifest", payload or {})
 
 
 class TestV1EdgeZeroTouch(unittest.TestCase):
