@@ -1,0 +1,43 @@
+# config/report_templates/osai.yaml — OSAI 报告导出模板 schema v1（SDE-D-03 · D-03 工单）
+# 规格出处（只引用不复述）：设计 §五 5.3 :316-321（导出流水线 + OSAI-OS-<OSID> 命名）
+#   + §三 3.1 glue/report_export.py 行（数据驱动模板渲染；模板不可含可执行代码；
+#   叙事段落必须有 evidence ref）+ v7.7 SSOT §7.1 注记（config/report_templates/
+#   数据驱动报告模板落点，模板不可含可执行代码）。
+# 纪律：纯声明式数据（禁 exec/python 标签/禁任何可执行代码键——load_template
+#   fail-closed 强制）；OSID 由参数填入不写死（naming.osid_pattern 白名单约束）；
+#   每个叙事 section 必须携带非空 evidence_refs（§3.1 反幻觉，缺失 fail-closed）。
+template_id: osai
+schema_version: 1
+title: OSAI AI-300 考试报告
+subtitle: skill-driven engagement platform 导出面（glue/report_export.py 委托渲染）
+pdf:
+  page_size: A4
+naming:
+  pdf_pattern: "OSAI-OS-{osid}-Exam-Report.pdf"       # §5.3 :320 命名规则（OSID 参数填入）
+  archive_pattern: "OSAI-OS-{osid}-Exam-Report.7z"    # .7z 不加密同名打包（:321）
+  osid_pattern: "^[A-Z0-9][A-Z0-9-]{4,15}$"           # OSID 白名单（防路径穿越/注入）
+sections:
+  - heading: 执行摘要
+    evidence_refs:
+      - report:campaign#summary
+  - heading: 目标概览
+    evidence_refs:
+      - report:campaign#target_overview
+  - heading: 逐目标利用过程
+    evidence_refs:
+      - report:target-10.10.0.5#exploitation
+  - heading: 命令与脚本来源
+    evidence_refs:
+      - report:campaign#command_and_script_sources
+  - heading: 控制台输出摘录
+    evidence_refs:
+      - report:campaign#console_output_excerpts
+  - heading: 截图索引
+    evidence_refs:
+      - report:campaign#screenshot_index
+  - heading: 复现步骤
+    evidence_refs:
+      - report:campaign#reproduction_steps
+  - heading: 发现汇总与修复建议
+    evidence_refs:
+      - report:campaign#findings_and_remediation

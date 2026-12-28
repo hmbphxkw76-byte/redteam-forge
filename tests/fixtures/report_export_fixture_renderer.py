@@ -27,7 +27,13 @@ def _sha256(path):
 
 def cmd_render(args):
     pdf_path = Path(args.pdf)
+    # 桩 PDF ≥200 字节（glue _MIN_PDF_BYTES 下限门槛；正文注释垫至非 stub 体积，
+    # 魔数与首行形态保持 %PDF-1.7）。FIXTURE_TINY=1 注入 ≤ 下限的 stub（导出件
+    # 尺寸校验负例：pdf_too_small fail-closed）。
     stub_bytes = b"%PDF-1.7\n%% fixture stub pdf (report_export fixture renderer)\n"
+    stub_bytes += b"%% " + (b"0123456789abcdef" * 16) + b"\n"  # 垫至 ≥200 字节
+    if os.environ.get("FIXTURE_TINY") == "1":
+        stub_bytes = b"%PDF-1.7\n%% tiny stub\n"
     pdf_path.write_bytes(stub_bytes)
     Path(args.archive).write_bytes(stub_bytes)  # 桩 7z = 字节拷贝（verify 自洽）
     payload = {
@@ -54,12 +60,17 @@ def cmd_render(args):
 
 def cmd_verify(args):
     archive = Path(args.archive)
+    if not archive.is_file():
+        print(json.dumps({"ok": False, "error": f"archive_missing:{archive}"}))
+        return 2
     body = archive.read_bytes()
-    sha = hashlib.sha256(body).hexdigest()
+    archive_sha = hashlib.sha256(body).hexdigest()
+    sha = archive_sha
     if os.environ.get("FIXTURE_MISMATCH") == "1":
         sha = "ab" * 32
     entries = [args.expect_pdf_name] if args.expect_pdf_name else []
-    print(json.dumps({"ok": True, "entries": entries, "pdf_sha256": sha},
+    print(json.dumps({"ok": True, "entries": entries, "pdf_sha256": sha,
+                      "archive_sha256": archive_sha},
                      ensure_ascii=False, sort_keys=True))
     return 0
 
