@@ -1,6 +1,6 @@
 ---
 name: dev-workflow
-version: "1.11"
+version: "1.12"
 description: redteam-forge 开发流程总入口——续跑（继续执行 LLM 安全优化总控/继续开发）、启动阶段、领单实施、阶段验收、偏差处理或终验时使用：按 SSOT→模板→总控→执行状态 的状态机与自动门推进（含架构文档联动门），产出归档到 .planning 子目录约定位置（含多需求 slug 归属）。
 ---
 

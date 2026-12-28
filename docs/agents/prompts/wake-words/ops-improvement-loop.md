@@ -2,7 +2,7 @@
 wake_word: 必优
 aliases: ["治理闭环", "闭环处置此问题"]
 skill_source: .planning/skills/ops-improvement-loop/SKILL.md
-skill_version: "1.0"
+skill_version: "1.1"
 ---
 
 # 必优（ops-improvement-loop）唤醒词入口
@@ -13,7 +13,7 @@ skill_version: "1.0"
 
 命中 `必优` 或别名 `治理闭环` / `闭环处置此问题` 时，跳过默认提示词润色，直接执行：
 
-1. 读取 `.planning/skills/ops-improvement-loop/SKILL.md` 全文（唯一事实源，版本 1.0），按七相闭环 P0–P6 推进；
+1. 读取 `.planning/skills/ops-improvement-loop/SKILL.md` 全文（唯一事实源，版本 1.1），按七相闭环 P0–P6 推进；
 2. 先分析后动手为硬纪律：P0 现势核查与 P1 缺口分析只读禁改，逐缺口标注时效性与建议载体；
 3. P4 验证须回归原始问题并证明无回归，P5 收口须真仓实跑终态机械化核验，P6 按载体五级分级晋升；
 4. 晋升为恒量的内容唯一出处 = 目标协议文档本体，本技能不另立事实源。

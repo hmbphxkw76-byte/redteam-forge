@@ -2,7 +2,7 @@
 wake_word: 必开
 aliases: ["按 dev-workflow 执行", "继续开发", "继续执行 LLM 安全优化总控"]
 skill_source: .planning/skills/dev-workflow/SKILL.md
-skill_version: "1.11"
+skill_version: "1.12"
 ---
 
 # 必开（dev-workflow）唤醒词入口
@@ -13,7 +13,7 @@ skill_version: "1.11"
 
 命中 `必开` 或别名 `按 dev-workflow 执行` / `继续开发` / `继续执行 LLM 安全优化总控` 时，跳过默认提示词润色，直接执行：
 
-1. 读取 `.planning/skills/dev-workflow/SKILL.md` 全文（唯一事实源，版本 1.11），按 P1–P5 状态机与自动门推进；
+1. 读取 `.planning/skills/dev-workflow/SKILL.md` 全文（唯一事实源，版本 1.12），按 P1–P5 状态机与自动门推进；
 2. 定位阶段与 frontier 工单，权威输入按 `SKILL.md` 表逐项读取（架构 SSOT、需求级模板与总控、进度真源、调度参数）；冲突以架构 SSOT 为准，发现方案问题走 P4，禁止就地私改；
 3. 完成声明须附三件套：判据逐条勾稽、未测/未覆盖/风险清单（为空也显式写「无」）、独立复核；P5 终验须从 SSOT 重新推导核对覆盖矩阵完整性。
 

@@ -14,3 +14,4 @@
 - 2026-12-25 v1.9（R-03 写入后验证接线 · 用户确认；同日因并发分支切换丢失工作树修改，本版随重放恢复）：§3.5 写入后校验升级为调用 `.planning/skills/arch-ssot-governance/`（三命令 + 漂移修复 + 自校验；分工 = linkage-map 前置 / governance 后置），完成判据同步；权威输入表补自校验行；linkage-map §二 append 第 3 技能登记行（其 v1.5/v1.6）。既有门结构/人工确认点零改动。
 - 2026-12-25 v1.10（防漂移规则接线 · 用户确认）：R-01 生效范围行扩展 unified-format §8.1 反思三问开工门（方案锚点/漂移风险/任务边界，任一不过即停；R-01 判据 1 = 问题 1 硬检查，arch-ssot-governance references/unified-format.md 为规则单一出处）。
 - 2026-12-25 v1.11（导航体/历史分层 · 用户确认上限优化）：记录节自 SKILL.md 迁入本文件（append-only 无上限）；SKILL.md 记录节改一行指针；validate_skill.py F-08 改查本文件版本链、S-08 补本文件在位断言；导航体 ≤120 上限保留（只管导航内容）。
+- 2026-12-28 v1.12（R-03 登记覆盖度门 · 决策 182 · 用户「全部按 必优」拍板）：validate_skill.py 28→30 断言——F-09b（skills/ 目录集 ⊆ linkage-map §二 登记集）+ F-09c（skills/ 目录集 ⊆ README §7.1 现役技能表 + 版本列与 frontmatter 一致）；linkage-map v1.7 同批（§一 append 3 行 + §二 append 5 技能 + 复合行拆分）；审计先例 = 5 技能未入册 + 2 版本漂移实弹拦截（红笔 ed43502）。

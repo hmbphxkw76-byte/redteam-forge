@@ -1,6 +1,6 @@
 ---
 name: ops-improvement-loop
-version: "1.0"
+version: "1.1"
 description: redteam-forge 运维治理闭环技能——发现运维问题、机制缺口或实战经验需要「问题→优化→实施→验证→沉淀」全流程处置时使用：七相闭环（P0 现势核查→P1 缺口分析→P2 拍板→P3 隔离实施→P4 验证对齐→P5 收口迁移→P6 沉淀晋升），载体五级分级表（会话记忆→决策表→恒量→prompt→ADR），晋升触发判定（≥2 执行体复用必晋升恒量），终态机械化核验（terminal_state_check.py fail-closed），先分析后动手纪律。
 ---
 
@@ -62,6 +62,7 @@ python .planning/skills/ops-improvement-loop/scripts/terminal_state_check.py --r
 | 手册升版后在飞 prompt 仍旧版，行为代差 | 无版本对齐检查（v2.5 前缺口） | S4 版本对齐：不一致则重注册或队列头部显式声明代差窗，禁静默代差 | v2.4 与在飞 v2.3 prompt 代差（12-25 发现） |
 | worktree remove --force 丢未提交工作 | 清理无 porcelain 防线 | remove 前 porcelain 必须为空，非空中止上报（手册 2.1.B v2.5） | 12-25 nru 清理实录（侥幸合规→防线入册） |
 | 并发会话互相踩写面 | 写面所有权靠临场判断，未成文 | 按 2.5 节写面所有权表认领；零交集方可并行；新角色进场先查表 | 12-25 三方并发零冲突实录恒量化 |
+| 新技能落盘后未入 linkage-map/README 登记面，R-03 门静默漏检 | 登记靠手工记忆，无覆盖度机械断言 | dev-workflow validate F-09b/F-09c 断言拦截（skills/ 目录集 ⊆ linkage-map §二 + README §7.1 版本一致）；落新技能必须同批登记三源（SKILL 记录节 + §7.1 + linkage-map §二） | 12-28 审计：5 技能未入册 + 2 版本漂移（day-shift v1.1 vs 1.2 · night-relay v1.4 vs 1.5）实弹拦截 |
 
 ## 六、与现有技能分工
 
@@ -79,3 +80,8 @@ python .planning/skills/ops-improvement-loop/scripts/validate_skill.py
 ```
 
 退出码 0 = 通过（落位/结构/七相/分级表/决策表 ≥7 行/终态脚本五组判据在位/发布面零复制）。
+
+## 记录
+
+- 2026-12-25 v1.0：随 night-relay-ops v2.5 闭环治理包落位（用户拍板全量闭环包）——七相闭环 P0–P6 + 载体五级分级 + terminal_state_check.py 终态机械化五组判据 fail-closed + validate 结构自校验 + 7 行决策表全附实测先例。
+- 2026-12-28 v1.1（登记覆盖度闭环 · 决策 182 · 用户「全部按 必优」拍板）：决策表 append 第 8 行「新技能落盘后未入登记面」——12-28 审计先例（5 技能未入 linkage-map §二 + README §7.1 两处版本漂移）沉淀为跨会话排障知识；处置载体 = dev-workflow validate F-09b/F-09c 断言（同批落地）。
