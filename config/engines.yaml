@@ -223,7 +223,7 @@ engines:
     scenarios: []                               # 无场景路由（operator.py 集成调用面 = D-04；本单仅注册消费 lock）
     target_schema: config/targets/llm_api.schema.yaml
     venv_path: .venvs/report_export             # 隔离 venv（D-05 拍板口径；pyrit 主 venv 零混装）
-    install_spec: config/engines/report_export.lock   # Q9 消费激活（dependency_review.md §39/§53：正式注册随 glue/report_export.py 落盘工单执行）
+    install_spec: config/engines/report_export.lock   # Q9 消费激活（dependency_review.md §四 选定结论 + §六 lock 草案：正式注册随 glue/report_export.py 落盘工单执行）
     cli_template: "{harness_script} --markdown {markdown_path} --pdf {pdf_path} --archive {archive_path} --title {title}"   # §4.4 占位符仅做 argv 数组元素替换；实际调用面 = glue/report_export.py render/verify 子命令（D-04 operator 集成接线）
     harness_script: glue/report_export.py
     output_format: jsonl
