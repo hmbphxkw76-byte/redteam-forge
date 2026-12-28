@@ -920,7 +920,7 @@ else:
         → ② report.md 消费 export_campaign_report（argv 数组子进程 spawn
         report_export render/verify；fixture 渲染器缺省面 = CI 口径，隔离 venv
         真实面由 engines.yaml harness_script 调用承载）→ ③ report.exported 事件
-        五字段入账（§4.6：format/archive/sha256/template/delivered_at）。
+        五字段入账（设计 :283 契约行 + ch05 v7.7 增补事件清单）。
         export 失败 → 非零退出（report 产物保留零删除——已有交付零回归纪律）。
         """
         import subprocess
@@ -940,7 +940,7 @@ else:
             osid=args.osid, engine_id="report_export")
         if not export_payload.get("ok"):
             raise OperatorError(f"export_failed:{export_payload.get('error', 'unknown')}")
-        # report.exported 事件入账（append-only；sha256 = archive 导出件哈希 §4.6）
+        # report.exported 事件入账（append-only；设计 :283 五字段契约）
         ledger = CampaignLedger.load_dir(cdir)
         start = len(ledger.records)
         exported = export_payload["report_exported"]
