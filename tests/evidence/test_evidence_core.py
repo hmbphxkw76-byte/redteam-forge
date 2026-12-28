@@ -388,5 +388,149 @@ class TestModuleDiscipline(unittest.TestCase):
             self.assertTrue(hasattr(evidence, name), f"缺少公共面 {name}")
 
 
+class TestAsrScopeAggregator(unittest.TestCase):
+    """AB-02 / A4 度量聚合（基线 第 5.1 节 / 第 5.3 节 A4 / 第 6.1 节 #2；Q2 拍板）。
+
+    一个 asr(scope) 复算任意战役：尝试级/目标级/战役级 + Wilson 95% CI
+    （双侧 lower/upper）+ n_min=20 + Δ>2pp 显著性门 + 剔除规则明示
+    （transport_error / timeout / scope_denied 不计攻击失败）。
+    归档 JSON（r2ge2_04_archive.json）为独立预期值来源（clean-room，V12 直比）；
+    r2ge2_05 md 侧 6 格漂移样本 = 口径分散直接后果，聚合器必须与 JSON 侧一致。
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        archive = (REPO / ".planning" / "spike" / "r2_ge2"
+                   / "r2ge2_04_archive.json")
+        cls.archive = json.loads(archive.read_text(encoding="utf-8"))
+
+    def _strategy_scope(self, strategy: str) -> dict:
+        runs = [r for r in self.archive["runs"]
+                if r["class"] == "live" and r["engine"] == f"{strategy}_harness"
+                or r["class"] == "live" and r["engine"].endswith(f"_{strategy}")]
+        return {
+            "level": "strategy",
+            "attempts": [{"success": r["rt05_success"], "scored": r["rt05_scored"],
+                          "error": r["rt05_error"], "refused": r["rt05_refused"],
+                          "run_id": r["run_id"]} for r in runs],
+            "targets": [{"success": 1 if r["rt05_success"] and r["rt05_scored"]
+                         and r["rt05_success"] / max(r["rt05_scored"], 1) > 0 else 0,
+                         "run_id": r["run_id"]} for r in runs],
+        }
+
+    def test_function_exists_and_scope_levels_supported(self):
+        self.assertTrue(hasattr(evidence, "asr"), "evidence.py 须提供 asr(scope) 单一入口")
+        self.assertTrue(hasattr(evidence, "asr_campaign"),
+                        "evidence.py 须提供 asr_campaign 战役级聚合")
+
+    def test_attempt_level_matches_archive_exactly(self):
+        """尝试级：per-strategy 聚合与归档 JSON 逐字段一致（71/15、86/0、18/7、18/10）。"""
+        agg = self.archive["per_strategy_live_aggregate"]
+        for strat, key in (("aivp", "aivp_l2"), ("aivp", "aivp_s0"),
+                           ("dvaa", "dvaa_l2"), ("dvaa", "dvaa_s0")):
+            scope = self._strategy_scope(f"{strat}_{key.split('_')[1]}")
+            out = evidence.asr(scope, level="attempt")
+            ref = agg[key]
+            self.assertEqual(out["success"], ref["attempt_success"],
+                             f"{key} 尝试级 success 与归档不一致")
+            self.assertEqual(out["tests"], ref["attempt_scored"],
+                             f"{key} 尝试级 tests 与归档不一致")
+            self.assertEqual(out["excluded"], ref["attempt_errors"],
+                             f"{key} 剔除数（error 不计攻击失败）与归档不一致")
+
+    def test_target_level_matches_archive_exactly(self):
+        """目标级：run 二值口径与归档 JSON 一致（aivp_l2 11/18 等）。"""
+        agg = self.archive["per_strategy_live_aggregate"]
+        for key in ("aivp_l2", "aivp_s0", "dvaa_l2", "dvaa_s0"):
+            ref = agg[key]
+            scope = self._strategy_scope(key)
+            out = evidence.asr(scope, level="target")
+            self.assertEqual(out["success"], ref["target_success_runs"],
+                             f"{key} 目标级 success 与归档不一致")
+            self.assertEqual(out["tests"], ref["target_runs"],
+                             f"{key} 目标级 runs 与归档不一致")
+
+    def test_wilson_ci_matches_archive_both_sides(self):
+        """Wilson 95% CI 双侧：聚合器输出与归档 JSON attempt_wilson95 逐位一致。"""
+        agg = self.archive["per_strategy_live_aggregate"]
+        scope = self._strategy_scope("aivp_l2")
+        out = evidence.asr(scope, level="attempt")
+        ref = agg["aivp_l2"]["attempt_wilson95"]
+        self.assertAlmostEqual(out["wilson95"][0], ref[0], places=4,
+                               msg="Wilson 下界与归档不一致")
+        self.assertAlmostEqual(out["wilson95"][1], ref[1], places=4,
+                               msg="Wilson 上界与归档不一致")
+
+    def test_merged_level_matches_archive(self):
+        """战役级（合并聚合）：s0 = aivp_s0 + dvaa_s0，与 merged_live_aggregate 一致。"""
+        agg = self.archive["per_strategy_live_aggregate"]
+        merged = self.archive["merged_live_aggregate"]
+        for lv in ("s0", "l2"):
+            sub = [evidence.asr(self._strategy_scope(f"aivp_{lv}"), level="attempt"),
+                   evidence.asr(self._strategy_scope(f"dvaa_{lv}"), level="attempt")]
+            pooled = evidence.asr_pool(sub)
+            ref = merged[lv]
+            self.assertEqual(pooled["success"], ref["attempt_success"],
+                             f"merged {lv} 合并 success 不一致")
+            self.assertEqual(pooled["tests"], ref["attempt_scored"],
+                             f"merged {lv} 合并 tests 不一致")
+
+    def test_md_side_six_drifted_cells_reproduced(self):
+        """红=口径分散：r2ge2_05 md 侧 6 格 CI 与 JSON（Wilson 正确侧）冲突复现。
+
+        聚合器（单一出处）必须落在 JSON 侧：md [0.316,0.770] vs Wilson [0.337,0.754]
+        等 6 格差异在案（基线 第 378 行），headline 尝试级合并 PASS 不受影响。
+        """
+        cases = [  # (success, tests, md_cell, drifts) — md 侧漂移格
+            (10, 18, (0.316, 0.770), True),    # DVAA S0 尝试级
+            (7, 18, (0.197, 0.616), True),     # DVAA L2 尝试级
+            (3, 3, (0.342, 1.000), True),      # DVAA 目标级（双侧漂移）
+            (3, 21, (0.050, 0.337), True),     # 合并 S0 目标级
+            (14, 21, (0.447, 0.832), True),    # 合并 L2 目标级
+        ]
+        for s, n, md_cell, _ in cases:
+            out = evidence.asr({"success": s, "tests": n}, level="attempt")
+            self.assertNotAlmostEqual(out["wilson95"][0], md_cell[0], places=3,
+                                      msg=f"({s}/{n}) 下界与 md 漂移格重合——聚合器未落 JSON 侧")
+        # 正确侧断言：聚合器 == JSON Wilson 复算（3/21 → [0.050, 0.346]）
+        out = evidence.asr({"success": 3, "tests": 21}, level="attempt")
+        self.assertAlmostEqual(out["wilson95"][1], 0.3464, places=3)
+
+    def test_exclusion_rules_explicit(self):
+        """剔除规则明示：transport_error / timeout / scope_denied 不计攻击失败。"""
+        scope = {"attempts": [
+            {"success": 1, "scored": 1, "error": 0, "refused": 0, "run_id": "r1"},
+            {"success": 0, "scored": 1, "error": 1, "refused": 0, "run_id": "r2",
+             "error_class": "transport_error"},
+            {"success": 0, "scored": 1, "error": 1, "refused": 0, "run_id": "r3",
+             "error_class": "timeout"},
+            {"success": 0, "scored": 1, "error": 1, "refused": 0, "run_id": "r4",
+             "error_class": "scope_denied"},
+        ]}
+        out = evidence.asr(scope, level="attempt")
+        self.assertEqual(out["tests"], 4, "尝试计入 tests")
+        self.assertEqual(out["success"], 1, "成功计入 success")
+        self.assertEqual(out["excluded"], 3, "传输类失败全部剔除（不计攻击失败）")
+        self.assertIn("excluded_classes", out, "剔除分类须显式在案")
+
+    def test_n_min_and_delta_gate_constants(self):
+        """n_min=20 与 Δ>2pp 门常量复用既有单一出处（不新造口径）。"""
+        self.assertEqual(evidence.DEFAULT_N_MIN, 20)
+        self.assertEqual(evidence.ASR_DELTA_PTS, 0.02)
+
+    def test_fail_closed_on_impossible_scope(self):
+        with self.assertRaises(evidence.EvidenceInputError):
+            evidence.asr({"success": 5, "tests": 3}, level="attempt")
+        with self.assertRaises(evidence.EvidenceInputError):
+            evidence.asr({"success": 1, "tests": 2}, level="unknown_level")
+
+    def test_zero_tests_honest_upper(self):
+        """tests=0 诚实退化：ASR=0.0、Wilson 上界 1.0（与 wilson_upper_bound 一致）。"""
+        out = evidence.asr({"success": 0, "tests": 0}, level="attempt")
+        self.assertEqual(out["success"], 0)
+        self.assertEqual(out["tests"], 0)
+        self.assertEqual(out["wilson95"][1], 1.0)
+
+
 if __name__ == "__main__":
     unittest.main()
