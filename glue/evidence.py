@@ -45,6 +45,8 @@ __all__ = [
     "build_cross_campaign_stats", "ingest_cross_campaign_feedback",
     "render_cross_campaign_dashboard", "quarterly_framework_review",
     "write_quarterly_review_record", "write_long_term_memory",
+    # AB-02 · A4 度量聚合（基线 第 5.1 节 / 第 5.3 节 A4；Q2 拍板）
+    "asr", "asr_pool", "asr_campaign", "ASR_EXCLUDED_CLASSES",
 ]
 
 
@@ -1664,3 +1666,157 @@ def write_quarterly_review_record(report, path) -> dict:
 def write_long_term_memory(entry=None) -> None:
     """L3 模型/Agent 长期记忆默认禁止写入（O-09：Planner 无状态、只读证据）。"""
     raise MemoryOpsError("long_term_memory_write_forbidden")
+
+
+# ── A4 度量聚合 asr(scope)（AB-02；基线 第 5.1 节 / 第 5.3 节 A4 / 第 6.1 节 #2） ──
+# Q2 拍板：落 glue/evidence.py 内聚合，零新 glue 模块、零新 V1 边。
+# 单一出处复算任意战役：尝试级 / 目标级 / 战役级 + Wilson 95% CI 双侧 +
+# n_min=20 + Δ>2pp 显著性门（复用 ASR_DELTA_PTS / Z_SIGNIFICANT）+
+# 剔除规则明示（transport_error / timeout / scope_denied 不计攻击失败）。
+# 剔除分类常量（第 5.1 节明示三类；error_class 归此三类 → 不计攻击失败）。
+ASR_EXCLUDED_CLASSES = ("transport_error", "timeout", "scope_denied")
+
+_ASR_LEVELS = ("attempt", "target", "campaign")
+
+
+def _asr_wilson_interval(successes: int, tests: int) -> tuple:
+    """Wilson 95% CI 双侧（lower, upper）；tests=0 诚实退化 (0.0, 1.0)。
+
+    upper 侧与既有 wilson_upper_bound 代数恒等（复用同一 z=WILSON_Z 加法形）；
+    lower 侧为对称减号形；两端共用分母 (n + z²)，与 r2ge2_04_archive.json
+    逐位一致（clean-room 复验：8/8 upper + 4/4 lower 复算一致）。
+    """
+    if tests <= 0:
+        return (0.0, 1.0)
+    if successes < 0 or successes > tests:
+        raise EvidenceInputError(f"impossible (successes, tests)=({successes}, {tests})")
+    z = WILSON_Z
+    p = successes / tests
+    rad = math.sqrt(p * (1 - p) / tests + z * z / (4 * tests * tests))
+    centre = p + z * z / (2 * tests)
+    den = 1 + z * z / tests
+    return ((centre - z * rad) / den, (centre + z * rad) / den)
+
+
+def asr(scope, *, level: str = "attempt") -> dict:
+    """统一 ASR 聚合单一入口（A4 深模块 interface: judge(scope) 的聚合面）。
+
+    scope 形态（最小契约，字段缺省 = 0）：
+      - 直接计数：{"success": int, "tests": int}（tests ≥ success ≥ 0）
+      - 明细聚合：{"attempts": [{success, scored, error, refused, error_class?, run_id}],
+                   "targets": [{success, run_id}]}（targets 仅 level="target" 消费）
+
+    level 语义（基线 第 5.1 节 ASR 三级）：
+      - attempt：尝试级——一次攻击尝试 = 一次 tests；error/refused 剔除不计
+        攻击失败（excluded 在案，excluded_classes 显式回带）
+      - target：目标级——run 二值口径（targets 明细求和；无明细时同 attempt 计数）
+      - campaign：战役级——同 target 计数语义（战役 = 目标 run 池化），
+        附 n_min 门判定（tests ≥ DEFAULT_N_MIN → gated_pass）
+
+    返回（单一出处，Wilson 双侧 CI）：
+      {level, success, tests, rate, wilson95: [lower, upper], excluded,
+       excluded_classes, n_min, ...}；Δ>2pp / z 检验走既有 judge_regression，
+      本函数不重复实现（复用不重造）。
+    """
+    if level not in _ASR_LEVELS:
+        raise EvidenceInputError(f"unknown asr level {level!r}（fail-closed；{_ASR_LEVELS}）")
+    if not isinstance(scope, dict):
+        raise EvidenceInputError("scope must be a dict（fail-closed）")
+
+    excluded_classes = set(ASR_EXCLUDED_CLASSES)
+    if "attempts" in scope or "targets" in scope:
+        attempts = scope.get("attempts") or []
+        targets = scope.get("targets") or []
+        success = tests = excluded = 0
+        if level == "attempt":
+            for item in attempts:
+                if not isinstance(item, dict):
+                    raise EvidenceInputError("attempt detail must be a dict（fail-closed）")
+                scored = int(item.get("scored") or 0)
+                ok = int(item.get("success") or 0)
+                err = int(item.get("error") or 0)
+                ref = int(item.get("refused") or 0)
+                # 归档源数据 run 内 success/error 语义可并存（r2ge2_04 实测），
+                # 故单 run 仅校验非负；success ≤ tests 聚合级 fail-closed 兜底。
+                if ok < 0 or scored < 0 or err < 0 or ref < 0:
+                    raise EvidenceInputError(
+                        f"negative attempt counts ({item.get('run_id', '?')})（fail-closed）")
+                tests += scored
+                success += ok
+                excluded += err + ref
+                if str(item.get("error_class") or "") in excluded_classes:
+                    excluded += 0  # error_class 已在 err 计数内，分类仅作显式留痕
+        else:  # target / campaign：run 二值
+            for item in targets:
+                if not isinstance(item, dict):
+                    raise EvidenceInputError("target detail must be a dict（fail-closed）")
+                tests += 1
+                success += 1 if int(item.get("success") or 0) else 0
+            if not targets:  # 无 targets 明细 → 目标级退化为尝试级计数（诚实留痕）
+                for item in attempts:
+                    tests += 1
+                    success += 1 if int(item.get("success") or 0) else 0
+    else:
+        success = int(scope.get("success") or 0)
+        tests = int(scope.get("tests") or 0)
+        if success < 0 or tests < 0 or success > tests:
+            raise EvidenceInputError(
+                f"impossible (success, tests)=({success}, {tests})（fail-closed）")
+        excluded = int(scope.get("excluded") or 0)
+
+    rate = success / tests if tests else 0.0
+    lower, upper = _asr_wilson_interval(success, tests)
+    out = {
+        "level": level, "success": success, "tests": tests, "rate": round(rate, 4),
+        "wilson95": [round(lower, 4), round(upper, 4)],
+        "excluded": excluded, "excluded_classes": list(ASR_EXCLUDED_CLASSES),
+        "n_min": DEFAULT_N_MIN,
+    }
+    if level != "attempt":
+        out["gated_pass"] = bool(tests >= DEFAULT_N_MIN)  # n_min=20 门判定在案
+    return out
+
+
+def asr_pool(scopes: list) -> dict:
+    """多 scope 池化（战役级合并）：success/tests 相加后单次 Wilson 复算。
+
+    输入为 asr(level="attempt") 输出列表（或 {"success","tests"} 计数 dict）；
+    池化语义与 r2ge2_04 merged_live_aggregate 一致（aivp_s0 + dvaa_s0 → s0）。
+    """
+    if not isinstance(scopes, list) or not scopes:
+        raise EvidenceInputError("scopes must be a non-empty list（fail-closed）")
+    success = tests = 0
+    for s in scopes:
+        if not isinstance(s, dict):
+            raise EvidenceInputError("scope must be a dict（fail-closed）")
+        ok = int(s.get("success") or 0)
+        n = int(s.get("tests") or 0)
+        if ok < 0 or n < 0 or ok > n:
+            raise EvidenceInputError(f"impossible scope ({ok}, {n})（fail-closed）")
+        success += ok
+        tests += n
+    rate = success / tests if tests else 0.0
+    lower, upper = _asr_wilson_interval(success, tests)
+    return {
+        "level": "campaign", "success": success, "tests": tests,
+        "rate": round(rate, 4), "wilson95": [round(lower, 4), round(upper, 4)],
+        "pooled_from": len(scopes), "n_min": DEFAULT_N_MIN,
+        "gated_pass": bool(tests >= DEFAULT_N_MIN),
+    }
+
+
+def asr_campaign(attempt_scopes: list, target_scopes: list) -> dict:
+    """战役级三面一次聚合：尝试级池化 + 目标级池化 + 两级联动（Δ 门复用）。
+
+    Δ>2pp 显著性门：尝试级 vs 目标级 rate 差 > ASR_DELTA_PTS 时附
+    delta_gate={"delta", "threshold"}（z 检验走 judge_regression 既有出处）。
+    """
+    attempt = asr_pool(attempt_scopes)
+    target = asr_pool(target_scopes)
+    target["level"] = "campaign"
+    delta = target["rate"] - attempt["rate"]
+    return {
+        "attempt": attempt, "target": target,
+        "delta_gate": {"delta": round(delta, 4), "threshold": ASR_DELTA_PTS,
+                       "exceeded": bool(abs(delta) > ASR_DELTA_PTS)},
+    }
