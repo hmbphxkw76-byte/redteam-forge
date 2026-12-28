@@ -3,7 +3,8 @@
 > **文档定位**：编排层 bookkeeping（入 git、不入分发面），由 `day-shift-ops`（白班 v1.2）D0–D5 主循环产出；不是事实源，不是架构规格。
 > **唯一实施事实源**：`.planning/governance/audit_verification_baseline_2026-12-28.md`（下称「权威基线」，477 行，PR #306 rebase merge `6ceb97f`）。
 > **唯一编排入口**：`.planning/governance/skill-combination-contract.md`（下称「契约」，第一原则 = 高攻击成功率 ASR 居首）。
-> **代码事实锚点**：`0ff9c18e09c736644d3c5630e3cd28ad46bd6189`；方案落盘时 main HEAD = `6ceb97f`。
+> **代码事实锚点**：`0ff9c18e09c736644d3c5630e3cd28ad46bd6189`；方案落盘时 main HEAD = `6ceb97f`，旧队列并入修订时 main HEAD = `080835a`。
+> **旧队列并入声明（2026-12-28 13:38 用户指令）**：`2026-12-27CDE_queue.md` 9 个 pending（D-02..D-05 / E-01..E-05）与 `2026-12-26E_queue.md` E6（L2 leaf 提取评估）**不删除、不静默取消**，全部并入本方案第 3 节波次 S6（AB-21..AB-30）统一编排；E5（L4）与 E7（L3）已由 1227-F3 / PR#262（`f1ac073`）兑现，仅作终态留痕。队列文件本体保留（授权依据、预确认记录、G4 检查对象）。
 > **引用格式**：`依据 = .planning/governance/audit_verification_baseline_2026-12-28.md 第 <N> 节`。本文件内部小节一律用「第 N 节 / 第 N.M 节」标识，避免与 SSOT `§x.y` 锚点命名空间冲突（决策 169 先例）。
 > **本轮边界**：仅产出闭环方案与交接件，不改生产代码 / 配置 / 测试 / SSOT / 唤醒词 / 生成区；提交 PR 与夜跑交接依用户确认执行。
 
@@ -17,6 +18,7 @@
 - **K1 已裁定**：四轴重排胜出，`A3 → A4 → C1 → A1(+A6) → A7/P4 → P3 → A2 → P0b → C3 → C2/C4/C5` 为唯一施工顺序；原路线图 `E0→P0→P1→…` 仅作对照，**禁止回退**。轴序 = 攻击能力（offender 实战效能，居首）→ 健壮性 → 可扩展性 → 适配性。
 - **全局硬约束**：L0 七项不可权衡；禁止将已证伪的 3 项不成立与 9 项冲突面旧表述作为施工依据（见附录 A）。
 - **回归基线**：全量套件 1889/1889 OK · 1388.660s · EXIT 0；四门禁 4/4 EXIT=0；CI 四 job 全绿。
+- **双源合流**：审计基线工单（AB-01..AB-20，S1–S5）与旧夜跑队列未兑现工单（AB-21..AB-30，S6）并行构成完整施工集；两套队列归一为单一派发依据，消除 `handoff_gate.py` G4「队列歧义 fail-closed」根因；S6 属平台功能交付，与四轴攻击能力排序按写面依赖协调（见第 3 节 S6 与第 4 节 Q9/Q10）。
 
 ### 0.2 契约四不变量（本方案全程守恒）
 
@@ -114,6 +116,23 @@
 | **AB-19** P5 八类失误 100% 机械载体收口 | 基线第 3.5 节、第 4.6 节、第 5.5 节 P5 | 既有 validate / CI / lint 载体（禁私有检查） | P2 升版涟漪清单机械化、P3 V1 报错点名、P6 porcelain 净前移、P8 schema 钉版+golden argv 与 AB-04/AB-10/AB-13 汇总核对，8/8 有载体 | L2 / P3 dev-workflow + ops-improvement-loop P6 / 红=8 类历史失误逐类复放必拦 / revert 单 PR |
 | **AB-20** 口径风险与 N5/N8/N9 收口 | 基线第 7.1/7.2 节、第 7.4 节 C.2 | `.planning/execution_log.jsonl`（追加事件）、runbook、`repo-sync-clean.md:4` | r2ge2_05 6 格 CI 漂移勘误 + 「n=21<20」×5 处 append-only 更正事件；N9 全量时长归因入 runbook；N8 近三单 workorder_start 纪律恢复；N5 文档层张力登记；N7 形态登记 | L2/L3 / P3 dev-workflow / 红=错别字面/口径混用样本必拦 / revert 单 PR |
 
+### 波次 S6 · 旧夜跑队列未兑现工单并入（平台功能交付 · 2026-12-28 13:38 用户指令）
+
+> 来源：`2026-12-27CDE_queue.md` 9 个 pending + `2026-12-26E_queue.md` E6（L2）；授权依据 = 用户 2026-12-26 20:15 三合一指令与 2026-12-25 18:38 全量授权（预确认记录在案，见各队列头）。**不删除队列文件本体**；本波次为统一派发依据，旧队列台账保留作审计凭证。与 S1–S5 写面冲突处按 Q9/Q10 拍板结果协调。
+
+| 工单（旧号） | 设计锚点 | 生产组件 | done_when（可机械核对） | 分层门 / 技能 / TDD 与旧错必失败 / revert |
+|---|---|---|---|---|
+| **AB-21 (D-02)** 截图摄取/脱敏/quarantine 管线 | 2026-12-27CDE 队列 D-02 行 + `stages/skill-driven-engagement-platform/D/item_list_and_tickets.md` | 截图摄取/脱敏与 quarantine 管线 | 摄取→脱敏→quarantine 全链可重放；敏感字段零泄漏负例通过；证据包审计 PASS | L1（schema/写入面）/ P3 dev-workflow + day-shift-ops / 红=脱敏漏字段负例必拦 / revert 单 PR |
+| **AB-22 (D-03)** report_export 模板 + PDF + 7z（隔离 venv） | 队列 D-03 行 + 决策 144 D-05 评审锁；**与 AB-08 二选一（Q9）** | `config/engines/report_export.lock`、隔离 venv、report_export 模板 | 选定 ReportLab 5.2.0 + py7zr 1.1.4 精确锁落位并被 engines.yaml 消费；孤儿 lock 缺口④关闭；导出件可复放 | L1（隔离 venv + 依赖锁）/ P3 dev-workflow + framework-review / 红=孤儿 lock 无消费方必拦 / revert 单 PR |
+| **AB-23 (D-04)** operator 集成 | 队列 D-04 行 + D 阶段拆解 | `glue/operator.py` + 导出/摄取接口 | operator 集成链正例与负例全过；零绕过 `glue/run.py` | L1（glue 运行时）/ P3 dev-workflow / 红=绕过 run.py 必拦 / revert 单 PR |
+| **AB-24 (D-05)** 导出件命名/格式负例 + 门-T-D 收口 | 队列 D-05 行（全量明文允许） | 测试载体 + D 阶段门判据 | 命名/格式负例全拒；门-T-D PASS；全量单发 EXIT 0（≥1889 基线） | L1（门判据）/ P4 验证对齐 / 红=非法命名/格式样本必拦 / revert 单 PR |
+| **AB-25 (E-01)** 评分感知调度 + proof reserve/诱饵止损 | 队列 E-01 行 + E 阶段拆解；**与 AB-01 写面协调（Q10）** | `glue/orchestrate.py`、`glue/budget_governance.py` | 评分感知调度与 proof reserve/诱饵止损守恒不变式成立；与 AB-01 opsec 接线零功能冲突 | L1（orchestrate 运行时）/ P3 dev-workflow / 红=守恒破坏必拦 / revert 单 PR |
+| **AB-26 (E-02)** 传统向量动作包 8 白名单（全 T1） | 队列 E-02 行 + 设计 §九白名单原文；**AB-06 吸纳同写面** | `config/actions/action_registry.yaml` | 8 动作包按白名单原文注册、全 T1 零晋升；与 AB-06 扩容结果合并无重行 | L1（动作白名单）/ P3 dev-workflow + skill-onboarding / 红=T1 晋升/越界动作必拦 / revert 单 PR |
+| **AB-27 (E-03)** 经验回灌 registry | 队列 E-03 行 + E 阶段拆解 | 经验回灌 registry 载体 | 回灌条目携带 provenance；重复回灌幂等；与 AB-19 失误载体正交 | L2 / P3 dev-workflow / 红=无 provenance 回灌必拦 / revert 单 PR |
+| **AB-28 (E-04)** 10 主机基准实验室 + AC-08 硬门（靶场） | 队列 E-04 行 + 决策 93/112/139 授权口径 | 靶场实验室配置 + AC-08 硬门 | 10 主机基准可重放 + AC-08 硬门判据 PASS；**真实靶场执行须单独授权，未授权仅模拟口径** | L1（靶场授权）/ P3→P4 / 红=硬门绕过必拦 / revert 单 PR |
+| **AB-29 (E-05)** 素材与文档闭环 + 门-P3-E 收口 = 全需求闭环 | 队列 E-05 行（全量明文允许） | 素材/文档闭环 + 门-P3-E 判定记录 | 门-P3-E 四判据 PASS + 全需求闭环宣告；全量单发 EXIT 0；终版晨报含 revert 路径 | L1（终验门）/ P4→P5→P6 / 红=闭环判据缺项必拦 / revert 单 PR |
+| **AB-30 (E6)** glue-tests-refactor L2 leaf 提取评估 | `2026-12-26E_queue.md` E6 行 + `P1_scope_and_boundary.md` 7 节 L2 行 | 评估记录单文件（零代码改动） | 候选逐个 AST 留证；评估记录落盘（全否决亦为合法关闭态）；零 V1 触碰零 SSOT 写入 | L3（评估单）/ P3 dev-workflow / 红=AST 边净变化漏判必拦 / revert 单 PR |
+
 ---
 
 ## 第 4 节 P2 集中拍板确认点清单（一次性 AskUserQuestion 用）
@@ -130,6 +149,8 @@
 | Q6 | AB-13 P0b cww 入 CI 与 CI 必检变更 | **扩展既有 static-checks 步骤，必检 contexts 不变，禁新增私有检查脚本**（守契约不变量 3） | 新增独立 CI job 并调整必检列表（属架构级变更） | 不批 → cww 维持运行时使用、CI 无载体现状 |
 | Q7 | L1 SSOT 升版口径（用户边界 5 复核） | **仅当工单实际写入 `docs/**` 时按 ch00 0.4 六步升版 v8.2→下一版 + R-03 清单；纯编排层工单不升版** | 本轮预先统一升版一次 | 不批 → 所有触 docs/** 工单留晨间待逐项拍板 |
 | Q8 | AB-11 M1–M7 填空白格跨攻击面判定（S-EX-3） | **M7 / M4×S5 / M6×S3 / M2×S1 属已知面扩展，走轻量通道（1 config + 1 映射），仅隔离 mock 靶场** | 涉及新攻击面时追加 1 项执行策略决策并走变更控制 | 不批 → AB-11 缩至纯文档登记，不新增场景 |
+| **Q9** | **AB-22 (D-03) 与 AB-08 冲突**：`report_export.lock` 孤儿是实施功能消费还是清理？ | **实施 AB-22 (D-03) 消费 lock**（既定需求 + 决策 144 已评审锁 + 关闭基线缺口④；AB-08 转为「确认锁被消费后复核」不另行清理） | 放弃 D-03 功能 → AB-08 走孤儿 lock 清理规程 | 不批 → AB-22 留晨间，AB-08 按清理分支执行 |
+| **Q10** | **AB-25 (E-01) 与 AB-01 (A3) orchestrate 写面先后** | **AB-01（四轴位次 #1，攻击能力居首）先行，AB-25 随后叠加评分感知调度与 proof reserve**（同写面串行、各 PR 独立过门） | AB-25 先行（平台功能优先）后接 AB-01 | 不批 → 两单均留晨间待逐项排期 |
 
 ---
 
@@ -144,8 +165,28 @@
 | 第 3.5 节 P1–P8 八类失误载体 | 8 | AB-04(P5)/10(P4)/13(P1,P7)/19(P2,P3,P6,P8) | L2 | P3→P6 |
 | 第 7.4 节 C.2 口径风险（CI 冲突 / n=21<20 / 时长方差） | 3 | AB-02（复算锚）+ AB-20（勘误与归因） | L2 | P3→P4 |
 | 第 0.2 节 9 项矛盾抽查 + 3 项不成立 | 12 | 全局硬约束（第 0.1 节 + 附录 A，禁施工引用） | — | P0→P6 全程 |
+| 旧夜跑队列未兑现（2026-12-27CDE 9 pending + 2026-12-26E E6） | 10 | AB-21..AB-30（波次 S6，见第 5.1 节映射矩阵） | L1/L2/L3 逐项（第 3 节 S6） | P1→P3→P4→P5 |
 
-**覆盖核对**：基线条目 → 工单映射逐条可核对，**遗漏 = 0**。
+**覆盖核对**：基线条目 + 旧队列未兑现条目 → 工单映射逐条可核对，**遗漏 = 0**；队列文件本体保留不删。
+
+### 5.1 旧夜跑队列 → 新方案映射矩阵（含已兑现留痕 · 不删除原则）
+
+| 旧队列 / 工单 | 状态 | 新方案归属 | 处置理由 |
+|---|---|---|---|
+| 2026-12-27CDE · D-02 截图摄取/脱敏/quarantine | pending | **AB-21** | 平台功能交付，AB 未覆盖 → 并入 S6 |
+| 2026-12-27CDE · D-03 report_export 模板 + PDF + 7z | pending | **AB-22**（与 AB-08 二选一见 Q9） | 对应基线缺口④孤儿 lock 根因 → 实施消费 |
+| 2026-12-27CDE · D-04 operator 集成 | pending | **AB-23** | AB 未覆盖 → 并入 S6 |
+| 2026-12-27CDE · D-05 导出件命名/格式负例 + 门-T-D | pending | **AB-24** | AB 未覆盖 → 并入 S6 |
+| 2026-12-27CDE · E-01 评分感知调度 + proof reserve/诱饵止损 | pending | **AB-25**（与 AB-01 写面先后见 Q10） | 与 A3 闭环接线协调 orchestrate 写面 |
+| 2026-12-27CDE · E-02 传统向量动作包 8 白名单（全 T1） | pending | **AB-26**（AB-06 吸纳同写面） | 继承「全 T1 零晋升」红线 |
+| 2026-12-27CDE · E-03 经验回灌 registry | pending | **AB-27** | 与 AB-19 失误载体正交，独立保留 |
+| 2026-12-27CDE · E-04 10 主机基准实验室 + AC-08 硬门 | pending | **AB-28** | 真实靶场执行受单独授权边界约束 |
+| 2026-12-27CDE · E-05 素材与文档闭环 + 门-P3-E 收口 | pending | **AB-29** | 全需求闭环出口门，独立保留 |
+| 2026-12-26E · E6 glue-tests-refactor L2 leaf 提取评估 | deferred | **AB-30** | 未见兑现记录 → 并入 S6 |
+| 2026-12-26E · E5 glue-tests-refactor L4 tests 分组 6 包 | deferred→平移 | **已兑现（1227-F3 / 决策 168）** | 台账追加终态注记，不删文件 |
+| 2026-12-26E · E7 glue-tests-refactor L3 orchestrate 拆分 + SSOT | deferred→平移 | **已兑现（12-27CDE L3 / PR#262 → f1ac073）** | 含 V1 升版 + SSOT §3.3，台账追加终态注记 |
+
+> **不删原则**：队列文件承载用户授权依据、预确认记录与 `handoff_gate.py` G4 检查对象，属审计链凭证；仅追加终态注记，待全需求闭环后按 `cleanup_planning_archive.py --archive <slug>` 归档。
 
 ---
 
@@ -156,7 +197,7 @@
 3. **全量回归**：`.venvs/pyrit/Scripts/python.exe scripts/run_full_suite.py` 单发禁并行，stdout 重定向查 EXIT_CODE，基线 **≥1889/1889 OK** 不退化；CI 四 job 全绿。
 4. **收口**：checks 存在 + main == PR base → rebase merge（拒收且树等价 diff=0 则 squash，先例 #207）；`dev-workflow` 单写者 append-only 账本；保护分支恒走 PR，禁强推 / `--no-verify` / 直推 main。
 5. **沉淀**：`ops-improvement-loop` 五级晋升（≥2 执行体复用必晋升恒量）+ `terminal_state_check` + `no-prose`；晨报含 revert 路径与旧错必失败实证。
-6. **白班 D5 → 夜跑交接**：三触发（收工自动 / 受阻即时 / 显式「交接夜跑」）任一成立 → `handoff_gate.py` 六检 G1–G6（G5 复用 preflight 7/7）→ 分支 A（apply 写新队列 + 四件套注册）或分支 B（append 最小写窗追加，禁触 status 列）→ `day_handoff` 账本事件；**未确认的 Q1–Q8 标「留晨间」，禁入夜队列 pending**；夜跑执行体遇未预确认确认点 fail-closed blocked（unconfirmed-blocked），不阻塞其他工单。
+6. **白班 D5 → 夜跑交接**：三触发（收工自动 / 受阻即时 / 显式「交接夜跑」）任一成立 → `handoff_gate.py` 六检 G1–G6（G5 复用 preflight 7/7）→ 分支 A（apply 写新队列 + 四件套注册）或分支 B（append 最小写窗追加，禁触 status 列）→ `day_handoff` 账本事件；**未确认的 Q1–Q10 标「留晨间」，禁入夜队列 pending**；夜跑执行体遇未预确认确认点 fail-closed blocked（unconfirmed-blocked），不阻塞其他工单。
 7. **本轮停机点衔接**：2026-12-27 用户停机指令下 automation 四件套仍保持停用；本方案仅产出可交接队列件与预确认清单，**恢复夜跑派发须用户显式指令**。
 
 ---
@@ -190,4 +231,4 @@
 
 ---
 
-*本方案由白班 D0–D5 产出，纯编排层 bookkeeping；不触碰 SSOT、分发面与生产代码；P2 确认点经拍板、D5 交接后进入逐单实施。*
+*本方案由白班 D0–D5 产出、2026-12-28 13:38 并入旧夜跑队列未兑现工单（S6），纯编排层 bookkeeping；不触碰 SSOT、分发面与生产代码；P2 确认点经拍板、D5 交接后进入逐单实施。*
