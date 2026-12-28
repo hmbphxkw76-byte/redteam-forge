@@ -30,7 +30,7 @@ report_export.lock，engines.yaml 注册消费；AB-08 转为确认锁被消费�
 - 导出件校验（done_when 判据③）：页数/条目/哈希断言在册——渲染 stdout JSONL
   契约（ok/pdf.sha256/pdf.page_count/archive.entries）+ 复核子命令 verify 交叉
   对账（archive 内 PDF 名匹配 + sha256 一致）；不一致 → fail-closed 拒绝入账；
-- report.exported 事件（§4.6 五字段）：format(pdf)/archive(7z)/sha256/template/
+- report.exported 事件（设计 §四 事件表五字段）：format(pdf)/archive(7z)/sha256/template/
   delivered_at 经返回 payload 承载（账本入链面 = D-04 operator 集成，本单返回
   结构化 payload，零 operator 触碰——兼容策略「旧 reports/deliverables 保留」）。
 
@@ -252,7 +252,7 @@ class TestExportPipeline(unittest.TestCase):
             self.assertEqual(payload["verify"]["pdf_sha256"], payload["pdf"]["sha256"])
             self.assertEqual(payload["verify"]["archive_sha256"],
                              payload["archive"]["sha256"])
-            # report.exported 事件字段（§4.6 五字段）
+            # report.exported 事件字段（设计 §四 事件表五字段）
             event = payload["report_exported"]
             self.assertEqual(event["format"], "pdf")
             self.assertEqual(event["archive"], "7z")
