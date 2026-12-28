@@ -2,7 +2,7 @@
 wake_word: 必核
 aliases: ["按 arch-ssot-governance 检查"]
 skill_source: .planning/skills/arch-ssot-governance/SKILL.md
-skill_version: "2.1"
+skill_version: "2.2"
 ---
 
 # 必核（arch-ssot-governance）唤醒词入口
@@ -13,7 +13,7 @@ skill_version: "2.1"
 
 命中 `必核` 或别名 `按 arch-ssot-governance 检查` 时，跳过默认提示词润色，直接执行：
 
-1. 读取 `.planning/skills/arch-ssot-governance/SKILL.md` 全文（唯一事实源，现势 v2.1），以其中「三层自动门」「核心执行流程」为准；
+1. 读取 `.planning/skills/arch-ssot-governance/SKILL.md` 全文（唯一事实源，现势 v2.2），以其中「三层自动门」「核心执行流程」为准；
 2. 架构规格只引用 `docs/architecture/INDEX.md` 与冻结章节号，格式标准见本技能 `references/unified-format.md`，冲突以架构 SSOT 为准，禁止就地私改；
 3. 机械校验三命令全过方成立：`lint_arch_refs.py`、`generate_arch_docs.py --check`、`generate_index.py --check`；
 4. 发现方案问题走变更控制路径，由 `dev-workflow` 联动落账，不得绕过门判据。

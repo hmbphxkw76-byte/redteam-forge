@@ -1,6 +1,6 @@
 ---
 name: arch-ssot-governance
-version: "2.1"
+version: "2.2"
 description: redteam-forge 架构文档治理技能——修改/优化 docs/ 任何文档、SSOT 升版、排查文档漂移或 CI arch-docs-consistency 红、执行前方案对齐预审（反思三问）、按分层变更门（L0–L3）路由变更时使用：三层检查定位违规并给出修复路径，以高攻击成功率为第一原则承载四段闭环验证；冲突以 SSOT 为准，禁止就地私改。
 ---
 
@@ -52,7 +52,7 @@ L1/L2 hook 安装配置见 `references/unified-format.md` §五（W17 工单一�
 - dev-workflow → 本技能：P2 实施 / P3 验收触达 `docs/**` 时调用三命令与修复流程；**R-03 文档联动门（其 SKILL.md §3.5）写入后验证 = 本技能职责**——linkage-map 产出的《联动更新清单》经用户确认落盘后，本技能执行三命令 + 自校验完成漂移检测与对齐收口（分工：linkage-map 管「改了要联动谁」的前置影响面，本技能管「改完是否漂移」的后置验证；无职责重叠）。
 - 本技能 → dev-workflow：升版事务完成回执（变更记录行 + 版本号），决策行由 dev-workflow 落盘（保持其单写者纪律）。
 - 解耦保障：仅经两条引用接口联动；本技能不持有规格副本、不写 execution_status.md / execution_log.jsonl、references 不引用 dev-workflow 内部结构；《联动更新清单》草稿/修复记录等过程产物一律落 `.planning/`（stages/<slug>/ 或 requirements/<slug>/），docs/ 只收规格语义本身。
-- 全体技能生效条款（D-3 单一验证通道）：本节接口条款对 `.planning/skills/` 全体技能生效——任何触达 `docs/**` 的技能（现役 3 个：dev-workflow / framework-review / arch-ssot-governance）复用本技能三命令作为唯一文档面验证通道，禁各持私有检查逻辑。
+- 全体技能生效条款（D-3 单一验证通道）：本节接口条款对 `.planning/skills/` 全体技能生效（现役清单唯一出处 = `.planning/README.md` §7.1 现役技能登记，禁在此写死枚举防再漂移）——任何触达 `docs/**` 的技能复用本技能三命令作为唯一文档面验证通道，禁各持私有检查逻辑。
 
 ## 五、不动边界
 
@@ -70,3 +70,4 @@ L1/L2 hook 安装配置见 `references/unified-format.md` §五（W17 工单一�
 - 2026-12-25 v1.3（载体指针断言保护 · 复盘补强）：S-08 扩展检查 dev-workflow SKILL 反思门指针（"反思三问"+"8.1"字串）——并发丢失事件复盘发现的残余缺口（原 S-07 仅保护 §3.5 接线，L45 反思门行无断言）焊死；四项规则适配度核验结论 = 全部闭环。
 - 2026-12-27 v2.0（docs-slim 治理收口 · 用户确认修订提示词 S1–S5）：①unified-format §七嵌入分层变更门（L0 七项硬约束/L1/L2/L3）与 ASR 优先四判据（热路径豁免/冲突裁决回接/ASR 影响字段/断言守恒），R-GOV 01/02/08/09 + D-1/D-2 目标态转现行态；②SKILL §3.2 步骤 3 分层路由化 + 步骤 4 变更记录载体改指 `.planning/governance/architecture_changelog.md`（§11.2 指针化联动）；③validate_skill.py 16→22 断言（S-09 载体指针、S-10 现行态声明、A-01 ASR 优先条款、A-02 分层门、A-03 L0 清单与 AGENTS.md 一致、A-04 ch00 §0.4 载体条款、A-05 契约文首原则节）；④变更记录载体迁移登记（v5.0–v7.7 历史行迁 changelog，§11.2 保留单行指针）。
 - 2026-12-27 v2.1（docs-slim W2 经验沉淀 + 协议载体混合形态 · 用户拍板两项裁定）：①unified-format §四登记 R-GOV-10 预算门（lint 检查 8 全口径）；②SKILL §3.2 步骤 3 增「升版涟漪排查」条款（W2 收口 CI 三连红模式沉淀：测试钉版断言/需求总控/validate 锚点/AGENTS.md 指针行四联动面全仓 grep）；③validate_skill.py 22→24 断言（A-06 预算载体在位：INDEX §五 + fmt R-GOV-10 + lint 检查 8 存活性）；④AGENTS.md L2 SSOT 指针 v7.7→v8.2 残留修复；⑤交互协议 AGENTS.md 载体转混合形态（内核摘要 + 指针，唯一全文出处 = docs/agents/prompts/wake-words/prompt-polishing-protocol.md，协议第 4 条自指条款同步改写 + 用户级长期记忆语义等价更新；check_wake_words.py 增协议指针断言）。
+- 2026-12-28 v2.2（登记覆盖度闭环 · 决策 182 · 用户「全部按 必优」拍板）：①§四 D-3 条款指针化——「现役 3 个」写死枚举改指 `.planning/README.md` §7.1（审计实测漂移先例：条款停驻 3 技能时代，现役已 8；指针化防再漂移）；②本版本升级与 dev-workflow validate F-09b/F-09c 登记覆盖度断言（linkage-map §二 8 技能 + README §7.1 版本一致）同批收口。

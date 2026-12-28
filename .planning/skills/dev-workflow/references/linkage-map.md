@@ -30,6 +30,9 @@
 | 00 §0.2 | 单一出处纪律 | scripts/lint_arch_refs.py（冻结兜底 + 检查 6 P1-7）；glue/planner.py:3；glue/context.py:3；INDEX.md 处置行 | Phase1 冻结兜底 + 工程面反耦合禁令；Phase2 转正登记；【原优化方案 §x.y】溯源括注禁改写 |
 | 07 §7.1 | 目录树（.planning 骨架） | dev-workflow SKILL §五；.planning/README.md | active_requirement_slug 字段说明与 archive/topics/<slug>/ 归档+TTL 约定（Phase2 生效） |
 | 08 §8.3 | CI 四类 job | .github/workflows/ci.yml（版本一致步骤）；scripts/lint_arch_refs.py | grep 总控动态化（active_requirement_slug 解析，slug 空/文件缺失 fail-closed 已落）；REQ_DIR 冻结清单兜底已落 |
+| 00 §0.4 | 分层变更门 + ASR 优先判据（全体技能生效条款） | arch-ssot-governance SKILL §四 D-3 条款；day-shift-ops SKILL（L0 七项清单 + 冲突处理）；night-relay-ops SKILL（分层判据薄指针） | L0–L3 判据表述引用核对（三技能持薄指针/转述面；dev-workflow SKILL §三 L0 行同批核对） |
+| 11 §11.2 | 变更记录（载体迁移后） | `.planning/governance/architecture_changelog.md`（现行载体 · v8.0 起）；docs/architecture/INDEX.md 版本行；AGENTS.md 头部版本行 | changelog 行含 ASR 影响字段 + 版本三处一致（v8.0 载体迁移后口径；§11.2 保留单行指针） |
+| 00 §0.4 / 06 §6.3 | 预算门 R-GOV-10（v8.2） | scripts/lint_arch_refs.py 检查 8；docs/architecture/INDEX.md §五 预算登记；tests/governance/test_arch_refs_lint.py；chapters 软/硬上限（2090/2200 · ADR 级） | 预算阈值与载体引用核对（改阈值 = 架构确认门事务） |
 
 ## 二、配套文档归属速查（非章节维度）
 
@@ -42,8 +45,14 @@
 | 新会话续跑入口 | 需求总控 §〇（原 `new_session_startup_prompt.md` v1.2 已并入并删除） | 便利入口，非事实源 |
 | 执行机环境预置清单 | 需求总控 §九 9.7（原独立文件已并入并删除） | 双机协议以需求总控 §九 为准 |
 | execution_status.md | `.planning/` 根级 | 唯一进度真源（追加式） |
-| dev-workflow + framework-review（2 技能） | `.planning/skills/` | dev-workflow（唯一流程编排入口）/ framework-review（维护期/季度复核）；其余治理职责已并入模板/总控/CI 四 job |
+| dev-workflow（唯一流程编排入口） | `.planning/skills/dev-workflow/`（v1.12） | P1–P5 状态机 + 自主决策 + 双机协议；本表数据源归属（R-03 门前置影响面） |
+| framework-review（第 2 技能） | `.planning/skills/framework-review/`（v1.2） | 框架映射季度复核（§6.3 机制 / §12.2 审计对齐）；复核触达 docs/** 时走 arch-ssot-governance 三命令（D-3） |
 | arch-ssot-governance（第 3 技能） | `.planning/skills/arch-ssot-governance/` | 架构文档漂移检测与 docs/ 统一格式标准；与 dev-workflow §3.5 R-03 写入后验证接线（三命令 + 自校验 16 断言；分工 = linkage-map 前置影响面 / governance 后置验证）；落位与接线依据 = ssot-minimize 方案（用户 2026-12-25 拍板） |
+| night-relay-ops（第 4 技能） | `.planning/skills/night-relay-ops/`（2026-12-25 v1.0 创建 · 现势 v1.5） | 夜跑验收自测（手册 2.4 六项机械化）+ 排障决策表 + 预确认清单操作流；SSOT 触达面 = 00 §0.4 分层判据薄指针（禁复制原文） |
+| skill-onboarding（第 5 技能） | `.planning/skills/skill-onboarding/`（2026-12-25 v1.0） | 扩展资产落位检查单（S-EX-3 分级 / 命名预检 / 三件登记）；SSOT 触达面 = 03 §3.2/§3.4/§3.6 + 07 §7.3 四锚点只引章节号 |
+| requirement-bootstrap（第 6 技能） | `.planning/skills/requirement-bootstrap/`（2026-12-25 v1.0） | 需求实例化（三配套对齐先例 / slug 置位 / 闭环归档）；SSOT 触达面 = 08 §8.3 CI 版本一致 + 07 §7.1 slug 纪律 + docs/architecture 禁写红线 |
+| ops-improvement-loop（第 7 技能） | `.planning/skills/ops-improvement-loop/`（2026-12-25 v1.0） | 治理迭代元循环（七相 P0–P6 + 载体五级分级晋升）；SSOT 间接触达 = 经 arch-ssot-governance 三命令通道（晋升恒量可能落 docs/** 时走 §0.4） |
+| day-shift-ops（第 8 技能） | `.planning/skills/day-shift-ops/`（2026-12-27 v1.0 · 现势 v1.2） | 白班高吞吐开发 + 日→夜交接六检 G1–G6；SSOT 触达面 = 00 §0.4 L0 七项清单转述 + 04 §4.3 唯一入口 + 08 §8.1 fail-closed 转述面 |
 
 ## 三、使用协议（R-03 文档联动门 · 半自动）
 
@@ -63,3 +72,4 @@
 - 2026-12-25 v1.4（planning-decouple Phase2 N7 归档 · S-04 审计联动）：§二 归属速查 4 行转「已归档件」口径（archive/topics/llm-security-optimization/ · 决策 150 硬停点④预授权）；路径形态引用随之中性化（已归档件口径自然消除硬引用）；既有历史行语义不变。
 - 2026-12-25 v1.5（arch-ssot-governance 接线 · 用户确认；同日因并发分支切换丢失后重放）：dev-workflow SKILL §3.5 写入后校验升级为调用 `.planning/skills/arch-ssot-governance/`（三命令 + 漂移修复 + 自校验；分工 = linkage-map 前置 / governance 后置）；§三.5 同步；映射行零改动。
 - 2026-12-25 v1.6（P0 补登记 · 衔接一致性收口）：§二 归属速查 append arch-ssot-governance 登记行（第 3 技能 · 落位/接线依据 ssot-minimize 用户拍板）；既有行零改动，append-only 纪律不变。
+- 2026-12-28 v1.7（登记覆盖度门落地 · 决策 182 · 用户「全部按 必优」拍板）：§一 append 3 行（00 §0.4 全体技能指针面 / §11.2 changelog 载体迁移后口径 / 预算门 R-GOV-10 v8.2）；§二 append 5 技能登记行（night-relay-ops / skill-onboarding / requirement-bootstrap / ops-improvement-loop / day-shift-ops · 审计缺口修补）+ dev-workflow/framework-review 复合行拆分为逐技能命名形态（v1.12 / 第 2 技能）；配套 = dev-workflow validate F-09b/F-09c 登记覆盖度断言（红笔 ed43502 先例 7 缺 + 2 版本漂移实弹拦截）。
