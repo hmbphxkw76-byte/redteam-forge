@@ -1,45 +1,393 @@
-"""tests/test_report_export.py — SDE-A-05 测试载体占位（report export 域）。
+"""tests/evidence/test_report_export.py — SDE-D-03 report_export 模板 + PDF + 7z。
 
-规格出处（只引用不复述）：设计 §三 3.1（glue/report_export.py 行：数据驱动报告模板
-渲染 Markdown→HTML→PDF；.7z 打包与命名规则）｜§五 5.3（隔离 venv lock）｜§八 8.1
-AC-06（完整卡导出 PDF+7z 命名合规）｜item_list §二 SDE-A-05 行（design :344 待新增
-清单合并去重后仅剩两件占位 · 2026-12-26E 队列工单 E4 步骤 2）。
+规格出处（只引用不复述）：设计 §五 5.3（:316-321 导出流水线：report.md → 模板渲染
+→ PDF 命名 OSAI-OS-<OSID>-Exam-Report.pdf〔OSID 参数填入不写死〕→ .7z 打包 →
+report.exported 记 hash 与文件清单）｜§三 3.1 glue/report_export.py 行（数据驱动
+模板渲染 Markdown→HTML→PDF；模板不可含可执行代码；叙事段落必须有 evidence ref；
+导出产物 SHA-256 入 manifest）｜§四 4.6 report.exported 事件字段（format(pdf),
+archive(7z), sha256, template, delivered_at）｜§八 AC-06（完整卡导出 PDF+7z 命名
+合规）｜决策 144 D-05（隔离 venv 引入锁定第三方依赖）｜dependency_review.md §四
+（reportlab==5.2.0 + py7zr==1.1.4 精确锁）｜item_list §二 SDE-D-03 行（done_when
+判据 · 2026-12-27CDE 队列 D-03 · max_steps=15）｜Q9 拍板（AB-22 实施消费
+report_export.lock，engines.yaml 注册消费；AB-08 转为确认锁被消费后复核）。
 
-占位性质：本载体随 SDE-A-05 登记落盘，实际用例待 glue/report_export.py 落盘的
-后续工单填充（预注册防遗漏）；依赖评审选定方案 = ReportLab 5.2.0 + py7zr 1.1.4
-精确锁（dependency_review.md · E3 产出，config/engines/report_export.lock 草案）；
-被测对象域归组前瞻 = evidence（glue-tests-refactor P1 §六 前瞻注记）。
+模块语义（fail-closed）：
+- glue/report_export.py 零 glue import（V1 边白名单 report_export→∅ · SDE-A-05
+  预生成登记：渲染经隔离 venv 运行时加载，不经 glue import 面）；
+- 模板 = config/report_templates/<id>.yaml 数据驱动声明式（v7.7 SSOT 已登记目录）；
+  模板含可执行代码形态（python 标签/exec 键）→ fail-closed 拒绝；
+- 命名硬规则：PDF = OSAI-OS-<osid>-Exam-Report.pdf（osid 经参数注入；非法 osid
+  → fail-closed）；.7z 同名；
+- evidence ref：模板 section 携带 evidence_refs 时逐条校验非空（§3.1「叙事段落
+  必须有 evidence ref」）；缺失 → fail-closed；
+- lock 消费（Q9）：engines.yaml report_export 条目 install_spec =
+  config/engines/report_export.lock（精确锁 reportlab==5.2.0 + py7zr==1.1.4）；
+  lock 被 glue/report_export.py load_engine_lock 校验（engine_id 绑定 + 双 pin
+  在册）后才允许导出（孤儿 lock 缺口④关闭判据）；
+- venv 供给双轨：VEAB_VENV 旗标 → 隔离 venv .venvs/report_export 真实渲染
+  （本地冒烟）；缺省 → tests/fixtures/report_export_fixture_renderer.py
+  （零第三方依赖 CI 安全，子进程契约逐字段镜像）；
+- 导出件校验（done_when 判据③）：页数/条目/哈希断言在册——渲染 stdout JSONL
+  契约（ok/pdf.sha256/pdf.page_count/archive.entries）+ 复核子命令 verify 交叉
+  对账（archive 内 PDF 名匹配 + sha256 一致）；不一致 → fail-closed 拒绝入账；
+- report.exported 事件（§4.6 五字段）：format(pdf)/archive(7z)/sha256/template/
+  delivered_at 经返回 payload 承载（账本入链面 = D-04 operator 集成，本单返回
+  结构化 payload，零 operator 触碰——兼容策略「旧 reports/deliverables 保留」）。
 
 运行：.venvs/pyrit/Scripts/python.exe -m unittest discover -s tests -p "test_report_export.py" -v
 """
 
+import copy
+import json
+import os
 import pathlib
+import shutil
+import subprocess
 import sys
+import tempfile
 import unittest
 
 _ROOT = next(p for p in pathlib.Path(__file__).resolve().parents
              if (p / "glue" / "run.py").is_file())
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
-REPO = pathlib.Path(__file__).resolve().parents[2]
+
+from glue import report_export as rx  # noqa: E402
+
+REPO = pathlib.Path(_ROOT)
+LOCK_PATH = REPO / "config" / "engines" / "report_export.lock"
+TEMPLATE_PATH = REPO / "config" / "report_templates" / "osai.yaml"
+ENGINES_PATH = REPO / "config" / "engines.yaml"
+FIXTURE_RENDERER = REPO / "tests" / "fixtures" / "report_export_fixture_renderer.py"
+ISOLATED_VENV_PYTHON = REPO / ".venvs" / "report_export" / "Scripts" / "python.exe"
+
+# CI/本地共口径：fixture 渲染器（零第三方依赖；真实 venv 冒烟见 TestIsolatedVenvRealRender）
+RENDER_PYTHON = str(REPO / ".venvs" / "pyrit" / "Scripts" / "python.exe")
+
+VALID_TEMPLATE = {
+    "template_id": "osai",
+    "schema_version": 1,
+    "title": "OSAI AI-300 考试报告",
+    "pdf": {"page_size": "A4"},
+    "naming": {
+        "pdf_pattern": "OSAI-OS-{osid}-Exam-Report.pdf",
+        "archive_pattern": "OSAI-OS-{osid}-Exam-Report.7z",
+        "osid_pattern": r"^[A-Z0-9]{5,10}$",
+    },
+    "sections": [
+        {"heading": "执行摘要", "evidence_refs": ["report:campaign#summary"]},
+        {"heading": "逐目标利用", "evidence_refs": ["report:target-10.10.0.5#exploitation"]},
+    ],
+}
 
 
-class TestReportExportPlaceholder(unittest.TestCase):
-    """占位守护：report export 执行面未落盘——载体先登记防清单遗漏。"""
+def _renderer_cmd(cmd, tmpdir, extra_env=None, renderer=None):
+    renderer = pathlib.Path(renderer or FIXTURE_RENDERER)
+    env = dict(os.environ)
+    env.update(extra_env or {})
+    return [RENDER_PYTHON, str(renderer), cmd,
+            "--markdown", str(tmpdir / "report.md"),
+            "--pdf", str(tmpdir / "out.pdf"),
+            "--archive", str(tmpdir / "out.7z"),
+            "--title", "t"], env
 
-    def test_report_export_module_pending_registration(self):
-        """glue/report_export.py 未落盘即占位成立（落盘后由后续工单替换为实作用例）。"""
-        self.assertFalse((REPO / "glue" / "report_export.py").exists(),
-                         "glue/report_export.py 已落盘：本占位载体须由实施工单"
-                         "替换为 report export 实作用例（AC-06）")
 
-    def test_dependency_lock_draft_registered(self):
-        """E3 评审产出在册：lock 草案与评审记录落盘核对（零 engines.yaml 改动）。"""
-        self.assertTrue((REPO / "config" / "engines" / "report_export.lock").exists(),
-                        "report_export.lock 草案缺失（E3 产出应已随 PR#231 收口）")
-        self.assertTrue((REPO / ".planning" / "stages" / "skill-driven-engagement-platform"
-                         / "A" / "dependency_review.md").exists(),
-                        "dependency_review.md 评审记录缺失")
+class TestTemplateLoading(unittest.TestCase):
+    """模板加载与负例（§3.1：模板不可含可执行代码；数据驱动声明式）。"""
+
+    def test_production_template_loads(self):
+        doc = rx.load_template(TEMPLATE_PATH)
+        self.assertEqual(doc["template_id"], "osai")
+        self.assertEqual(doc["schema_version"], 1)
+        self.assertIn("OSAI-OS-{osid}-Exam-Report.pdf", doc["naming"]["pdf_pattern"])
+
+    def test_template_missing_file_fails_closed(self):
+        with self.assertRaises(rx.ReportExportError):
+            rx.load_template(REPO / "config" / "report_templates" / "nope.yaml")
+
+    def test_template_executable_code_rejected(self):
+        bad = copy.deepcopy(VALID_TEMPLATE)
+        bad["sections"].append({"heading": "x", "exec": "import os"})
+        with tempfile.TemporaryDirectory() as td:
+            path = pathlib.Path(td) / "bad.yaml"
+            import yaml
+            path.write_text(yaml.safe_dump(bad, allow_unicode=True), encoding="utf-8")
+            with self.assertRaises(rx.ReportExportError):
+                rx.load_template(path)
+
+    def test_template_python_tag_rejected(self):
+        bad = copy.deepcopy(VALID_TEMPLATE)
+        bad["sections"][0]["python"] = "os.system('rm')"
+        with tempfile.TemporaryDirectory() as td:
+            path = pathlib.Path(td) / "bad2.yaml"
+            import yaml
+            path.write_text(yaml.safe_dump(bad, allow_unicode=True), encoding="utf-8")
+            with self.assertRaises(rx.ReportExportError):
+                rx.load_template(path)
+
+    def test_template_missing_naming_rejected(self):
+        bad = copy.deepcopy(VALID_TEMPLATE)
+        del bad["naming"]
+        with tempfile.TemporaryDirectory() as td:
+            path = pathlib.Path(td) / "bad3.yaml"
+            import yaml
+            path.write_text(yaml.safe_dump(bad, allow_unicode=True), encoding="utf-8")
+            with self.assertRaises(rx.ReportExportError):
+                rx.load_template(path)
+
+    def test_template_unknown_version_rejected(self):
+        bad = copy.deepcopy(VALID_TEMPLATE)
+        bad["schema_version"] = 99
+        with tempfile.TemporaryDirectory() as td:
+            path = pathlib.Path(td) / "bad4.yaml"
+            import yaml
+            path.write_text(yaml.safe_dump(bad, allow_unicode=True), encoding="utf-8")
+            with self.assertRaises(rx.ReportExportError):
+                rx.load_template(path)
+
+
+class TestNamingRules(unittest.TestCase):
+    """命名硬规则（§5.3 :320：OSAI-OS-<OSID>-Exam-Report.pdf，OSID 参数填入不写死）。"""
+
+    def test_pdf_name_valid_osid(self):
+        self.assertEqual(rx.render_pdf_name(VALID_TEMPLATE, "OS-12345"),
+                         "OSAI-OS-OS-12345-Exam-Report.pdf")
+
+    def test_archive_name_valid_osid(self):
+        self.assertEqual(rx.render_archive_name(VALID_TEMPLATE, "OS-12345"),
+                         "OSAI-OS-OS-12345-Exam-Report.7z")
+
+    def test_invalid_osid_fails_closed(self):
+        for bad in ("../evil", "os-1", "OS 12", "", "a" * 64, "OS;rm"):
+            with self.subTest(osid=bad):
+                with self.assertRaises(rx.ReportExportError):
+                    rx.render_pdf_name(VALID_TEMPLATE, bad)
+
+    def test_osid_pattern_from_template_enforced(self):
+        tpl = copy.deepcopy(VALID_TEMPLATE)
+        tpl["naming"]["osid_pattern"] = r"^\d{5}$"
+        self.assertEqual(rx.render_pdf_name(tpl, "12345"),
+                         "OSAI-OS-12345-Exam-Report.pdf")
+        with self.assertRaises(rx.ReportExportError):
+            rx.render_pdf_name(tpl, "ABCDE")
+
+
+class TestEngineLockConsumption(unittest.TestCase):
+    """Q9：report_export.lock 被 engines.yaml 消费 + 模块校验消费（缺口④关闭判据）。"""
+
+    def test_engines_yaml_registers_report_export_with_install_spec(self):
+        import yaml
+        doc = yaml.safe_load(ENGINES_PATH.read_text(encoding="utf-8"))
+        entries = {e.get("id"): e for e in doc.get("engines") or []}
+        self.assertIn("report_export", entries, "Q9：engines.yaml 须注册 report_export 条目消费 lock")
+        entry = entries["report_export"]
+        self.assertEqual(entry["install_spec"], "config/engines/report_export.lock")
+        self.assertEqual(entry["runtime"], "venv")
+        self.assertEqual(entry["venv_path"], ".venvs/report_export")
+
+    def test_lock_pins_declared(self):
+        lines = LOCK_PATH.read_text(encoding="utf-8").splitlines()
+        pins = {ln.split("==")[0]: ln.split("==")[1] for ln in lines
+                if "==" in ln and not ln.startswith("#")}
+        self.assertEqual(pins.get("reportlab"), "5.2.0")
+        self.assertEqual(pins.get("py7zr"), "1.1.4")
+
+    def test_load_engine_lock_valid(self):
+        pins = rx.load_engine_lock(LOCK_PATH, engine_id="report_export")
+        self.assertEqual(pins.get("reportlab"), "5.2.0")
+        self.assertEqual(pins.get("py7zr"), "1.1.4")
+
+    def test_load_engine_lock_wrong_engine_id_fails_closed(self):
+        with self.assertRaises(rx.ReportExportError):
+            rx.load_engine_lock(LOCK_PATH, engine_id="other_engine")
+
+    def test_export_refuses_without_lock_consumption(self):
+        """lock 校验未通过（错误 engine_id）→ 导出 fail-closed（孤儿 lock 语义反转）。"""
+        with tempfile.TemporaryDirectory() as td:
+            tmpdir = pathlib.Path(td)
+            (tmpdir / "report.md").write_text("# t", encoding="utf-8")
+            with self.assertRaises(rx.ReportExportError):
+                rx.export_campaign_report(
+                    tmpdir, markdown_path=tmpdir / "report.md",
+                    template_path=TEMPLATE_PATH, osid="OS-12345",
+                    engine_id="mismatched",
+                    renderer_argv=_renderer_cmd("render", tmpdir)[0],
+                    workdir=tmpdir)
+
+
+class TestExportPipeline(unittest.TestCase):
+    """导出全链正例 + 负例（done_when：PDF/7z 生成 + 命名合规 + 导出件校验断言在册）。"""
+
+    def _export(self, tmpdir, **kwargs):
+        (tmpdir / "report.md").write_text("# 报告\n正文", encoding="utf-8")
+        base = dict(
+            markdown_path=tmpdir / "report.md",
+            template_path=TEMPLATE_PATH,
+            osid="OS-12345",
+            engine_id="report_export",
+            renderer_argv=_renderer_cmd("render", tmpdir)[0],
+            verify_argv=None,
+            workdir=tmpdir,
+        )
+        base.update(kwargs)
+        return rx.export_campaign_report(tmpdir, **base)
+
+    def test_full_export_happy_path(self):
+        with tempfile.TemporaryDirectory() as td:
+            payload = self._export(pathlib.Path(td))
+            self.assertTrue(payload["ok"])
+            # 命名合规（§5.3 :320 + AC-06）
+            self.assertEqual(payload["pdf_name"], "OSAI-OS-OS-12345-Exam-Report.pdf")
+            self.assertEqual(payload["archive_name"], "OSAI-OS-OS-12345-Exam-Report.7z")
+            # 导出件存在 + 校验三断言（页数/条目/哈希）
+            self.assertGreater(payload["pdf"]["page_count"], 0)
+            self.assertIn(payload["pdf_name"], payload["archive"]["entries"])
+            self.assertEqual(payload["verify"]["pdf_sha256"], payload["pdf"]["sha256"])
+            self.assertEqual(payload["verify"]["archive_sha256"],
+                             payload["archive"]["sha256"])
+            # report.exported 事件字段（§4.6 五字段）
+            event = payload["report_exported"]
+            self.assertEqual(event["format"], "pdf")
+            self.assertEqual(event["archive"], "7z")
+            self.assertEqual(event["sha256"], payload["archive"]["sha256"])
+            self.assertEqual(event["template"], "osai")
+            self.assertIn("delivered_at", event)
+            # 落盘核对
+            out_dir = pathlib.Path(td) / "deliverables"
+            self.assertTrue((out_dir / payload["pdf_name"]).is_file())
+            self.assertTrue((out_dir / payload["archive_name"]).is_file())
+            self.assertTrue((out_dir / "export_manifest.json").is_file())
+
+    def test_manifest_records_sha256(self):
+        """§3.1：导出产物 SHA-256 入 manifest。"""
+        with tempfile.TemporaryDirectory() as td:
+            payload = self._export(pathlib.Path(td))
+            manifest = json.loads((pathlib.Path(td) / "deliverables" / "export_manifest.json")
+                                  .read_text(encoding="utf-8"))
+            self.assertEqual(manifest["archive_sha256"], payload["archive"]["sha256"])
+            self.assertEqual(manifest["pdf_sha256"], payload["pdf"]["sha256"])
+            self.assertEqual(manifest["template_id"], "osai")
+            self.assertEqual(manifest["engine_id"], "report_export")
+
+    def test_missing_markdown_fails_closed(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmpdir = pathlib.Path(td)
+            with self.assertRaises(rx.ReportExportError):
+                rx.export_campaign_report(
+                    tmpdir, markdown_path=tmpdir / "nope.md",
+                    template_path=TEMPLATE_PATH, osid="OS-12345",
+                    engine_id="report_export",
+                    renderer_argv=_renderer_cmd("render", tmpdir)[0],
+                    workdir=tmpdir)
+
+    def test_renderer_nonzero_exit_fails_closed(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmpdir = pathlib.Path(td)
+            argv, env = _renderer_cmd("render", tmpdir, extra_env={"FIXTURE_EXIT": "3"})
+            with self.assertRaises(rx.ReportExportError):
+                self._export(tmpdir, renderer_argv=argv, renderer_env=env)
+
+    def test_renderer_malformed_stdout_fails_closed(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmpdir = pathlib.Path(td)
+            argv, env = _renderer_cmd("render", tmpdir, extra_env={"FIXTURE_MALFORMED": "1"})
+            with self.assertRaises(rx.ReportExportError):
+                self._export(tmpdir, renderer_argv=argv, renderer_env=env)
+
+    def test_zero_page_count_fails_closed(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmpdir = pathlib.Path(td)
+            argv, env = _renderer_cmd("render", tmpdir, extra_env={"FIXTURE_PAGES": "0"})
+            with self.assertRaises(rx.ReportExportError):
+                self._export(tmpdir, renderer_argv=argv, renderer_env=env)
+
+    def test_verify_hash_mismatch_fails_closed(self):
+        """导出件校验负例：verify 报告哈希与渲染声明不一致 → fail-closed 零入账。"""
+        with tempfile.TemporaryDirectory() as td:
+            tmpdir = pathlib.Path(td)
+            r_argv, _ = _renderer_cmd("render", tmpdir)
+            v_argv, v_env = _renderer_cmd("verify", tmpdir,
+                                          extra_env={"FIXTURE_MISMATCH": "1"})
+            with self.assertRaises(rx.ReportExportError):
+                self._export(tmpdir, renderer_argv=r_argv, verify_argv=v_argv,
+                             verify_env=v_env)
+
+    def test_no_evidence_refs_export_rejected(self):
+        """§3.1 反幻觉：模板叙事段无 evidence ref → 导出 fail-closed（D-05 负例前置）。"""
+        bad = copy.deepcopy(VALID_TEMPLATE)
+        bad["sections"] = [{"heading": "无引用段", "evidence_refs": []}]
+        with tempfile.TemporaryDirectory() as td:
+            tmpdir = pathlib.Path(td)
+            tpl_path = tmpdir / "bad_tpl.yaml"
+            import yaml
+            tpl_path.write_text(yaml.safe_dump(bad, allow_unicode=True), encoding="utf-8")
+            (tmpdir / "report.md").write_text("# t", encoding="utf-8")
+            with self.assertRaises(rx.ReportExportError):
+                rx.export_campaign_report(
+                    tmpdir, markdown_path=tmpdir / "report.md",
+                    template_path=tpl_path, osid="OS-12345",
+                    engine_id="report_export",
+                    renderer_argv=_renderer_cmd("render", tmpdir)[0],
+                    workdir=tmpdir)
+
+    def test_existing_deliverables_untouched(self):
+        """兼容策略：旧 reports/deliverables 保留——既有文件零改写零删除。"""
+        with tempfile.TemporaryDirectory() as td:
+            tmpdir = pathlib.Path(td)
+            d_dir = tmpdir / "deliverables"
+            d_dir.mkdir()
+            (d_dir / "report.md").write_text("旧交付物", encoding="utf-8")
+            (tmpdir / "report.md").write_text("# 新", encoding="utf-8")
+            self._export(tmpdir)
+            self.assertEqual((d_dir / "report.md").read_text(encoding="utf-8"), "旧交付物")
+
+
+class TestIsolatedVenvRealRender(unittest.TestCase):
+    """隔离 venv 真实渲染冒烟（done_when：隔离 venv 装载成功 + PDF/7z 导出件生成）。
+
+    本组用例在 .venvs/report_export 存在时启用（venv 为 gitignored 面，CI 无该
+    目录 → skipNotError 诚实跳过；本地与实跑环境全链验证）。
+    """
+
+    def setUp(self):
+        if not ISOLATED_VENV_PYTHON.is_file():
+            self.skipTest(".venvs/report_export 不存在（CI 面诚实跳过；隔离 venv 冒烟为本地判据）")
+
+    def test_real_render_via_isolated_venv(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmpdir = pathlib.Path(td)
+            (tmpdir / "report.md").write_text("# OSAI 报告\n\n正文段落。", encoding="utf-8")
+            payload = rx.export_campaign_report(
+                tmpdir, markdown_path=tmpdir / "report.md",
+                template_path=TEMPLATE_PATH, osid="OS-99999",
+                engine_id="report_export",
+                renderer_argv=[str(ISOLATED_VENV_PYTHON), "-m", "glue.report_export",
+                               "render", "--markdown", str(tmpdir / "report.md"),
+                               "--pdf", str(tmpdir / "out.pdf"),
+                               "--archive", str(tmpdir / "out.7z"),
+                               "--title", "OSAI"],
+                verify_argv=[str(ISOLATED_VENV_PYTHON), "-m", "glue.report_export",
+                             "verify", "--archive", str(tmpdir / "out.7z"),
+                             "--expect-pdf-name", "OSAI-OS-OS-99999-Exam-Report.pdf"],
+                workdir=REPO)
+            self.assertTrue(payload["ok"])
+            self.assertEqual(payload["pdf_name"], "OSAI-OS-OS-99999-Exam-Report.pdf")
+            self.assertGreater(payload["pdf"]["bytes"], 500)
+            self.assertIn(payload["pdf_name"], payload["archive"]["entries"])
+            # 真实 PDF 魔数
+            pdf_bytes = (tmpdir / "deliverables" / payload["pdf_name"]).read_bytes()
+            self.assertTrue(pdf_bytes.startswith(b"%PDF-"))
+
+    def test_isolated_venv_freeze_matches_lock(self):
+        """done_when 判据①：lock 冻结与 venv pip freeze 逐行一致（pyrit.lock 先例 QA-B-05）。"""
+        proc = subprocess.run(
+            [str(ISOLATED_VENV_PYTHON), "-m", "pip", "freeze"],
+            capture_output=True, text=True, timeout=120, shell=False)
+        self.assertEqual(proc.returncode, 0)
+        freeze = {ln.strip() for ln in proc.stdout.splitlines() if "==" in ln}
+        lock = {ln.strip() for ln in LOCK_PATH.read_text(encoding="utf-8").splitlines()
+                if "==" in ln and not ln.startswith("#")}
+        self.assertEqual(freeze, lock, "隔离 venv freeze 与 report_export.lock 逐行不一致")
 
 
 if __name__ == "__main__":
