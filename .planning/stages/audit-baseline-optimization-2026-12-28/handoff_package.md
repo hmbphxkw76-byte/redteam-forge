@@ -2,7 +2,7 @@
 
 > **定位**：`.planning/skills/day-shift-ops/` v1.2 D5 交接闸门产出；交接对象 = `night-relay-ops` v1.5；协议恒量唯一出处 = `.planning/documents/night-relay-ops.md`（不复制恒量原文）。
 > **依附方案**：`closed_loop_plan.md`（同目录，PR #307 rebase merge `4644e35`）；**唯一实施事实源** = `.planning/governance/audit_verification_baseline_2026-12-28.md`。
-> **当前状态**：**交接预备（未激活）**——G1–G6 六检全过，但 Q1–Q8 架构级确认点未拍板、12-27 停机指令未撤销，故本件**不向夜队列 pending 排入任何工单、不注册 automation 四件套**。
+> **当前状态**：**激活就绪（2026-12-28 15:2x 用户拍板后转态）**——Q1–Q10 与 H1/H2 共 12 项已全数按首选推荐拍板（逐字记录见 `closed_loop_plan.md` 头部「预确认记录」）；H1 = 恢复夜跑自动化派发（撤销 12-27 停机点），目标首发 = 2026-12-28 18:00（validFrom = 17:00）；H2 = 指定 `2026-12-27CDE_queue.md` 走分支 B append（禁触 status 列）。本件由「交接预备（未激活）」转为「激活就绪」，待 D5 显式 T3 触发执行分支 B 落盘 + automation 四件套注册 + G6 核验。
 
 ## 1. D5 六检实测（2026-12-28 13:30）
 
