@@ -7,6 +7,7 @@
 > **旧队列并入声明（2026-12-28 13:38 用户指令）**：`2026-12-27CDE_queue.md` 9 个 pending（D-02..D-05 / E-01..E-05）与 `2026-12-26E_queue.md` E6（L2 leaf 提取评估）**不删除、不静默取消**，全部并入本方案第 3 节波次 S6（AB-21..AB-30）统一编排；E5（L4）与 E7（L3）已由 1227-F3 / PR#262（`f1ac073`）兑现，仅作终态留痕。队列文件本体保留（授权依据、预确认记录、G4 检查对象）。
 > **引用格式**：`依据 = .planning/governance/audit_verification_baseline_2026-12-28.md 第 <N> 节`。本文件内部小节一律用「第 N 节 / 第 N.M 节」标识，避免与 SSOT `§x.y` 锚点命名空间冲突（决策 169 先例）。
 > **本轮边界**：仅产出闭环方案与交接件，不改生产代码 / 配置 / 测试 / SSOT / 唤醒词 / 生成区；提交 PR 与夜跑交接依用户确认执行。
+> **预确认记录（2026-12-28 15:2x 用户集中拍板 · AskUserQuestion 12 项全数按首选推荐确认）**：Q1 = 复用既有边 orchestrate→opsec / budget_governance→opsec，零新增 V1 边；Q2 = `asr(scope)` 落 `glue/evidence.py` 内聚合，零新模块零新边；Q3 = 批准开一条 V1 白名单边合并 canonical codec 至 `ledger.canonical_sha256`（排 S5 不阻塞火力）；Q4 = AB-17 待 AB-03/AB-16 收口后再评估；Q5 = 先落注册表 + 转换函数（零语义变更），Wilson 单源收敛单独拍板；Q6 = 扩展既有 static-checks 步骤，必检 contexts 不变，禁私有检查脚本；Q7 = 仅当工单实际写入 `docs/**` 时按 ch00 0.4 六步升版 v8.2→下一版 + R-03 清单，纯编排层工单不升版；Q8 = M7 / M4×S5 / M6×S3 / M2×S1 走轻量通道（1 config + 1 映射），仅隔离 mock 靶场；Q9 = 实施 AB-22 (D-03) 消费 `report_export.lock`（AB-08 转为确认锁被消费后复核，不另行清理）；Q10 = AB-01（四轴位次 #1）先行、AB-25 随后叠加；H1 = 恢复夜跑自动化派发（撤销 2026-12-27 停机点），目标首发 = 2026-12-28 18:00（validFrom = 17:00）；H2 = 指定 `2026-12-27CDE_queue.md` 走分支 B append（禁触 status 列）。全部首选推荐与 revert 路径见第 4 节表；未确认项 = 无。
 
 ---
 
