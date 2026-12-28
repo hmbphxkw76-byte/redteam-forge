@@ -34,6 +34,16 @@
 
 **技能触发词入口**：`必清`（九步清理）+ `白班`/`夜验`/`必核`/`必优`/`必开` 五技能入口（全文见 `docs/agents/prompts/wake-words/`；规范单一出处 = 各 SKILL.md）。
 
+## 三·补 技能选择优先级与外部增强（2026-12-28 用户拍板 · 本地优先默认）
+
+> **用户明文口径（逐字保真）**：「当本地技能不足以实现的时候，外部技能只是用来增强的」。本条约束一切外部技能方法论引用，与第 1 节不变量 2（单一出处）/ 3（机械验证守恒）同源。
+
+- **默认路径（本地优先）**：任何任务的默认路径 = 本契约第 3 节 `.planning/skills/` 本地技能主导（dev-workflow / day-shift-ops / night-relay-ops / arch-ssot-governance / ops-improvement-loop / framework-review / requirement-bootstrap / skill-onboarding），按第 2 节分层门与第 4 节执行序推进；`dev-workflow` 为唯一流程编排入口。
+- **外部增强边界**：仅当本地技能不足以覆盖任务所需方法论时，才允许挂载外部技能（`~/.cc-switch/skills/` pstack 7 套、`~/.workbuddy/skills/matt-pocock-skills/` 39 套等）作为增强；产物须标注「本地不足点 + 外部增强用途」，原文优先、一次一份、禁复制进仓库。
+- **审计增强豁免**：审计/对抗评审场景本地 `.planning/skills/` 无对应方法论技能，外部技能作为审计增强正常挂载（口径同 `.planning/governance/audit_verification_baseline_2026-12-28.md 第 7 节`）；但仍不得替代本地治理链。
+- **不可绕过项**：外部增强不得替代或绕过本契约四不变量（L0 七项 / 单一出处 / 机械验证守恒 / append-only 留痕）、P0–P6 组合与四命令 + validate glob 验证通道；不得新增私有检查脚本。
+- **自动编排绑定**：以权威基线 `.planning/governance/audit_verification_baseline_2026-12-28.md` 与闭环方案 `.planning/stages/audit-baseline-optimization-2026-12-28/closed_loop_plan.md` 为实施输入，自动按第 3 节表选技能、按第 2 节定层、按第 4 节过门与收口。
+
 ## 四、执行序（任何迭代工单的默认链路）
 
 1. 过反思三问（unified-format §8.1）→ 定层（本契约 §二）→ 选通道；
@@ -43,4 +53,5 @@
 
 ## 记录
 
+- 2026-12-28 v1.1（用户拍板「当本地技能不足以实现的时候，外部技能只是用来增强的」）：增「三·补 技能选择优先级与外部增强」——本地 `.planning/skills/` 优先为默认、外部仅本地不足时增强并须标注用途、审计增强豁免、不得绕过四不变量与 P0–P6、绑定权威基线与闭环方案；AGENTS.md 持最小指针，`scripts/check_wake_words.py` 增机械断言（旧错必失败实证）。
 - 2026-12-27 v1.0：docs-slim v8.0 落盘（用户确认修订提示词；第一原则 = 高 ASR 居首写入文首不可移动首节；四载体一致性由 arch-ssot-governance validate A-01/A-02/A-04 机械守护）。

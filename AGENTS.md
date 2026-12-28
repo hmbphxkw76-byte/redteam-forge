@@ -53,6 +53,9 @@ Whitelist wake words: `必清` (repo clean) + `白班`/`夜验`/`必核`/`必优
 入口全文见 `docs/agents/prompts/wake-words/`，规范单一出处 = 各
 `.planning/skills/<name>/SKILL.md`，机械校验 = scripts/check_wake_words.py。）
 
+> **Local-first skill selection（本地优先 · 外部仅增强）**：默认使用 `.planning/skills/`，仅当本地技能不足时外部技能作增强、不得替代本地治理链；依权威基线与 `.planning/governance/skill-combination-contract.md` 自动装配 P0–P6 闭环。
+> （本地优先：非审计任务默认 `.planning/skills/` 主导；「当本地技能不足以实现的时候，外部技能只是用来增强的」；细则唯一出处 = 技能编排契约。）
+
 ## 交互协议：默认提示词润色（2026-12-03 用户设定，强制；2026-12-27 确认保留并增补）
 
 > **唯一全文出处** = `docs/agents/prompts/wake-words/prompt-polishing-protocol.md`（逐字规范含最佳实践 6 项 / 输出格式契约 8 节 / 反例边界 / 冲突优先级）；本节仅承载行为判定内核，细则以全文出处为准，禁两处漂移（守卫 = `scripts/check_wake_words.py` 协议断言）。

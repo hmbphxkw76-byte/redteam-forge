@@ -16,6 +16,7 @@ WAKE_DIR = REPO / "docs" / "agents" / "prompts" / "wake-words"
 AGENTS = REPO / "AGENTS.md"
 PROTOCOL = WAKE_DIR / "prompt-polishing-protocol.md"
 SKILL_REGISTRY = REPO / ".planning" / "README.md"
+CONTRACT = REPO / ".planning" / "governance" / "skill-combination-contract.md"
 
 CORE_WAKE_WORD = "必清"
 DEPRECATED = {
@@ -144,6 +145,16 @@ def main() -> int:
             problems.append(f"protocol copy: degenerated to pointer shell ({proto_lines} lines < 15)")
     else:
         problems.append("protocol copy missing: prompt-polishing-protocol.md")
+
+    # 本地优先 + 外部仅增强断言（2026-12-28 用户拍板）：AGENTS.md 持最小指针 + 契约细则在位
+    for token in ("本地优先", "外部技能只是用来增强的", "skill-combination-contract.md"):
+        if token not in agents_text:
+            problems.append(f"AGENTS.md: local-first skill selection missing token {token}")
+    contract_text = CONTRACT.read_text(encoding="utf-8") if CONTRACT.is_file() else ""
+    for token in ("当本地技能不足以实现的时候，外部技能只是用来增强的",
+                  "本地不足点 + 外部增强用途", "不得替代或绕过本契约四不变量"):
+        if token not in contract_text:
+            problems.append(f"skill-combination-contract.md: local-first clause missing token {token}")
 
     if problems:
         for p in problems:
