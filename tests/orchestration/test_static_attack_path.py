@@ -282,6 +282,92 @@ class PathExecutorTest(unittest.TestCase):
         self.assertEqual(state["evidence_refs"], [{"node_id": "entry_probe", "ref": "run:1"}])
 
 
+class OpsecClosedLoopWiringTest(unittest.TestCase):
+    """A3 闭环接线（权威基线 第 6.1 节 #1 / 第 5.3 节 A3 · Q1 拍板复用既有边零新增）：
+
+    `step(outcome)` 必须注入 opsec 四组件完整回路 observe→select→pace——
+    detected → ①DetectionSignalClassifier 分类入账 ②CooldownManager 冷却状态变化
+    ③EvasionSelector 画像切换触发 ④PacingGate 同签名去重联动；
+    未接线则红（observe/select/pace 断言失败）。
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.templates = load_path_templates()
+        cls.catalog = load_catalog()
+        cls.verifiers = sorted(load_contracts().verifier_ids)
+
+    def make(self, pid="sp_llm_direct"):
+        tpl = self.templates[pid]
+        plan = compile_static_path(tpl, target_id="mock_exam", capability=CAP_FULL,
+                                   catalog=self.catalog, verifier_ids=self.verifiers)
+        return tpl, plan, PathExecutor(tpl, plan, proof_lock=ProofLock(),
+                                       ladder=FallbackLadder(), now=0.0)
+
+    def test_outcome_event_carries_opsec_loop(self):
+        """observed 断言：detected outcome 的事件必须携带 opsec 回路四字段。"""
+        _, _, ex = self.make()
+        ex.step("near_miss", signature="s1", evidence_ref="run:1")
+        e = ex.step("detected", signature="s2", now=1.0)
+        loop = e.get("opsec_loop")
+        self.assertIsInstance(loop, dict, "detected 事件缺 opsec_loop 回路段（未接线则红）")
+        for key in ("observed", "cooldown_changed", "profile_switched", "paced"):
+            self.assertIn(key, loop, f"opsec_loop 缺字段 {key!r}（observe→select→pace 回路不完整）")
+        self.assertIs(loop["observed"], True)
+
+    def test_detected_drives_cooldown_state_change(self):
+        """cooldown 断言：detected（WAF 403 信号）→ CooldownManager 状态变化可断言。"""
+        _, _, ex = self.make()
+        ex.step("near_miss", signature="s1")
+        e = ex.step("detected", signature="s2", now=1.0,
+                    response_status=403, response_body="forbidden by waf")
+        loop = e["opsec_loop"]
+        self.assertTrue(loop["cooldown_changed"],
+                        "detected 未联动 CooldownManager（冷却状态无变化）")
+        remaining = ex.opsec.cooldown.cooldown_remaining("mock_exam", now=2.0)
+        self.assertGreater(remaining, 0.0, "冷却剩余时间应 > 0（register 后状态必须可查）")
+
+    def test_detected_triggers_profile_switch_selection(self):
+        """select 断言：detected → EvasionSelector 画像切换（WAF 动作 = cooldown_and_profile_switch）。"""
+        _, _, ex = self.make()
+        ex.step("near_miss", signature="s1")
+        e = ex.step("detected", signature="s2", now=1.0,
+                    response_status=403, response_body="forbidden by waf")
+        loop = e["opsec_loop"]
+        self.assertTrue(loop["profile_switched"],
+                        "detected 未触发 EvasionSelector.select（画像切换缺失）")
+        self.assertIsNotNone(loop.get("next_profile"),
+                             "profile_switched=True 时必须携带 next_profile")
+
+    def test_pacing_gate_dedupes_signature_in_loop(self):
+        """pace 断言：PacingGate 同签名去重联动（R-03 与 PathExecutor 重复签名拒放一致）。"""
+        _, _, ex = self.make()
+        decision = ex.opsec.pacing.try_acquire("mock_exam", "sig-x", now=0.0)
+        self.assertTrue(decision.allowed, "首次 try_acquire 应放行")
+        dup = ex.opsec.pacing.try_acquire("mock_exam", "sig-x", now=1.0)
+        self.assertFalse(dup.allowed, "同签名二取应被 PacingGate 去重拒绝")
+        self.assertEqual(dup.reason, "dedupe_signature")
+        e = ex.step("near_miss", signature="sig-x", now=2.0)
+        self.assertIs(e["opsec_loop"]["paced"], True, "step 事件须携带 pace 联动标记")
+
+    def test_verified_outcome_skips_detection_loop_but_paces(self):
+        """正交断言：verified 不触冷却/画像切换，但 pace 联动在位（回路对所有 outcome 存在）。"""
+        _, _, ex = self.make()
+        e = ex.step("verified", signature="s1", now=1.0, evidence_ref="run:1")
+        loop = e["opsec_loop"]
+        self.assertTrue(loop["observed"])
+        self.assertFalse(loop["cooldown_changed"], "verified 不应触发冷却")
+        self.assertFalse(loop["profile_switched"], "verified 不应切换画像")
+
+    def test_opsec_loop_zero_semantics_for_defense_success(self):
+        """L0 红线：回路任何字段不得计防御成功（counts_as_defense_success 恒 False）。"""
+        _, _, ex = self.make()
+        e = ex.step("detected", signature="s2", now=1.0,
+                    response_status=403, response_body="forbidden by waf")
+        self.assertIs(e["counts_as_defense_success"], False)
+        self.assertIs(e["opsec_loop"].get("counts_as_defense_success"), False)
+
+
 class ExecutionOrderChainAlignmentTest(unittest.TestCase):
     """R1-05 拍板 A 回归（决策 79 · SSOT v7.4 注记）：8/8 模板 execution_order = 逻辑链序。
 
