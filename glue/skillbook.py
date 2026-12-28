@@ -201,3 +201,61 @@ def build_plan_compiled_event(ir: dict, *, ts: Optional[str] = None) -> dict:
 def _utc_now() -> str:
     import datetime as _dt
     return _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+class PlanRecordError(Exception):
+    """PlanRecord 身份解析/构造输入非法（fail-closed）。"""
+
+
+class PlanRecord:
+    """C1 计划态单一 owner（AB-03；基线 第 1.4 节 C1 / 第 6.1 节 #3）。
+
+    同一 compiled plan 身份四落点（attack_path.json / manifest.params /
+    IR plan_hash / ledger plan.compiled+plan.consumed）收口为单一出处：
+    - compile()：compile_plan 薄封装（同一 digest 派生面，零口径复制）；
+    - verify()：verify_plan_hash 薄封装（排除 plan_id/engagement_id、
+      对 params/budget/nodes 敏感——属性实证随本载体常驻）；
+    - resolve()：四落点 plan_id/plan_hash 一致性解析，任一漂移
+      PlanRecordError fail-closed（落点分歧不可静默对账）。
+    """
+
+    # 四落点键（与基线 C1 Before 图 A–D 落点一一对应；resolve 输入契约）
+    LANDINGS = ("ir", "manifest", "artifact", "ledger")
+
+    def __init__(self, ir: dict) -> None:
+        if not isinstance(ir, dict) or not ir.get("plan_id") \
+                or not isinstance(ir.get("plan_hash"), str):
+            raise PlanRecordError("PlanRecord requires ir with plan_id/plan_hash")
+        self.ir = ir
+
+    @classmethod
+    def compile(cls, spec: dict, procedure_id: str, params: Optional[dict], *,
+                profile_timebox_seconds: Optional[int] = None,
+                engagement_id: Optional[str] = None) -> "PlanRecord":
+        """compile_plan 薄封装：同一 digest 派生面（单一出处，零口径复制）。"""
+        return cls(compile_plan(spec, procedure_id, params,
+                                profile_timebox_seconds=profile_timebox_seconds,
+                                engagement_id=engagement_id))
+
+    def verify(self, ir: Optional[dict] = None) -> bool:
+        """verify_plan_hash 薄封装（缺省验自有 IR；覆盖域属性见 verify_plan_hash）。"""
+        return verify_plan_hash(self.ir if ir is None else ir)
+
+    def resolve(self, landings: dict) -> dict:
+        """四落点身份一致性解析（fail-closed）。
+
+        landings：{"ir"|"manifest"|"artifact"|"ledger": {"plan_id", "plan_hash"}}
+        任一落点缺键或与 IR 身份不一致 → PlanRecordError（落点分歧不可静默）。
+        """
+        if not isinstance(landings, dict):
+            raise PlanRecordError("resolve: landings must be a dict")
+        expected = {"plan_id": self.ir["plan_id"],
+                    "plan_hash": self.ir["plan_hash"]}
+        for key in self.LANDINGS:
+            observed = landings.get(key)
+            if not isinstance(observed, dict) \
+                    or observed.get("plan_id") != expected["plan_id"] \
+                    or observed.get("plan_hash") != expected["plan_hash"]:
+                raise PlanRecordError(
+                    f"resolve: landing {key!r} plan identity drift (fail-closed)")
+        return dict(expected)
