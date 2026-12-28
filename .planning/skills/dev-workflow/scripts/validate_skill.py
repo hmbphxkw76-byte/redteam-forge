@@ -205,6 +205,56 @@ def main() -> int:
     )
     check("F-09", gate_ok, "R-03 文档联动门（linkage-map + 人工确认门 + watch_paths）就位")
 
+    # ── F-09b/F-09c 登记覆盖度门（2026-12-28 决策 182 · R-03 数据源完整度机械化）──
+    # 审计缺口先例：5 技能创建后未入 linkage-map §二（R-03 门产出《联动更新清单》
+    # 时静默漏检）+ README §7.1 版本列与 SKILL frontmatter 漂移（night-relay v1.4 vs
+    # 1.5 / day-shift v1.1 vs 1.2 实测）。三源对齐 = skills/ 目录集 ⊆ linkage-map
+    # §二 登记集（F-09b）+ ⊆ README §7.1 表且版本一致（F-09c）。
+    linkage_text = (REFS / "linkage-map.md").read_text(encoding="utf-8")
+    readme_text = (PLANNING / "README.md").read_text(encoding="utf-8")
+    skill_dirs = sorted(
+        p.name for p in (PLANNING / "skills").iterdir() if p.is_dir()
+    )
+    # linkage-map §二 归属速查数据行（范围限定防 §一 章节行混入；技能名以
+    # 「skills/<name>」路径形态或「<name>（第 N 技能）」形态登记均可命中）
+    m2 = re.search(r"## 二、.*?(?=\n## )", linkage_text, re.S)
+    s2_text = m2.group(0) if m2 else ""
+    lm_registered = set(re.findall(r"skills/([a-z0-9_-]+)", s2_text))
+    lm_registered |= set(
+        m.group(1) for m in re.finditer(r"([a-z0-9_-]+)（第 \d+ 技能）", s2_text)
+    )
+    unregistered_lm = [s for s in skill_dirs if s not in lm_registered]
+    check("F-09b", not unregistered_lm and "linkage-map" in skill_text,
+          f"skills/ 目录集 ⊆ linkage-map §二 登记集（未入册={unregistered_lm or '无'}）")
+
+    # README §7.1 表（范围限定防 §7.2 候补表混入）：首格=技能名，次格=版本（v 前缀可省）
+    m71 = re.search(r"### 7\.1 现役技能登记.*?(?=\n### )", readme_text, re.S)
+    s71_text = m71.group(0) if m71 else ""
+    registry: dict[str, str] = {}
+    for ln in s71_text.splitlines():
+        if ln.startswith("| ") and "---" not in ln and not ln.startswith("| 技能"):
+            cells = [c.strip() for c in ln.split("|")]
+            registry[cells[1]] = cells[2]
+    skill_versions = {}
+    for s in skill_dirs:
+        fm_m = re.match(
+            r"^---\s*\n(.*?)\n---\s*\n",
+            (PLANNING / "skills" / s / "SKILL.md").read_text(encoding="utf-8"), re.S,
+        )
+        if fm_m:
+            vm = re.search(r'^version:\s*"([^"]+)"', fm_m.group(1), re.M)
+            skill_versions[s] = vm.group(1) if vm else ""
+    missing_reg = [s for s in skill_dirs if s not in registry]
+    version_drift = {
+        s: (registry.get(s, "?"), skill_versions.get(s, "?"))
+        for s in skill_dirs
+        if s in registry and registry.get(s, "").lstrip("v")
+        != skill_versions.get(s, "")
+    }
+    check("F-09c", not missing_reg and not version_drift,
+          f"README §7.1 登记={len(registry)} 行·无缺行（缺={missing_reg or '无'}）；"
+          f"版本漂移={version_drift or '无'}")
+
     # ── S 规范符合性 ─────────────────────────────────────────────────────────
     banned = re.findall(r"80%|2048|max_agents\s*=\s*3|默认\s*[23]|≤\s*3", skill_text)
     check(
