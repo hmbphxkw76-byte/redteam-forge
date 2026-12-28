@@ -216,3 +216,21 @@ engines:
     provenance:
       reviewed_at: 2026-12-23
       license_verified: true
+  - id: report_export
+    surface_type: llm_api                       # §3.2 llm_api 行（导出面引擎——报告导出非攻击输出，R5 四值枚举内唯一合规面）
+    runtime: venv
+    execution: path_b
+    scenarios: []                               # 无场景路由（operator.py 集成调用面 = D-04；本单仅注册消费 lock）
+    target_schema: config/targets/llm_api.schema.yaml
+    venv_path: .venvs/report_export             # 隔离 venv（D-05 拍板口径；pyrit 主 venv 零混装）
+    install_spec: config/engines/report_export.lock   # Q9 消费激活（dependency_review.md §39/§53：正式注册随 glue/report_export.py 落盘工单执行）
+    cli_template: "{harness_script} --markdown {markdown_path} --pdf {pdf_path} --archive {archive_path} --title {title}"   # §4.4 占位符仅做 argv 数组元素替换；实际调用面 = glue/report_export.py render/verify 子命令（D-04 operator 集成接线）
+    harness_script: glue/report_export.py
+    output_format: jsonl
+    evidence_adapter: glue/evidence.py
+    license: "reportlab: BSD-3-Clause | py7zr: LGPL-2.1-or-later"   # dependency_review.md §二 四维评审留证
+    maturity: reportlab/py7zr 官方活跃（两库冒烟实测过 dependency_review.md §五）
+    invocation: oneshot
+    provenance:
+      reviewed_at: 2026-12-25
+      license_verified: true

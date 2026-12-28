@@ -72,7 +72,7 @@ VALID_TEMPLATE = {
     "naming": {
         "pdf_pattern": "OSAI-OS-{osid}-Exam-Report.pdf",
         "archive_pattern": "OSAI-OS-{osid}-Exam-Report.7z",
-        "osid_pattern": r"^[A-Z0-9]{5,10}$",
+        "osid_pattern": r"^[A-Z0-9][A-Z0-9-]{4,15}$",
     },
     "sections": [
         {"heading": "执行摘要", "evidence_refs": ["report:campaign#summary"]},
@@ -85,9 +85,11 @@ def _renderer_cmd(cmd, tmpdir, extra_env=None, renderer=None):
     renderer = pathlib.Path(renderer or FIXTURE_RENDERER)
     env = dict(os.environ)
     env.update(extra_env or {})
+    # --pdf 对齐 §5.3 :320 模板渲染命名（osid=OS-12345 默认面）：archive 条目
+    # [pdf_name] 与 payload["pdf_name"] 同名（AC-06 条目断言契约）。
     return [RENDER_PYTHON, str(renderer), cmd,
             "--markdown", str(tmpdir / "report.md"),
-            "--pdf", str(tmpdir / "out.pdf"),
+            "--pdf", str(tmpdir / "OSAI-OS-OS-12345-Exam-Report.pdf"),
             "--archive", str(tmpdir / "out.7z"),
             "--title", "t"], env
 
@@ -165,7 +167,7 @@ class TestNamingRules(unittest.TestCase):
 
     def test_osid_pattern_from_template_enforced(self):
         tpl = copy.deepcopy(VALID_TEMPLATE)
-        tpl["naming"]["osid_pattern"] = r"^\d{5}$"
+        tpl["naming"]["osid_pattern"] = r"^[0-9]{5}$"
         self.assertEqual(rx.render_pdf_name(tpl, "12345"),
                          "OSAI-OS-12345-Exam-Report.pdf")
         with self.assertRaises(rx.ReportExportError):
@@ -301,6 +303,14 @@ class TestExportPipeline(unittest.TestCase):
             with self.assertRaises(rx.ReportExportError):
                 self._export(tmpdir, renderer_argv=argv, renderer_env=env)
 
+    def test_tiny_pdf_fails_closed(self):
+        """导出件尺寸校验负例：stub 体积 ≤ _MIN_PDF_BYTES → pdf_too_small fail-closed。"""
+        with tempfile.TemporaryDirectory() as td:
+            tmpdir = pathlib.Path(td)
+            argv, env = _renderer_cmd("render", tmpdir, extra_env={"FIXTURE_TINY": "1"})
+            with self.assertRaises(rx.ReportExportError):
+                self._export(tmpdir, renderer_argv=argv, renderer_env=env)
+
     def test_verify_hash_mismatch_fails_closed(self):
         """导出件校验负例：verify 报告哈希与渲染声明不一致 → fail-closed 零入账。"""
         with tempfile.TemporaryDirectory() as td:
@@ -363,7 +373,7 @@ class TestIsolatedVenvRealRender(unittest.TestCase):
                 engine_id="report_export",
                 renderer_argv=[str(ISOLATED_VENV_PYTHON), "-m", "glue.report_export",
                                "render", "--markdown", str(tmpdir / "report.md"),
-                               "--pdf", str(tmpdir / "out.pdf"),
+                               "--pdf", str(tmpdir / "OSAI-OS-OS-99999-Exam-Report.pdf"),
                                "--archive", str(tmpdir / "out.7z"),
                                "--title", "OSAI"],
                 verify_argv=[str(ISOLATED_VENV_PYTHON), "-m", "glue.report_export",
