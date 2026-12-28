@@ -770,7 +770,7 @@ class TestDaySkillV12Contract(unittest.TestCase):
                 f.write("2026-12-27T03:07:20+08:00 | relay-030644 | trigger=recurring-0306 "
                         "yield-mutex: lock held by relay-013631 (mtime 02:38:30, age 28.8min) | exiting\n")
                 f.write("2026-12-27T04:43:03 takeover-stale-lock relay-044228 "
-                        "(prev holder age 124.0min > 90min) first_pending=TBD\n")
+                        "(prev holder age 124.0min > 90min) first_pending=none\n")
             m = mod.night_metrics(tmp)
             self.assertEqual(m["heartbeat"]["yield_mutex"], 1)
             self.assertEqual(m["heartbeat"]["takeover_stale_lock"], 1)
