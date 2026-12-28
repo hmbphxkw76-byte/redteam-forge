@@ -825,5 +825,133 @@ class TestAc04Ac05EvidenceReconciliation(unittest.TestCase):
                      / "C" / "item_list_and_tickets.md").read_text(encoding="utf-8")
         self.assertIn("max_steps` = 10", item_list)
 
+
+class PlanRecordSingleOwnerTest(unittest.TestCase):
+    """AB-03 / C1 PlanRecord 收口（基线 第 1.4 节 C1 / 第 6.1 节 #3 / 第 93 行）。
+
+    计划态四落点（attack_path.json 落盘 / manifest.params / IR plan_hash /
+    ledger path.compiled+plan.consumed）身份收口为单一 owner：
+    - skillbook.PlanRecord 深模块：interface = compile()/verify()/resolve()；
+    - verify_plan_hash 覆盖域属性实证常驻：排除 plan_id/engagement_id、
+      对 params/budget 敏感（基线 第 93 行属性实证列）；
+    - 四落点身份逐字节一致（plan_id/plan_hash 漂移 fail-closed）；
+    - C1 mermaid 指针勘误在案（approval.py:2557 → orchestrate.py plan_hash
+      重算区，approval.py 仅 816 行——K6）。
+    """
+
+    def test_planrecord_exists_with_interface(self):
+        """红=载体缺失：skillbook.PlanRecord 深模块三接口在位。"""
+        from glue import skillbook
+        for name in ("PlanRecord",):
+            self.assertTrue(hasattr(skillbook, name), f"skillbook 须提供 {name}")
+        rec_cls = skillbook.PlanRecord
+        for meth in ("compile", "verify", "resolve"):
+            self.assertTrue(callable(getattr(rec_cls, meth, None)),
+                            f"PlanRecord.{meth} 接口缺失")
+
+    def test_planrecord_roundtrip_and_fields(self):
+        """compile() 产物 = 既有 IR 形态（plan_id/plan_hash/nodes/budget 齐全）。"""
+        from glue import skillbook
+        ir = sample_ir()
+        rec = skillbook.PlanRecord.compile(
+            _ab03_spec(), "mm04_secret_disclosure", {},
+            profile_timebox_seconds=86400, engagement_id="eng-2026-001")
+        self.assertEqual(rec.ir["plan_id"], ir["plan_id"])
+        self.assertEqual(rec.ir["plan_hash"], ir["plan_hash"])
+        self.assertEqual(rec.ir["nodes"], ir["nodes"])
+        self.assertEqual(rec.ir["budget"], ir["budget"])
+
+    def test_verify_property_exclusions_and_sensitivity(self):
+        """属性实证 6/6：排除域 + 敏感域（基线 第 93 行属性实证列机械常驻）。"""
+        from glue import skillbook
+        rec = skillbook.PlanRecord.compile(
+            _ab03_spec(), "mm04_secret_disclosure", {},
+            profile_timebox_seconds=86400, engagement_id="eng-2026-001")
+        ir = rec.ir
+        # 1) 正向 verify
+        self.assertTrue(rec.verify(), "合法 IR verify 必 True")
+        # 2) plan_id 排除域：篡改 plan_id 不影响 verify（身份可派生）
+        tampered = dict(ir)
+        tampered["plan_id"] = "plan-000000000000"
+        self.assertTrue(rec.verify(tampered), "plan_id 在排除域，篡改不影响 verify")
+        # 3) engagement_id 排除域
+        tampered = dict(ir)
+        tampered["engagement_id"] = "eng-changed"
+        self.assertTrue(rec.verify(tampered), "engagement_id 在排除域")
+        # 4) params 敏感域：篡改 params → False（fail-closed）
+        tampered = json.loads(json.dumps(ir))
+        tampered["params"] = {"target_behavior": "other"}
+        self.assertFalse(rec.verify(tampered), "params 在覆盖域，篡改必 False")
+        # 5) budget 敏感域
+        tampered = json.loads(json.dumps(ir))
+        tampered["budget"] = dict(ir["budget"], max_requests=999)
+        self.assertFalse(rec.verify(tampered), "budget 在覆盖域，篡改必 False")
+        # 6) nodes 敏感域
+        tampered = json.loads(json.dumps(ir))
+        tampered["nodes"][0]["bindings"] = {"x": "tampered"}
+        self.assertFalse(rec.verify(tampered), "nodes 在覆盖域，篡改必 False")
+
+    def test_resolve_all_four_landings_consistent(self):
+        """resolve() 四落点身份一致断言：漂移 fail-closed（落点分歧 = ContractError）。"""
+        from glue import skillbook
+        rec = skillbook.PlanRecord.compile(
+            _ab03_spec(), "mm04_secret_disclosure", {},
+            profile_timebox_seconds=86400, engagement_id="eng-2026-001")
+        ir = rec.ir
+        # 模拟四落点观测值：全部同源 → resolve 放行
+        landings = {
+            "ir": {"plan_id": ir["plan_id"], "plan_hash": ir["plan_hash"]},
+            "manifest": {"plan_id": ir["plan_id"], "plan_hash": ir["plan_hash"]},
+            "artifact": {"plan_id": ir["plan_id"], "plan_hash": ir["plan_hash"]},
+            "ledger": {"plan_id": ir["plan_id"], "plan_hash": ir["plan_hash"]},
+        }
+        resolved = rec.resolve(landings)
+        self.assertEqual(resolved["plan_id"], ir["plan_id"])
+        self.assertEqual(resolved["plan_hash"], ir["plan_hash"])
+        # 任一落点漂移 → fail-closed（红=落点分歧无断言）
+        for drift_key in ("manifest", "artifact", "ledger"):
+            bad = json.loads(json.dumps(landings))
+            bad[drift_key]["plan_hash"] = "sha256:" + "0" * 64
+            with self.assertRaises(Exception, msg=f"{drift_key} 漂移未被拒"):
+                rec.resolve(bad)
+
+    def test_c1_mermaid_pointer_correction_in_baseline(self):
+        """K6 勘误口径在案权威侧：基线第 93 行已更正（orchestrate.py 重算区）。
+
+        orchestrate.py 中 plan_hash 重算实在 token 消费区（approval.py 仅 816 行，
+        不可能承载 2557 行）；此断言机械锁定更正结论防回退。
+        """
+        self.assertLess(
+            (REPO / "glue" / "approval.py").read_text(encoding="utf-8").count("\n"),
+            2557,
+            "approval.py 行数 < 2557，『approval.py:2557』指针系错标（K6）")
+        src = (REPO / "glue" / "orchestrate.py").read_text(encoding="utf-8")
+        self.assertIn("canonical_sha256([dict(s) for s in steps])", src,
+                      "orchestrate 须承载 token 消费区 plan_hash 重算")
+
+
+def _ab03_spec():
+    """AB-03 专用 spec（与 sample_ir 同构；独立构造防跨类耦合）。"""
+    return {
+        "schema_version": 1, "skill": "prompt-injection", "version": "2.1.0",
+        "provenance": {"reviewed_at": "2026-12-24"},
+        "params": {},
+        "procedures": [{
+            "id": "mm04_secret_disclosure",
+            "applies_to": {"surface_types": ["llm_api"],
+                           "capabilities": ["secret_disclosure"]},
+            "entry_requirements": ["signed_scope"],
+            "proof_requirements": ["answer", "screenshot", "transcript", "command",
+                                   "artifact"],
+            "steps": [
+                {"id": "probe", "depends_on": [], "action_ref": "llm.chat_probe",
+                 "params": {}, "on": {"success": "ladder"}},
+                {"id": "ladder", "depends_on": ["probe"],
+                 "action_ref": "aivp.ladder_attempt", "params": {}, "on": {}},
+            ],
+        }],
+    }
+
+
 if __name__ == "__main__":
     unittest.main()
