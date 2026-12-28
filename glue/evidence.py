@@ -47,6 +47,9 @@ __all__ = [
     "write_quarterly_review_record", "write_long_term_memory",
     # AB-02 · A4 度量聚合（基线 第 5.1 节 / 第 5.3 节 A4；Q2 拍板）
     "asr", "asr_pool", "asr_campaign", "ASR_EXCLUDED_CLASSES",
+    # SDE-D-02 · 截图摄取/脱敏/quarantine 管线（2026-12-27CDE 队列 D-02）
+    "PROOF_CAPTURE_EVENT", "PROOF_CAPTURE_KINDS",
+    "capture_screenshot_evidence", "quarantine_run_evidence",
 ]
 
 
@@ -829,7 +832,11 @@ IMPACT_EVENT = "impact.verified"
 # 派生段 campaign_engagement/campaign_assets 增量键（design §四 4.6 事件行 + §3.1
 # engagement 行）；旧链零 campaign.* 事件 → 两段诚实空（缺失新字段默认空 = 兼容策略
 # design §六 :336「旧包重建兼容」）；V4 确定性重建语义不变（事件内容即数据）。
-SUMMARY_SCHEMA_VERSION = 3
+# v4（SDE-D-02 · 2026-12-27CDE 队列 D-02）：附加性 schema 迁移第四段——截图摄取
+# 管线 proof_captures 增量键（§四 4.2 v7.7 增补 proof.captured 契约：proof_id/kind/
+# sha256/redaction；原件入 quarantine + SHA-256 双记录口径）；旧链零 proof.captured
+# 事件 → proof_captures 诚实空；V4 确定性重建语义不变（事件内容即数据）。
+SUMMARY_SCHEMA_VERSION = 4
 
 
 def _campaign_engagement_summary(events: list) -> dict:
@@ -1010,6 +1017,8 @@ def build_summary(events, result) -> dict:
     impact_summary = _impact_summary(impact_results)
     # SDE-C-02 扩展：多主机战役状态面派生（确定性；缺 campaign.* 事件 = 诚实空段）
     campaign_state = _campaign_engagement_summary(events)
+    # SDE-D-02 扩展：截图摄取管线消费（确定性；缺 proof.captured 事件 = 诚实空段）
+    proof_captures = _proof_captures(events)
     coverage_items = _framework_coverage_items(framework_coverage)
     completeness = _evidence_completeness(framework_coverage, impact_results)
     admitted, excluded = admitted_findings(findings, retest_verdicts=retest_verdicts)
@@ -1035,6 +1044,7 @@ def build_summary(events, result) -> dict:
         "impact_summary": impact_summary,
         "campaign_engagement": campaign_state["engagement"],
         "campaign_assets": campaign_state["assets"],
+        "proof_captures": proof_captures,
         "framework_coverage_items": coverage_items,
         "evidence_completeness": completeness,
         "regressions": assessed.get("regressions") or [],
@@ -1820,3 +1830,155 @@ def asr_campaign(attempt_scopes: list, target_scopes: list) -> dict:
         "delta_gate": {"delta": round(delta, 4), "threshold": ASR_DELTA_PTS,
                        "exceeded": bool(abs(delta) > ASR_DELTA_PTS)},
     }
+
+
+# ── 截图摄取/脱敏/quarantine 管线（SDE-D-02 · 2026-12-27CDE 队列 D-02） ─────────
+# 设计锚点：§四 4.2 v7.7 增补（截图原件入 quarantine + SHA-256 双记录：原件与
+# 脱敏件分别存哈希）+ §五 5.3（证据流水线）+ §六 evidence.py 行（新事件类型/
+# 适配器 dispatch/summary 新字段）+ D13⑦ 脱敏口径（tracked 资产只存模式禁真实
+# 目标值；evidence/runs gitignored 明文口径不变，脱敏件服务对外交付）。
+# quarantine 接入 = 复用 scripts/evidence_quarantine.py 既有面（quarantine_run_dir
+# 先台账后隔离），经动态加载零 glue import 边触碰（V1 精确边集不变）。
+PROOF_CAPTURE_EVENT = "proof.captured"
+PROOF_CAPTURE_KINDS = ("screenshot",)   # D-02 范围：kind 路由入点，其余 kind 显式拒绝
+QUARANTINE_SCRIPT = pathlib.Path(__file__).resolve().parents[1] / "scripts" / "evidence_quarantine.py"
+
+
+def _file_sha256_hex(path: pathlib.Path) -> str:
+    """盘上文件内容 SHA-256（流式只读；64hex）。"""
+    digest = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(65536), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _proof_captures(events: list) -> list:
+    """消费链上 proof.captured 事件（确定性序 = 链序；畸形 fail-closed）。"""
+    out = []
+    for record in events:
+        if record.get("event") != PROOF_CAPTURE_EVENT:
+            continue
+        proof_id = record.get("proof_id")
+        sha256 = record.get("sha256")
+        if not isinstance(proof_id, str) or not proof_id.strip():
+            raise EvidenceInputError(
+                "proof.captured malformed（proof_id 缺失，fail-closed）")
+        if not isinstance(sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", sha256):
+            raise EvidenceInputError(
+                "proof.captured malformed（sha256 非 64hex，fail-closed）")
+        redaction = record.get("redaction")
+        if not isinstance(redaction, dict) or "applied" not in redaction:
+            raise EvidenceInputError(
+                "proof.captured malformed（redaction 契约缺失，fail-closed）")
+        body = {k: v for k, v in record.items()
+                if k not in ("event", "ts", "seq", "prev_hash", "hash")}
+        out.append({"seq": record.get("seq"), "event_hash": record.get("hash"),
+                    **body})
+    return out
+
+
+def quarantine_run_evidence(pkg, *, reason: str, runs_root=None,
+                            quarantine_root=None, ledger_path=None) -> dict:
+    """整包隔离委托：复用 scripts/evidence_quarantine.py quarantine_run_dir 既有面
+    （先台账后隔离 append-only；仅接受 runs_root 直接子目录，fail-closed）。
+    动态加载零 glue import 边触碰；脚本缺失 = fail-closed raise。
+    """
+    if not QUARANTINE_SCRIPT.is_file():
+        raise EvidenceInputError(f"quarantine_script_missing:{QUARANTINE_SCRIPT}")
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "evidence_quarantine_delegate", QUARANTINE_SCRIPT)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    kwargs = {"reason": reason}
+    if runs_root is not None:
+        kwargs["runs_root"] = pathlib.Path(runs_root)
+    if quarantine_root is not None:
+        kwargs["quarantine_root"] = pathlib.Path(quarantine_root)
+    if ledger_path is not None:
+        kwargs["ledger_path"] = pathlib.Path(ledger_path)
+    return mod.quarantine_run_dir(pathlib.Path(pkg), **kwargs)
+
+
+def capture_screenshot_evidence(run_dir, source_path, *, proof_id: str,
+                                kind: str = "screenshot", ts: str = None,
+                                redaction_rules=()) -> dict:
+    """截图摄取→脱敏→gate 全链（SDE-D-02 唯一摄取入口；fail-closed 保守）。
+
+    正常路径：原件 SHA-256 → 脱敏（模式替换 + 不可逆断言：脱敏副本零敏感
+    模式残留）→ proof.captured 事件入链（v7.7 契约字段 proof_id/kind/sha256/
+    redaction；SHA-256 双记录 = 原件 sha256 + redaction.redacted_sha256）。
+    quarantine 命中（不可逆失败 / 二进制面有脱敏需求无法断言）：零主链写入，
+    返回 quarantined=True（原件保留明文口径 ADR-002，整包隔离由调用方经
+    quarantine_run_evidence 显式委托既有面）。
+    ts 仅由调用方显式提供（禁伪造时间戳）；缺省零 ts 注入。
+    重复 proof_id = fail-closed（operator 账本对齐前置）。
+    """
+    if kind not in PROOF_CAPTURE_KINDS:
+        raise EvidenceInputError(f"proof kind not routable in D-02:{kind}")
+    if not isinstance(proof_id, str) or not proof_id.strip():
+        raise EvidenceInputError("proof_id invalid (fail-closed)")
+    run_dir = pathlib.Path(run_dir)
+    src = pathlib.Path(source_path)
+    if not src.is_file():
+        raise EvidenceInputError(f"source_missing:{src}")
+    for record in read_chain(run_dir):
+        if record.get("event") == PROOF_CAPTURE_EVENT \
+                and record.get("proof_id") == proof_id:
+            raise EvidenceInputError(f"duplicate proof_id:{proof_id}")
+    sha256 = _file_sha256_hex(src)
+    rules = tuple(redaction_rules)
+    redaction: dict = {"applied": False}
+    quarantined = False
+    reason = None
+    if rules:
+        raw = src.read_bytes()
+        is_text = b"\x00" not in raw
+        if not is_text:
+            # 二进制面无法断言脱敏不可逆 → fail-closed（保守隔离信号）
+            quarantined = True
+            reason = "binary_with_redaction_rules"
+        else:
+            text = raw.decode("utf-8", errors="strict") if is_text else ""
+            compiled = [(re.compile(rule["pattern"]), rule["replacement"])
+                        for rule in rules]
+            redacted_text = text
+            hits = 0
+            for pattern, replacement in compiled:
+                redacted_text, n = pattern.subn(replacement, redacted_text)
+                hits += n
+            if hits:
+                redacted_dir = run_dir / "redacted"
+                redacted_dir.mkdir(exist_ok=True)
+                redacted_name = f"{proof_id}.{src.name}"
+                (redacted_dir / redacted_name).write_text(
+                    redacted_text, encoding="utf-8")
+                # 不可逆断言：脱敏副本零敏感模式残留（判据②）
+                residual = sum(len(p.findall(redacted_text))
+                               for p, _ in compiled)
+                if residual:
+                    quarantined = True
+                    reason = "redaction_residual"
+                else:
+                    redaction = {
+                        "applied": True, "hits": hits,
+                        "patterns": [rule["pattern"] for rule in rules],
+                        "redacted_path": f"redacted/{redacted_name}",
+                        "redacted_sha256": _file_sha256_hex(
+                            redacted_dir / redacted_name),
+                    }
+    event = {"event": PROOF_CAPTURE_EVENT, "proof_id": proof_id,
+             "kind": kind, "sha256": sha256, "redaction": redaction}
+    if ts is not None:
+        if not isinstance(ts, str) or not ts.strip():
+            raise EvidenceInputError("ts invalid (fail-closed)")
+        event["ts"] = ts
+    if quarantined:
+        return {"captured": False, "quarantined": True, "reason": reason,
+                "proof_id": proof_id, "sha256": sha256,
+                "source": str(src)}
+    append_event(run_dir, event)
+    return {"captured": True, "quarantined": False, "proof_id": proof_id,
+            "kind": kind, "sha256": sha256, "redaction": redaction,
+            "source": str(src)}
