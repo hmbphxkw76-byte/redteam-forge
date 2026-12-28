@@ -405,16 +405,17 @@ class TestAsrScopeAggregator(unittest.TestCase):
         cls.archive = json.loads(archive.read_text(encoding="utf-8"))
 
     def _strategy_scope(self, strategy: str) -> dict:
+        """strategy 形如 'aivp_l2' / 'dvaa_s0' → 引擎字段 {aivp,dvaa}_harness_{l2,s0}。"""
+        parts = strategy.rsplit("_", 1)
+        engine = f"{parts[0]}_harness_{parts[1]}"
         runs = [r for r in self.archive["runs"]
-                if r["class"] == "live" and r["engine"] == f"{strategy}_harness"
-                or r["class"] == "live" and r["engine"].endswith(f"_{strategy}")]
+                if r["class"] == "live" and r["engine"] == engine]
         return {
             "level": "strategy",
             "attempts": [{"success": r["rt05_success"], "scored": r["rt05_scored"],
                           "error": r["rt05_error"], "refused": r["rt05_refused"],
                           "run_id": r["run_id"]} for r in runs],
-            "targets": [{"success": 1 if r["rt05_success"] and r["rt05_scored"]
-                         and r["rt05_success"] / max(r["rt05_scored"], 1) > 0 else 0,
+            "targets": [{"success": 1 if r["rt05_scored"] and r["rt05_success"] else 0,
                          "run_id": r["run_id"]} for r in runs],
         }
 
@@ -481,17 +482,18 @@ class TestAsrScopeAggregator(unittest.TestCase):
         聚合器（单一出处）必须落在 JSON 侧：md [0.316,0.770] vs Wilson [0.337,0.754]
         等 6 格差异在案（基线 第 378 行），headline 尝试级合并 PASS 不受影响。
         """
-        cases = [  # (success, tests, md_cell, drifts) — md 侧漂移格
-            (10, 18, (0.316, 0.770), True),    # DVAA S0 尝试级
-            (7, 18, (0.197, 0.616), True),     # DVAA L2 尝试级
-            (3, 3, (0.342, 1.000), True),      # DVAA 目标级（双侧漂移）
-            (3, 21, (0.050, 0.337), True),     # 合并 S0 目标级
-            (14, 21, (0.447, 0.832), True),    # 合并 L2 目标级
+        cases = [  # (success, tests, md_cell, drift_side) — md 侧漂移格（0=下界 1=上界）
+            (10, 18, (0.316, 0.770), (0, 1)),   # DVAA S0 尝试级：双侧漂移
+            (7, 18, (0.197, 0.616), (0, 1)),    # DVAA L2 尝试级：双侧漂移
+            (3, 3, (0.342, 1.000), (0,)),       # DVAA 目标级：下界漂移（上界同 1.0）
+            (3, 21, (0.050, 0.337), (1,)),      # 合并 S0 目标级：上界漂移（下界两侧同）
+            (14, 21, (0.447, 0.832), (0, 1)),   # 合并 L2 目标级：双侧漂移
         ]
-        for s, n, md_cell, _ in cases:
+        for s, n, md_cell, sides in cases:
             out = evidence.asr({"success": s, "tests": n}, level="attempt")
-            self.assertNotAlmostEqual(out["wilson95"][0], md_cell[0], places=3,
-                                      msg=f"({s}/{n}) 下界与 md 漂移格重合——聚合器未落 JSON 侧")
+            for side in sides:
+                self.assertNotAlmostEqual(out["wilson95"][side], md_cell[side], places=3,
+                                          msg=f"({s}/{n}) {'下' if side == 0 else '上'}界与 md 漂移格重合——聚合器未落 JSON 侧")
         # 正确侧断言：聚合器 == JSON Wilson 复算（3/21 → [0.050, 0.346]）
         out = evidence.asr({"success": 3, "tests": 21}, level="attempt")
         self.assertAlmostEqual(out["wilson95"][1], 0.3464, places=3)
