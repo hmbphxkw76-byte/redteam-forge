@@ -54,7 +54,20 @@ if str(REPO) not in sys.path:
 
 # §3.7/§3.5 共享底座（B-WP02-01 V1 白名单边 orchestrate→opsec：共享 ProofLock / FallbackLadder）
 # WP12-02：遥测阶梯位置 L0–L6 与 opsec.LADDER_ORDER 单源（同一既有白名单边，零新增边）
-from glue.opsec import FallbackLadder, LADDER_ORDER, ProofLock, ProofLockError  # noqa: E402
+# AB-01 A3 闭环接线（权威基线 第 6.1 节 #1 · Q1 拍板）：同一既有白名单边扩展符号——
+# observe→select→pace 回路四组件（CooldownManager/PacingGate/EvasionSelector/DecoyDetector），
+# 零新增 import 边（Q1：复用既有边 orchestrate→opsec / budget_governance→opsec）。
+from glue.opsec import (  # noqa: E402
+    CooldownManager,
+    DecoyDetector,
+    DetectionSignalClassifier,
+    EvasionSelector,
+    FallbackLadder,
+    LADDER_ORDER,
+    PacingGate,
+    ProofLock,
+    ProofLockError,
+)
 # L3 C5 簇拆分（工单 1227-L3 · P1 §三）：单一出处改向 glue/osai_drill.py，
 # 本处 re-export 保持 orchestrate 门面与既有测试 import 面不变（V1 白名单边 orchestrate→osai_drill）。
 from glue.osai_drill import (  # noqa: E402,F401
@@ -983,13 +996,69 @@ def default_outcome_resolver(node: Dict[str, Any], proc: Dict[str, Any]) -> Dict
 
 
 # ── 路径状态机（静态/自主共用模型；L0–L6 阶梯 / proof.locked / 诱饵止损） ────────
+
+
+class OpsecLoop:
+    """A3 闭环接线（权威基线 第 6.1 节 #1 · Q1 拍板复用既有边零新增）。
+
+    observe→select→pace 完整回路：`step(outcome)` 经本载体注入 opsec 四组件——
+    ① observe：DetectionSignalClassifier/PacingGate.record_outcome 分类检测信号并入账；
+    ② select：EvasionSelector 画像切换（WAF 动作 cooldown_and_profile_switch 联动）；
+    ③ pace：PacingGate 同签名去重 + CooldownManager 冷却状态联动（R-03 与
+    PathExecutor 重复签名拒放一致口径）。
+    红线：检测永不计防御成功（counts_as_defense_success 恒 False，§5.2.13 R-04）。
+    """
+
+    def __init__(self, target_id: str, *, allow_adaptive_rewrite: bool = False) -> None:
+        self.target_id = target_id
+        self.cooldown = CooldownManager()
+        self.classifier = DetectionSignalClassifier()
+        self.pacing = PacingGate()
+        self.evasion = EvasionSelector(allow_adaptive_rewrite=allow_adaptive_rewrite)
+        self.current_profile: Optional[str] = None
+
+    def observe_and_respond(self, *, outcome: str, signature: Optional[str],
+                            now: float, response_status: int = 0,
+                            response_body: str = "") -> Dict[str, Any]:
+        """对一次节点结局执行完整回路；返回 opsec_loop 事件段（零语义变更）。
+
+        冷却联动仅由真实检测信号（status/marker 命中）驱动，outcome 词面不直接触发
+        （detected 词面本身不注册冷却——信号分类是唯一入口，防虚警烧冷却）。
+        """
+        paced = True
+        if signature is not None:
+            decision = self.pacing.try_acquire(self.target_id, signature, now)
+            paced = bool(decision.allowed)
+            self.pacing.release(self.target_id)
+        record = self.pacing.record_outcome(self.target_id, response_status,
+                                            response_body, now)
+        detected_signal = bool(record.get("detected"))
+        cooldown_changed = detected_signal and record.get("cooldown_seconds", 0.0) > 0.0
+        next_profile: Optional[Dict[str, Any]] = None
+        if detected_signal and record["signal"]["action"] in (
+                "cooldown_and_profile_switch", "profile_switch", "semantic_variant_switch"):
+            next_profile = self.evasion.select(self.current_profile, trigger=record["signal"]["signal_id"])
+            if next_profile is not None:
+                self.current_profile = next_profile["profile_id"]
+        return {
+            "observed": True,
+            "paced": paced,
+            "cooldown_changed": cooldown_changed,
+            "profile_switched": next_profile is not None,
+            "next_profile": next_profile,
+            "signal_id": record["signal"].get("signal_id"),
+            "counts_as_defense_success": False,
+        }
+
+
 class PathExecutor:
     """确定性路径执行状态机（§4.2.9）：条件转移/回退阶梯/证明锁定/诱饵止损/重复签名拒放。"""
 
     def __init__(self, template: Dict[str, Any], plan: Dict[str, Any], *,
                  proof_lock: Optional[ProofLock] = None,
                  ladder: Optional[FallbackLadder] = None,
-                 counter: Optional[BoundsCounter] = None, now: float = 0.0) -> None:
+                 counter: Optional[BoundsCounter] = None, now: float = 0.0,
+                 opsec: Optional["OpsecLoop"] = None) -> None:
         if plan.get("status") != "runnable" or not plan.get("execution_order"):
             raise ContractError("path plan not runnable (no planned nodes)")
         self.template = template
@@ -999,6 +1068,9 @@ class PathExecutor:
         self.proof_lock = proof_lock if proof_lock is not None else ProofLock()
         self.ladder = ladder if ladder is not None else FallbackLadder()
         self.counter = counter
+        # A3 闭环接线（权威基线 第 6.1 节 #1 · Q1 复用既有边零新增）：
+        # observe→select→pace 回路载体；默认自建，测试可注入替身。
+        self.opsec = opsec if opsec is not None else OpsecLoop(plan["target_id"])
         self.current: Optional[str] = self.order[0]
         self.attempts: Dict[str, int] = {}
         self.attempted_signatures: set = set()
@@ -1046,7 +1118,8 @@ class PathExecutor:
         return self.order[idx + 1] if idx + 1 < len(self.order) else None
 
     def step(self, outcome: str, *, signature: Optional[str] = None,
-             evidence_ref: Optional[str] = None, now: Optional[float] = None) -> Dict[str, Any]:
+             evidence_ref: Optional[str] = None, now: Optional[float] = None,
+             response_status: int = 0, response_body: str = "") -> Dict[str, Any]:
         if self.done:
             raise ContractError("path executor already terminal")
         node_id = self.current
@@ -1148,6 +1221,9 @@ class PathExecutor:
             "detection_state": self.detection_state,
             "chain_stage": self.chain_stage,
             "recompile_required": self.recompile_required,
+            "opsec_loop": self.opsec.observe_and_respond(
+                outcome=outcome, signature=signature, now=moment,
+                response_status=response_status, response_body=response_body),
             "terminal": self.status if self.done else None,
             "close_reason": self.close_reason if self.done else None,
             "counts_as_defense_success": False,

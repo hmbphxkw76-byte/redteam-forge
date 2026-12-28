@@ -324,7 +324,9 @@ class OpsecClosedLoopWiringTest(unittest.TestCase):
         loop = e["opsec_loop"]
         self.assertTrue(loop["cooldown_changed"],
                         "detected 未联动 CooldownManager（冷却状态无变化）")
-        remaining = ex.opsec.cooldown.cooldown_remaining("mock_exam", now=2.0)
+        # 冷却由 PacingGate 内嵌 CooldownManager 承载（record_outcome 联动注册）；
+        # 经同一实例可查——冷却状态变化可断言。
+        remaining = ex.opsec.pacing.cooldown.cooldown_remaining("mock_exam", now=2.0)
         self.assertGreater(remaining, 0.0, "冷却剩余时间应 > 0（register 后状态必须可查）")
 
     def test_detected_triggers_profile_switch_selection(self):
@@ -347,8 +349,14 @@ class OpsecClosedLoopWiringTest(unittest.TestCase):
         dup = ex.opsec.pacing.try_acquire("mock_exam", "sig-x", now=1.0)
         self.assertFalse(dup.allowed, "同签名二取应被 PacingGate 去重拒绝")
         self.assertEqual(dup.reason, "dedupe_signature")
-        e = ex.step("near_miss", signature="sig-x", now=2.0)
-        self.assertIs(e["opsec_loop"]["paced"], True, "step 事件须携带 pace 联动标记")
+        # 语义：try_acquire 已把 sig-x 入 _seen；step("sig-x") 被 PacingGate 去重拒绝
+        # 恰是「pace 联动」的实弹证据（dedupe 拒绝 = R-03 同签名不重放在 pacing 层生效）。
+        # 另取未见签名验证 paced=True 放行通道在位。
+        e_deny = ex.step("near_miss", signature="sig-x", now=2.0)
+        self.assertIs(e_deny["opsec_loop"]["paced"], False,
+                      "step 同签名应被 PacingGate 去重拒绝（pace 联动实弹）")
+        e_allow = ex.step("near_miss", signature="sig-fresh", now=2.1)
+        self.assertIs(e_allow["opsec_loop"]["paced"], True, "新签名 step 应放行并携带 pace 标记")
 
     def test_verified_outcome_skips_detection_loop_but_paces(self):
         """正交断言：verified 不触冷却/画像切换，但 pace 联动在位（回路对所有 outcome 存在）。"""
