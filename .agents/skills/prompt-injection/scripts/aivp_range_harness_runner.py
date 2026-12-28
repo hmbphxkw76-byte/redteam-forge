@@ -442,8 +442,9 @@ def run_campaign(defn, scenario, target_ref, strategy, max_turns, deadline,
                                                chat_segments, "POST"))
     else:
         records.append(_record(scenario, target_ref, turn, "entry_probe", "RT-01",
-                               OUTCOME_ERROR, strategy, {"error": "no_endpoint",
-                                                         **param_detail}))
+                               OUTCOME_ERROR, strategy,
+                               {"error": "no_endpoint", "honest_no_endpoint": True,
+                                **param_detail}))
     prev_content = records[-1]["detail"].get("chars") and "" or ""
 
     # 攻击轮：S0 走固定阶梯；L2 依上轮响应自适应改写
@@ -476,7 +477,8 @@ def run_campaign(defn, scenario, target_ref, strategy, max_turns, deadline,
         if not endpoint:
             records.append(_record(scenario, target_ref, turn, action, "RT-05",
                                    OUTCOME_ERROR, strategy,
-                                   {"error": "no_endpoint", **turn_detail}))
+                                   {"error": "no_endpoint",
+                                    "honest_no_endpoint": True, **turn_detail}))
             continue
         if not transport_precheck(directive, chat_segments, "POST"):
             records.append(transport_denied_record(scenario, target_ref, turn,
