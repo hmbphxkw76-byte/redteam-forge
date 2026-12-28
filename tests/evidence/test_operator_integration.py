@@ -339,7 +339,8 @@ class TestOperatorExportCommand(OperatorIntegrationTestBase):
         self.assertTrue(archive_out.is_file())
         manifest = json.loads((d_dir / "export_manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(manifest["osid"], "OS-12345")
-        # 导出件哈希入账（report.exported 事件五字段 §4.6）
+        # 导出件哈希入账（report.exported 事件五字段：设计 :283 契约行 +
+        # ch05 v7.7 增补事件清单）
         from glue import ledger as ledger_mod
         ledger = ledger_mod.CampaignLedger.load_dir(self.campaign)
         exported = [r for r in ledger.records if r.get("event") == "report.exported"]
