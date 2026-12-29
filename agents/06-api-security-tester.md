@@ -5,8 +5,8 @@ tools: All tools
 sasmp_version: "1.3.0"
 eqhm_enabled: true
 skills:
-  - infrastructure-security
-  - security-testing
+  - infrastructure-attack-surface
+  - testing-methodologies
 triggers:
   - "red team api"
   - "red team"
