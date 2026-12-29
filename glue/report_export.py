@@ -59,6 +59,9 @@ _TEMPLATE_FORBIDDEN_KEYS = ("exec", "eval", "python", "code", "script", "import"
 
 # 导出件复核硬阈值（页数/条目判据；bytes 下限 = 非 stub 文件）
 _MIN_PDF_BYTES = 200
+# PDF 魔数（D-05 格式不合规负例面：伪装件声明哈希自洽且体积达标仍拒——格式校验
+# 独立于哈希校验，二者缺一即 fail-closed）
+_PDF_MAGIC = b"%PDF-"
 
 
 class ReportExportError(Exception):
@@ -350,6 +353,12 @@ def export_campaign_report(out_dir, *, markdown_path, template_path, osid: str,
             f"{render_payload['archive']['sha256']}")
     if pdf_declared.stat().st_size < _MIN_PDF_BYTES:
         raise ReportExportError(f"pdf_too_small:{pdf_declared.stat().st_size}")
+    with pdf_declared.open("rb") as fh:
+        pdf_head = fh.read(len(_PDF_MAGIC))
+    if pdf_head != _PDF_MAGIC:
+        # D-05 格式校验：魔数非 %PDF- → 伪装件 fail-closed（哈希自洽不能替代格式合规）
+        raise ReportExportError(
+            f"pdf_magic_mismatch:{pdf_declared.name}（非 {_PDF_MAGIC.decode()} 开头）")
     # 交付面收拢：renderer 自持路径时把产物复制进 deliverables/（命名合规面），
     # 原声明文件保留零触碰（复制 = 字节级追加，零改写零删除语义）
     if pdf_declared.resolve() != pdf_out.resolve():
