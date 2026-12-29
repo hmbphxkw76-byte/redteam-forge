@@ -98,7 +98,7 @@
 | requirement-bootstrap | v1.0 | 需求实例化（三配套对齐先例 / slug 置位与 CI 联动核对 / 闭环归档） | dev-workflow P1 新需求立项 / 显式输入 | — |
 | ops-improvement-loop | v1.1 | 运维治理闭环（七相 P0–P6 + 载体五级分级晋升 + terminal_state_check 终态机械化核验） | 「治理闭环」/ 显式输入 | `必优` |
 | day-shift-ops | v1.3 | 白天开发流程（高攻击成功率择优 + L1/L2 数据分析反哺 + 日→夜交接七检 G1–G7 fail-closed · G7 后台任务清算自检 + 预确认桥接；v1.1 增 apply 在飞检测防双派发 + append 分支 B 机械载体 + 多队列识别/代际格式兼容/显式队列裁决；手册 v2.9 接口 2.6/2.8 节） | 「白天开发」/「交接夜跑」/ 收工自动触发 | `白班` |
-| assurance-methodology | v1.0 | 工程保障链方法论引擎（纵轴 M0–M7 一次性深评 + 横轴 P1–P7 常态化兑换链共用六相微迭代环「分析-解决-反馈-再分析-通过-下一阶段」· 可复核性→进攻有效性 · state/ 跨会话续接 · 零债务移交） | 「按 assurance-methodology 执行 <链/环> <相>」/ 显式点名 | — |
+| assurance-methodology | v1.1 | 工程保障链方法论引擎（纵轴 M0–M7 一次性深评 + 横轴 P1–P7 常态化兑换链共用六相微迭代环「分析-解决-反馈-再分析-通过-下一阶段」· 可复核性→进攻有效性 · state/ 跨会话续接 · 零债务移交） | 「按 assurance-methodology 执行 <链/环> <相>」/ 显式点名 | — |
 
 纪律：每个新技能落 `.planning/skills/<name>/`（SKILL.md + scripts/validate_skill.py，可选 references/），自校验退出码 0 方可用；禁复制到 `.agents/skills/`；本表与技能 SKILL.md「记录」节同批登记。
 

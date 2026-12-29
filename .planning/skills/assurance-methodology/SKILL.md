@@ -1,6 +1,6 @@
 ---
 name: assurance-methodology
-version: "1.0"
+version: "1.1"
 description: 工程保障链方法论引擎——以可复核性（「我们没有做错」）保障进攻有效性（「我们能打赢」），攻击成功率为第一原则。纵轴 M0–M7（保障链环节一次性深评与改造）+ 横轴 P1–P7（生命周期常态化兑换链）共用唯一六相微迭代引擎（分析→解决→反馈→再分析→通过→下一阶段），状态落盘 state/ 支持跨会话续接。无唤醒词；调用 = 显式点名。
 ---
 
@@ -73,7 +73,7 @@ description: 工程保障链方法论引擎——以可复核性（「我们没�
 | P3 证据可信 | 采集 → exchange↔runs 对账 → 隔离附证 → κ 式复核 → 归档索引 | swarm 并行对账 + cross-judge；diagnosing-bugs + code-review + verify-this；必清 + generate_index | 对账差异 = 0；关键声明机械复判一致率 100% | 支撑 M1/M4 |
 | P4 决策治理 | 提案 → 拷问 → 红线拍板 → append-only 留痕 → 复议 → 季度回看 | interrogate reviewers + judgment and prose；grilling + grill-with-docs* + to-questionnaire*；必核 | 新决策 100% 带 ASR 论证字段；不可决事项转问卷不阻塞 | 消费 M2/P2，供 M4 |
 | P5 度量计量 | 口径定义 → 采样设计 → 检验方法（池化/非劣/z_NI）→ κ 复核 → 基线版本化 | cross-judge + hillclimb；research + prototype + domain-modeling；κ 复核载体 | 口径变更全版本化；季度 κ 复核一致率达标 | 供 M1/P1 度量服务 |
-| P6 能力扩展 | 新攻击面识别 → 命名 10 硬规则 → 配置+映射 → 实证 → 收录索引 | feature/refactoring + interrogate reviewers；to-spec* + tdd + codebase-design；check_wake_words/lint_arch_refs + 必开 | 新资产 100% 带实证与 ASR 边际论证 | 入 M4/M5 |
+| P6 能力扩展 | 新攻击面识别 → 命名 10 硬规则 → 配置+映射 → 实证 → 收录索引 | feature/refactoring + interrogate reviewers；to-spec* + tdd + codebase-design；check_wake_words/lint_arch_refs + 必开；落位动作按编排契约语义路由 skill-onboarding（命名预检 / 三件登记 / 索引回填） | 新资产 100% 带实证与 ASR 边际论证 | 入 M4/M5 |
 | P7 学习进化 | 复盘 → 提炼 → 入库 → 传播 → 应用验证 | judgment and prose + swarm；retro* + workflow-from-chats + teach* + writing-for-agents；weekly-review 系 + 必优 | 每条经验有应用验证记录 | 消费 M6，供 P1 战术输入 |
 
 解决执行体原则（横轴通用）：按问题类型在 必优/必开/必核（清理类加 必清）中择一主导；复评 = 该链该阶段原技能组合；通过 = 该链兑换判据。
@@ -111,3 +111,4 @@ description: 工程保障链方法论引擎——以可复核性（「我们没�
 - 2026-12-29 边界盯防登记（用户确认补登；不改变目录结构与三源登记）：
   - **盯防① 引擎嵌套关系（assurance-methodology × ops-improvement-loop）**：六相环与七相 P0–P6 是嵌套调用而非并列重复——第 2「解决」相即把问题路由进 必优（P0–P6）的调用点。**盯防条件**：若实战中六相环被证明与 P0–P6 语义同构，须走变更控制（chapters/00 §0.4）将六相环归并为 P0–P6 的实例，禁两套环各自独立演化。
   - **盯防② 季度动作归并观察（保障线 × framework-review）**：M7 门禁 G7 季度复核入口与 P2/P5「每季」判据，功能上靠近 framework-review 的季度节律。**盯防条件**：保障线常态化后季度动作高频重叠时，评估将 framework-review 收编为保障线季复实例（现保留——framework-review 触发面独立、保留成本低，不动）。
+- 2026-12-29 v1.1（P6 落位路由补正 · 用户确认）：横轴 P6 技能组合补「落位动作按编排契约语义路由 skill-onboarding（命名预检 / 三件登记 / 索引回填）」——依据 = 编排契约 `skill-combination-contract.md` 扩展行把落位检查单挂载于扩展类工单，assurance-methodology P6 落位动作与之同一语义面；版本三源同步 README §7.1 → v1.1（linkage-map §二 行保持 v1.0 创建口径不动，append-only 纪律）；既有行语义不变。
