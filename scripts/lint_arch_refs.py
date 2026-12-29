@@ -367,8 +367,15 @@ GEN_END_MARK = "<!-- generated:end -->"
 
 
 def _handwritten_lines(path):
-    """手写面行数：全文件行数剔除 generated:start..end 块（含标记行本身）。"""
-    lines = read_text(path).split("\n")
+    """手写面行数：全文件行数剔除 generated:start..end 块（含标记行本身）。
+
+    AB-04 · N1 修复（基线第 7.2 节 N1 / 第 4.6 节建议 5 / 第 3.1 节）：计数
+    口径单点 = len(splitlines())，与同文件 check_budget 钦定口径一致（等价于
+    wc -l 对尾换行文件的语义）。旧实现 split("\\n") 枚举对尾换行文件多计
+    1 幻影行（= 物理行 +1），即「114→104 物理行被门禁读作 105」叙事双口径
+    根因；禁回退（tests/governance/test_arch_refs_lint.py 旧错必失败断言钉住）。
+    """
+    lines = read_text(path).splitlines()
     count = 0
     in_gen = False
     for ln in lines:
