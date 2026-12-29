@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""night-relay-ops 机制验收自测七项（手册 2.4 节 / S4 门槛机械化载体）。
+"""night-relay-ops 机制验收自测八项（手册 2.4 节 / S4 门槛机械化载体）。
 
 用法（宿主解释器即可，零第三方依赖）:
     python .planning/skills/night-relay-ops/scripts/preflight_check.py [--repo <repo_root>]
 
-退出码: 0 = 七项全 PASS（可部署）；1 = 任一项 FAIL（拦截部署）。
+退出码: 0 = 八项全 PASS（可部署）；1 = 任一项 FAIL（拦截部署）。
 项 F（调度锚点）为交互核验项：脚本打印核验指令与注册表读取方法，
 由会话/人工比对 nextRunAt == 目标首发后确认。
 项 G（预确认完备性）= 手册 v2.4 无人值守特别规则联动（确认点前移机制）。
+项 H（注册表卫生）= 手册 v2.9 2.8 节 C 判据联动（once 显式回收 + 次夜在位核验），
+交互核验语义同 F 项；注册面缺失 SKIP(有保留)。
 
 设计约束（对应 SKILL.md §3.1）:
 - 实验产物只落 gitignore 面内（.workbuddy/），用后即删，零树脏。
@@ -21,6 +23,7 @@
 from __future__ import annotations
 
 import argparse
+import glob
 import hashlib
 import io
 import json
@@ -354,9 +357,30 @@ def check_prefire_completeness(repo: str) -> tuple[bool, str]:
     return True, f"G PASS: 确认点标注 {confirmed} 条全部兑现（预确认记录/留晨间）"
 
 
+def check_registry_hygiene(repo: str) -> tuple[bool, str]:
+    """H 项：注册表卫生（手册 v2.9 2.8 节 C 判据 · 2.4 节 H 项机械化）。
+
+    注册面（automation 平台）不可脚本直读 → 交互核验语义：
+    - 队列目录缺失（未实例化环境）→ SKIP(有保留)，不阻断；
+    - 队列在位 → PROMPT 交互核验指令（会话以 automation_update(mode=list) 比对：
+      ①已消费 once 无残留 ②次夜部署单 once 在位 ③recurring validUntil 衔接）。
+    判定恒为 ok=True（交互项，与 F 项同型）；注册表违规由会话核验后按
+    2.8 节 C 三步处置（显式 delete / 补建）并留痕晨报。
+    """
+    qdir = os.path.join(repo, ".planning", "stages", "night-relay")
+    if not os.path.isdir(qdir) or not glob.glob(os.path.join(qdir, "*_queue.md")):
+        return True, "H SKIP(有保留): 队列目录缺失或为空（未实例化环境，注册表卫生不适用）"
+    return True, (
+        "H PROMPT: 交互核验项 —— 用 automation_update(mode=list) 全量比对："
+        "(1) 已消费 once 无残留（上一日部署单/接力单/首发单逐个核对，消费即显式 delete）；"
+        "(2) 次夜部署单 once 在位且 scheduledAt == 部署时刻（缺失即补建）；"
+        "(3) recurring validUntil 与部署单衔接无间隙。"
+        "三步结果入晨报「待晨间动作」留痕（手册 2.8 节 C）。"
+    )
+
+
 def _resolve_queue(repo: str) -> str:
     """队列文件解析：night-relay 目录下按文件名取最新（YYYY-MM-DD_queue.md）。"""
-    import glob
     qdir = os.path.join(repo, ".planning", "stages", "night-relay")
     cands = sorted(glob.glob(os.path.join(qdir, "*_queue.md")))
     return cands[-1] if cands else os.path.join(qdir, "_missing_queue.md")
@@ -370,6 +394,7 @@ CHECKS = [
     ("E 兜底链在位", check_fallback_chain),
     ("F 调度锚点", check_schedule_anchor),
     ("G 预确认完备性", check_prefire_completeness),
+    ("H 注册表卫生", check_registry_hygiene),
 ]
 
 
@@ -393,7 +418,7 @@ def main() -> int:
     if hard_fail:
         print("判定: 拦截部署（S4 门槛：任一项 FAIL = 不部署）—— 排障后复跑")
         return 1
-    print("判定: 七项全过 —— 可部署（建议心跳追加 preflight-7-7-pass 留痕）")
+    print("判定: 八项全过 —— 可部署（建议心跳追加 preflight-8-8-pass 留痕）")
     return 0
 
 

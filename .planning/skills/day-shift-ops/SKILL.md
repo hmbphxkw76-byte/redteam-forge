@@ -1,7 +1,7 @@
 ---
 name: day-shift-ops
-version: "1.2"
-description: redteam-forge 白天开发流程技能——高攻击成功率居首的自主择优、L1 过程/L2 靶场双域数据分析反哺、日→夜自动交接六检（G1–G6）与预确认桥接；v1.1 增 apply 在飞检测防双派发 + append 分支 B 机械载体（最小写窗/禁触 status 列）；v1.2 增分层判据规范出处薄指针（chapters/00 0.4 节）、夜间 L1 信号口径（night_metrics 双源并入 day_metrics 单一出处）与排障先例薄指针（夜验决策表，不复制行）。白天开发、收工交接或显式「交接夜跑」时使用。
+version: "1.3"
+description: redteam-forge 白天开发流程技能——高攻击成功率居首的自主择优、L1 过程/L2 靶场双域数据分析反哺、日→夜自动交接七检（G1–G7）与预确认桥接；v1.1 增 apply 在飞检测防双派发 + append 分支 B 机械载体（最小写窗/禁触 status 列）；v1.2 增分层判据规范出处薄指针（chapters/00 0.4 节）、夜间 L1 信号口径（night_metrics 双源并入 day_metrics 单一出处）与排障先例薄指针（夜验决策表，不复制行）；v1.3 增 G7 后台任务清算自检（交接前会话后台任务逐项处置留痕，禁静默滞留，手册 v2.9 2.8 节 A 判据对偶载体）。白天开发、收工交接或显式「交接夜跑」时使用。
 ---
 
 # day-shift-ops 白天开发流程技能
@@ -24,8 +24,8 @@ description: redteam-forge 白天开发流程技能——高攻击成功率居�
 | 开发状态机 | `.planning/skills/dev-workflow/SKILL.md` | P1–P5 流程、门-T/门-P3、R-01/R-02（D3/D4 引用，不复制） |
 | 进度真源 | `.planning/execution_status.md` + `.planning/execution_log.jsonl` | 当前 frontier、决策日志、事件账本（L1 数据源） |
 | 队列台账 | `.planning/stages/night-relay/<date>_queue.md` | 在飞夜队列（分支 B 追加对象）/ 残单来源 |
-| 交接载体 | 本技能 `scripts/handoff_gate.py` + `scripts/day_metrics.py` | G1–G6 六检、残单分类、队列骨架、L1/L2 指标 |
-| 夜跑验收器 | `.planning/skills/night-relay-ops/scripts/preflight_check.py` | G5 复用：机制验收七项（EXIT 0 方过） |
+| 交接载体 | 本技能 `scripts/handoff_gate.py` + `scripts/day_metrics.py` | G1–G7 七检、残单分类、队列骨架、L1/L2 指标 |
+| 夜跑验收器 | `.planning/skills/night-relay-ops/scripts/preflight_check.py` | G5 复用：机制验收八项（EXIT 0 方过） |
 
 ## 三、核心原则（择优判据 · 硬约束优先）
 
@@ -44,7 +44,7 @@ description: redteam-forge 白天开发流程技能——高攻击成功率居�
 3. **D2 快速拆解与预确认清单**：按手册 S1 粒度（单小时可完成、可独立收口、判据可机械核验）；逐单标注确认点（无/预确认项/留晨间项）。
 4. **D3 高吞吐实施**：按 dev-workflow R-01/R-02 执行；worktree 隔离；共享文件登记占用；全量单发纪律不放松。
 5. **D4 验证与收口**：门-P3 双轴评审 + 真实证据包审计；收口走手册 2.1.F 恒定路径（PR → CI 四 job → checks/base 核验 → rebase 优先/树等价 squash）。
-6. **D5 交接闸门**：三触发任一成立 → 运行 `handoff_gate.py`（六检）→ 按分支 A/B 落盘 → 账本 `day_handoff` 事件。
+6. **D5 交接闸门**：三触发任一成立 → 运行 `handoff_gate.py`（七检）→ 按分支 A/B 落盘 → 账本 `day_handoff` 事件；交接方会话后台任务申报走 `--session-ctx-json`（G7 契约）。
 
 ## 五、交接契约（核心）
 
@@ -54,7 +54,7 @@ description: redteam-forge 白天开发流程技能——高攻击成功率居�
 - 分类口径：`pending`/`blocked`/`deferred` → 交接；`in_progress` 有开放 PR → 白天续收（收工未并交接为续收单）；无 PR 且 start 超 150min → 遗弃接管口径交接；新鲜孤儿 → 白天续收。
 - 载体：`handoff_gate.py classify_residual`（机械判定，禁临场自行分类）。
 
-### 5.2 交接六检（G1–G6，任一不过 fail-closed）
+### 5.2 交接七检（G1–G7，任一不过 fail-closed）
 
 | 检 | 判据 | 载体函数 |
 |---|---|---|
@@ -62,8 +62,9 @@ description: redteam-forge 白天开发流程技能——高攻击成功率居�
 | G2 锁仲裁 | 新鲜锁（≤90min）让行记心跳 yield-handoff；陈旧锁（>90min）takeover-stale-lock；apply 模式本方原子建锁 | `g2_lock_arbitration` |
 | G3 树与写面净 | porcelain 空 + worktree 唯一（非空禁 force，手册 2.1.B 防线） | `g3_tree_clean` |
 | G4 队列与预确认 | 残单确认点全兑现 + 既有队列预确认完备（未确认项禁入 pending，手册 2.3.D） | `g4_queue_and_prefire` |
-| G5 机制验收七项 | night-relay-ops preflight EXIT 0（七项全过） | `g5_preflight_seven` |
+| G5 机制验收八项 | night-relay-ops preflight EXIT 0（八项全过） | `g5_preflight_seven` |
 | G6 锚点与版本 | 注册后 nextRunAt == 目标首发（validFrom = 目标首发−1h）；在飞 prompt 版本代差显式声明 | `g6_anchor_version`（交互项） |
+| G7 后台任务清算 | 交接方会话后台任务（watcher/CI 轮询/全量等待器）逐项处置：stopped 或 keep_with_reason 带理由（只读零写面 + 留观终点）；未申报 = fail-closed（禁静默滞留，手册 2.8 节 A） | `g7_background_cleanup` |
 
 ### 5.3 两种落盘分支（防双发 · v1.1 载体化）
 
@@ -98,6 +99,7 @@ python .planning/skills/day-shift-ops/scripts/validate_skill.py
 
 ## 记录
 
+- 2026-12-29 v1.3：会话与后台任务清算自检（用户问询「交接时另外的会话为何不能正常结束」驱动 · 决策 188 对偶沉淀）——交接六检 → 七检（G7 `g7_background_cleanup`：会话后台任务逐项 stopped / keep_with_reason 带理由，未申报 fail-closed，禁静默滞留）；run_handoff 增 session_ctx 参数 + CLI --session-ctx-json；手册 v2.9 2.8 节 A 判据为夜侧对偶出处；测试 V13 契约类（TDD 红→绿）；wake-words 入口版本 1.3 联动。12-29 实录 = watcher ut5f0J PR 轮询滞留无处置留痕。提交锚见本 PR。
 - 2026-12-27 v1.2：夜验 ← 白班对齐白班侧（ops-improvement-loop 闭环 · 用户确认执行）——第三节 +7 排障先例薄指针（夜验决策表单向引用）+ 分层判据出处薄指针（chapters/00 0.4 节）；第六节增夜间 L1 信号口径（night_metrics 双源并入 day_metrics.py 单一出处，--night 开关）；测试 +8 用例（契约 7 + 心跳信号 1）。
 - 2026-12-27 v1.1b：队列识别兼容（用户拍板目标「对接后续夜跑 skill 创建的任务队列」· 真实夜跑暂不执行）——_resolve_queue 多队列共存改在飞优先（禁字典序盲取，12-27 实录 CDE 在飞 + F 批全 done 历史队列并存会误选）+ 多队列均含未完态 ValueError 歧义 fail-closed + 会话显式裁决载体（in_flight_queue_pending / g4 / run_handoff / CLI --queue-path）+ 台账代际格式兼容（v2.5 代 3 列 | # | 工单 | status | 与 v2.7 代 4 列通用：status 恒取末列）+ done（注记）形态按终态前缀判定；测试 37 用例；P4 真实仓回归 6/6（spike/p4_regression_check.py）。
 - 2026-12-27 v1.1：交接缺口①②关闭（优化方案 `.planning/spike/day_shift_optimize_plan_2026-12-27.md` P2 用户拍板）——①apply 在飞检测 fail-closed（`in_flight_queue_pending` 谓词；在飞未全 done 拒 apply 强制走 append，防双派发）；②`--mode append` 分支 B 机械载体（持锁临界区重读 + 最小写窗追加 + 禁触 status 列自检 + 同 handoff_id 幂等 + 无在飞拒并提示 apply）；锁生命周期内聚（fail-closed 退出即清，TDD 抓出残留锁缺陷后修复）；测试 31 用例。手册 v2.7 零改动（append = 机械化既有 2.1.G 语义）。

@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""day-shift-ops 交接闸门（DESIGN.md E 节机械化 · G1–G6 六检 + 残单分类 + 队列骨架）。
+"""day-shift-ops 交接闸门（DESIGN.md E 节机械化 · G1–G7 七检 + 残单分类 + 队列骨架）。
 
 用法（宿主解释器即可，零第三方依赖）:
     python .planning/skills/day-shift-ops/scripts/handoff_gate.py \
         --repo <repo_root> --mode dry_run|apply|append \
-        [--residuals-json <path>] [--trigger "T1 收工自动"]
+        [--residuals-json <path>] [--trigger "T1 收工自动"] \
+        [--session-ctx-json <path>]
 
 退出码: 0 = 交接门全过（apply 已落盘 / append 已追加 / dry_run 仅校验）；1 = fail-closed（blocked_gate 注明检号）。
 
-设计约束（DESIGN.md E.3/E.5 + 优化方案 2026-12-27 P2）:
-- 六检任一不过 = fail-closed，不重试不等待人工，残单留晨间。
+设计约束（DESIGN.md E.3/E.5 + 优化方案 2026-12-27 P2 + 手册 2.8 节 v2.9）:
+- 七检任一不过 = fail-closed，不重试不等待人工，残单留晨间。
+- G7（v1.3）后台任务清算自检：会话后台任务（watcher/CI 轮询/全量等待器）逐项处置
+  （stopped / keep_with_reason 带理由），禁静默滞留——12-29 watcher ut5f0J 实录沉淀。
 - dry_run 模式零写面：不写队列、不碰锁、不注册 automation（仅校验 + 产骨架预览）。
 - apply 模式：分支 A（在飞队列不存在或全 done → 写新队列）由本脚本承载；G4 在飞检测
   fail-closed——在飞队列存在未全 done 工单时拒绝（防双派发，唯一派发依据恒量）。
@@ -41,7 +44,7 @@ PREFLIGHT_DEFAULT = os.path.join(".planning", "skills", "night-relay-ops",
 ORPHAN_STALE_MIN = 150
 STALE_LOCK_MIN = 90
 
-GATE_ORDER = ["G1", "G2", "G3", "G4", "G5", "G6"]
+GATE_ORDER = ["G1", "G2", "G3", "G4", "G5", "G6", "G7"]
 
 
 def _now() -> datetime:
@@ -293,6 +296,50 @@ def g6_anchor_version(repo: str) -> tuple[bool, str]:
                   f"在飞 prompt 恒量版本 != v{ver} 时在队列头显式声明代差窗，禁静默代差")
 
 
+def g7_background_cleanup(session_ctx: dict | None) -> tuple[bool, str]:
+    """G7 后台任务清算自检（v1.3 · 手册 2.8 节 A 判据对偶载体）。
+
+    交接方（日班会话）在落盘前必须自证：会话在册后台任务（watcher/CI 轮询/
+    全量子进程等待器）已逐项处置——stopped（已停）或 keep_with_reason（留观
+    须携带理由：只读零写面 + 留观终点）；禁静默滞留（12-29 实录：watcher
+    ut5f0J PR 轮询 ≤2h 无处置留痕）。
+
+    session_ctx 契约：{"background_tasks": [{"id", "kind", "disposition",
+    "reason"?}]}；无后台任务传空列表；缺 background_tasks 键视为「会话未申报」
+    fail-closed（禁跳过自检）。
+    """
+    if not isinstance(session_ctx, dict):
+        return False, "G7 FAIL: 会话上下文缺失（禁跳过后台任务清算自检，fail-closed）"
+    tasks = session_ctx.get("background_tasks")
+    if tasks is None:
+        return False, ("G7 FAIL: background_tasks 未申报（禁静默滞留——无后台任务也须显式传空列表，"
+                       "手册 2.8 节 A / day-shift v1.3 G7 契约）")
+    if not isinstance(tasks, list):
+        return False, f"G7 FAIL: background_tasks 非 list（got {type(tasks).__name__}）—— fail-closed"
+    undisposed: list[str] = []
+    kept: list[str] = []
+    for t in tasks:
+        if not isinstance(t, dict) or not t.get("id"):
+            return False, "G7 FAIL: 后台任务条目缺 id（fail-closed，禁含混申报）"
+        tid = str(t["id"])
+        disp = t.get("disposition")
+        if disp == "stopped":
+            continue
+        if disp == "keep_with_reason":
+            if not (t.get("reason") or "").strip():
+                return False, (f"G7 FAIL: 后台任务 {tid} 留观缺理由"
+                               "（keep_with_reason 必须声明只读零写面 + 留观终点，禁静默滞留）")
+            kept.append(f"{tid}({t.get('kind', '?')}: {t['reason'].strip()[:60]})")
+            continue
+        undisposed.append(tid)
+    if undisposed:
+        return False, (f"G7 FAIL: {len(undisposed)} 个后台任务未处置: "
+                       f"{', '.join(undisposed[:5])}——逐项 TaskStop 或 keep_with_reason 留理由"
+                       "（手册 2.8 节 A，禁静默滞留）")
+    note = f" · 留观 {len(kept)} 项: {'; '.join(kept)}" if kept else " · 零后台任务"
+    return True, f"G7 PASS: 后台任务清算自检过{note}"
+
+
 def classify_residual(t: dict) -> str:
     """残单分类（DESIGN.md E.2）：handoff / continue_by_day。
 
@@ -436,12 +483,15 @@ def _release_lock_if_held(repo: str, result: dict) -> None:
 def run_handoff(repo: str, mode: str, residuals: list[dict], trigger: str,
                 preflight_path: str | None = None,
                 allow_feature_branch: bool = False,
-                queue_path: str | None = None) -> dict:
-    """六检主入口。dry_run 只校验零写面；apply 分支 A 写新队列（automation 注册属会话职责）；
+                queue_path: str | None = None,
+                session_ctx: dict | None = None) -> dict:
+    """七检主入口。dry_run 只校验零写面；apply 分支 A 写新队列（automation 注册属会话职责）；
     append 分支 B 持锁最小写窗追加重读后的在飞队列（禁触 status 列）。
 
     allow_feature_branch=True：worktree/分支隔离场景（G1 改核祖先关系，G1/G3 放行工单产物）。
     queue_path：会话显式裁决目标队列（手册 2.1.G；多队列歧义场景对接真实在飞队列）。
+    session_ctx：会话后台任务申报（G7 契约，v1.3）——{"background_tasks": [...]}；
+    未传 = 未申报 fail-closed（G7 拦截，禁静默滞留）。
     """
     if mode not in ("dry_run", "apply", "append"):
         raise ValueError(f"未知 mode: {mode}（合法: dry_run|apply|append）")
@@ -491,6 +541,14 @@ def run_handoff(repo: str, mode: str, residuals: list[dict], trigger: str,
     if not ok:
         result["blocked_gate"] = "G6"
         _heartbeat(repo, "day-handoff blocked at G6")
+        _release_lock_if_held(repo, result)
+        return result
+    # G7（v1.3 · 后台任务清算自检，手册 2.8 节 A 对偶）
+    ok, msg = g7_background_cleanup(session_ctx)
+    result["gates"]["G7"] = {"ok": ok, "msg": msg}
+    if not ok:
+        result["blocked_gate"] = "G7"
+        _heartbeat(repo, "day-handoff blocked at G7")
         _release_lock_if_held(repo, result)
         return result
     result["ok"] = True
@@ -557,7 +615,7 @@ def _heartbeat(repo: str, line: str) -> None:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="day-shift-ops handoff gate (G1-G6)")
+    ap = argparse.ArgumentParser(description="day-shift-ops handoff gate (G1-G7)")
     ap.add_argument("--repo", default=os.getcwd())
     ap.add_argument("--mode", choices=["dry_run", "apply", "append"], default="dry_run")
     ap.add_argument("--residuals-json", default=None,
@@ -569,22 +627,29 @@ def main() -> int:
     ap.add_argument("--queue-path", default=None,
                     help="会话显式裁决目标队列（多队列歧义场景，手册 2.1.G；默认自动解析）")
     ap.add_argument("--preflight-path", default=None)
+    ap.add_argument("--session-ctx-json", default=None,
+                    help='G7 会话上下文: {"background_tasks": [{"id","kind",'
+                         '"disposition":"stopped|keep_with_reason","reason"}]}')
     args = ap.parse_args()
     repo = os.path.abspath(args.repo)
     residuals = []
     if args.residuals_json:
         with io.open(args.residuals_json, "r", encoding="utf-8") as f:
             residuals = json.load(f)
+    session_ctx = None
+    if args.session_ctx_json:
+        with io.open(args.session_ctx_json, "r", encoding="utf-8") as f:
+            session_ctx = json.load(f)
     result = run_handoff(repo=repo, mode=args.mode, residuals=residuals,
                          trigger=args.trigger, preflight_path=args.preflight_path,
                          allow_feature_branch=args.allow_feature_branch,
-                         queue_path=args.queue_path)
+                         queue_path=args.queue_path, session_ctx=session_ctx)
     for g in GATE_ORDER:
         if g in result["gates"]:
             info = result["gates"][g]
             print(f"[{'PASS' if info['ok'] else 'FAIL'}] {g}: {info['msg']}")
     if result["ok"]:
-        print(f"\n=== handoff gate 6/6 pass（mode={args.mode}）===")
+        print(f"\n=== handoff gate 7/7 pass（mode={args.mode}）===")
         if result.get("queue_written"):
             print(f"queue written: {result['queue_written']}"
                   + ("（appended 最小写窗）" if result.get("appended") else ""))
