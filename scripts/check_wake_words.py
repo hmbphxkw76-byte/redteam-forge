@@ -156,11 +156,68 @@ def main() -> int:
         if token not in contract_text:
             problems.append(f"skill-combination-contract.md: local-first clause missing token {token}")
 
+    # 版本残留拦截（AB-05 · N6 版本涟漪修复 · 基线第 7.2 节 N6/第 3.4 节）：
+    # skills frontmatter = 版本唯一出处（F-09c 同口径）；三类版本指针面出现
+    # 低于现版的声明即拦（CI 全绿下四例漂移的机械补环；删行/回退双向复放红 =
+    # tests/governance/test_wake_words_version_residue.py）。
+    def _residue_fm_ver(path: Path) -> str:
+        m = re.search(r'^version:\s*"([^"]+)"', path.read_text(encoding="utf-8"), re.M)
+        return m.group(1) if m else ""
+
+    def _ver_lt(a: str, b: str) -> bool:
+        ta = tuple(int(x) for x in a.split("."))
+        tb = tuple(int(x) for x in b.split("."))
+        n = max(len(ta), len(tb))
+        ta += (0,) * (n - len(ta))
+        tb += (0,) * (n - len(tb))
+        return ta < tb
+
+    skills_dir = REPO / ".planning" / "skills"
+    plan_m = re.search(r"plan: v([0-9.]+)", agents_text)
+
+    # ① unified-format 标题版本 = arch-ssot-governance 技能现版
+    uf = skills_dir / "arch-ssot-governance" / "references" / "unified-format.md"
+    gov_ver = _residue_fm_ver(skills_dir / "arch-ssot-governance" / "SKILL.md")
+    if uf.is_file() and gov_ver:
+        m = re.search(r"arch-ssot-governance v([0-9.]+)",
+                      uf.read_text(encoding="utf-8").splitlines()[0])
+        if not m:
+            problems.append("版本残留: unified-format.md 标题缺版本指针")
+        elif _ver_lt(m.group(1), gov_ver):
+            problems.append(
+                f"版本残留: unified-format.md 标题 v{m.group(1)} 低于技能现版 v{gov_ver}")
+
+    # ② AGENTS.md 节标题版本指针 ≥ SSOT plan 现版
+    head_m = re.search(r"技能唤醒词入口 · v([0-9.]+)", agents_text)
+    if plan_m and head_m and _ver_lt(head_m.group(1), plan_m.group(1)):
+        problems.append(
+            f"版本残留: AGENTS.md 节标题 v{head_m.group(1)} 低于 SSOT plan v{plan_m.group(1)}")
+
+    # ③ .planning/README.md 架构事实源指针版本 ≥ SSOT plan 现版
+    rm = re.search(r"架构事实源.*?plan: v([0-9.]+)", reg, re.S)
+    if plan_m and rm and _ver_lt(rm.group(1), plan_m.group(1)):
+        problems.append(
+            f"版本残留: README 架构事实源 plan v{rm.group(1)} 低于 SSOT plan v{plan_m.group(1)}")
+
+    # ④ 技能正文版本链范围上界 ≥ 自身 frontmatter 现版
+    for d in sorted(skills_dir.iterdir()):
+        sm = d / "SKILL.md"
+        if not sm.is_file():
+            continue
+        ver = _residue_fm_ver(sm)
+        if not ver:
+            continue
+        for m in re.finditer(r"v(\d+(?:\.\d+)*)–v(\d+(?:\.\d+)*)",
+                             sm.read_text(encoding="utf-8")):
+            if _ver_lt(m.group(2), ver):
+                problems.append(
+                    f"版本残留: {d.name}/SKILL.md 版本链上界 v{m.group(2)} 低于现版 v{ver}")
+
     if problems:
         for p in problems:
             print("FAIL:", p, file=sys.stderr)
         return 1
-    print(f"check_wake_words: OK（{len(entries)} skill entries / {len(whitelist)} wake words / pointers+enum+registry consistent）")
+    print(f"check_wake_words: OK（{len(entries)} skill entries / {len(whitelist)} wake words / 版本残留=0 / pointers+enum+registry consistent）")
     return 0
 
 

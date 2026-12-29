@@ -1,4 +1,4 @@
-# docs/ 统一格式标准（unified format · arch-ssot-governance v2.0）
+# docs/ 统一格式标准（unified format · arch-ssot-governance v2.2）
 
 > 地位：全 docs/ 唯一格式依据（用户拍板 2026-12-25；v8.0 docs-slim 起目标态转现行态）。
 > 断言状态：R-GOV 01/02/08/09 与 D-1/D-2 已随 docs-slim v8.0（2026-12-27）落地为 lint 机械断言（检查 3 重写 + 检查 7 新增）——本表由「目标态契约」转为「现行态契约」。
