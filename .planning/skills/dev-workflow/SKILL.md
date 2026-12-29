@@ -117,4 +117,4 @@ description: redteam-forge 开发流程总入口——续跑（继续执行 LLM 
 - 自动验证：`.venvs/pyrit/Scripts/python.exe .planning/skills/dev-workflow/scripts/validate_skill.py`（退出码 0 为通过）
 ## 记录
 
-- 版本历史唯一记录：`references/CHANGELOG.md`（append-only，v1.0–v1.11；v1.11 起自本文件迁出——导航体行数上限只管导航内容，历史属 reference 层无上限）。
+- 版本历史唯一记录：`references/CHANGELOG.md`（append-only；v1.11 起自本文件迁出——导航体行数上限只管导航内容，历史属 reference 层无上限；版本链单一出处 = 本 CHANGELOG，正文不持版本区间防涟漪）。
