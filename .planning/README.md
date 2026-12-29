@@ -93,11 +93,11 @@
 | dev-workflow | v1.12 | 唯一流程编排入口（P1–P5 状态机 + 自主决策 + 多 Agent 并发 + 双机协议） | 「按 dev-workflow 执行」/ 续跑入口 | `必开` |
 | framework-review | v1.2 | 框架映射季度复核（版本/快照/ATLAS release 核对） | 维护期节律 / 显式输入 | — |
 | arch-ssot-governance | v2.2 | 架构文档治理（三层自动门 + R-03 写入后验证 + 反思三问 + 预算门 R-GOV-10 + 升版涟漪排查） | 修改 docs/** 时 / dev-workflow 联动 | `必核` |
-| night-relay-ops | v1.6 | 夜跑验收自测 + 排障决策表 + 预确认清单操作流 | 夜跑部署前 / 调度排障 | `夜验` |
+| night-relay-ops | v1.7 | 夜跑验收自测八项（含 H 注册表卫生） + 排障决策表 + 预确认清单操作流 | 夜跑部署前 / 调度排障 | `夜验` |
 | skill-onboarding | v1.0 | 扩展资产落位检查单（S-EX-3 分级 / 命名预检 / 三件登记 / 载荷三件套 / 索引回填） | dev-workflow P2 扩展类工单 / 显式输入 | — |
 | requirement-bootstrap | v1.0 | 需求实例化（三配套对齐先例 / slug 置位与 CI 联动核对 / 闭环归档） | dev-workflow P1 新需求立项 / 显式输入 | — |
 | ops-improvement-loop | v1.1 | 运维治理闭环（七相 P0–P6 + 载体五级分级晋升 + terminal_state_check 终态机械化核验） | 「治理闭环」/ 显式输入 | `必优` |
-| day-shift-ops | v1.2 | 白天开发流程（高攻击成功率择优 + L1/L2 数据分析反哺 + 日→夜交接六检 G1–G6 fail-closed + 预确认桥接；v1.1 增 apply 在飞检测防双派发 + append 分支 B 机械载体 + 多队列识别/代际格式兼容/显式队列裁决；手册 v2.7 接口 2.6 节） | 「白天开发」/「交接夜跑」/ 收工自动触发 | `白班` |
+| day-shift-ops | v1.3 | 白天开发流程（高攻击成功率择优 + L1/L2 数据分析反哺 + 日→夜交接七检 G1–G7 fail-closed · G7 后台任务清算自检 + 预确认桥接；v1.1 增 apply 在飞检测防双派发 + append 分支 B 机械载体 + 多队列识别/代际格式兼容/显式队列裁决；手册 v2.9 接口 2.6/2.8 节） | 「白天开发」/「交接夜跑」/ 收工自动触发 | `白班` |
 
 纪律：每个新技能落 `.planning/skills/<name>/`（SKILL.md + scripts/validate_skill.py，可选 references/），自校验退出码 0 方可用；禁复制到 `.agents/skills/`；本表与技能 SKILL.md「记录」节同批登记。
 
