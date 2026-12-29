@@ -1,7 +1,7 @@
 ---
 name: night-relay-ops
-version: "1.5"
-description: redteam-forge 夜跑/定时自动化 campaign 技能——夜跑部署、实例化验收、调度排障或机制修订时使用：机制验收自测七项机械执行（锁原子性/隔离面/账本完整性/收口路径/兜底链/调度锚点/预确认完备性），故障模式决策表（锚点滑动/保护分支钩子/锚点 lint/账本序列化/rebase 拒收 squash 回退/worktree 生命周期/中断恢复协议/夜间未预确认确认点 fail-closed），排障辅助检 doctor_check.py 三检查（F1 调度锚点清单/F2 superseded advisory/F3 worktree 残留门禁），预确认清单操作流（无人值守特别规则），记录节（版本演进实测锚点），收口即验证。
+version: "1.6"
+description: redteam-forge 夜跑/定时自动化 campaign 技能——夜跑部署、实例化验收、调度排障或机制修订时使用：机制验收自测七项机械执行（锁原子性/隔离面/账本完整性/收口路径/兜底链/调度锚点/预确认完备性），故障模式决策表（锚点滑动/保护分支钩子/锚点 lint/账本序列化/rebase 拒收 squash 回退/worktree 生命周期/中断恢复协议/夜间未预确认确认点 fail-closed），排障辅助检 doctor_check.py 三检查（F1 调度锚点清单/F2 superseded advisory/F3 worktree 残留门禁），预确认清单操作流（无人值守特别规则），记录节（版本演进实测锚点），收口即验证；v1.6 增夜→日反交接覆盖判定与 validFrom/validUntil 窗口唯一载体行。
 ---
 
 # night-relay-ops 夜跑运维技能
@@ -78,6 +78,8 @@ description: redteam-forge 夜跑/定时自动化 campaign 技能——夜跑部
 | 工单 CI 红，本地单文件复跑全绿，拟归因 runner 环境噪声/漂移 | 跨模块进程级污染（测试 env 泄漏/全局单例/cwd）——单文件复跑泄漏源不在场、文件级 diff 交集检查不可见（12-26 E2 实录：with_keys() 设 ACTIVE_KEY 零还原 → 字母序 discover 污染父进程 → 审批 CLI 子进程 fail-closed exit 2） | **噪声归因最低证据门槛（手册 2.1.F v2.6）**：本地全量单发同口径复跑（run_full_suite.py · discover 单进程）EXIT 0 方可归因噪声；未达门槛禁噪声收口。诊断四步 = 组合字母序复现 / 查泄漏源 os.environ 全局写入无还原 / main 转红时间线对齐 merge commit / 同签名两跑排除环境噪声 | 12-25 E2/E3 误判实录 + E4 全量 EXIT 1 反证 + F1 组合复跑 130 tests 红→绿决定性（PR#236） |
 | CI 红且本地全量同签名 EXIT 1（确定性仓内缺陷），拟 Admin merge 强推收口 | main 基线已污染（合并方引入测试缺陷），保护分支 enforce_admins 常规 merge 被拒 | **Admin merge 前置 = 根因闭环证据链（手册 2.1.F v2.6）**：全量同签名可复现 + 时间线对齐引入 commit + 组合复现/隔离对照实验，三件齐备方可 enforce_admins PUT 关 → merge → POST 恢复核验 true → PR 评论全程留痕；**根因未知禁 Admin merge** → 停链留晨间（该单 blocked · 下游 deferred） | 12-26 E3 先例同型（根因已知前提）+ 12-26 决策 163（E2/E3 根因未知时点 Admin merge 属规则缺口，v2.6 恒量化补上） |
 | 会话中断后继续任务（compact/重启/接手他人半成品） | 前会话上下文丢失，凭记忆续步有误动作风险 | 禁凭记忆续步：第一步必须全面现势核查（PR 状态/main 尾部/锁/心跳/台账/worktree list/主树 status），按实测现势定续步；中断时的半成品 = 已推送分支+开放 PR 则续收口，未推送则重估 | 12-25 下午 #212 中断恢复实录（BEHIND+四绿 → update-branch → merge 续步正确） |
+| 晨间部署单面临「夜验残单是否需交接白班」无法机械判定，临场语义判断反复 | 夜→日反方向无交接口（day→night 有 2.6 节六检，reverse 无对偶载体） | 按手册 2.7 节**覆盖判定三态**机械判定：白班权威方案查工单号 → 全覆盖=不交接（晨报五节+次夜队列即桥接载体，禁另开交接单防双派发）；部分覆盖=补差集交接单+`day_handoff` 事件；零覆盖=按 2.6 节全量交接六检 | 决策 187（12-29 实录：closed_loop_plan.md 已覆盖全部余单 → 裁定不交接，避免重复派发与 G4 队列歧义 fail-closed） |
+| 夜跑严格派单窗（如 22:00–06:59）白天误派发，rrule BYHOUR 白名单改了不生效 | 调度器 nextRunAt 按 now+1h 滑算，BYHOUR/BYMINUTE 白名单均被滑动语义吞没 | 窗口唯一有效载体 = **validFrom/validUntil**（派发机 validFrom=当日 21:20 / validUntil=次日 07:00；追踪器错峰 21:50）；每日晨间部署单重锚并实测核验 nextRunAt==22:20/22:50；白天在飞核查 = 锁+python 进程+open PR+worktree+账本末事件五点判零在飞 | 决策 186（12-29 实录：BYHOUR 白名单 10:42 滑算不生效 → validFrom/validUntil 锚定后 nextRunAt 实测 22:20/22:50 · 零白天在飞五点核查） |
 
 ## 五、自动验证
 
@@ -105,6 +107,7 @@ description: redteam-forge 夜跑/定时自动化 campaign 技能——夜跑部
 
 ## 记录
 
+- 2026-12-29 v1.6：夜→日反交接经验沉淀（用户问询「交接为何困难」驱动 · 决策 187）——手册 bump v2.8 增 2.7 节夜→日反交接口（覆盖判定三态：全覆盖不交接/部分覆盖补差集/零覆盖全量六检；桥接载体明文化 = 晨报五节+残单排前次夜队列；严格派单窗窗口唯一载体 = validFrom/validUntil，BYHOUR 白名单被 nextRunAt 滑算吞没实测入册）；决策表 +2 行（反交接覆盖判定 / 窗口滑动语义）；测试 V16 契约类（TDD 红→绿）；wake-words 入口版本 1.6 联动。提交锚见本 PR。
 - 2026-12-27 v1.5：夜验 ← 白班成熟度对齐（ops-improvement-loop 闭环 4 项子集 · 用户确认执行）——①补「记录」节（本节；validate 结构断言四节→五节含记录节）；②分层判据薄指针（定位行，指 SSOT chapters/00 0.4 节，不复制）；③决策表高频行机械化载体 `scripts/doctor_check.py` 三检查（F1 锚点比对清单 SKIP 语义 / F2 superseded advisory（真实账本零实弹先例，P1 复核裁定不得门禁）/ F3 worktree 残留门禁 · 旧错必失败 fixture = nru 残留 + 损坏账本 + 重复终态形态）；④夜间 L1 信号量化并入 day_metrics.night_metrics（单一出处纪律，禁第三个指标脚本）；本侧同步 wake-words 入口版本 1.5。
 - 2026-12-27（回溯补记）v1.4：CI 失败处置分叉晋升恒量（手册 2.1.F v2.6 噪声归因最低证据门槛 + Admin merge 前置根因闭环三件 · 决策 163）+ 决策表 +2 行；提交锚 4b61b98。
 - 2026-12-26（回溯补记）v1.3：v2.5 闭环治理同步（2.1.F 收口路径恒定化 + 2.1.B worktree 清理防线 + 2.5 写面所有权 + S4 版本对齐）；提交锚 5047a36。

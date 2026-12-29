@@ -2,7 +2,7 @@
 wake_word: 夜验
 aliases: ["跑夜跑验收自测", "夜跑自测"]
 skill_source: .planning/skills/night-relay-ops/SKILL.md
-skill_version: "1.5"
+skill_version: "1.6"
 ---
 
 # 夜验（night-relay-ops）唤醒词入口
@@ -13,7 +13,7 @@ skill_version: "1.5"
 
 命中 `夜验` 或别名 `跑夜跑验收自测` / `夜跑自测` 时，跳过默认提示词润色，直接执行：
 
-1. 读取 `.planning/skills/night-relay-ops/SKILL.md` 全文（唯一事实源，版本 1.5），以其中「机制验收自测」「故障决策表」「预确认清单操作流」「排障辅助检 doctor_check.py」为准；
+1. 读取 `.planning/skills/night-relay-ops/SKILL.md` 全文（唯一事实源，版本 1.6），以其中「机制验收自测」「故障决策表」「预确认清单操作流」「排障辅助检 doctor_check.py」为准；
 2. 协议恒量唯一出处 = `.planning/documents/night-relay-ops.md`，本技能只作机械化验收器与排障决策表，禁复述恒量原文；
 3. S4 部署门槛以 `scripts/preflight_check.py` 退出码 0 为准，非零即拦截部署；
 4. 排障按故障模式决策表逐条定位，不凭记忆推断语义。
