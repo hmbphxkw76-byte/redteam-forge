@@ -161,6 +161,7 @@ class TestDryRunNoWrite(unittest.TestCase):
             repo=self.tmp, mode="dry_run",
             residuals=[{"ticket": "D-02", "status": "pending", "reason": "r"}],
             trigger="T1 收工自动",
+            session_ctx={"background_tasks": []},
         )
         self.assertTrue(result["dry_run"])
         qdir = os.path.join(self.tmp, ".planning", "stages", "night-relay")
@@ -278,7 +279,8 @@ class TestApplyInFlightDetection(unittest.TestCase):
             result = self.mod.run_handoff(
                 repo=self.tmp, mode="apply",
                 residuals=[{"ticket": "E-01", "status": "pending", "reason": "r"}],
-                trigger="T1", preflight_path=self._fake_pf())
+                trigger="T1", preflight_path=self._fake_pf(),
+                session_ctx={"background_tasks": []})
             self.assertTrue(result["ok"], json.dumps(result["gates"], ensure_ascii=False))
             self.assertTrue(result["queue_written"])
             self.assertTrue(os.path.isfile(result["queue_written"]))
@@ -293,7 +295,8 @@ class TestApplyInFlightDetection(unittest.TestCase):
             result = self.mod.run_handoff(
                 repo=self.tmp, mode="apply",
                 residuals=[{"ticket": "E-01", "status": "pending", "reason": "r"}],
-                trigger="T1", preflight_path=self._fake_pf())
+                trigger="T1", preflight_path=self._fake_pf(),
+                session_ctx={"background_tasks": []})
             self.assertTrue(result["ok"], json.dumps(result["gates"], ensure_ascii=False))
             self.assertTrue(result["queue_written"])
         finally:
@@ -307,7 +310,8 @@ class TestApplyInFlightDetection(unittest.TestCase):
             result = self.mod.run_handoff(
                 repo=self.tmp, mode="dry_run",
                 residuals=[{"ticket": "E-01", "status": "pending", "reason": "r"}],
-                trigger="T1", preflight_path=self._fake_pf())
+                trigger="T1", preflight_path=self._fake_pf(),
+                session_ctx={"background_tasks": []})
             self.assertTrue(result["ok"], json.dumps(result["gates"], ensure_ascii=False))
         finally:
             self._restore_gates()
@@ -357,7 +361,8 @@ class TestAppendMode(unittest.TestCase):
                 residuals=[{"ticket": "E-01", "status": "pending", "reason": "日班受阻即时交接",
                             "confirmation_point": "隔离 venv 引入锁定依赖",
                             "confirmation_record": "预确认: 用户 2026-12-27 拍板按 D-05 决策执行"}],
-                trigger="T2 受阻即时", preflight_path=self._fake_pf())
+                trigger="T2 受阻即时", preflight_path=self._fake_pf(),
+                session_ctx={"background_tasks": []})
             self.assertTrue(result["ok"], json.dumps(result["gates"], ensure_ascii=False))
             self.assertEqual(result["queue_written"], self.qpath)
             with io.open(self.qpath, "r", encoding="utf-8") as f:
@@ -387,13 +392,15 @@ class TestAppendMode(unittest.TestCase):
             res = [{"ticket": "E-01", "status": "pending", "reason": "r"}]
             r1 = self.mod.run_handoff(repo=self.tmp, mode="append",
                                       residuals=res, trigger="T3 显式指令",
-                                      preflight_path=self._fake_pf())
+                                      preflight_path=self._fake_pf(),
+                                      session_ctx={"background_tasks": []})
             self.assertTrue(r1["ok"])
             with io.open(self.qpath, "r", encoding="utf-8") as f:
                 after1 = f.read()
             r2 = self.mod.run_handoff(repo=self.tmp, mode="append",
                                       residuals=res, trigger="T3 显式指令",
-                                      preflight_path=self._fake_pf())
+                                      preflight_path=self._fake_pf(),
+                                      session_ctx={"background_tasks": []})
             self.assertTrue(r2["ok"])
             self.assertFalse(r2.get("appended"), "同 handoff_id 重入禁重复写")
             with io.open(self.qpath, "r", encoding="utf-8") as f:
@@ -562,7 +569,8 @@ class TestQueueResolutionCompat(unittest.TestCase):
                     repo=tmp2, mode="append",
                     residuals=[{"ticket": "E-01", "status": "pending", "reason": "r"}],
                     trigger="T3 显式指令", preflight_path=pf,
-                    queue_path=target)
+                    queue_path=target,
+                    session_ctx={"background_tasks": []})
                 self.assertTrue(result["ok"], json.dumps(result["gates"], ensure_ascii=False))
                 self.assertEqual(result["queue_written"], target)
                 with io.open(target, "r", encoding="utf-8") as f:
@@ -744,7 +752,7 @@ class TestDaySkillV12Contract(unittest.TestCase):
     def test_version_bump_12(self):
         with io.open(SKILL_MD, "r", encoding="utf-8") as f:
             text = f.read()
-        self.assertIn('version: "1.2"', text)
+        self.assertIn('version: "1.3"', text)  # 版本断言随 bump 同步演进（V16 先例）
 
     def test_validate_exit_zero_with_v12(self):
         out = subprocess.run(
@@ -777,6 +785,109 @@ class TestDaySkillV12Contract(unittest.TestCase):
             self.assertEqual(m["ledger"]["workorder_start"], 1)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
+
+
+class TestDaySkillV13Contract(unittest.TestCase):
+    """v1.3 对齐契约（决策 188 方向 · 会话与后台任务清算 / 手册 v2.9 2.8 节联动）。
+
+    12-29 实录归因（用户问询「夜→日交接时另外的会话不能正常结束」）：
+    ①执行层收口协议只定义逻辑退出，无物理清算步；②会话内后台任务
+    （watcher ut5f0J 实录）挂靠拖长会话寿命且无自检闸；③会话清算无主
+    （追踪器只读 / 部署层职责无清算项）。白班侧沉淀 = 交接六检 → 七检
+    （G7 后台任务清算自检），载体 = handoff_gate.g7_background_cleanup。
+    """
+
+    def test_skill_md_version_13_and_g7_row(self):
+        with io.open(SKILL_MD, "r", encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn('version: "1.3"', text, "frontmatter 版本须为 1.3")
+        self.assertIn("G7", text, "SKILL.md 缺 G7 后台任务清算自检行")
+        self.assertIn("后台任务", text)
+
+    def test_gate_has_g7_function_and_registered(self):
+        with io.open(GATE, "r", encoding="utf-8") as f:
+            src = f.read()
+        self.assertIn("def g7_background_cleanup", src, "handoff_gate 缺 G7 载体函数")
+        self.assertIn('"G7"', src, "G7 未注册进 GATE_ORDER")
+
+    def test_g7_pass_on_clean_registry(self):
+        """无未处置后台任务声明 → PASS。"""
+        mod = _load("dso_g7a", GATE)
+        ok, msg = mod.g7_background_cleanup({"background_tasks": []})
+        self.assertTrue(ok, msg)
+        self.assertIn("G7 PASS", msg)
+
+    def test_g7_blocks_on_undisposed_watcher(self):
+        """未处置 watcher → FAIL 且报出任务标识（旧错必失败：ut5f0J 实录形态）。"""
+        mod = _load("dso_g7b", GATE)
+        tasks = [{"id": "ut5f0J", "kind": "watcher",
+                  "description": "D-03 PR open->MERGED 60s 轮询"}]
+        ok, msg = mod.g7_background_cleanup({"background_tasks": tasks})
+        self.assertFalse(ok, "未处置后台任务必须拦（旧错必失败）")
+        self.assertIn("G7 FAIL", msg)
+        self.assertIn("ut5f0J", msg)
+
+    def test_g7_pass_when_all_disposed(self):
+        """全部任务带处置记录（stopped/keep_with_reason）→ PASS 且留观项须带理由。"""
+        mod = _load("dso_g7c", GATE)
+        tasks = [
+            {"id": "t1", "kind": "watcher", "disposition": "stopped"},
+            {"id": "t2", "kind": "watcher", "disposition": "keep_with_reason",
+             "reason": "只读观察者零写面，留观至收口"},
+        ]
+        ok, msg = mod.g7_background_cleanup({"background_tasks": tasks})
+        self.assertTrue(ok, msg)
+        self.assertIn("t2", msg, "留观项必须在 PASS 消息中留痕")
+
+    def test_g7_keep_with_reason_requires_reason(self):
+        """keep_with_reason 缺理由 → FAIL（禁静默滞留）。"""
+        mod = _load("dso_g7d", GATE)
+        tasks = [{"id": "t3", "kind": "watcher", "disposition": "keep_with_reason"}]
+        ok, msg = mod.g7_background_cleanup({"background_tasks": tasks})
+        self.assertFalse(ok)
+        self.assertIn("理由", msg)
+
+    def test_g7_fail_closed_on_corrupt_input(self):
+        """输入损坏（非 dict / tasks 非 list / 任务缺 id）→ fail-closed 拒。"""
+        mod = _load("dso_g7e", GATE)
+        ok, msg = mod.g7_background_cleanup(None)
+        self.assertFalse(ok)
+        self.assertIn("G7 FAIL", msg)
+        ok, msg = mod.g7_background_cleanup({"background_tasks": "not-a-list"})
+        self.assertFalse(ok)
+        ok, msg = mod.g7_background_cleanup({"background_tasks": [{"kind": "watcher"}]})
+        self.assertFalse(ok, "缺 id 任务 fail-closed")
+
+    def test_g7_wired_into_run_handoff(self):
+        """G7 必须接入 run_handoff 主链（调用点在 G6 调用之后、ok 判定之前）。"""
+        with io.open(GATE, "r", encoding="utf-8") as f:
+            src = f.read()
+        g6_call = src.find("g6_anchor_version(repo)")
+        g7_call = src.find("g7_background_cleanup(session_ctx)")
+        self.assertGreater(g6_call, 0, "run_handoff 缺 G6 调用")
+        self.assertGreater(g7_call, g6_call, "G7 调用必须在 G6 调用之后")
+
+    def test_validate_checks_g7(self):
+        """validate_skill.py 必须校验 G7（缺函数即 FAIL）。"""
+        with io.open(VALIDATE, "r", encoding="utf-8") as f:
+            src = f.read()
+        self.assertIn("g7_background_cleanup", src)
+
+    def test_wake_words_entry_bumped_13(self):
+        """wake-words 入口版本联动（1.2 → 1.3）。"""
+        ww = os.path.join(REPO, "docs", "agents", "prompts", "wake-words",
+                          "day-shift-ops.md")
+        self.assertTrue(os.path.isfile(ww))
+        with io.open(ww, "r", encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn('skill_version: "1.3"', text)
+
+    def test_manual_v29_has_session_cleanup_section(self):
+        """手册 v2.9 2.8 节（夜侧恒量）在位——白班 G7 的对偶出处。"""
+        with io.open(MANUAL, "r", encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn("v2.9", text)
+        self.assertIn("会话与后台任务清算", text)
 
 
 if __name__ == "__main__":

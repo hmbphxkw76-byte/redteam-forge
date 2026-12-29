@@ -326,7 +326,7 @@ class TestNightSkillV15Contract(unittest.TestCase):
         with io.open(SKILL_MD, "r", encoding="utf-8") as f:
             text = f.read()
         self.assertIn("## 记录", text, "缺「记录」节（缺口①）")
-        self.assertIn('version: "1.6"', text, "frontmatter 版本须为 1.6")
+        self.assertIn('version: "1.7"', text, "frontmatter 版本须为 1.7（随 bump 同步演进）")
         fm = text.split("---")[1]
         self.assertIn("记录节", fm, "description 须声明记录节")
 
@@ -384,7 +384,9 @@ class TestNightSkillV16Contract(unittest.TestCase):
     def test_skill_md_version_and_v16_rows(self):
         with io.open(SKILL_MD, "r", encoding="utf-8") as f:
             text = f.read()
-        self.assertIn('version: "1.6"', text, "frontmatter 版本须为 1.6")
+        self.assertGreaterEqual(
+            [ln for ln in text.splitlines() if ln.startswith("version:")][0].count('"'),
+            2, "frontmatter version 行在位（版本值随 bump 演进，V17 契约单独断言）")
         for phrase in ["覆盖判定三态", "validFrom/validUntil"]:
             self.assertIn(phrase, text, f"决策表缺 v1.6 行关键词 {phrase}")
 
@@ -632,6 +634,84 @@ class TestNightMetricsL1Contract(unittest.TestCase):
         m = self._load_metrics().night_metrics(self.tmp)
         self.assertEqual(m["heartbeat"]["watchdog_dispatch"], 1)
         self.assertEqual(m["heartbeat"]["relay_created"], 1)
+
+
+class TestNightSkillV17Contract(unittest.TestCase):
+    """v1.7 对齐契约（决策 188 方向：会话与后台任务清算 + once 注册表卫生）。
+
+    12-29 实录归因：①执行层收口协议只有逻辑退出无物理清算；②会话内后台
+    任务（watcher ut5f0J）挂靠拖长寿命无自检；③部署层职责无 once 注册表
+    卫生项（已消费 5320dd9b 残留 ACTIVE + 次夜 6cd91713 消失双实证）。
+    沉淀 = 手册 v2.9 增 2.8 节三判据（A 执行层清算 / B 监控层滞留观察 /
+    C 部署层注册表卫生）+ preflight 增 H 项 + 本技能决策表 +1 行。
+    """
+
+    def test_skill_md_version_and_v17_row(self):
+        with io.open(SKILL_MD, "r", encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn('version: "1.7"', text, "frontmatter 版本须为 1.7")
+        self.assertIn("注册表核查", text, "决策表缺 v1.7 注册表核查行")
+
+    def test_manual_v29_cleanup_section(self):
+        with io.open(MANUAL, "r", encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn("v2.9", text, "手册版本须 bump v2.9")
+        self.assertIn("会话与后台任务清算", text)
+        for kw in ["物理清算", "滞留嫌疑", "注册表卫生"]:
+            self.assertIn(kw, text, f"2.8 节缺判据关键词 {kw}")
+        # 恒量关键词零破坏（E 项同口径回归）
+        for term in ["锁互斥", "写序列化", "停滞判定", "看门狗", "晨报", "残单排前"]:
+            self.assertIn(term, text)
+
+    def test_manual_24_section_has_eight_items(self):
+        """2.4 节自测恒量七项 → 八项（H 注册表卫生实测）。"""
+        with io.open(MANUAL, "r", encoding="utf-8") as f:
+            text = f.read()
+        seg = text.split("### 2.4", 1)[1].split("### 2.5", 1)[0]
+        self.assertIn("H. **注册表卫生实测", seg, "2.4 节缺 H 项")
+        self.assertIn("八项", seg, "2.4 节头未声明八项")
+
+    def test_manual_section5_once_lifecycle_pit(self):
+        with io.open(MANUAL, "r", encoding="utf-8") as f:
+            text = f.read()
+        seg = text.split("## 五、", 1)[1].split("## 六、", 1)[0]
+        self.assertIn("once 生命周期", seg, "§五 缺 once 生命周期坑位行")
+
+    def test_preflight_has_check_registry_hygiene(self):
+        with io.open(PREFLIGHT, "r", encoding="utf-8") as f:
+            src = f.read()
+        self.assertIn("def check_registry_hygiene", src, "preflight 缺 H 项函数")
+
+    def test_preflight_registry_hygiene_semantics(self):
+        """H 项三路：tmp 仓（无注册面）SKIP；真仓（注册表不可脚本直读）PROMPT 语义。"""
+        mod = _load("pf_h1", PREFLIGHT)
+        tmp = tempfile.mkdtemp(prefix="nro-h-")
+        try:
+            os.makedirs(os.path.join(tmp, ".planning", "stages", "night-relay"))
+            ok, msg = mod.check_registry_hygiene(tmp)
+            self.assertTrue(ok, msg)
+            # 队列在而注册面缺失 → 有保留（非阻断，交互核验）
+            self.assertIn("SKIP", msg)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        ok, msg = mod.check_registry_hygiene(REPO)
+        self.assertTrue(ok, msg)
+
+    def test_preflight_smoke_mentions_h_item(self):
+        """真仓冒烟输出含 H 项（preflight 七项 → 八项）。"""
+        out = subprocess.run(
+            [_host_python(), PREFLIGHT, "--repo", REPO],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            timeout=120,
+        )
+        self.assertIn("H 注册表卫生", out.stdout, out.stdout + out.stderr)
+
+    def test_wake_words_entry_bumped_17(self):
+        ww = os.path.join(_ROOT, "docs", "agents", "prompts", "wake-words",
+                          "night-relay-ops.md")
+        with io.open(ww, "r", encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn('skill_version: "1.7"', text)
 
 
 if __name__ == "__main__":
