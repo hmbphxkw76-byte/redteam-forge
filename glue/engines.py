@@ -742,6 +742,62 @@ def build_action_cli_argv(request_path: str, python: str = None) -> list:
             "--request", str(request_path)]
 
 
+# ── AB-06/A1+N3：action argv 展开单源（执行器侧共享函数） ─────────────────────
+# 旧口径（N3）：cmd_run_action 内 for-loop 就地展开（注释自认「口径复制」）= argv
+# 展开第 4 处；AB-06 单面化收敛：展开语义以共享函数 _expand_action_argv 单点承载，
+# 与 glue/actions.py expand_argv 同规则同 fail-closed 集（正/负例逐位一致由
+# tests/engines/test_ab06_a1_atomic_expansion.py 机械钉住）。engines 零 glue import
+# 维持（V1 双断言）：本函数自含实现，规则出处注明（actions.py 同源语义）。
+
+_SHELL_METACHARS = tuple("|;&$`<>(){}[]!*?~\"'\\")
+
+
+def _expand_action_argv(action: dict, values: dict) -> list:
+    """按注册表 argv_template 展开命令行（整值绑定 · fail-closed）。
+
+    规则单源语义（与 glue/actions.py expand_argv 同源，N3 消除——装配面
+    build_action_request 预展开与执行器面复核展开共用同一规则集）：
+    - 占位符仅整元素 {name}（PLACEHOLDER_RE.fullmatch）；非占位符元素禁含花括号
+    - 缺键 → action_binding_missing；值非标量 → action_binding_type_unsupported
+      （bool→true/false、int/float→str 与 actions 口径一致）
+    - 绑定值 shell 元字符（actions 同拒绝集）→ binding_shell_metachar
+    - 值复核过 _check_value（§4.4 第 2 条：长度上限 + 禁换行/NUL）
+    """
+    if not isinstance(values, dict):
+        raise EnginesError("action_values_invalid")
+    argv = []
+    for element in action.get("argv_template") or []:
+        if not isinstance(element, str) or not element:
+            raise EnginesError("action_argv_element_invalid")
+        matched = PLACEHOLDER_RE.fullmatch(element)
+        if matched is None:
+            if "{" in element:
+                raise EnginesError("action_argv_placeholder_not_whole")
+            argv.append(element)
+            continue
+        name = matched.group(1)
+        if name not in values:
+            raise EnginesError(f"action_binding_missing:{name}")
+        value = values[name]
+        if not isinstance(value, str):
+            if isinstance(value, bool):
+                value = "true" if value else "false"
+            elif isinstance(value, (int, float)):
+                value = str(value)
+            else:
+                raise EnginesError(f"action_binding_type_unsupported:{name}")
+        value = _check_value(name, value)
+        for ch in _SHELL_METACHARS:
+            if ch in value:
+                raise EnginesError(
+                    f"binding_shell_metachar:{action.get('action_id', '?')}.{name}"
+                    f"（argv 数组纪律：绑定值禁携带 shell 控制字符，fail-closed）")
+        argv.append(value)
+    if not argv:
+        raise EnginesError("action_argv_empty")
+    return argv
+
+
 def load_action_request(path: pathlib.Path) -> dict:
     """request 契约加载与结构校验（威胁模型第 1 条：输入全部经结构校验）。"""
     if not path.is_file():
@@ -837,42 +893,13 @@ def cmd_run_action(args) -> int:
         return EXIT_DENIED
     values["python"] = pathlib.Path(sys.executable).as_posix()
     values["script"] = script_path.as_posix()
-    # argv 展开（复用 actions 语义？否——engines 零 glue import（V1 双断言），此处
-    # 按注册表 argv_template 就地展开，口径复制并注明出处（同本模块既有自含纪律））。
+    # argv 展开（AB-06/A1+N3：单源收敛——执行器侧经共享函数 _expand_action_argv
+    # 展开，与 glue/actions.py expand_argv 同规则同 fail-closed 集；旧就地展开
+    # 循环（口径复制 = argv 展开第 4 处）移除。engines 零 glue import 维持。）
     try:
-        argv = []
-        for element in action.get("argv_template") or []:
-            if not isinstance(element, str) or not element:
-                raise EnginesError("action_argv_element_invalid")
-            matched = PLACEHOLDER_RE.fullmatch(element)
-            if matched is None:
-                if "{" in element:
-                    raise EnginesError("action_argv_placeholder_not_whole")
-                argv.append(element)
-                continue
-            name = matched.group(1)
-            if name not in values:
-                raise EnginesError(f"action_binding_missing:{name}")
-            value = values[name]
-            if not isinstance(value, str):
-                if isinstance(value, bool):
-                    value = "true" if value else "false"
-                elif isinstance(value, (int, float)):
-                    value = str(value)
-                else:
-                    raise EnginesError(f"action_binding_type_unsupported:{name}")
-            _check_value(name, value)
-            for ch in "|;&$`<>(){}[]!*?~\"'\\":
-                if ch in value:
-                    raise EnginesError(
-                        f"binding_shell_metachar:{request['action_id']}.{name}"
-                        f"（argv 数组纪律：绑定值禁携带 shell 控制字符，fail-closed）")
-            argv.append(value)
+        argv = _expand_action_argv(action, values)
     except EnginesError as exc:
         print(json.dumps({"error": str(exc)}))
-        return EXIT_DENIED
-    if not argv:
-        print(json.dumps({"error": "action_argv_empty"}))
         return EXIT_DENIED
 
     budget_seconds = DEFAULT_MAX_SECONDS
