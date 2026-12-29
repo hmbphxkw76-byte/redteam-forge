@@ -34,6 +34,7 @@ PREFLIGHT = os.path.join(SKILL, "scripts", "preflight_check.py")
 VALIDATE = os.path.join(SKILL, "scripts", "validate_skill.py")
 SKILL_MD = os.path.join(SKILL, "SKILL.md")
 DOCTOR = os.path.join(SKILL, "scripts", "doctor_check.py")
+MANUAL = os.path.join(_ROOT, ".planning", "documents", "night-relay-ops.md")
 
 
 def _load(name: str, path: str):
@@ -325,16 +326,16 @@ class TestNightSkillV15Contract(unittest.TestCase):
         with io.open(SKILL_MD, "r", encoding="utf-8") as f:
             text = f.read()
         self.assertIn("## 记录", text, "缺「记录」节（缺口①）")
-        self.assertIn('version: "1.5"', text, "frontmatter 版本须为 1.5")
+        self.assertIn('version: "1.6"', text, "frontmatter 版本须为 1.6")
         fm = text.split("---")[1]
         self.assertIn("记录节", fm, "description 须声明记录节")
 
     def test_records_section_has_evolution_history(self):
-        """记录节必须承载 v1.0–v1.5 演进（锚点 = git log 实测提交）。"""
+        """记录节必须承载 v1.0–v1.6 演进（锚点 = git log 实测提交）。"""
         with io.open(SKILL_MD, "r", encoding="utf-8") as f:
             text = f.read()
         seg = text.split("## 记录", 1)[1]
-        for marker in ["v1.0", "v1.1", "v1.2", "v1.3", "v1.4", "v1.5"]:
+        for marker in ["v1.0", "v1.1", "v1.2", "v1.3", "v1.4", "v1.5", "v1.6"]:
             self.assertIn(marker, seg, f"记录节缺 {marker} 演进行")
         for anchor in ["88fb9cd", "3c4f851", "110bd00", "5047a36", "4b61b98"]:
             self.assertIn(anchor, seg, f"记录节缺实测提交锚 {anchor}")
@@ -369,6 +370,32 @@ class TestNightSkillV15Contract(unittest.TestCase):
             timeout=60,
         )
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+
+
+class TestNightSkillV16Contract(unittest.TestCase):
+    """v1.6 对齐契约（决策 187：夜→日反交接经验沉淀）。
+
+    12-29 实录：day→night 方向已有六检机械化（day-shift v1.1+），困难集中在
+    反方向——晨间「残单要不要交接白班」无机械判据，靠临场语义判断。沉淀 =
+    手册 v2.8 增 2.7 节夜→日反交接口（覆盖判定三态 + 桥接载体明文化 +
+    validFrom/validUntil 窗口唯一载体）+ 本技能决策表 +2 行。
+    """
+
+    def test_skill_md_version_and_v16_rows(self):
+        with io.open(SKILL_MD, "r", encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn('version: "1.6"', text, "frontmatter 版本须为 1.6")
+        for phrase in ["覆盖判定三态", "validFrom/validUntil"]:
+            self.assertIn(phrase, text, f"决策表缺 v1.6 行关键词 {phrase}")
+
+    def test_manual_has_reverse_handoff_section(self):
+        with io.open(MANUAL, "r", encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn("v2.8", text)
+        self.assertIn("夜→日反交接口", text)
+        # 恒量关键词零破坏（E 项同口径回归）
+        for term in ["锁互斥", "写序列化", "停滞判定", "看门狗", "晨报", "残单排前"]:
+            self.assertIn(term, text)
 
 
 class TestDoctorCheckContract(unittest.TestCase):
