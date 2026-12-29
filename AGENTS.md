@@ -44,12 +44,12 @@ offender 实战口径）、对齐最佳实践与体系一致性；人工确认�
 
 ## Skill Wake-Word Entry Points（技能唤醒词入口 · v8.0）
 
-Whitelist wake words: `必清` (repo clean) + `白班`/`夜验`/`必核`/`必优`/`必开`
-(five skill entries). Full entry texts live in
+Whitelist wake words: `必清` (repo clean) + `白班`/`夜验`/`必核`/`必优`/`必开`/`必保`
+(six skill entries). Full entry texts live in
 `docs/agents/prompts/wake-words/`; normative single source = each
 `.planning/skills/<name>/SKILL.md`; mechanical guard =
 `scripts/check_wake_words.py`.
-（技能唤醒词白名单 = `必清` + 五技能入口 `白班`/`夜验`/`必核`/`必优`/`必开`；
+（技能唤醒词白名单 = `必清` + 六技能入口 `白班`/`夜验`/`必核`/`必优`/`必开`/`必保`；
 入口全文见 `docs/agents/prompts/wake-words/`，规范单一出处 = 各
 `.planning/skills/<name>/SKILL.md`，机械校验 = scripts/check_wake_words.py。）
 
@@ -61,7 +61,7 @@ Whitelist wake words: `必清` (repo clean) + `白班`/`夜验`/`必核`/`必优
 > **唯一全文出处** = `docs/agents/prompts/wake-words/prompt-polishing-protocol.md`（逐字规范含最佳实践 6 项 / 输出格式契约 8 节 / 反例边界 / 冲突优先级）；本节仅承载行为判定内核，细则以全文出处为准，禁两处漂移（守卫 = `scripts/check_wake_words.py` 协议断言）。
 
 1. **默认路径**：非例外指令型命令 → 输出优化后的提示词（不执行原任务），按固定 8 分节组织、判定句逐字保真、冲突优先级 = 用户明文 > 隐含意图 > 最佳实践。
-2. **例外（直接执行）**：`/` 技能指令；疑问句（含 `?`/`？`）；合并/提交/推送及白名单唤醒词（`必清`/`白班`/`夜验`/`必核`/`必优`/`必开`，git 语义 + 字面命中）；用户明确 `确认`。
+2. **例外（直接执行）**：`/` 技能指令；疑问句（含 `?`/`？`）；合并/提交/推送及白名单唤醒词（`必清`/`白班`/`夜验`/`必核`/`必优`/`必开`/`必保`，git 语义 + 字面命中）；用户明确 `确认`。
 3. **确认后执行**：按最近一次优化提示词完整执行，不再润色；带新增/修改要求的确认 → 修订提示词再待确认。
 4. **固化位置**：仓库协议副本（唯一全文出处）+ 用户级长期记忆（跨项目语义等价）；AGENTS.md 仅持本内核摘要。本规则变更时同步更新三处。
 

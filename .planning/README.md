@@ -18,7 +18,7 @@
 │   ├── stages/                      #   A–F 工单与条目清单
 │   ├── topics/dev-workflow-alignment/  # 闭环专题四件套
 │   └── *.md                         #   4 个 legacy 快照（指针头留顶层）
-├── skills/                          # 工具层：治理/流程技能（现役 8 个，登记与防通胀不建清单见 §7）
+├── skills/                          # 工具层：治理/流程技能（现役 9 个，登记与防通胀不建清单见 §7）
 ├── documents/                       # 文档层：可复制提示词全文（当前唯一 = 必清，跨 IDE 用）
 └── spike/                           # 冻结不动（硬引用见 §5）
 ```
@@ -32,7 +32,7 @@
 | 需求层 | `requirements/<需求 slug>/` | **自包含**：方案 + 模板 + 总控 + 降级留档同目录；新会话入口与执行机预置清单已并入总控 §〇 / §九 9.7 |
 | 产物层 | `stages/<需求 slug>/<stage>/` | **空是常态**；阶段 A 开跑后落条目清单/工单集/门禁记录，收口即迁 `archive/` |
 | 历史层 | `archive/`（含 `stages/`、`topics/`） | **只读**；顶层 4 快照必须带指针头（`已归档` + `权威去向`）；活文档禁引具体归档文件为权威来源 |
-| 工具层 | `skills/` | 治理/流程技能（现役 8 个，登记与防通胀不建清单见 §7），权威输入表只引用 SSOT / 需求层路径 |
+| 工具层 | `skills/` | 治理/流程技能（现役 9 个，登记与防通胀不建清单见 §7），权威输入表只引用 SSOT / 需求层路径 |
 | 文档层 | `documents/` | 跨 IDE 可复制提示词全文（现两份：`repo-sync-clean.md` = 必清九步 + A–G 细则；`night-relay-ops.md` = 夜跑协议恒量唯一出处，技能只引用不复制）；入 git、不入发布面、不是架构事实源；与 skills/ 的 dev-workflow 不重叠 |
 | 冻结层 | `spike/` | 原地不动；`config/engines*.lock`、`config/targets/mcp_server.schema.yaml`、`tests/test_mcp_target_schema.py` 与冻结章 `ch08:41` / `ch11:28-29` 硬引用其路径 |
 
@@ -98,6 +98,7 @@
 | requirement-bootstrap | v1.0 | 需求实例化（三配套对齐先例 / slug 置位与 CI 联动核对 / 闭环归档） | dev-workflow P1 新需求立项 / 显式输入 | — |
 | ops-improvement-loop | v1.1 | 运维治理闭环（七相 P0–P6 + 载体五级分级晋升 + terminal_state_check 终态机械化核验） | 「治理闭环」/ 显式输入 | `必优` |
 | day-shift-ops | v1.3 | 白天开发流程（高攻击成功率择优 + L1/L2 数据分析反哺 + 日→夜交接七检 G1–G7 fail-closed · G7 后台任务清算自检 + 预确认桥接；v1.1 增 apply 在飞检测防双派发 + append 分支 B 机械载体 + 多队列识别/代际格式兼容/显式队列裁决；手册 v2.9 接口 2.6/2.8 节） | 「白天开发」/「交接夜跑」/ 收工自动触发 | `白班` |
+| assurance-methodology | v1.2 | 工程保障链方法论引擎（纵轴 M0–M7 一次性深评 + 横轴 P1–P7 常态化兑换链共用六相微迭代环「分析-解决-反馈-再分析-通过-下一阶段」· 可复核性→进攻有效性 · state/ 跨会话续接 · 零债务移交） | `必保` / 「按 assurance-methodology 执行 <链/环> <相>」/ 显式点名 | `必保` |
 
 纪律：每个新技能落 `.planning/skills/<name>/`（SKILL.md + scripts/validate_skill.py，可选 references/），自校验退出码 0 方可用；禁复制到 `.agents/skills/`；本表与技能 SKILL.md「记录」节同批登记。
 
@@ -108,6 +109,7 @@
 | 需求线 | dev-workflow · requirement-bootstrap · skill-onboarding | 需求怎么立、工单怎么做、资产怎么落 |
 | 质量线 | framework-review · arch-ssot-governance | 映射复核与 SSOT 防漂移 |
 | 运维线 | night-relay-ops · day-shift-ops · ops-improvement-loop | 夜跑执行、日班交接、问题沉淀 |
+| 保障线 | assurance-methodology | 纵横两轴同构六相引擎（ASR 第一原则兑换链 · 深评 + 常态化） |
 
 ### 7.2 防通胀不建清单（已评估否决的候补技能；重提前须有新触发证据）
 

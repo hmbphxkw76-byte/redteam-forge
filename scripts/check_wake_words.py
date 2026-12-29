@@ -80,7 +80,7 @@ def main() -> int:
 
     expected_skills = {
         "day-shift-ops", "night-relay-ops", "arch-ssot-governance",
-        "ops-improvement-loop", "dev-workflow",
+        "ops-improvement-loop", "dev-workflow", "assurance-methodology",
     }
     actual_skills = {e[0] for e in entries}
     if actual_skills != expected_skills:
