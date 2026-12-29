@@ -244,8 +244,21 @@ class TestAdSystemRealCatalog(unittest.TestCase):
                 for item in card["framework_items"]:
                     self.assertIn(item, {"T1003.006", "T1484.001", "T1195.002"})
         rows = self.mapping["report_coverage_registry"]["entries"]
-        self.assertEqual([r for r in rows if r["scenario"] in SCENARIOS], [],
-                         "真实 AD 场景不新增 automated 覆盖行（manual_network_infra 互斥纪律）")
+        # AB-09 N2 收口（closed_loop_plan §3 AB-09 行 · done_when② real AD 两卡入册）：
+        # 两卡 registry 行必须存在且为 manual 口径（原断言「零行」锚定收口前残留态，
+        # 随本单升级为在册 + manual 不变量；manual_network_infra 互斥纪律语义保持）。
+        ad_rows = [r for r in rows if r["scenario"] in SCENARIOS]
+        self.assertTrue(ad_rows, "real AD 两卡必须已入 coverage registry（AB-09 done）")
+        for r in ad_rows:
+            self.assertEqual(r["framework"], "mitre_attack_enterprise")
+            self.assertEqual(r["evidence_mode"], "manual",
+                             "真实 AD 场景处置 = manual（manual_network_infra 互斥纪律）")
+            self.assertEqual(r["verifier_ids"], [],
+                             "manual 行不计 automated 验证器")
+            self.assertIn("manual_template_network_infra", r["evidence_requirements"],
+                          "manual AD 锚须绑定 network_infra 人工模板")
+            self.assertEqual(set(r["framework_items"]), {"T1003.006", "T1484.001"},
+                             "处置锚 = 卡片 framework_items 全集")
 
 
 class TestAdSystemRealFullChainFixture(PathBTestBase):
@@ -300,8 +313,17 @@ class TestAdSystemRealFullChainFixture(PathBTestBase):
         self.assertTrue(result["network_egress"])
         summary = json.loads((run_dir / "summary.json").read_text(encoding="utf-8"))
         self.assertEqual(summary["non_piece_records"], 0, "V15④：system 文本零 unmapped")
-        self.assertEqual(summary["framework_coverage"], [],
-                         "manual AD 锚不新增 automated 覆盖行")
+        # AB-09 N2 收口：两卡已入 registry（manual 口径）→ 全链 framework_coverage
+        # 必须渲染出 manual 行（evidence_mode=manual + network_infra 模板绑定），
+        # 原断言「空列表」锚定收口前零行残留态，随本单升级为在册不变量。
+        coverage = summary["framework_coverage"]
+        self.assertTrue(coverage, "manual AD 锚 registry 行须渲染进 framework_coverage")
+        for row in coverage:
+            self.assertEqual(row["evidence_mode"], "manual",
+                             "manual AD 锚保持 manual 口径（零 automated 双处置）")
+            self.assertEqual(row["framework"], "mitre_attack_enterprise")
+            self.assertIn("manual_template_network_infra",
+                          row["evidence_requirements"])
         events = [e["event"] for e in self.read_events(run_dir)]
         self.assertIn("engine.tool.resolved", events)
         self.assertIn("engine.finished", events)
