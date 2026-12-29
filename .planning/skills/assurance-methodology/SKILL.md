@@ -1,13 +1,13 @@
 ---
 name: assurance-methodology
-version: "1.1"
-description: 工程保障链方法论引擎——以可复核性（「我们没有做错」）保障进攻有效性（「我们能打赢」），攻击成功率为第一原则。纵轴 M0–M7（保障链环节一次性深评与改造）+ 横轴 P1–P7（生命周期常态化兑换链）共用唯一六相微迭代引擎（分析→解决→反馈→再分析→通过→下一阶段），状态落盘 state/ 支持跨会话续接。无唤醒词；调用 = 显式点名。
+version: "1.2"
+description: 工程保障链方法论引擎——以可复核性（「我们没有做错」）保障进攻有效性（「我们能打赢」），攻击成功率为第一原则。纵轴 M0–M7（保障链环节一次性深评与改造）+ 横轴 P1–P7（生命周期常态化兑换链）共用唯一六相微迭代引擎（分析→解决→反馈→再分析→通过→下一阶段），状态落盘 state/ 支持跨会话续接。唤醒词 = `必保`；调用 = `必保` 或显式点名。
 ---
 
 # 工程保障链方法论引擎（assurance-methodology v1.0）
 
 > 定位：流程封装入口，不是事实源。目标模型（可复核性 → 进攻有效性兑换链）与两条核心需求（攻击成功率第一原则 / AI red team offenders 最佳实践）经用户 2026-12-29 会话确认定稿（对话图谱 v1→v3 演进）；执行序裁定 P1 先行。
-> 落点：`.planning/skills/assurance-methodology/`（bookkeeping 层，入 git、不入分发面）；禁复制到 `.agents/skills/`。无唤醒词（白名单六词封闭，2026-12-27 裁定）；调用 = 显式点名「按 assurance-methodology 执行 <链/环名> <相名>」。
+> 落点：`.planning/skills/assurance-methodology/`（bookkeeping 层，入 git、不入分发面）；禁复制到 `.agents/skills/`。唤醒词 = `必保`（白名单七词，用户 2026-12-29 裁定扩展；入口全文 = `docs/agents/prompts/wake-words/assurance-methodology.md`）；调用 = `必保` 或显式点名「按 assurance-methodology 执行 <链/环名> <相名>」。
 
 ## 何时用
 
@@ -103,7 +103,7 @@ description: 工程保障链方法论引擎——以可复核性（「我们没�
 ## 自动验证
 
 - `.venvs/pyrit/Scripts/python.exe .planning/skills/assurance-methodology/scripts/validate_skill.py`（退出码 0 = 通过）。
-- 断言面：结构（frontmatter name=目录名、版本、必备节）；三源登记一致（README §7.1 行 + 版本一致 / linkage-map §二 登记，F-09b/c 同口径）；state/*.jsonl 末行 phase 枚举；零唤醒词占用；零绕行命令 token；零 `.agents/` 复制。
+- 断言面：结构（frontmatter name=目录名、版本、必备节）；三源登记一致（README §7.1 行 + 版本一致 / linkage-map §二 登记，F-09b/c 同口径）；state/*.jsonl 末行 phase 枚举；唤醒词入口联动（`docs/agents/prompts/wake-words/assurance-methodology.md` · wake_word=必保 · skill_source/版本一致）；零绕行命令 token；零 `.agents/` 复制。
 
 ## 记录
 
@@ -112,3 +112,4 @@ description: 工程保障链方法论引擎——以可复核性（「我们没�
   - **盯防① 引擎嵌套关系（assurance-methodology × ops-improvement-loop）**：六相环与七相 P0–P6 是嵌套调用而非并列重复——第 2「解决」相即把问题路由进 必优（P0–P6）的调用点。**盯防条件**：若实战中六相环被证明与 P0–P6 语义同构，须走变更控制（chapters/00 §0.4）将六相环归并为 P0–P6 的实例，禁两套环各自独立演化。
   - **盯防② 季度动作归并观察（保障线 × framework-review）**：M7 门禁 G7 季度复核入口与 P2/P5「每季」判据，功能上靠近 framework-review 的季度节律。**盯防条件**：保障线常态化后季度动作高频重叠时，评估将 framework-review 收编为保障线季复实例（现保留——framework-review 触发面独立、保留成本低，不动）。
 - 2026-12-29 v1.1（P6 落位路由补正 · 用户确认）：横轴 P6 技能组合补「落位动作按编排契约语义路由 skill-onboarding（命名预检 / 三件登记 / 索引回填）」——依据 = 编排契约 `skill-combination-contract.md` 扩展行把落位检查单挂载于扩展类工单，assurance-methodology P6 落位动作与之同一语义面；版本三源同步 README §7.1 → v1.1（linkage-map §二 行保持 v1.0 创建口径不动，append-only 纪律）；既有行语义不变。
+- 2026-12-29 v1.2（唤醒词 `必保` 接入 · 用户裁定白名单 6→7 扩展，修订 2026-12-27 六词封闭裁定）：新增入口全文 `docs/agents/prompts/wake-words/assurance-methodology.md`（四节触发契约 · 薄指针不复制正文）；同步面 = 协议副本白名单枚举行 + AGENTS.md 逐词在位（EN/CN 入口节 + 协议内核例外行）+ README §7.1 唤醒词列 + `scripts/check_wake_words.py` 期望技能集（5→6）+ generate_index 索引回填（docs 计数）+ validate_skill.py 唤醒词联动断言；版本三源同步 v1.2。
