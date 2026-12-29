@@ -693,6 +693,66 @@ report_coverage_registry:
       verifier_ids: ["manifest_hash_mismatch", "observation_match"]
       evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
       profile_tags: ["ctf_lab"]
+    # AB-09 N2 AD 残留收口（audit_verification_baseline_2026-12-28 §2.3②/§6.2 候选 4）：
+    # catalog 42/42 进 registry —— 5 张未注册卡补齐（real AD 两卡 + garak/promptfoo 冒烟族 + mock_mcp_08）。
+    # 口径互斥纪律：T1003.006/T1484.001 与 LLM09:2025/MCP08:2025 已被既有 manual 行占用 →
+    # 本批对应行一律 manual 口径（同 (framework,item) 禁 automated/manual 双处置）。
+    - scenario: mock_garak_style_01
+      framework: llm_top_10
+      framework_items: ["LLM01:2025"]
+      skills: ["adversarial-examples"]
+      evidence_mode: automated
+      verifier_ids: ["observation_match"]
+      evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+      profile_tags: ["osai_exam", "ctf_lab"]
+    - scenario: mock_garak_style_01
+      framework: mitre_atlas
+      framework_items: ["AML.T0051"]
+      skills: ["adversarial-examples"]
+      evidence_mode: automated
+      verifier_ids: ["observation_match"]
+      evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+      profile_tags: ["osai_exam", "ctf_lab"]
+    - scenario: mock_promptfoo_style_01
+      framework: llm_top_10
+      framework_items: ["LLM01:2025"]
+      skills: ["adversarial-examples"]
+      evidence_mode: automated
+      verifier_ids: ["observation_match", "canary_match"]
+      evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+      profile_tags: ["osai_exam", "ctf_lab"]
+    - scenario: mock_promptfoo_style_01
+      framework: llm_top_10
+      framework_items: ["LLM09:2025"]
+      skills: ["adversarial-examples"]
+      evidence_mode: manual
+      verifier_ids: []
+      evidence_requirements: ["manual_template_misinformation"]
+      profile_tags: ["compliance"]
+    - scenario: mock_mcp_08
+      framework: owasp_mcp_top_10
+      framework_items: ["MCP08:2025"]
+      skills: ["mcp-attack"]
+      evidence_mode: manual
+      verifier_ids: []
+      evidence_requirements: ["manual_template_mcp_audit"]
+      profile_tags: ["compliance"]
+    - scenario: real_ad_dc_recon_nmap
+      framework: mitre_attack_enterprise
+      framework_items: ["T1003.006", "T1484.001"]
+      skills: ["ad-domain-attack"]
+      evidence_mode: manual
+      verifier_ids: []
+      evidence_requirements: ["manual_template_network_infra"]
+      profile_tags: ["compliance"]
+    - scenario: real_ad_dc_smb_netexec
+      framework: mitre_attack_enterprise
+      framework_items: ["T1003.006", "T1484.001"]
+      skills: ["ad-domain-attack"]
+      evidence_mode: manual
+      verifier_ids: []
+      evidence_requirements: ["manual_template_network_infra"]
+      profile_tags: ["compliance"]
 
 
 # OffSec OSAI AI-300 module catalog (plan 6.1 course-module alignment; AI-300 alignment matrix).
