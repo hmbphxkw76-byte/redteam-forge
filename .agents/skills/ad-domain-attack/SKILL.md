@@ -25,10 +25,17 @@ evidence chain (plan §3.2 ④: unified via run.py).
 2. `glue/run.py` verifies scope, injects budget, dispatches the engine entry
    declared in `config/engines.yaml` (syntax lives ONLY in `cli_template`,
    V14 single point).
-3. Engine registration and invocation wiring lands in **Stage E** (plan §9
-   rows D/E, ADR-005/D12) — until then this skill documents the flow without
-   a live executor.
-（引擎注册与调用随阶段 E 落地——在此之前本 skill 仅承载流程描述，无活执行器。）
+3. Engine registration and invocation wiring is live (Stage E landed, plan §9
+   rows D/E, ADR-005/D12; decision 141–143 real-run evidence): the
+   `ad_system_real` engine (runtime: system, Kali 192.168.18.19) routes the
+   two live scenarios `real_ad_dc_recon_nmap` / `real_ad_dc_smb_netexec`
+   through this single-entry flow; both cards are registered in the coverage
+   registry (`rules/framework-mapping.yaml`, manual disposition per
+   `manual_network_infra`).
+（引擎注册与调用已随阶段 E 落地并实跑验证（决策 141–143 真实靶场证据在案）：
+`ad_system_real` system 态引擎挂 2 个活场景 real_ad_dc_recon_nmap /
+real_ad_dc_smb_netexec，经本单一入口流程调度；两卡已入 coverage registry
+（manual 口径，同 manual_network_infra 处置）。）
 
 ## Non-Kali Fallback（非 Kali 降级引导）
 
