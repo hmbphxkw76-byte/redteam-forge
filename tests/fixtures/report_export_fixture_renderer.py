@@ -13,6 +13,11 @@
 - FIXTURE_MALFORMED=1   → stdout 输出非 JSON（畸形 stdout fail-closed 负例）
 - FIXTURE_PAGES=0       → page_count=0（页数校验负例）
 - FIXTURE_MISMATCH=1    → verify 返回错误 pdf_sha256（导出件哈希校验负例）
+- FIXTURE_MAGIC=1       → 桩体改写为非 %PDF- 魔数（格式不合规负例：伪装件声明哈希
+                          自洽且体积达标，仅魔数非法——D-05 负例面收口载体）
+- FIXTURE_ENTRY_MISS=1  → verify entries 缺声明 PDF 名（条目断言负例 · D-05）
+- FIXTURE_ARCHIVE_MISMATCH=1 → verify 返回错误 archive_sha256（archive 哈希断言
+                          负例 · D-05）
 """
 import hashlib
 import json
@@ -34,6 +39,9 @@ def cmd_render(args):
     stub_bytes += b"%% " + (b"0123456789abcdef" * 16) + b"\n"  # 垫至 ≥200 字节
     if os.environ.get("FIXTURE_TINY") == "1":
         stub_bytes = b"%PDF-1.7\n%% tiny stub\n"
+    if os.environ.get("FIXTURE_MAGIC") == "1":
+        # 伪装件：体积达标（≥200B）+ 声明哈希自洽，仅魔数非法（非 %PDF- 开头）
+        stub_bytes = b"NOT-A-PDF-FILE\n" + (b"A" * 240)
     pdf_path.write_bytes(stub_bytes)
     Path(args.archive).write_bytes(stub_bytes)  # 桩 7z = 字节拷贝（verify 自洽）
     payload = {
@@ -68,7 +76,11 @@ def cmd_verify(args):
     sha = archive_sha
     if os.environ.get("FIXTURE_MISMATCH") == "1":
         sha = "ab" * 32
+    if os.environ.get("FIXTURE_ARCHIVE_MISMATCH") == "1":
+        archive_sha = "cd" * 32
     entries = [args.expect_pdf_name] if args.expect_pdf_name else []
+    if os.environ.get("FIXTURE_ENTRY_MISS") == "1":
+        entries = ["some-other-file.pdf"]
     print(json.dumps({"ok": True, "entries": entries, "pdf_sha256": sha,
                       "archive_sha256": archive_sha},
                      ensure_ascii=False, sort_keys=True))

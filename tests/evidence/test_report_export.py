@@ -357,6 +357,71 @@ class TestExportPipeline(unittest.TestCase):
             self.assertEqual((d_dir / "report.md").read_text(encoding="utf-8"), "旧交付物")
 
 
+class TestD05NamingAndFormatNegatives(unittest.TestCase):
+    """D-05 导出件命名/格式负例收口（item_list §二 SDE-D-05 · 1229-D05）。
+
+    三类负例中已有载体补全缺口分支：
+    - 非法命名：osid 六形态（TestNamingRules）+ 路径穿越纵深 name_traversal_rejected；
+    - 缺双证导出：三层守卫（build_card raise / gate blocked / report_gate_blocked，
+      test_operator_integration.py 承载，本类不重复）；
+    - 格式不合规：malformed/0页/尺寸过小（TestExportPipeline）+ 伪装件魔数校验 +
+      verify 条目断言 + verify archive 哈希断言（本类新增）。
+    """
+
+    def _export(self, tmpdir, **kwargs):
+        (tmpdir / "report.md").write_text("# 报告\n正文", encoding="utf-8")
+        base = dict(
+            markdown_path=tmpdir / "report.md",
+            template_path=TEMPLATE_PATH,
+            osid="OS-12345",
+            engine_id="report_export",
+            renderer_argv=_renderer_cmd("render", tmpdir)[0],
+            verify_argv=None,
+            workdir=tmpdir,
+        )
+        base.update(kwargs)
+        return rx.export_campaign_report(tmpdir, **base)
+
+    def test_traversal_osid_fails_closed(self):
+        """命名负例纵深：osid 经白名单已拒穿越形态；直接拼 name 面同样拒（防御双面）。"""
+        for bad in ("../evil", "a/b", "a\\b", "..", "OS-12..3"):
+            with self.subTest(osid=bad):
+                with self.assertRaises(rx.ReportExportError):
+                    rx.render_pdf_name(VALID_TEMPLATE, bad)
+                with self.assertRaises(rx.ReportExportError):
+                    rx.render_archive_name(VALID_TEMPLATE, bad)
+
+    def test_fake_pdf_magic_fails_closed(self):
+        """格式负例：伪装件（非 %PDF- 魔数、体积达标、声明哈希自洽）→ fail-closed。"""
+        with tempfile.TemporaryDirectory() as td:
+            tmpdir = pathlib.Path(td)
+            argv, env = _renderer_cmd("render", tmpdir, extra_env={"FIXTURE_MAGIC": "1"})
+            with self.assertRaises(rx.ReportExportError):
+                self._export(tmpdir, renderer_argv=argv, renderer_env=env)
+
+    def test_verify_entry_missing_fails_closed(self):
+        """格式负例：verify 条目断言——entries 缺渲染声明 PDF 名 → fail-closed。"""
+        with tempfile.TemporaryDirectory() as td:
+            tmpdir = pathlib.Path(td)
+            r_argv, _ = _renderer_cmd("render", tmpdir)
+            v_argv, v_env = _renderer_cmd("verify", tmpdir,
+                                          extra_env={"FIXTURE_ENTRY_MISS": "1"})
+            with self.assertRaises(rx.ReportExportError):
+                self._export(tmpdir, renderer_argv=r_argv, verify_argv=v_argv,
+                             verify_env=v_env)
+
+    def test_verify_archive_hash_mismatch_fails_closed(self):
+        """格式负例：verify archive 哈希断言——archive_sha256 与声明不符 → fail-closed。"""
+        with tempfile.TemporaryDirectory() as td:
+            tmpdir = pathlib.Path(td)
+            r_argv, _ = _renderer_cmd("render", tmpdir)
+            v_argv, v_env = _renderer_cmd("verify", tmpdir,
+                                          extra_env={"FIXTURE_ARCHIVE_MISMATCH": "1"})
+            with self.assertRaises(rx.ReportExportError):
+                self._export(tmpdir, renderer_argv=r_argv, verify_argv=v_argv,
+                             verify_env=v_env)
+
+
 class TestIsolatedVenvRealRender(unittest.TestCase):
     """隔离 venv 真实渲染冒烟（done_when：隔离 venv 装载成功 + PDF/7z 导出件生成）。
 
