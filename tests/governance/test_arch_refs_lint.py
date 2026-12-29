@@ -391,6 +391,43 @@ class TestLintBudgetGate(TestLintArchRefs):
         lint.check_budget(problems)
         self.assertFalse(any("AGENTS.md" in p for p in problems))
 
+    def test_handwritten_lines_matches_physical_lines_caliber(self):
+        # AB-04 · N1 门禁双口径修复（基线第 7.2 节 N1 / 第 4.6 节建议 5 / 第 3.1 节）：
+        # _handwritten_lines 旧实现 split("\n") 枚举对尾换行文件多计 1 幻影行
+        # （= 物理行 +1），与同文件 check_budget 钦定 len(splitlines()) 口径分裂
+        # （旧错实证：「114→104」物理行叙事被门禁读作 105）。修复后三断言：
+        # ① 尾换行文件：手写面 == 物理行口径（差值 0）；
+        # ② 计数载体唯一性：模块源码计数逻辑禁 split("\n")（P5 计数单一 function）；
+        # ③ 幻影行负样本：无尾换行文件计数不受影响（语义不变）。
+        genmark = "<!-- " + "generated:" + "start -->"
+        genmark_end = "<!-- " + "generated:" + "end -->"
+        # 构造：版本头 1 行 + 手写 4 行 + 生成块 3 行，尾换行结尾（read_text 归一后）
+        lines = ["> version: 0.1.0 | 2026-12-19 | plan: v7.0",
+                 "手写行 1", "手写行 2", "手写行 3", "手写行 4",
+                 genmark, "生成资产行", genmark_end]
+        text = "\n".join(lines) + "\n"
+        agents = self.fx.root / "AGENTS.md"
+        agents.write_text(text, encoding="utf-8")
+        physical_total = len(text.splitlines())
+        # 手写面构造即知 = 5（1 版本头 + 4 手写行；生成块 3 行含标记全剔除），
+        # 期望值取字面数（独立 oracle），不以平行实现推导防循环论证。
+        self.assertEqual(8, physical_total)  # 尾换行：8 内容行（splitlines 不产幻影行）
+        # ① 修复后口径 = 物理行口径（len(splitlines()) 语义）：手写面 5
+        self.assertEqual(5, lint._handwritten_lines(str(agents)))
+        # ①' 旧错必失败对照：split 枚举旧口径必为 6（+1 幻影行，幻影行在生成块
+        # 外被计数）——修复后断言禁回退（旧树复放本用例必红）
+        self.assertNotEqual(6, lint._handwritten_lines(str(agents)))
+        # ② 计数单一 function：_handwritten_lines 源码禁 split("\n") 载体
+        # （P5 建议原文 = splitlines 语义单点；模块其余 split("\n") 均为逐行
+        # 解析非计数，不在本断言范围——仅钉计数函数自身源码段）
+        src = pathlib.Path(lint.__file__).read_text(encoding="utf-8")
+        fn_src = src.split("def _handwritten_lines", 1)[1].split("\ndef ", 1)[0]
+        self.assertNotIn('split("\\n")', fn_src)
+        self.assertIn("splitlines", fn_src)
+        # ③ 无尾换行文件：计数语义不变（无幻影行差异面）
+        agents.write_text("\n".join(lines), encoding="utf-8")
+        self.assertEqual(5, lint._handwritten_lines(str(agents)))
+
     def test_index_over_cap_reported(self):
         # INDEX.md 61 行 > 60 → 阻断（保持版本行/13 行注册表防检查 2/3 干扰）
         rows = ["| %s%d | chapters/%02d_ch.md | 摘要 |" % (SEC, n, n)
