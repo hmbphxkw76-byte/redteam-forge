@@ -11,8 +11,8 @@
   B 三源登记一致（F-09b/c 同口径）：skills/ 目录 ⊆ README §7.1 表且版本一致
     ⊆ dev-workflow references/linkage-map.md §二 登记集
   C 状态面：state/*.jsonl 每行可解析 JSON、末行 phase ∈ 枚举
-  D 红线：零唤醒词占用（frontmatter 无 wake_word 键）、零绕行命令 token
-    （pyrit_scan 直连）、零 .agents/skills/ 复制
+  D 红线：唤醒词入口联动（wake_word=必保 + skill_source + 版本一致）、
+    零绕行命令 token（pyrit_scan 直连）、零 .agents/skills/ 复制
 """
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ from pathlib import Path
 SKILL_DIR = Path(__file__).resolve().parent.parent
 REPO = SKILL_DIR.parent.parent.parent
 NAME = "assurance-methodology"
-VERSION = "1.1"
+VERSION = "1.2"
 SECTIONS = (
     "何时用", "权威输入", "核心原则", "六相微迭代环", "纵轴注册表",
     "横轴注册表", "执行序", "状态与数据完整性", "红线", "自动验证", "记录",
@@ -117,8 +117,17 @@ def main() -> int:
                 pass  # 已在逐行断言报错
 
     # ── D 红线 ───────────────────────────────────────────────────────────
-    if "wake_word" in fm:
-        problems.append("wake_word key present（本技能零唤醒词占用，白名单封闭）")
+    entry = REPO / "docs" / "agents" / "prompts" / "wake-words" / f"{NAME}.md"
+    if not entry.is_file():
+        problems.append(f"wake-words entry missing: docs/agents/prompts/wake-words/{NAME}.md")
+    else:
+        efm = frontmatter(entry.read_text(encoding="utf-8"))
+        if efm.get("wake_word") != "必保":
+            problems.append(f"entry wake_word drift: {efm.get('wake_word')!r} != 必保")
+        if efm.get("skill_version") != VERSION:
+            problems.append(f"entry skill_version drift: {efm.get('skill_version')!r} != {VERSION}")
+        if efm.get("skill_source") != f".planning/skills/{NAME}/SKILL.md":
+            problems.append(f"entry skill_source drift: {efm.get('skill_source')!r}")
     if "pyrit_scan" in text:
         problems.append("bypass token found: pyrit_scan（禁直连引擎 CLI）")
     if AGENTS_SKILL_COPY.exists():
