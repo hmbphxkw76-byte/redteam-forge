@@ -53,6 +53,7 @@
 | requirement-bootstrap（第 6 技能） | `.planning/skills/requirement-bootstrap/`（2026-12-25 v1.0） | 需求实例化（三配套对齐先例 / slug 置位 / 闭环归档）；SSOT 触达面 = 08 §8.3 CI 版本一致 + 07 §7.1 slug 纪律 + docs/architecture 禁写红线 |
 | ops-improvement-loop（第 7 技能） | `.planning/skills/ops-improvement-loop/`（2026-12-25 v1.0） | 治理迭代元循环（七相 P0–P6 + 载体五级分级晋升）；SSOT 间接触达 = 经 arch-ssot-governance 三命令通道（晋升恒量可能落 docs/** 时走 §0.4） |
 | day-shift-ops（第 8 技能） | `.planning/skills/day-shift-ops/`（2026-12-27 v1.0 · 现势 v1.2） | 白班高吞吐开发 + 日→夜交接六检 G1–G6；SSOT 触达面 = 00 §0.4 L0 七项清单转述 + 04 §4.3 唯一入口 + 08 §8.1 fail-closed 转述面 |
+| assurance-methodology（第 9 技能） | `.planning/skills/assurance-methodology/`（2026-12-29 v1.0） | 工程保障链方法论引擎（六相微迭代环 · 纵轴 M0–M7 + 横轴 P1–P7 · ASR 第一原则兑换链）；SSOT 触达面 = 无直触（评估输入只读 execution_status.md；文档面一律走 arch-ssot-governance 三命令） |
 
 ## 三、使用协议（R-03 文档联动门 · 半自动）
 
@@ -73,3 +74,4 @@
 - 2026-12-25 v1.5（arch-ssot-governance 接线 · 用户确认；同日因并发分支切换丢失后重放）：dev-workflow SKILL §3.5 写入后校验升级为调用 `.planning/skills/arch-ssot-governance/`（三命令 + 漂移修复 + 自校验；分工 = linkage-map 前置 / governance 后置）；§三.5 同步；映射行零改动。
 - 2026-12-25 v1.6（P0 补登记 · 衔接一致性收口）：§二 归属速查 append arch-ssot-governance 登记行（第 3 技能 · 落位/接线依据 ssot-minimize 用户拍板）；既有行零改动，append-only 纪律不变。
 - 2026-12-28 v1.7（登记覆盖度门落地 · 决策 182 · 用户「全部按 必优」拍板）：§一 append 3 行（00 §0.4 全体技能指针面 / §11.2 changelog 载体迁移后口径 / 预算门 R-GOV-10 v8.2）；§二 append 5 技能登记行（night-relay-ops / skill-onboarding / requirement-bootstrap / ops-improvement-loop / day-shift-ops · 审计缺口修补）+ dev-workflow/framework-review 复合行拆分为逐技能命名形态（v1.12 / 第 2 技能）；配套 = dev-workflow validate F-09b/F-09c 登记覆盖度断言（红笔 ed43502 先例 7 缺 + 2 版本漂移实弹拦截）。
+- 2026-12-29 v1.8（assurance-methodology 接入 · 用户确认对话图谱 v3 定稿 + 执行序 P1 先行裁定）：§二 append 第 9 技能登记行；配套 = .planning/README.md §7.1（含分域索引行）同批登记 + 技能自校验 validate_skill.py（三源一致 + 状态面 + 红线断言）；既有行语义不变。
