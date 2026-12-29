@@ -42,13 +42,20 @@ def make_spec(version: str) -> dict:
 
 
 def make_proposal(*, version: str, provenance: dict, sample: dict,
-                  replay_ir: dict, replay_ok: bool = True) -> dict:
-    """合法回灌提案（变更提案 + 版本递增 + T1 回放结果 + D13 式 provenance）。"""
+                  replay_ir: dict, replay_ok: bool = True,
+                  spec: dict | None = None) -> dict:
+    """合法回灌提案（变更提案 + 版本递增 + T1 回放结果 + D13 式 provenance）。
+
+    sample 结构 = {"params": {...}, "spec": <新版本 skill spec>}——registry 用
+    spec+params 复演 compile_plan 得出回放 plan_hash（确定性编译即回放同结果）。
+    """
+    if spec is None:
+        spec = make_spec(version)
+    sample = {**sample, "spec": spec}
     return {
         "schema_version": 1,
         "entry_id": "replay-probe/probe_chain",
         "kind": "procedure_update",
-        "from_version": "2.0.0",
         "to_version": version,
         "changes": {"note": "param default tuning from engagement review"},
         "replay": {"tier": "T1", "ok": replay_ok, "plan_hash": replay_ir["plan_hash"],
@@ -63,11 +70,13 @@ class TestE03ExperienceReplayRegistry(unittest.TestCase):
     def setUp(self):
         self.ledger = CampaignLedger()
         # 最小合法 envelope（ApprovalGate 既有面 · targets/allowed/budget 三必填）
+        # gate 与 authority 同一把密钥（gate 内部自建 authority 验签 · approval.py:218）
+        self._key = b"e03-test-key-0123456789abcdef"
         self.gate = ApprovalGate(
             envelope={"targets": ["t1"], "allowed_action_types": ["probe"],
                       "budget_units": 100},
-            ledger=self.ledger, timeout_seconds=3600, now=0.0)
-        self.authority = ApprovalTokenAuthority(b"e03-test-key-0123456789abcdef")
+            ledger=self.ledger, timeout_seconds=3600, now=0.0, key=self._key)
+        self.authority = ApprovalTokenAuthority(self._key)
 
     # ── 提案/IR 辅助 ──
 
@@ -255,7 +264,12 @@ class TestE03ExperienceReplayRegistry(unittest.TestCase):
         self.assertEqual(reg.snapshot(), [])
 
     def test_version_increment_enforced(self):
-        """版本递增（不原地改）：同 entry 同版本重复提案 = 原地改试图 → 拒。"""
+        """版本递增（不原地改）：同 entry 同版本已 T0 在册 → 再提案该版本 = 原地改 → 拒。
+
+        幂等边界（AB-27）只覆盖完全逐字节相同的提案（test_duplicate_replay_idempotent
+        验证：同 proposal 对象重放零新事件）；同版本但 provenance 不同（不同 basis）=
+        对既有 T0 版本的重复定义，拒（版本递增语义，§5.4 不原地改）。
+        """
         reg = skillbook.ProcedureRegistry(ledger=self.ledger)
         p, ir = self._proposal(), self._ir()
         rid = self._approve("apr-e03-v1")
@@ -264,7 +278,7 @@ class TestE03ExperienceReplayRegistry(unittest.TestCase):
         dup = make_proposal(
             version="2.1.0",
             provenance={"reviewed_at": "2026-12-29", "source_campaign": "e03-demo",
-                        "basis": "dup"},
+                        "basis": "different-basis-not-byte-identical"},
             sample={"params": {"target_behavior": "fixed-sample-alpha"}},
             replay_ir=ir)
         rid2 = self._approve("apr-e03-v2")
