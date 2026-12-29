@@ -259,3 +259,210 @@ class PlanRecord:
                 raise PlanRecordError(
                     f"resolve: landing {key!r} plan identity drift (fail-closed)")
         return dict(expected)
+
+
+# ── 经验回灌 registry（SDE-E-03 · 设计 §5.4 闭环 / §八 AC-09 · AB-27）──────────
+#
+# 设计 §5.4 :324 闭环原文：procedure_review → 变更提案 → 版本递增（不原地改）→
+# T1 隔离回放（固定历史样本）→ 达标 + D13 式 provenance + 人工批准 → T0 生效；
+# 全部记录到 procedure registry。AC-09 :376：T1 回放一致并过人工审批；无
+# provenance 的升级被拒。AB-27：provenance 必带 + 重复回灌幂等 + 与 AB-19 正交。
+# 审批复用 ApprovalGate 既有面（注入式：调用方传 gate/authority/approval request_id，
+# 本模块零 approval import——V1 边白名单不动）。
+#
+# T1 回放一致的可观测断言（done_when 逐字）：新版本 procedure 对固定历史样本
+# （proposal.replay.sample.params）重新 compile_plan 产出 plan_hash 与提案携带的
+# proposal.replay.plan_hash 逐字节相等——确定性编译（§4.4 同 procedure 同参数
+# 输出字节相同）即回放同结果。
+
+PROCEDURE_EVENT_NAMES = ("procedure.proposed", "procedure.replay_passed",
+                         "procedure.promoted", "procedure.rejected")
+
+_PROCEDURE_ENTRY_KEYS = frozenset({
+    "schema_version", "entry_id", "kind", "to_version",
+    "changes", "replay", "provenance"})
+_PROCEDURE_KINDS = frozenset({"procedure_update"})
+_PROCEDURE_REPLAY_KEYS = frozenset({"tier", "ok", "plan_hash", "sample"})
+
+
+def _procedure_reject(ledger, *, entry_id: str, reason: str, at: float) -> None:
+    if ledger is not None:
+        ledger.append("procedure.rejected", entry_id=entry_id, reason=reason, at=at)
+
+
+class ProcedureRegistry:
+    """procedure 版本库 + T1 回放闸 + T0 晋升（事件溯源，ledger 注入可选）。
+
+    promote 单入口五闸（顺序执行，任一不过 fail-closed 拒且零状态变化）：
+      ① schema/闭集（提案键封闭、kind 封闭、replay 键封闭、tier 必须 T1）；
+      ② provenance 必带非空（AC-09 fail-closed 逐字）；
+      ③ T1 回放一致：对 replay.sample.params 重新 compile_plan，plan_hash 与
+        proposal.replay.plan_hash 逐字节相等（同结果可观测断言，§5.4）；
+      ④ 版本递增不原地改：同 entry_id 同 to_version 已在册 → 拒；已 T0 在册的
+        同 entry 幂等短路（重复回灌 AB-27，零新事件）；
+      ⑤ 人工批准经 ApprovalGate 既有面：approval request_id 须在 gate 内
+        granted 态（未提交/awaiting/denied/timed_out 一律拒）。
+    通过后登记 registry（status=T0）并按序入账 procedure.proposed →
+    procedure.replay_passed → procedure.promoted（CampaignLedger 链承载）。
+    """
+
+    def __init__(self, *, ledger: Optional[Any] = None) -> None:
+        self._ledger = ledger
+        self._records: list = []
+
+    def snapshot(self) -> list:
+        """当前 registry 快照（浅拷贝列表；记录体不可变语义由调用方遵守）。"""
+        return list(self._records)
+
+    def promote(self, *, proposal: dict, ir: dict, gate: Any, authority: Any,
+                approver: str, now: float, approval: Optional[str] = None) -> dict:
+        if not isinstance(proposal, dict) or set(proposal) != _PROCEDURE_ENTRY_KEYS:
+            _procedure_reject(self._ledger, entry_id="?", reason="proposal_schema",
+                              at=now)
+            raise SkillSpecError([_err("SKILL_SCHEMA_INVALID",
+                                       "proposal_schema_invalid_closed_keys")])
+        entry_id = proposal.get("entry_id")
+        if not isinstance(entry_id, str) or not entry_id.strip():
+            raise SkillSpecError([_err("SKILL_SCHEMA_INVALID",
+                                       "proposal_entry_id_invalid")])
+        moment = float(now)
+
+        # ① schema/闭集
+        if proposal.get("kind") not in _PROCEDURE_KINDS:
+            _procedure_reject(self._ledger, entry_id=entry_id,
+                              reason="kind_not_allowed", at=moment)
+            raise SkillSpecError([_err("SKILL_SCHEMA_INVALID",
+                                       f"proposal_kind_invalid:{proposal.get('kind')}")])
+        replay = proposal.get("replay")
+        if not isinstance(replay, dict) or set(replay) != _PROCEDURE_REPLAY_KEYS:
+            _procedure_reject(self._ledger, entry_id=entry_id,
+                              reason="replay_schema", at=moment)
+            raise SkillSpecError([_err("SKILL_SCHEMA_INVALID",
+                                       "proposal_replay_schema_invalid")])
+        if replay.get("tier") != "T1":
+            _procedure_reject(self._ledger, entry_id=entry_id,
+                              reason="replay_tier_not_T1", at=moment)
+            raise SkillSpecError([_err("SKILL_SCHEMA_INVALID",
+                                       "replay_tier_must_be_T1")])
+        if replay.get("ok") is not True:
+            _procedure_reject(self._ledger, entry_id=entry_id,
+                              reason="replay_not_passed", at=moment)
+            raise SkillSpecError([_err("SKILL_SCHEMA_INVALID",
+                                       "replay_not_passed")])
+
+        # ② provenance 必带非空（AC-09 逐字 fail-closed）
+        provenance = proposal.get("provenance")
+        if not isinstance(provenance, dict) or not provenance:
+            _procedure_reject(self._ledger, entry_id=entry_id,
+                              reason="provenance_missing", at=moment)
+            raise SkillSpecError([_err("SKILL_SCHEMA_INVALID",
+                                       "provenance_missing_or_empty")])
+
+        # ③ T1 回放一致（可观测同结果断言）
+        sample = replay.get("sample")
+        if not isinstance(sample, dict) or not isinstance(sample.get("params"), dict):
+            _procedure_reject(self._ledger, entry_id=entry_id,
+                              reason="replay_sample_schema", at=moment)
+            raise SkillSpecError([_err("SKILL_SCHEMA_INVALID",
+                                       "replay_sample_params_missing")])
+        if not isinstance(ir, dict) or not verify_plan_hash(ir):
+            _procedure_reject(self._ledger, entry_id=entry_id,
+                              reason="ir_invalid", at=moment)
+            raise SkillSpecError([_err("SKILL_SCHEMA_INVALID",
+                                       "promote_ir_invalid_plan_hash")])
+        replay_ir = compile_plan_by_entry(entry_id, spec=sample.get("spec"),
+                                          params=sample["params"])
+        if replay_ir["plan_hash"] != replay.get("plan_hash"):
+            _procedure_reject(self._ledger, entry_id=entry_id,
+                              reason="replay_hash_mismatch", at=moment)
+            raise SkillSpecError([_err("SKILL_SCHEMA_INVALID",
+                                       "replay_plan_hash_mismatch")])
+        if replay_ir["plan_hash"] != ir["plan_hash"]:
+            _procedure_reject(self._ledger, entry_id=entry_id,
+                              reason="ir_replay_hash_mismatch", at=moment)
+            raise SkillSpecError([_err("SKILL_SCHEMA_INVALID",
+                                       "promote_ir_replay_mismatch")])
+
+        # ④ 版本纪律：逐字节相同提案幂等短路 / 同版本不同内容原地改拒
+        prior = [r for r in self._records if r["entry_id"] == entry_id]
+        if prior:
+            if any(r["to_version"] == proposal.get("to_version") for r in prior):
+                byte_identical = any(
+                    r["to_version"] == proposal.get("to_version")
+                    and r["changes"] == proposal.get("changes")
+                    and r["provenance"] == provenance
+                    and r["replay"]["plan_hash"] == replay["plan_hash"]
+                    for r in prior)
+                if byte_identical:
+                    # 重复回灌幂等（AB-27）：同 entry 同版本逐字节相同 → 返回既有
+                    # 记录零新事件（零新 proposed/promoted）
+                    return dict([r for r in prior
+                                 if r["to_version"] == proposal.get("to_version")
+                                 and r["changes"] == proposal.get("changes")
+                                 and r["provenance"] == provenance][0])
+                _procedure_reject(self._ledger, entry_id=entry_id,
+                                  reason="version_already_exists", at=moment)
+                raise SkillSpecError([_err("SKILL_SCHEMA_INVALID",
+                                           "version_already_exists_in_place_edit")])
+
+        # ⑤ 人工批准经 ApprovalGate 既有面（granted 态硬闸）
+        if not isinstance(approval, str) or not approval.strip():
+            _procedure_reject(self._ledger, entry_id=entry_id,
+                              reason="approval_missing", at=moment)
+            raise SkillSpecError([_err("SKILL_SCHEMA_INVALID",
+                                       "approval_request_id_missing")])
+        record = gate.request_decision(approval) if gate is not None else None
+        if record != "granted":
+            _procedure_reject(self._ledger, entry_id=entry_id,
+                              reason=f"approval_not_granted:{record}",
+                              at=moment)
+            raise SkillSpecError([_err("SKILL_SCHEMA_INVALID",
+                                       f"approval_not_granted:{record}")])
+
+        # 全闸通过：登记 + 三事件按序入账（CampaignLedger 链承载）
+        if self._ledger is not None:
+            self._ledger.append("procedure.proposed", entry_id=entry_id,
+                                kind=proposal["kind"],
+                                to_version=proposal.get("to_version"), at=moment)
+            self._ledger.append("procedure.replay_passed", entry_id=entry_id,
+                                tier="T1", plan_hash=replay["plan_hash"], at=moment)
+            self._ledger.append("procedure.promoted", entry_id=entry_id,
+                                to_version=proposal.get("to_version"),
+                                approver=approver, approval_request_id=approval,
+                                at=moment)
+        entry = {
+            "entry_id": entry_id,
+            "kind": proposal["kind"],
+            "to_version": proposal.get("to_version"),
+            "changes": proposal.get("changes"),
+            "provenance": dict(provenance),
+            "replay": {"tier": "T1", "ok": True,
+                       "plan_hash": replay["plan_hash"],
+                       "sample": replay.get("sample")},
+            "approval_request_id": approval,
+            "approver": approver,
+            "status": "T0",
+            "promoted_at": moment,
+        }
+        self._records.append(entry)
+        return dict(entry)
+
+
+def compile_plan_by_entry(entry_id: str, *, spec: Optional[dict] = None,
+                          params: Optional[dict] = None) -> dict:
+    """按 entry_id（"<skill>/<procedure>"）回放编译（§5.4 固定历史样本复演）。
+
+    spec 缺省 None：由测试/调用方注入（registry 不做文件系统发现——零网络零
+    IO 纪律）；params 为绑定参数。entry_id 形态非法 fail-closed。
+    """
+    if not isinstance(entry_id, str) or "/" not in entry_id:
+        raise SkillSpecError([_err("SKILL_SCHEMA_INVALID",
+                                   "entry_id_must_be_skill_procedure")])
+    skill_id, procedure_id = entry_id.split("/", 1)
+    if spec is None:
+        raise SkillSpecError([_err("SKILL_SCHEMA_INVALID",
+                                   "replay_spec_required")])
+    if not isinstance(spec, dict) or spec.get("skill") != skill_id:
+        raise SkillSpecError([_err("SKILL_SCHEMA_INVALID",
+                                   "replay_spec_skill_mismatch")])
+    return compile_plan(spec, procedure_id, params)
