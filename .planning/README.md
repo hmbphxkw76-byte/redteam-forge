@@ -93,7 +93,7 @@
 | dev-workflow | v1.12 | 唯一流程编排入口（P1–P5 状态机 + 自主决策 + 多 Agent 并发 + 双机协议） | 「按 dev-workflow 执行」/ 续跑入口 | `必开` |
 | framework-review | v1.2 | 框架映射季度复核（版本/快照/ATLAS release 核对） | 维护期节律 / 显式输入 | — |
 | arch-ssot-governance | v2.2 | 架构文档治理（三层自动门 + R-03 写入后验证 + 反思三问 + 预算门 R-GOV-10 + 升版涟漪排查） | 修改 docs/** 时 / dev-workflow 联动 | `必核` |
-| night-relay-ops | v1.5 | 夜跑验收自测 + 排障决策表 + 预确认清单操作流 | 夜跑部署前 / 调度排障 | `夜验` |
+| night-relay-ops | v1.6 | 夜跑验收自测 + 排障决策表 + 预确认清单操作流 | 夜跑部署前 / 调度排障 | `夜验` |
 | skill-onboarding | v1.0 | 扩展资产落位检查单（S-EX-3 分级 / 命名预检 / 三件登记 / 载荷三件套 / 索引回填） | dev-workflow P2 扩展类工单 / 显式输入 | — |
 | requirement-bootstrap | v1.0 | 需求实例化（三配套对齐先例 / slug 置位与 CI 联动核对 / 闭环归档） | dev-workflow P1 新需求立项 / 显式输入 | — |
 | ops-improvement-loop | v1.1 | 运维治理闭环（七相 P0–P6 + 载体五级分级晋升 + terminal_state_check 终态机械化核验） | 「治理闭环」/ 显式输入 | `必优` |
