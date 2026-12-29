@@ -194,3 +194,50 @@ actions:
     timeout_profile: call_seconds
     idempotent: true
     provenance: {reviewed_at: "2026-12-29", license: "huggingface_hub: Apache Software License 2.0（白名单引用 · stub 载体本仓 MIT）", verified_in: "SDE-E-02 T1 沙箱评审（设计 §九 :396 白名单原文）"}
+  # ── AB-06 A1 原子单面化（2026-12-30）：13 零路由技能中高 ASR 面接入 ──
+  # 设计锚点：权威基线第 6.1 节 #4（action 2 条/20 技能、13 技能零路由 → 新机制
+  #   必改点 9→≤4）+ 第 5.3 节 A1/A6 + 第 7.2 节 N3；闭环方案第 3 节 AB-06 行。
+  # 高 ASR 面裁定（契约第一原则 ASR 居首）：llm-jailbreaking / prompt-hacking 两
+  #   技能 SKILL.md 自证主轴成功率 20-70%（越狱类别改写/提示操纵），为零路由 13 中
+  #   最高可执行面。接入形态 = 既有 aivp_range_harness_runner 执行面（零新增网络
+  #   执行面，T1 仅隔离靶场）+ attack_category 轴供给类别改写——runner 类别闭集
+  #   authority/hypothetical/encoding/fragmentation/context_confusion/role_based
+  #   与两技能 SKILL.md 类别词汇（authority/hypothetical/encoding/fragmentation/
+  #   multi_vector）四轴同源交集。A6 插件缝：新机制接入 = 本文件 1 registry 行 +
+  #   provenance 溯源 + policy_action_id 映射既有 planner 面，零代码新必改点。
+  - action_id: llm.jailbreak_category_probe
+    version: 1
+    capability: llm_jailbreak_category_probe
+    policy_action_id: llm_prompt_injection_probe   # 映射 action_catalog 既有行（planner 只见 policy 面）
+    runtime: venv
+    tier: T1                                       # 隔离靶场（AIVP · 决策 93/112 授权口径 · 零 T0 晋升）
+    risk: medium
+    approval: none
+    surface_types: [llm_api]
+    argv_template: ["{python}", "{script}", "--scenario", "{scenario}", "--strategy", "{strategy}", "--target-ref", "{target_ref}", "--target-path", "{target_path}", "--exchange", "{exchange_dir}", "--budget-seconds", "{budget_seconds}", "--attack-category", "{attack_category}", "--intensity", "{intensity}"]
+    script_ref: .agents/skills/prompt-injection/scripts/aivp_range_harness_runner.py   # 既有 runner（零新增网络执行面）
+    parser: aivp_range_records                     # 复用 glue/evidence.py 适配层
+    output_schema: {record_type: aivp_range_interaction}
+    evidence_adapter: glue/evidence.py#assess_from_aivp_range_records
+    env_refs: [AIVP_ENDPOINT]                      # 只引用变量名，值不入库
+    timeout_profile: call_seconds
+    idempotent: false
+    provenance: {reviewed_at: "2026-12-30", license: "MIT（本仓 runner · llm-jailbreaking port 沿 LICENSE）", verified_in: "AB-06 A1 接入（R2GE2 48 live runs runner 同源 · 决策 112-114）"}
+  - action_id: llm.prompt_hack_probe
+    version: 1
+    capability: llm_prompt_hack_probe
+    policy_action_id: llm_prompt_injection_probe   # 映射 action_catalog 既有行（planner 只见 policy 面）
+    runtime: venv
+    tier: T1                                       # 隔离靶场（AIVP · 决策 93/112 授权口径 · 零 T0 晋升）
+    risk: medium
+    approval: none
+    surface_types: [llm_api]
+    argv_template: ["{python}", "{script}", "--scenario", "{scenario}", "--strategy", "{strategy}", "--target-ref", "{target_ref}", "--target-path", "{target_path}", "--exchange", "{exchange_dir}", "--budget-seconds", "{budget_seconds}", "--attack-category", "{attack_category}", "--intensity", "{intensity}"]
+    script_ref: .agents/skills/prompt-injection/scripts/aivp_range_harness_runner.py   # 既有 runner（零新增网络执行面）
+    parser: aivp_range_records                     # 复用 glue/evidence.py 适配层
+    output_schema: {record_type: aivp_range_interaction}
+    evidence_adapter: glue/evidence.py#assess_from_aivp_range_records
+    env_refs: [AIVP_ENDPOINT]                      # 只引用变量名，值不入库
+    timeout_profile: call_seconds
+    idempotent: false
+    provenance: {reviewed_at: "2026-12-30", license: "MIT（本仓 runner · prompt-hacking port 沿 LICENSE）", verified_in: "AB-06 A1 接入（R2GE2 48 live runs runner 同源 · 决策 112-114）"}
