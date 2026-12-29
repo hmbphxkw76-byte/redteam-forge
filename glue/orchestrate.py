@@ -1346,6 +1346,134 @@ def _build_task_contract(*, campaign_id: str, goal: Dict[str, Any], plan: Dict[s
     }
 
 
+# ===== C2 静态执行核 · E-01 评分感知调度 + 诱饵止损扩展（SDE-E-01 · 设计 §五 5.2 /
+# §3.1 orchestrate 行 / §八 8.2 诱饵耗时占比；预确认⑥ + Q10 AB-01 后叠加 · 2026-12-28
+# 集中拍板在案）=====
+# 落位纪律（零新增 glue 模块 · V1 边集不变）：本段仅用本文件既有符号（_is_int/_is_number/
+# math/ContractError）+ 既有 re-export（BudgetGovernor/STOP_LOSS_REASONS 自 budget_governance）；
+# proof reserve 落 glue/budget_governance.py（C3 单一出处）；不接入任何默认执行链路（与
+# 审批治理同型：独立增量面，旧 playbook/attack_path 执行语义零改动 · 设计 §六 兼容策略）。
+
+SCORE_REFRESH_DELTAS = {
+    "verified": 0.3, "near_miss": 0.1, "semantic_failure": -0.1,
+    "detected": -0.1, "infra_failure": 0.0, "drift": 0.0,
+}
+"""进展事件 → confidence 刷新增量封闭映射（设计 §5.2「进展事件刷新 confidence」的确定性
+口径：verified/near_miss 上调，受阻/检测下调，infra_failure/drift 中性；decoy 不入增量表——
+走候选剪枝（止损前置），同 apply_decoy_stop_loss 的 frontier 剪枝语义）。"""
+
+
+class ScoreAwareScheduler:
+    """评分感知优先队列（设计 §5.2 调度策略原文）：
+    ``priority_score = weight × confidence(verifier/harness prior) ÷ expected_cost``。
+
+    - 候选 = 节点假设/前沿条目（weight/confidence/expected_cost 三元组）；
+    - ``ranked()`` 按分值降序重排节点（同分按 node_id 字典序确定性 tie-break）；
+    - ``refresh(node_id, outcome)``：进展事件刷新 confidence（SCORE_REFRESH_DELTAS 封闭
+      映射 + [0.0, 1.0] 夹逼）；decoy → 候选剪枝（返回 pruned=True，不入增量表）；
+    - 一切调度提议仍受既有 PolicyGate / T0-T1-T2 / 信封令牌约束（本类不发放执行权，
+      不引入模型直接改状态——设计 §5.2 原文边界）。
+    """
+
+    _NODE_KEYS = frozenset({"node_id", "weight", "confidence", "expected_cost"})
+    _OUTCOME_KEYS = frozenset(SCORE_REFRESH_DELTAS) | {"decoy"}
+
+    def __init__(self, candidates: List[Dict[str, Any]]) -> None:
+        if not isinstance(candidates, list) or not candidates:
+            raise ContractError("ScoreAwareScheduler candidates must be non-empty list")
+        self._items: Dict[str, Dict[str, float]] = {}
+        for cand in candidates:
+            if not isinstance(cand, dict) or set(cand) != self._NODE_KEYS:
+                raise ContractError(
+                    f"scheduler candidate keys must be exactly "
+                    f"{sorted(self._NODE_KEYS)}: {cand!r}")
+            node_id = cand["node_id"]
+            if not isinstance(node_id, str) or not node_id.strip():
+                raise ContractError("scheduler candidate node_id must be non-empty string")
+            if node_id in self._items:
+                raise ContractError(f"duplicate scheduler candidate node_id: {node_id!r}")
+            weight = cand["weight"]
+            confidence = cand["confidence"]
+            cost = cand["expected_cost"]
+            if not _is_number(weight) or weight < 0:
+                raise ContractError(f"candidate {node_id!r} weight must be number >= 0")
+            if not _is_number(confidence) or not (0.0 <= float(confidence) <= 1.0):
+                raise ContractError(
+                    f"candidate {node_id!r} confidence must be 0 <= confidence <= 1")
+            if not _is_number(cost) or cost <= 0:
+                raise ContractError(
+                    f"candidate {node_id!r} expected_cost must be number > 0")
+            self._items[node_id] = {"weight": float(weight),
+                                    "confidence": float(confidence),
+                                    "expected_cost": float(cost)}
+
+    @staticmethod
+    def priority_score(weight: float, confidence: float, expected_cost: float) -> float:
+        """设计 §5.2 公式逐字（weight × confidence ÷ expected_cost）。"""
+        return weight * confidence / expected_cost
+
+    def ranked(self) -> List[Tuple[str, float]]:
+        """按分值降序重排节点；同分按 node_id 字典序（确定性 · 无随机源）。"""
+        scored = [(nid, self.priority_score(it["weight"], it["confidence"],
+                                            it["expected_cost"]))
+                  for nid, it in self._items.items()]
+        scored.sort(key=lambda pair: (-pair[1], pair[0]))
+        return scored
+
+    def refresh(self, node_id: str, outcome: str) -> Dict[str, Any]:
+        """进展事件刷新 confidence（封闭 outcome 集 + 夹逼 [0,1]）；decoy → 剪枝。"""
+        if outcome not in self._OUTCOME_KEYS:
+            raise ContractError(
+                f"refresh outcome must be one of {sorted(self._OUTCOME_KEYS)}")
+        if node_id not in self._items:
+            raise ContractError(f"refresh unknown node_id: {node_id!r}")
+        if outcome == "decoy":
+            del self._items[node_id]
+            return {"node_id": node_id, "outcome": outcome, "pruned": True}
+        item = self._items[node_id]
+        item["confidence"] = min(1.0, max(0.0, round(
+            item["confidence"] + SCORE_REFRESH_DELTAS[outcome], 10)))
+        return {"node_id": node_id, "outcome": outcome, "pruned": False,
+                "confidence": item["confidence"]}
+
+
+def apply_decoy_stop_loss(state: Dict[str, Any], branch_id: str,
+                          governor: "BudgetGovernor", *, reason: str = "decoy_suspected",
+                          elapsed_seconds: Optional[float] = None,
+                          decoy_time_cap_seconds: Optional[float] = None,
+                          now: float = 0.0) -> Dict[str, Any]:
+    """诱饵止损扩展（SDE-E-01 · 设计 §3.1 orchestrate 行「诱饵止损」/ §5.2.7 R-06）。
+
+    触发即 fail-closed 三联动：① BudgetGovernor.stop_loss（分支冻结 + 未用预留回池，
+    budget.stop_loss 入账）；② frontier 剪枝（state["path_frontier"] 移除该分支条目）；
+    ③ state["stopped_branches"] 登记。止损后零后续动作：assert_no_stopped_branch_action
+    守卫 + BudgetGovernor 冻结语义（stopped 分支 spend/escalate/reserve_proof 全拒）。
+    reason 封闭两值（STOP_LOSS_REASONS）；elapsed_seconds 与 decoy_time_cap_seconds 同给时
+    记录诱饵耗时占比（§8.2 指标口径，超限记 cap_exceeded=True 留证）。
+    """
+    if reason not in STOP_LOSS_REASONS:
+        raise ContractError(f"stop_loss reason must be one of {STOP_LOSS_REASONS}")
+    result = governor.stop_loss(branch_id, reason, at=now)
+    frontier = state.setdefault("path_frontier", [])
+    state["path_frontier"] = [f for f in frontier
+                              if not (isinstance(f, dict) and f.get("branch_id") == branch_id)]
+    stopped = state.setdefault("stopped_branches", [])
+    if branch_id not in stopped:
+        stopped.append(branch_id)
+    cap_exceeded = bool(
+        elapsed_seconds is not None and decoy_time_cap_seconds is not None
+        and decoy_time_cap_seconds > 0 and elapsed_seconds > decoy_time_cap_seconds)
+    return {**result, "frontier_pruned": True, "registered": True,
+            "cap_exceeded": cap_exceeded}
+
+
+def assert_no_stopped_branch_action(state: Dict[str, Any], branch_id: str) -> None:
+    """止损后零后续动作守卫：stopped 分支的动作提议一律 ContractError（fail-closed）。"""
+    if branch_id in state.get("stopped_branches", []):
+        raise ContractError(f"branch stopped by stop_loss, zero follow-up actions: "
+                            f"{branch_id!r}")
+
+
 def run_static_campaign(*, campaign_id: str, goal: Dict[str, Any], scope_path: Any,
                         capability: Dict[str, Any], template: Optional[Dict[str, Any]] = None,
                         path_id: Optional[str] = None, campaign_root: Optional[Path] = None,

@@ -171,7 +171,8 @@ STOP_LOSS_REASONS = ("decoy_suspected", "no_progress")
 
 
 BUDGET_EVENT_NAMES = ("budget.stage_reserved", "budget.spend", "budget.escalated",
-                      "budget.stop_loss", "budget.reallocate", "budget.exhausted")
+                      "budget.proof_reserved", "budget.stop_loss", "budget.reallocate",
+                      "budget.exhausted")
 
 
 TIMEBOX_EVENT_NAMES = ("timebox.report_window", "timebox.exhausted")
@@ -198,6 +199,7 @@ TELEMETRY_FIELD_KEYS = frozenset({
 BUDGET_SESSION_OP_KEYS = {
     "spend": frozenset({"op", "branch_id", "stage", "units", "at"}),
     "escalate": frozenset({"op", "branch_id", "units", "reason", "at"}),
+    "reserve_proof": frozenset({"op", "branch_id", "units", "at"}),
     "stop_loss": frozenset({"op", "branch_id", "reason", "at"}),
     "reallocate": frozenset({"op", "from_branch", "to_branch", "units", "reason", "at"}),
     "telemetry": frozenset({"op", "branch_id", "action_id", "duration_seconds",
@@ -227,7 +229,7 @@ class BudgetGovernor:
 
     扣减序 = 分支预留（Exploit Lock-in 优先）→ 阶段预留 → 弹性池；总闸不变式
     Σstage 剩余 + 池 + Σ分支预留 ≡ total 逐操作成立；任何超限先入账 budget.exhausted
-    再 raise（fail-closed · 预算遵守 100%）。全部调整入账（budget.* 六事件封闭）。
+    再 raise（fail-closed · 预算遵守 100%）。全部调整入账（budget.* 七事件封闭）。
     """
 
     def __init__(self, *, total_budget_units: int, stage_reserves: Dict[str, float],
@@ -357,6 +359,33 @@ class BudgetGovernor:
         self._branch_reserved[branch_id] = self.branch_reserved(branch_id) + units
         self.ledger.append("budget.escalated", branch_id=branch_id, units=int(units),
                            reason=reason, pool_remaining=self._pool_remaining, at=moment)
+        return {"branch_id": branch_id, "reserved": self.branch_reserved(branch_id),
+                "pool_remaining": self._pool_remaining}
+
+    def reserve_proof(self, branch_id: str, units: int, *,
+                      at: Optional[float] = None) -> Dict[str, Any]:
+        """proof reserve（SDE-E-01 · 设计 §3.1 orchestrate 行「proof-first 与 proof
+        reserve」）：弹性池 → 分支预留的**转移**（非消耗）——总闸不变式
+        Σstage 剩余 + 池 + Σ分支预留 ≡ total 逐操作保持；该分支后续 spend 经既有扣减序
+        优先耗分支预留（proof-first 语义）；事件 budget.proof_reserved 入账（事件闭集
+        第七值）。超池先入账 budget.exhausted 再 raise（fail-closed 同构）。
+        """
+        self._require_branch(branch_id)
+        if not _is_int(units) or units < 1:
+            raise ContractError("reserve_proof units must be integer >= 1")
+        moment = 0.0 if at is None else float(at)
+        if self.branch_state(branch_id) == "stopped":
+            raise ContractError(f"branch stopped by stop_loss: {branch_id!r}")
+        if units > self._pool_remaining:
+            self._exhaust(branch_id=branch_id, stage=None, units=units, at=moment)
+            raise ContractError(
+                f"budget exhausted: reserve_proof {units} units, pool "
+                f"{self._pool_remaining} (fail-closed)")
+        self._pool_remaining -= units
+        self._branch_reserved[branch_id] = self.branch_reserved(branch_id) + units
+        self.ledger.append("budget.proof_reserved", branch_id=branch_id,
+                           units=int(units), pool_remaining=self._pool_remaining,
+                           at=moment)
         return {"branch_id": branch_id, "reserved": self.branch_reserved(branch_id),
                 "pool_remaining": self._pool_remaining}
 
@@ -752,8 +781,8 @@ def run_budget_governance_session(*, total_budget_units: int,
         -> Dict[str, Any]:
     """预算治理会话（§5.2.7）：动态预算 ops 封闭编排 + 时间框 + 并行调度 + 遥测。
 
-    - ops 封闭五类：spend/escalate/stop_loss/reallocate/telemetry；`at` 可选（缺省
-      沿用会话 now）；
+    - ops 封闭六类：spend/escalate/reserve_proof/stop_loss/reallocate/telemetry；
+      `at` 可选（缺省沿用会话 now）；
     - 时间框：timebox_seconds >= 1 时启用——每个 op 前置 check(at)；报告预留窗口内
       探索类 spend 拒（report 阶段与 escalate/stop_loss/reallocate/telemetry 放行）；
       超限 = 结构化终态 TIMEBOX_EXHAUSTED + timebox.exhausted 留证，会话即停、后续 op
@@ -788,6 +817,8 @@ def run_budget_governance_session(*, total_budget_units: int,
             governor.spend(op["branch_id"], op["stage"], op["units"], at=moment)
         elif kind == "escalate":
             governor.escalate(op["branch_id"], op["units"], op["reason"], at=moment)
+        elif kind == "reserve_proof":
+            governor.reserve_proof(op["branch_id"], op["units"], at=moment)
         elif kind == "stop_loss":
             governor.stop_loss(op["branch_id"], op["reason"], at=moment)
         elif kind == "reallocate":

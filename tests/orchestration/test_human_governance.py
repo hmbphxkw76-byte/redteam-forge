@@ -678,10 +678,15 @@ class TestBudgetContractStatics(unittest.TestCase):
                          ("recon", "foothold", "internal", "independent_host", "report"))
 
     def test_event_names_closed(self):
-        """budget.*/timebox.*/parallel.*/action.telemetry 事件名封闭（所有调整入账）。"""
+        """budget.*/timebox.*/parallel.*/action.telemetry 事件名封闭（所有调整入账）。
+
+        budget.* 七事件封闭含 budget.proof_reserved（SDE-E-01 · 设计 §3.1 orchestrate 行
+        「proof-first 与 proof reserve」；预确认⑥ 2026-12-28 集中拍板在案）。
+        """
         self.assertEqual(orchestrate.BUDGET_EVENT_NAMES,
                          ("budget.stage_reserved", "budget.spend", "budget.escalated",
-                          "budget.stop_loss", "budget.reallocate", "budget.exhausted"))
+                          "budget.proof_reserved", "budget.stop_loss", "budget.reallocate",
+                          "budget.exhausted"))
         self.assertEqual(orchestrate.TIMEBOX_EVENT_NAMES,
                          ("timebox.report_window", "timebox.exhausted"))
         self.assertEqual(orchestrate.PARALLEL_EVENT_NAMES,
