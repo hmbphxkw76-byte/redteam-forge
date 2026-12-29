@@ -5,9 +5,9 @@ tools: All tools
 sasmp_version: "1.3.0"
 eqhm_enabled: true
 skills:
-  - input-output-guardrails
+  - safety-filter-bypass
   - adversarial-examples
-  - adversarial-training
+  - benchmark-datasets
 triggers:
   - "red team adversarial"
   - "red team"
