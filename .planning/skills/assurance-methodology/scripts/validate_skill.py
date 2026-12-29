@@ -24,7 +24,7 @@ from pathlib import Path
 SKILL_DIR = Path(__file__).resolve().parent.parent
 REPO = SKILL_DIR.parent.parent.parent
 NAME = "assurance-methodology"
-VERSION = "1.0"
+VERSION = "1.1"
 SECTIONS = (
     "何时用", "权威输入", "核心原则", "六相微迭代环", "纵轴注册表",
     "横轴注册表", "执行序", "状态与数据完整性", "红线", "自动验证", "记录",
