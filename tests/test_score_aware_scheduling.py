@@ -248,7 +248,7 @@ class TestDecoyStopLoss(unittest.TestCase):
         self.assertEqual(out["state"], "stopped")
         self.assertFalse(out["cap_exceeded"])
         self.assertEqual(g.branch_reserved("br-a"), 0)
-        self.assertEqual(g.pool_remaining, 90)             # 80 + 10 回收
+        self.assertEqual(g.pool_remaining, 80)             # 70（escalate 后）+ 10 回收
         self.assertEqual([f["branch_id"] for f in state["path_frontier"]], ["br-b"])
         self.assertEqual(state["stopped_branches"], ["br-a"])
         rec = g.ledger.records[-1]
