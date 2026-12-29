@@ -2,7 +2,7 @@
 wake_word: 白班
 aliases: ["白天开发", "交接夜跑"]
 skill_source: .planning/skills/day-shift-ops/SKILL.md
-skill_version: "1.2"
+skill_version: "1.3"
 ---
 
 # 白班（day-shift-ops）唤醒词入口
@@ -13,10 +13,10 @@ skill_version: "1.2"
 
 命中 `白班` 或别名 `白天开发` / `交接夜跑` 时，跳过默认提示词润色，直接执行：
 
-1. 读取 `.planning/skills/day-shift-ops/SKILL.md` 全文（唯一事实源，版本 1.2），以其中「何时用」「核心原则」「核心执行流程」为准；
+1. 读取 `.planning/skills/day-shift-ops/SKILL.md` 全文（唯一事实源，版本 1.3），以其中「何时用」「核心原则」「核心执行流程」为准；
 2. 从流程第一步机械执行，不重新推导流程；夜跑协议恒量只引用 `.planning/documents/night-relay-ops.md`，禁凭记忆复述；
 3. 开发状态机直接引用 `dev-workflow`（P1–P5 唯一编排入口），本技能不复制其流程；
-4. 涉及日→夜交接（D5）时，按本技能交接闸门与六检执行，夜跑侧恒量语义零改动。
+4. 涉及日→夜交接（D5）时，按本技能交接闸门与七检执行（含 G7 后台任务清算申报），夜跑侧恒量语义零改动。
 
 ## 内嵌确认点
 

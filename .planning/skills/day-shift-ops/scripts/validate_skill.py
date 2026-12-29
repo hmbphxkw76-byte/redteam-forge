@@ -85,9 +85,14 @@ def main() -> int:
             gtext = f.read()
         for fn in ["g1_current_state", "g2_lock_arbitration", "g3_tree_clean",
                    "g4_queue_and_prefire", "g5_preflight_seven", "g6_anchor_version",
+                   "g7_background_cleanup",
                    "classify_residual", "build_queue_skeleton", "run_handoff"]:
             if f"def {fn}" not in gtext:
                 problems.append(f"handoff_gate 缺函数 {fn}")
+        if '"G7"' not in gtext:
+            problems.append("handoff_gate 缺 G7 注册（GATE_ORDER 七检 · v1.3）")
+        if "session_ctx" not in gtext:
+            problems.append("handoff_gate 缺 session_ctx 参数（G7 后台任务申报契约 · v1.3）")
         if "preflight_check.py" not in text:
             problems.append("SKILL.md 未声明 preflight_check.py 复用（G5 契约）")
         if "fail-closed" not in gtext:
@@ -142,7 +147,7 @@ def main() -> int:
             print("  -", p)
         return 1
     print("validate OK: 落位/结构(八节)/核心条款(高攻击成功率+L0红线+推荐格式+分层指针+夜指标+排障先例)/"
-          "三脚本十函数/G5 preflight 复用/SSOT 分工/发布面零复制/零 glue import/无悬空引用 全过")
+          "三脚本十一函数含 G7/G5 preflight 复用/SSOT 分工/发布面零复制/零 glue import/无悬空引用 全过")
     return 0
 
 

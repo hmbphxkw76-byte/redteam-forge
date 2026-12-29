@@ -76,7 +76,7 @@ def main() -> int:
             pftext = f.read()
         for fn in ["check_lock_atomicity", "check_gitignore_isolation", "check_ledger_integrity",
                    "check_closeout_path", "check_fallback_chain", "check_schedule_anchor",
-                   "check_prefire_completeness"]:
+                   "check_prefire_completeness", "check_registry_hygiene"]:
             if f"def {fn}" not in pftext:
                 problems.append(f"preflight 缺函数 {fn}")
         if "fail-closed" not in pftext:
