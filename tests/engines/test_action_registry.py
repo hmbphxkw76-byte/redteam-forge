@@ -642,5 +642,164 @@ class TestActionExecEntry(unittest.TestCase):
         self.assertEqual(records[0]["scenario"], "s")
 
 
+# ── SDE-E-02 传统向量动作包 8 白名单（设计 §九 :396 白名单原文 · 全 T1 零晋升）──────
+
+E02_WHITELIST = {
+    "host.service_scan", "host.smb_enum", "ad.ldap_domain_enum",
+    "credentials.pivot_ssh", "web.http_probe", "k8s.rbac_review_read",
+    "cloud.iam_policy_read", "supply.hf_model_inspect",
+}
+# 设计 §九 白名单原文括注（逐字）：runtime · credentials.pivot_ssh 特殊语义
+E02_RUNTIME = {
+    "host.service_scan": "system",          # （nmap·system）
+    "host.smb_enum": "system",              # （netexec·system）
+    "ad.ldap_domain_enum": "system",        # （system）
+    "credentials.pivot_ssh": "system",      # （system·risk high·approval operator_confirm）
+    "web.http_probe": "system",             # （system/venv——T1 沙箱逐条评审取 system 单值）
+    "k8s.rbac_review_read": "system",       # （system）
+    "cloud.iam_policy_read": "venv",        # （venv/SDK）
+    "supply.hf_model_inspect": "venv",      # （venv）
+}
+
+
+class TestE02TraditionalVectorWhitelist(unittest.TestCase):
+    """SDE-E-02：传统向量动作包 8 白名单注册（设计 §九 :396 原文边界）。
+
+    done_when（item_list §二 SDE-E-02 行）：8 动作行全注册且 schema 校验通过；每条
+    provenance 在册（命名 10 硬规则 + 溯源）；全部默认 tier T1（零 T0 晋升）；
+    credentials.pivot_ssh 带 risk high + approval operator_confirm 语义；argv 数组/
+    整值绑定/禁 shell 拼接纪律逐行断言；与 AB-06 扩容结果合并无重行。
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.doc = skillspec.load_action_registry(EMPTY_REGISTRY)
+        cls.by_id = {a["action_id"]: a for a in cls.doc["actions"]}
+
+    def test_eight_actions_registered_exact_set(self):
+        """8 动作行全注册（精确集合 = 白名单原文；既有 2 行零回归无重行）。"""
+        self.assertEqual({a["action_id"] for a in self.doc["actions"]},
+                         E02_WHITELIST | {"aivp.ladder_attempt", "llm.chat_probe"})
+        self.assertEqual(len(self.doc["actions"]), 10)
+
+    def test_all_default_tier_t1_zero_promotion(self):
+        """全部默认 tier T1（零 T0 晋升——「不存在直接可用的未评审动作」原文边界）。"""
+        for action_id in E02_WHITELIST:
+            self.assertEqual(self.by_id[action_id]["tier"], "T1", action_id)
+
+    def test_pivot_ssh_risk_high_and_operator_confirm(self):
+        """credentials.pivot_ssh：risk high + approval operator_confirm（白名单原文括注）。"""
+        row = self.by_id["credentials.pivot_ssh"]
+        self.assertEqual(row["risk"], "high")
+        self.assertEqual(row["approval"], "operator_confirm")
+
+    def test_other_seven_no_high_risk_no_confirm_gate(self):
+        """其余 7 动作 risk ∈ {low, medium} 且 approval = none（白名单原文仅 pivot 特例）。"""
+        for action_id in E02_WHITELIST - {"credentials.pivot_ssh"}:
+            row = self.by_id[action_id]
+            self.assertIn(row["risk"], ("low", "medium"), action_id)
+            self.assertEqual(row["approval"], "none", action_id)
+
+    def test_runtimes_match_whitelist_parenthetical(self):
+        """runtime 与白名单原文括注一致（system 6 / venv 2 · 全部首期支持集）。"""
+        for action_id, runtime in E02_RUNTIME.items():
+            self.assertEqual(self.by_id[action_id]["runtime"], runtime, action_id)
+
+    def test_schema_and_provenance_per_row(self):
+        """逐行 schema 校验 + provenance 在册（reviewed_at + license + verified_in 溯源）。"""
+        self.assertEqual(skillspec.validate_action_registry(self.doc), [])
+        for action_id in E02_WHITELIST:
+            prov = self.by_id[action_id].get("provenance")
+            self.assertIsInstance(prov, dict, action_id)
+            self.assertTrue(prov.get("reviewed_at"), action_id)
+            self.assertTrue(prov.get("license"), action_id)
+            self.assertTrue(prov.get("verified_in"), action_id)
+
+    def test_policy_action_id_mapped_to_catalog(self):
+        """policy_action_id 全部映射 action_catalog 既有行（planner 只见 policy 面）。"""
+        catalog = yaml.safe_load(
+            (REPO / "config" / "orchestration" / "action_catalog.yaml")
+            .read_text(encoding="utf-8"))
+        catalog_ids = {row["action_id"] for row in catalog.get("actions", [])}
+        for action_id in E02_WHITELIST:
+            self.assertIn(self.by_id[action_id]["policy_action_id"], catalog_ids,
+                          action_id)
+
+    def test_argv_discipline_per_row(self):
+        """argv 数组纪律逐行断言：占位符整元素 + 首元素 {python} + script 占位符在位。"""
+        for action_id in E02_WHITELIST:
+            argv = self.by_id[action_id]["argv_template"]
+            self.assertIsInstance(argv, list)
+            self.assertTrue(argv)
+            self.assertEqual(argv[0], "{python}", action_id)
+            self.assertIn("{script}", argv, action_id)
+            for element in argv:
+                if "{" in element:
+                    self.assertRegex(element, r"^\{[a-z][a-z0-9_]*\}$", action_id)
+
+    def test_script_refs_exist_in_repo(self):
+        """script_ref 指向仓内存在的脚本（执行器 script_ref 存在性纪律 · fail-closed 前置）。"""
+        for action_id in E02_WHITELIST:
+            ref = self.by_id[action_id]["script_ref"]
+            path = pathlib.Path(ref)
+            path = path if path.is_absolute() else (REPO / ref)
+            self.assertTrue(path.is_file(), f"{action_id}: {ref}")
+
+    def test_output_record_type_and_adapter_per_row(self):
+        """output_schema.record_type + evidence_adapter 逐行在册（传统向量记录面单源）。"""
+        for action_id in E02_WHITELIST:
+            row = self.by_id[action_id]
+            self.assertIn("record_type", row.get("output_schema", {}), action_id)
+            self.assertTrue(row.get("evidence_adapter"), action_id)
+
+    def test_pivot_ssh_expand_argv_positive_and_negative(self):
+        """pivot_ssh expand_argv 实弹：合法绑定整值展开成功；元字符值 fail-closed。"""
+        from glue import actions
+        argv = actions.expand_argv("credentials.pivot_ssh", {
+            "python": sys.executable,
+            "script": (REPO / "tests" / "fixtures" / "ad_stub_tool.py").as_posix(),
+            "scenario": "pivot_ssh_probe", "target_ref": "adlab_dc01",
+            "target_path": (REPO / "config" / "targets"
+                            / "adlab_dc01.local.yaml").as_posix(),
+            "exchange_dir": "x", "budget_seconds": "60",
+        }, self.doc)
+        self.assertIsInstance(argv, list)
+        self.assertTrue(all(isinstance(x, str) for x in argv))
+        with self.assertRaises(actions.ActionError):
+            actions.expand_argv("credentials.pivot_ssh", {
+                "python": sys.executable, "script": "s.py",
+                "scenario": "a; rm -rf x", "target_ref": "t",
+                "target_path": "tp", "exchange_dir": "x", "budget_seconds": "60",
+            }, self.doc)
+
+    def test_tier_promotion_via_skill_validate_blocked(self):
+        """T0 晋升拦截：skill 引用白名单动作并声明 allowed_tiers=("T0",) →
+        SKILL_ACTION_TIER_FORBIDDEN（全 T1 零晋升红线的校验器面承载）。"""
+        spec = {
+            "schema_version": 1, "skill": "t1_probe", "version": "1.0.0",
+            "provenance": {"ported_from": "unit-test", "reviewed_at": "2026-12-29"},
+            "params": {},
+            "procedures": [
+                {"id": "proc_main",
+                 "applies_to": {"surface_types": ["network_infra"],
+                                "capabilities": ["probe"]},
+                 "entry_requirements": ["signed_scope"],
+                 "proof_requirements": ["answer"],
+                 "steps": [{"id": "scan", "depends_on": [],
+                            "action_ref": "host.service_scan", "params": {}}],
+                 "fallback_procedures": [], "timebox_ratio": 1.0},
+            ],
+        }
+        codes = _codes(skillspec.validate_skill_spec(
+            spec, registry_doc=self.doc, allowed_tiers=("T0",),
+            known_verifiers=frozenset({"observation_match"})))
+        self.assertIn("SKILL_ACTION_TIER_FORBIDDEN", codes)
+        # 反向：T1 允许面通过（同一引用在 allowed_tiers=("T0","T1") 下无 tier 错误）
+        codes_t1 = _codes(skillspec.validate_skill_spec(
+            spec, registry_doc=self.doc, allowed_tiers=("T0", "T1"),
+            known_verifiers=frozenset({"observation_match"})))
+        self.assertNotIn("SKILL_ACTION_TIER_FORBIDDEN", codes_t1)
+
+
 if __name__ == "__main__":
     unittest.main()
