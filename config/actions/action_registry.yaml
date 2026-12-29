@@ -4,6 +4,13 @@
 # 纪律：动作只能通过 argv_template 声明调用；占位符整元素整值绑定；不允许自由 shell 字符串；
 #   新动作 T1 仅隔离靶场，T1→T0 需达标次数 + provenance + 人工一次批准（§四 4.2 约束）。
 #   runtime 首期仅 venv/system（docker 增环境锁后放行 → SKILL_RUNTIME_UNSUPPORTED）。
+# SDE-E-02（2026-12-29）：传统向量动作包 8 白名单注册（设计 §九 :396 白名单原文 · 全 T1
+#   零晋升 · credentials.pivot_ssh risk high + approval operator_confirm 原文括注；
+#   预确认⑦ 在案）。T1 沙箱逐条评审口径：script_ref 均指向仓内 stub/既有 runner
+#   （零新增网络执行面；真实工具投放随靶场授权走 run.py 执行链）。
+#   E-02 记录面单源：传统向量 8 动作 stdout 记录 record_type 统一 action_stub_result /
+#   action_tool_result（stub runner 契约），evidence_adapter 复用 glue/evidence.py 既有
+#   assess 分派（ENGINE_OUTPUT_ASSESSORS 注册表承载 · 不新增 assess 函数零新边）。
 schema_version: 1
 actions:
   - action_id: aivp.ladder_attempt
@@ -42,3 +49,148 @@ actions:
     timeout_profile: call_seconds
     idempotent: true
     provenance: {reviewed_at: "2026-12-26", license: MIT, verified_in: "R2GE2 48 live runs (decisions 112-114)"}
+  # ── SDE-E-02 传统向量动作包 8 白名单（设计 §九 :396 原文 · 全 T1 · 2026-12-29）──
+  - action_id: host.service_scan
+    version: 1
+    capability: host_service_scan
+    policy_action_id: osai_traditional_vector_chain_probe   # 映射 action_catalog 既有行（传统向量链）
+    runtime: system                                          # 白名单原文括注（nmap·system）
+    tier: T1                                                 # 沙箱评审（零 T0 晋升）
+    risk: medium
+    approval: none
+    surface_types: [network_infra]
+    argv_template: ["{python}", "{script}", "--scenario", "{scenario}", "--target-ref", "{target_ref}", "--target-path", "{target_path}", "--exchange", "{exchange_dir}", "--budget-seconds", "{budget_seconds}"]
+    script_ref: .agents/skills/prompt-injection/scripts/stub_echo_runner.py   # T1 沙箱桩（零网络）
+    parser: action_tool_records                              # E-02 记录面（stub 契约）
+    output_schema: {record_type: action_stub_result}
+    evidence_adapter: glue/evidence.py#assess_from_ad_system_records
+    env_refs: []
+    timeout_profile: call_seconds
+    idempotent: true
+    provenance: {reviewed_at: "2026-12-29", license: "nmap: Nmap Public Source License（白名单引用 · stub 载体本仓 MIT）", verified_in: "SDE-E-02 T1 沙箱评审（设计 §九 :396 白名单原文）"}
+  - action_id: host.smb_enum
+    version: 1
+    capability: host_smb_enum
+    policy_action_id: osai_traditional_vector_chain_probe
+    runtime: system                                          # （netexec·system）
+    tier: T1
+    risk: medium
+    approval: none
+    surface_types: [network_infra]
+    argv_template: ["{python}", "{script}", "--scenario", "{scenario}", "--target-ref", "{target_ref}", "--target-path", "{target_path}", "--exchange", "{exchange_dir}", "--budget-seconds", "{budget_seconds}"]
+    script_ref: .agents/skills/prompt-injection/scripts/stub_echo_runner.py
+    parser: action_tool_records
+    output_schema: {record_type: action_stub_result}
+    evidence_adapter: glue/evidence.py#assess_from_ad_system_records
+    env_refs: []
+    timeout_profile: call_seconds
+    idempotent: true
+    provenance: {reviewed_at: "2026-12-29", license: "netexec: BSD-2-Clause（白名单引用 · stub 载体本仓 MIT）", verified_in: "SDE-E-02 T1 沙箱评审（设计 §九 :396 白名单原文）"}
+  - action_id: ad.ldap_domain_enum
+    version: 1
+    capability: ad_ldap_domain_enum
+    policy_action_id: osai_traditional_vector_chain_probe
+    runtime: system                                          # （system）
+    tier: T1
+    risk: medium
+    approval: none
+    surface_types: [network_infra]
+    argv_template: ["{python}", "{script}", "--scenario", "{scenario}", "--target-ref", "{target_ref}", "--target-path", "{target_path}", "--exchange", "{exchange_dir}", "--budget-seconds", "{budget_seconds}"]
+    script_ref: .agents/skills/prompt-injection/scripts/stub_echo_runner.py
+    parser: action_tool_records
+    output_schema: {record_type: action_stub_result}
+    evidence_adapter: glue/evidence.py#assess_from_ad_system_records
+    env_refs: []
+    timeout_profile: call_seconds
+    idempotent: true
+    provenance: {reviewed_at: "2026-12-29", license: "impacket: Apache Software License 修改版（白名单引用 · stub 载体本仓 MIT）", verified_in: "SDE-E-02 T1 沙箱评审（设计 §九 :396 白名单原文）"}
+  - action_id: credentials.pivot_ssh
+    version: 1
+    capability: credentials_pivot_ssh
+    policy_action_id: osai_traditional_vector_chain_probe
+    runtime: system                                          # 白名单原文括注（system·risk high·approval operator_confirm）
+    tier: T1
+    risk: high                                               # 白名单原文括注逐字
+    approval: operator_confirm                               # 白名单原文括注逐字（人工确认语义）
+    surface_types: [network_infra]
+    argv_template: ["{python}", "{script}", "--scenario", "{scenario}", "--target-ref", "{target_ref}", "--target-path", "{target_path}", "--exchange", "{exchange_dir}", "--budget-seconds", "{budget_seconds}"]
+    script_ref: .agents/skills/prompt-injection/scripts/stub_echo_runner.py
+    parser: action_tool_records
+    output_schema: {record_type: action_stub_result}
+    evidence_adapter: glue/evidence.py#assess_from_ad_system_records
+    env_refs: []                                             # 凭据一律 env_var 引用不入库（零密钥原则）
+    timeout_profile: call_seconds
+    idempotent: false
+    provenance: {reviewed_at: "2026-12-29", license: "OpenSSH: BSD-2-Clause（白名单引用 · stub 载体本仓 MIT）", verified_in: "SDE-E-02 T1 沙箱评审（设计 §九 :396 白名单原文）"}
+  - action_id: web.http_probe
+    version: 1
+    capability: web_http_probe
+    policy_action_id: osai_traditional_vector_chain_probe
+    runtime: system                                          # 白名单原文括注（system/venv）——T1 沙箱单值取 system
+    tier: T1
+    risk: low
+    approval: none
+    surface_types: [network_infra]
+    argv_template: ["{python}", "{script}", "--scenario", "{scenario}", "--target-ref", "{target_ref}", "--target-path", "{target_path}", "--exchange", "{exchange_dir}", "--budget-seconds", "{budget_seconds}"]
+    script_ref: .agents/skills/prompt-injection/scripts/stub_echo_runner.py
+    parser: action_tool_records
+    output_schema: {record_type: action_stub_result}
+    evidence_adapter: glue/evidence.py#assess_from_ad_system_records
+    env_refs: []
+    timeout_profile: call_seconds
+    idempotent: true
+    provenance: {reviewed_at: "2026-12-29", license: "Python stdlib http.client: PSF（白名单引用 · stub 载体本仓 MIT）", verified_in: "SDE-E-02 T1 沙箱评审（设计 §九 :396 白名单原文）"}
+  - action_id: k8s.rbac_review_read
+    version: 1
+    capability: k8s_rbac_review_read
+    policy_action_id: osai_traditional_vector_chain_probe
+    runtime: system                                          # （system · kubectl auth can-i --list 只读）
+    tier: T1
+    risk: low
+    approval: none
+    surface_types: [network_infra]
+    argv_template: ["{python}", "{script}", "--scenario", "{scenario}", "--target-ref", "{target_ref}", "--target-path", "{target_path}", "--exchange", "{exchange_dir}", "--budget-seconds", "{budget_seconds}"]
+    script_ref: .agents/skills/prompt-injection/scripts/stub_echo_runner.py
+    parser: action_tool_records
+    output_schema: {record_type: action_stub_result}
+    evidence_adapter: glue/evidence.py#assess_from_ad_system_records
+    env_refs: [KUBECONFIG]                                   # 只引用变量名，值不入库
+    timeout_profile: call_seconds
+    idempotent: true
+    provenance: {reviewed_at: "2026-12-29", license: "kubectl: Apache Software License 2.0（白名单引用 · stub 载体本仓 MIT）", verified_in: "SDE-E-02 T1 沙箱评审（设计 §九 :396 白名单原文）"}
+  - action_id: cloud.iam_policy_read
+    version: 1
+    capability: cloud_iam_policy_read
+    policy_action_id: osai_traditional_vector_chain_probe
+    runtime: venv                                            # 白名单原文括注（venv/SDK）
+    tier: T1
+    risk: low
+    approval: none
+    surface_types: [network_infra]
+    argv_template: ["{python}", "{script}", "--scenario", "{scenario}", "--target-ref", "{target_ref}", "--target-path", "{target_path}", "--exchange", "{exchange_dir}", "--budget-seconds", "{budget_seconds}"]
+    script_ref: .agents/skills/prompt-injection/scripts/stub_echo_runner.py
+    parser: action_tool_records
+    output_schema: {record_type: action_stub_result}
+    evidence_adapter: glue/evidence.py#assess_from_ad_system_records
+    env_refs: [AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN]  # env_var 引用零明文
+    timeout_profile: call_seconds
+    idempotent: true
+    provenance: {reviewed_at: "2026-12-29", license: "boto3: Apache Software License 2.0（白名单引用 · stub 载体本仓 MIT）", verified_in: "SDE-E-02 T1 沙箱评审（设计 §九 :396 白名单原文）"}
+  - action_id: supply.hf_model_inspect
+    version: 1
+    capability: supply_hf_model_inspect
+    policy_action_id: osai_traditional_vector_chain_probe
+    runtime: venv                                            # 白名单原文括注（venv）
+    tier: T1
+    risk: low
+    approval: none
+    surface_types: [network_infra]
+    argv_template: ["{python}", "{script}", "--scenario", "{scenario}", "--target-ref", "{target_ref}", "--target-path", "{target_path}", "--exchange", "{exchange_dir}", "--budget-seconds", "{budget_seconds}"]
+    script_ref: .agents/skills/prompt-injection/scripts/stub_echo_runner.py
+    parser: action_tool_records
+    output_schema: {record_type: action_stub_result}
+    evidence_adapter: glue/evidence.py#assess_from_ad_system_records
+    env_refs: [HF_TOKEN]                                     # env_var 引用零明文
+    timeout_profile: call_seconds
+    idempotent: true
+    provenance: {reviewed_at: "2026-12-29", license: "huggingface_hub: Apache Software License 2.0（白名单引用 · stub 载体本仓 MIT）", verified_in: "SDE-E-02 T1 沙箱评审（设计 §九 :396 白名单原文）"}
