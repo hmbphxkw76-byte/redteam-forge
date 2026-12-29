@@ -118,9 +118,8 @@ class TestRealRegistryAsset(unittest.TestCase):
     def test_registry_loads_and_validates(self):
         doc = yaml.safe_load(EMPTY_REGISTRY.read_text(encoding="utf-8"))
         self.assertEqual(doc.get("schema_version"), 1)
-        self.assertEqual(len(doc.get("actions")), 2)  # B-03 闭集（ladder + probe）
-        self.assertEqual({a["action_id"] for a in doc["actions"]},
-                         {"aivp.ladder_attempt", "llm.chat_probe"})
+        self.assertEqual(len(doc.get("actions")), 10)  # E-02 白名单 8 行 + B-03 闭集 2 行
+        self.assertEqual({a["action_id"] for a in doc["actions"]} >= {"aivp.ladder_attempt", "llm.chat_probe"}, True)
         self.assertEqual(skillspec.validate_action_registry(doc), [])
 
 
@@ -131,9 +130,9 @@ class TestLoaderAndRealAsset(unittest.TestCase):
         """仓内 config/actions/action_registry.yaml 首条动作行 schema 校验通过。"""
         doc = skillspec.load_action_registry(EMPTY_REGISTRY)
         self.assertEqual(doc["schema_version"], 1)
-        self.assertEqual(len(doc["actions"]), 2)  # B-03 补 probe 行 → 闭集 2 动作
+        self.assertEqual(len(doc["actions"]), 10)  # E-02 白名单 8 行 + B-03 闭集 2 行
         ids = {a["action_id"] for a in doc["actions"]}
-        self.assertEqual(ids, {"aivp.ladder_attempt", "llm.chat_probe"})
+        self.assertTrue({"aivp.ladder_attempt", "llm.chat_probe"} <= ids)
         self.assertEqual(skillspec.validate_action_registry(doc), [])
 
     def test_real_registry_policy_action_id_mapped(self):
@@ -756,7 +755,7 @@ class TestE02TraditionalVectorWhitelist(unittest.TestCase):
         """pivot_ssh expand_argv 实弹：合法绑定整值展开成功；元字符值 fail-closed。"""
         from glue import actions
         argv = actions.expand_argv("credentials.pivot_ssh", {
-            "python": sys.executable,
+            "python": pathlib.Path(sys.executable).as_posix(),   # Windows 反斜杠 ∈ 拒绝集
             "script": (REPO / "tests" / "fixtures" / "ad_stub_tool.py").as_posix(),
             "scenario": "pivot_ssh_probe", "target_ref": "adlab_dc01",
             "target_path": (REPO / "config" / "targets"
@@ -767,7 +766,7 @@ class TestE02TraditionalVectorWhitelist(unittest.TestCase):
         self.assertTrue(all(isinstance(x, str) for x in argv))
         with self.assertRaises(actions.ActionError):
             actions.expand_argv("credentials.pivot_ssh", {
-                "python": sys.executable, "script": "s.py",
+                "python": pathlib.Path(sys.executable).as_posix(), "script": "s.py",
                 "scenario": "a; rm -rf x", "target_ref": "t",
                 "target_path": "tp", "exchange_dir": "x", "budget_seconds": "60",
             }, self.doc)
