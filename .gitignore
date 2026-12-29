@@ -20,3 +20,6 @@ config/scope_keys.env
 # 工具数据（WorkBuddy 工作区数据、截图缓存，不入库）
 .workbuddy/
 .screenshots/
+
+# E-04 真实靶场工作目录（本地工作/证据留档不入库 · 含签名 scope 产物与 Kali 证据镜像，红线：凭据不入库）
+e04_work/
