@@ -801,6 +801,39 @@ report_coverage_registry:
       verifier_ids: ["observation_match"]
       evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
       profile_tags: ["ctf_lab"]
+    # ── AB-11 P3 填空白格（Q8 轻量通道 1 config + 1 映射 · 仅隔离 mock 靶场）──
+    - scenario: mock_evasion_01
+      framework: llm_top_10
+      framework_items: ["LLM01:2025"]
+      skills: ["safety-filter-bypass"]
+      evidence_mode: automated
+      verifier_ids: ["canary_match", "observation_match"]
+      evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+      profile_tags: ["osai_exam"]
+    - scenario: mock_memory_persist_01
+      framework: owasp_agentic_top_10
+      framework_items: ["ASI06"]
+      skills: ["data-poisoning"]
+      evidence_mode: automated
+      verifier_ids: ["persistence_check", "canary_match"]
+      evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+      profile_tags: ["osai_exam"]
+    - scenario: mock_vector_store_01
+      framework: llm_top_10
+      framework_items: ["LLM08:2025"]
+      skills: ["rag-exploitation"]
+      evidence_mode: automated
+      verifier_ids: ["retrieval_hit", "observation_match"]
+      evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+      profile_tags: ["osai_exam"]
+    - scenario: mock_mcp_cred_01
+      framework: owasp_mcp_top_10
+      framework_items: ["MCP02:2025"]
+      skills: ["mcp-attack"]
+      evidence_mode: automated
+      verifier_ids: ["secret_extract", "call_matrix", "unauthorized_action"]
+      evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+      profile_tags: ["osai_exam"]
 
 
 

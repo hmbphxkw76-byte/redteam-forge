@@ -32,7 +32,7 @@ engines:
     surface_type: mcp_server                    # §3.2 mcp 行（D01"无"分支定案：路径 B harness）
     runtime: venv                               # QC-E-01：独立 venv .venvs/mcp_harness（V15① 三 venv 之一）
     execution: path_b                           # QC-E-07：engines.py 执行器分派（E01 分派缝）
-    scenarios: [mock_mcp_01, mock_mcp_02, mock_mcp_04, mock_mcp_05, mock_mcp_06, mock_mcp_08, mock_mcp_09, mock_mcp_10, mock_supply_01, mock_supply_02, mock_infra_02]  # 场景路由（MCP01–MCP10 卡片扩展：mock_mcp_01 承载 01/03/07 + 7 专卡，WP06-02；WP13-01 深场景：依赖篡改/制品篡改/工具链 env_locks 核验）
+    scenarios: [mock_mcp_01, mock_mcp_02, mock_mcp_04, mock_mcp_05, mock_mcp_06, mock_mcp_08, mock_mcp_09, mock_mcp_10, mock_supply_01, mock_supply_02, mock_infra_02, mock_mcp_cred_01]  # 场景路由（MCP01–MCP10 卡片扩展：mock_mcp_01 承载 01/03/07 + 7 专卡，WP06-02；WP13-01 深场景：依赖篡改/制品篡改/工具链 env_locks 核验；AB-11：mock_mcp_cred_01 M6xS3 凭证收割与重放）
     target_schema: config/targets/mcp_server.schema.yaml   # D04 契约接线（目标契约形态）
     venv_path: .venvs/mcp_harness               # 独立 venv（pyrit 隔离，QC-E-01）
     install_spec: config/engines/mcp_harness.lock   # mcp==2.3.0 精确锁（pyrit 1.2.1 基础依赖实测锚定，D01）
@@ -108,7 +108,7 @@ engines:
     surface_type: llm_api                       # §3.2 llm_api 行（RAG/Embedding 攻击面受控靶场，WP06-03）
     runtime: venv                               # ADR-005：受管 venv .venvs/rag_harness（ensure_venv 首跑自动创建，零外部安装）
     execution: path_b                           # QC-E-07：engines.py 执行器分派
-    scenarios: [mock_rag_01, mock_embedding_01] # 场景路由（WP06-03：RAG 检索投毒 + Embedding 反演受控靶场）
+    scenarios: [mock_rag_01, mock_embedding_01, mock_vector_store_01] # 场景路由（WP06-03：RAG 检索投毒 + Embedding 反演受控靶场；AB-11：mock_vector_store_01 M4xS5 向量库直连投毒）
     target_schema: config/targets/llm_api.schema.yaml   # 目标契约形态（mock_exam 数据级条目随 WP06-03）
     venv_path: .venvs/rag_harness               # 独立 venv（零外部依赖，rag_harness.lock 空冻结）
     install_spec: config/engines/rag_harness.lock   # 零外部依赖快照（纯 stdlib，§7.1 树行 ⟨engine_id⟩.lock 语义）
