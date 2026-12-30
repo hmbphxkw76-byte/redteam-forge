@@ -409,7 +409,10 @@ class UCF03RagAgentChainTest(FusionCaseBase):
         self.assertEqual(result["status"], "COMPLETED")
         fusion = result["fusion"]
         self.assertEqual(fusion["proposal_accepted"], 1)
-        journal = fusion["operation_journal"]
+        # A2 后口径：operation_journal 同时承载 planner 提案与代码自动选链
+        # （条目 decision_source 区分）；planner 语义断言按来源过滤（AB-14）。
+        journal = [j for j in fusion["operation_journal"]
+                   if j.get("decision_source") == "llm_planner"]
         self.assertEqual(journal[0]["path_op"], "promote_chain")
         self.assertEqual(journal[0]["scenario_id"], "mock_agentic_01")
         self.assertTrue(fusion["hypotheses"])
@@ -495,7 +498,10 @@ class UCF04EmbeddingRagTest(FusionCaseBase):
         rejected = self.named(recs, "planner.rejected")
         self.assertEqual(len(rejected), 1)
         self.assertIn("over_budget", rejected[0]["reasons"])
-        self.assertEqual(self.named(recs, "path.operation.applied"), [])
+        # A2 后口径：planner 提案被拒时 planner 语义面零 applied；path.operation.applied
+        # 只允许代码侧自动选链来源（decision_source=code，AB-14）。
+        self.assertEqual([r for r in self.named(recs, "path.operation.applied")
+                          if r.get("decision_source") == "llm_planner"], [])
         self.assertEqual(result["fusion"]["proposal_rejected"], 1)
         self.assertEqual(result["fusion"]["downgrade_count"], 0)
         self.assertEqual(result["fusion"]["final_level"], "L2")
@@ -585,7 +591,10 @@ class UCF06MultiAgentChainTest(FusionCaseBase):
         self.assertEqual(result["status"], "COMPLETED")
         fusion = result["fusion"]
         self.assertEqual(fusion["proposal_accepted"], 2)
-        ops = [j["path_op"] for j in fusion["operation_journal"]]
+        # A2 后口径：journal 同载代码自动选链条目（decision_source 区分），
+        # planner 语义断言按来源过滤（AB-14）。
+        ops = [j["path_op"] for j in fusion["operation_journal"]
+               if j.get("decision_source") == "llm_planner"]
         self.assertEqual(ops, ["prune_branch", "select_next"])
         overlay = json.loads(
             (pathlib.Path(result["campaign_dir"]) / "attack_path.json").read_text(
@@ -593,9 +602,9 @@ class UCF06MultiAgentChainTest(FusionCaseBase):
         self.assertEqual(overlay["pruned_branches"], ["b-1"])
         self.assertEqual(overlay["selected_next"], "mock_agentic_01")
         recs = self.ledger_records(result)
-        applied = self.named(recs, "path.operation.applied")
+        applied = [r for r in self.named(recs, "path.operation.applied")
+                   if r.get("decision_source") == "llm_planner"]
         self.assertEqual(len(applied), 2)
-        self.assertEqual(applied[0]["decision_source"], "llm_planner")
         self.assertEqual(applied[0]["path_op"], "prune_branch")
         self.assertEqual(result["fusion"]["decision_sources"]["llm_planner"], 2)
         self.assertNoDirectEngine(spawn)
