@@ -1,6 +1,6 @@
-# ad-tooling-asr-optimization 设计方案（v1.0）
+# ad-tooling-asr-optimization 设计方案（v1.1 · 最终版）
 
-> 版本：v1.0｜日期：2026-12-30｜阶段：需求方案设计已落盘（实施自 2026-12-31 起）｜第一原则：针对 AI 应用的高攻击成功率（ASR）居首，执行速度/预算效率次之。
+> 版本：v1.1｜日期：2026-12-30｜阶段：需求方案设计定稿（实施自 2026-12-31 起）｜第一原则：针对 AI 应用的高攻击成功率（ASR）居首，执行速度/预算效率次之。
 > 地位声明：本文件为需求级方案（bookkeeping 层，入 git、不入分发面），不是架构事实源；架构语义唯一出处 = `docs/architecture/INDEX.md`（SSOT v8.3）。规格冲突以 SSOT/架构章节为准，发现规格缺口走变更控制（chapters/00 §0.4），禁止就地私改。
 > 配套：实施对齐与验证提示词模板（`implementation_alignment_prompt_template.md`）· 自动化执行总控（`automated_execution_master_control.md`）· 工单队列（`item_list_and_tickets.md`）。
 > 来源素材：2026-12-30 会话实测与策略更新（`.planning/spike/netexec_tool_selection_eval_2026-12-30.md`；`.agents/skills/ad-domain-attack/SKILL.md` Tool Selection Strategy 节）· 用户 2026-12-30 19:06 口径确认（T1 允许对象内五类动作全放行、T1 外 fail-closed）· 用户 2026-12-30 19:14–19:15 确认立项并限定本轮只到需求方案设计。
@@ -86,7 +86,7 @@
 - **WP2**：Kali 上 `apt` 安装 mitm6（候选 0.3.0-0kali1），按 `.planning/spike/e03_license_evidence.md` 口径登记 GPL-2.0（新证据落 `.planning/spike/`）；**lock 工具集扩充已拍板（2026-12-30 19:20）：`ad_system_real.lock` 增列 mitm6（判定依据 = 能有效提升攻击成功率）**——精确集合断言同步点 = `tests/engines/test_ad_system_real.py`（real lock 工具 id 集合断言），骨架 `ad_system.lock`（`tests/engines/test_engines_system_runtime.py`）保持三件不动；若纳入引擎路由则走 `skill-onboarding`；外部 `research`/`verify-this` 可作许可证/上游核验增强（标注用途、禁复制进仓库）。
 - **WP3**：kerbrute 取 GitHub Releases 预编译二进制（Apache-2.0），记录版本/校验和/来源；不在 Kali apt 索引故不装包；证据落 `.planning/spike/`。
 - **WP4**：`ad_system_real.lock` 主机地址 18.19→18.129 注记口径回填 + collection_notes 增 machine-id `2db07f…` 与 ED25519 指纹锚点（引用）。测试同步 + 证据留档。
-- **WP5**：**已拍板（2026-12-30 19:20）：1/4 默认值落地为参数化配置项**（默认 ≤1/4 总尝试，按 engagement 配置可调，不写死数值到目标）；`roe-authoring` 执笔模板条款 + `roe_check.py` 机检 + 已签实例重确认/digest 重签（若涉语义 → 先走 R1 变更控制）+ `tests/test_roe_*.py` TDD 同步。
+- **WP5**：**已拍板（2026-12-30 19:20）：1/4 默认值落地为参数化配置项**（默认 ≤1/4 总尝试，按 engagement 配置可调，不写死数值到目标）；**参数载体 = ROE-I 模板字段（如 `support_budget_ratio`，默认 0.25）经既有 roe 派生器渲染进派生 local.yaml/包络——零 glue 新增模块**；`roe-authoring` 执笔模板条款 + `roe_check.py` 机检 + 已签实例重确认/digest 重签（若涉语义 → 先走 R1 变更控制）+ `tests/test_roe_*.py` TDD 同步。
 
 ## 七、验证方案
 
@@ -110,7 +110,7 @@
 | 枚举覆盖 | WP1 场景单次调用产出用户/组/共享/口令策略字段，有值率按实跑报告如实记录 | JSONL 证据记录字段 |
 | ASR | 尝试级 k/n + Wilson 95% CI（O-12 尝试级合并口径），与 B2 基线 24/48=50.00% 对照 | 真实 run 证据包 |
 | 预算闸 | AD 支撑面尝试数 / 总尝试数 ≤ 25%（超限判该 run 配置不合格） | ROE T4 + 执行记录统计 |
-| 速度 | 批处理合并调用 vs 逐目标循环的耗时对比（~0.8 s/次 启动开销节省量级） | 执行机计时记录 |
+| 速度 | 批处理合并调用 vs 逐目标循环的耗时对比（~0.8 s/次 启动开销节省量级） | 证据事件链 `engine.started`/`engine.finished` 时间戳 + 执行机计时记录 |
 | 诚实口径 | 未实测标「未验」，推断标「推断」；无证据不得宣布完成 | 报告逐条标注 |
 
 ### 7.5 全流程衔接（数据收集 → 证据 → 报告呈现 → 取证复现 · 静态编排零新增）
@@ -119,7 +119,7 @@
 |---|---|---|
 | 数据收集 | system 态工具原始文本 → `glue` 既有 `normalize_text_output` → JSONL → `glue/evidence.py` 证据包（run-id 目录隔离 + 证据包 SHA-256 哈希链，ADR-001） | 不新增采集管线/适配器；输出格式沿用 `output_format: jsonl` + `evidence_adapter: glue/evidence.py` |
 | 报告呈现 | 权威呈现 = `glue/evidence.py::rebuild_summary_and_report`（V4 逐字节重建）产物 summary/report；效果门四指标写入收尾报告（提交号/门结论/覆盖率/遗留）+ `execution_status.md` 决策行；专业版式可调 `.agents/skills/red-team-reporting`（executive/technical，audience/format 参数化）；门禁呈现沿用既有门禁记录格式（判定对象/结论/判据逐项/失败项） | 呈现数据与证据包同源；禁止在报告中引入证据包之外的事实 |
-| 取证复现 | 复现三要素：①证据包哈希链 + run-id 隔离（ADR-001）；②工具版本快照与机器身份锚点（`ad_system_real.lock` 实测版本 + machine-id/ED25519 指纹，WP4）；③复现命令清单随证据包留档（命令/旗标/目标集合全部来自签名 ROE T1） | 复现判据 = `rebuild_summary_and_report` 逐字节一致（V4）+ 哈希链连续；B2 先例（服务端 truth 交叉验证 + flag 逐字比对）为参照口径 |
+| 取证复现 | 复现三要素：①证据包哈希链 + run-id 隔离（ADR-001）；②工具版本快照与机器身份锚点（`ad_system_real.lock` 实测版本 + machine-id/ED25519 指纹，WP4）；③复现命令清单随 run 证据包留档并在 `.planning/spike/` 汇总（命令/旗标/目标集合全部来自签名 ROE T1） | 复现判据 = `rebuild_summary_and_report` 逐字节一致（V4）+ 哈希链连续；B2 先例（服务端 truth 交叉验证 + flag 逐字比对）为参照口径 |
 | 效果门呈现 | EF-01 四指标（枚举覆盖有值率 · ASR 尝试级 k/n + Wilson 95% CI 对照 B2 24/48=50.00% · AD 预算占比 ≤25% · 批处理耗时节省）按上表载体呈现，标注实测/推断 | 配额核验为**报告统计软闸**；如需 glue 硬闸 = 新门语义 → R1 变更控制（§八） |
 
 ## 八、架构语义面预判（反向联动立项项 · 决策 196）
@@ -160,3 +160,4 @@
 - 2026-12-30 v1.0：需求方案设计落盘（用户 19:15 `确认`，限定本轮只到方案设计，实施 2026-12-31 起）；聚合 2026-12-30 会话的 netexec 评估、策略更新与口径确认；三配套 + 工单队列 + 阶段 bootstrap 记录同批落盘；`active_requirement_slug` 暂不置位（保护并发活跃需求 roe-implementation），实施启动时置位。
 - 2026-12-30 v1.0 增补（用户 19:20 拍板留痕）：① WP5 预算配额 1/4 默认值落地为**参数化配置项**；② WP2 **批准扩充 `ad_system_real.lock` 工具集纳入 mitm6**（判定依据 = 能有效提升攻击成功率；须同步精确集合断言与 GPL-2.0 许可证登记）。两项拍板已回写 §六 WP2/WP5 与 §十一；frontier 不变（ADS-00 起，实施 2026-12-31）。
 - 2026-12-30 v1.0 增补（设计评审 · 用户 19:24–19:25 要求全流程衔接口径）：新增 **§7.5 全流程衔接**（数据收集→证据→报告呈现→取证复现，全部复用既有通道）；§八 明确配额 ≤1/4 为报告统计软闸（glue 硬闸属新门语义 → R1）；§六 WP2 精确集合断言点名 `tests/engines/test_ad_system_real.py`（骨架三件不动）；总控 §八 增第 5 条交付定义、§9.2 增 slug 未置位期不参与自动调度；评审记录见 `stages/ad-tooling-asr-optimization/bootstrap/design-review-2026-12-30.md`（6 维度 PASS）。
+- 2026-12-30 **v1.1（最终版定稿 · 全面复查遗漏排查后）**：三处补强——① WP5 参数载体具名（ROE-I 模板字段 `support_budget_ratio` 默认 0.25，经既有 roe 派生器渲染 local.yaml/包络，零 glue 新增）；② 速度指标采集口径具名（`engine.started`/`engine.finished` 事件链时间戳）；③ 复现命令清单落点具名（随 run 证据包 + spike 汇总）。遗漏排查结论：G1–G7 ↔ WP0–WP5 ↔ 验收 1–6 ↔ 工单三列全映射闭合，无未覆盖目标；残余未验证项 = WP1 实测收益 / EF-01 实弹回填 / mitm6 是否纳引擎路由（诚实标注）。本版为实施基准（ADS-00 起，2026-12-31）。

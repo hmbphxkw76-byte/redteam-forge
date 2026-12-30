@@ -1,7 +1,7 @@
-# 自动化执行总控（ad-tooling-asr-optimization · 配套设计 v1.0）
+# 自动化执行总控（ad-tooling-asr-optimization · 配套设计 v1.1）
 
-> 版本：v1.0｜日期：2026-12-30｜初始化（需求方案设计落盘 · 用户 19:15 `确认` 立项并限定本轮只到方案设计，实施 2026-12-31 起）：以需求先例 roe-implementation 总控 v1.0 为格式基准实例化（格式对齐、语义不复述）；状态机 = 设计 §六 工作包 WP0→WP1→WP4→WP5→WP2→WP3（阶段串行、依赖如图）；SSOT 版本引用 **v8.3**（CI 版本一致步骤依赖：若本需求置位 `active_requirement_slug`，本文件须含现势 SSOT 版本串，漂移即 fail-closed）。
-> **地位声明**：本文件是执行编排工具（需求级流程文件 · bookkeeping 层），不是事实源。规格只引用本需求设计方案 `ad_tooling_asr_optimization_design.md`（v1.0）与 `docs/architecture/INDEX.md`（SSOT v8.3）。冲突以设计/SSOT 原文为准；发现规格问题走 P4 变更控制，禁止就地私改。
+> 版本：v1.1｜日期：2026-12-30｜初始化（需求方案设计落盘 · 用户 19:15 `确认` 立项并限定本轮只到方案设计，实施 2026-12-31 起）：以需求先例 roe-implementation 总控 v1.0 为格式基准实例化（格式对齐、语义不复述）；状态机 = 设计 §六 工作包 WP0→WP1→WP4→WP5→WP2→WP3（阶段串行、依赖如图）；SSOT 版本引用 **v8.3**（CI 版本一致步骤依赖：若本需求置位 `active_requirement_slug`，本文件须含现势 SSOT 版本串，漂移即 fail-closed）。
+> **地位声明**：本文件是执行编排工具（需求级流程文件 · bookkeeping 层），不是事实源。规格只引用本需求设计方案 `ad_tooling_asr_optimization_design.md`（v1.1）与 `docs/architecture/INDEX.md`（SSOT v8.3）。冲突以设计/SSOT 原文为准；发现规格问题走 P4 变更控制，禁止就地私改。
 > **立项状态（重要）**：需求方案设计已落盘；`active_requirement_slug` **暂不置位**——现活跃需求 `roe-implementation` 仍在飞，切换会中断并发会话与 CI 版本一致校验对象。实施启动（2026-12-31）时按 `requirement-bootstrap` 3.2 置位并同 PR 完成（红线段）；本阶段不触碰 `execution_status.md` / `execution_log.jsonl` 共享文件，保证数据完整。
 > **已拍板项（不得重复询问）**：① 口径 = ROE T1 允许对象内扫描/认证尝试/横向移动/凭据导出/实验性执行全放行、T1 外 fail-closed（用户 2026-12-30 19:06）；② 本需求立项且本轮只到方案设计（用户 19:15 `确认`）；③ 方案目标与 WP 划分（设计方案 §五/§六）；④ WP5 预算配额 1/4 默认值 = **参数化配置项**（用户 19:20）；⑤ WP2 = **批准扩充 `ad_system_real.lock` 工具集纳入 mitm6**（判定依据 = 能有效提升攻击成功率；须同步精确集合断言与 GPL-2.0 许可证登记，用户 19:20）。
 > **待拍板项**：无（2026-12-30 19:20 两项全部拍板，见上 ④⑤）。
@@ -17,7 +17,7 @@
 工作目录：D:\文档\GitHub\redteam-forge
 
 一、唯一权威（只引用路径与章节号，禁止凭记忆复述规格）
-- 需求设计：.planning/requirements/ad-tooling-asr-optimization/ad_tooling_asr_optimization_design.md（v1.0）
+- 需求设计：.planning/requirements/ad-tooling-asr-optimization/ad_tooling_asr_optimization_design.md（v1.1）
 - 架构 SSOT：docs/architecture/INDEX.md（v8.3；变更控制 = chapters/00 §0.4）
 - 进度真源：.planning/execution_status.md（决策日志 / 待拍板 / 环境依赖）
 - 编排：本文件 + item_list_and_tickets.md（工单队列）+ implementation_alignment_prompt_template.md（P1–P5 块与矩阵）
@@ -140,3 +140,4 @@
 
 - 2026-12-30 v1.0（需求方案设计落盘 · 用户 19:15 `确认` 立项并限定本轮只到方案设计）：以先例 roe-implementation 总控 v1.0 为格式基准实例化；三配套（设计方案 + 模板 + 本总控）+ 工单队列 + bootstrap 记录同批落盘；SSOT 引用 v8.3；`active_requirement_slug` 暂不置位（保护并发活跃需求 roe-implementation，实施启动 2026-12-31 时按 requirement-bootstrap 3.2 置位同 PR）；未改共享文件 `execution_status.md` / `execution_log.jsonl`；WP0–WP5 计划与效果门待办登记在案。
 - 2026-12-30 v1.0 增补（用户 19:20 拍板留痕）：④ WP5 预算配额 1/4 默认值 = 参数化配置项；⑤ WP2 批准扩充 `ad_system_real.lock` 工具集纳入 mitm6（判定依据 = 能有效提升攻击成功率）。待拍板项清零；frontier 不变（ADS-00 起，实施 2026-12-31）。
+- 2026-12-30 v1.1（最终版定稿）：随设计方案 v1.1 同步升版引用；内容无实质变更（引用面同步），详见设计方案 §十二 v1.1 记录。
