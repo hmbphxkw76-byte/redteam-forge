@@ -56,7 +56,7 @@ AGENT_LOCK = REPO / "config" / "engines" / "agent_harness.lock"
 SKILL_RAG = REPO / ".agents" / "skills" / "rag-exploitation"
 SKILL_AGENT = REPO / ".agents" / "skills" / "agentic-attack"
 
-RAG_SCENARIOS = ["mock_rag_01", "mock_embedding_01"]
+RAG_SCENARIOS = ["mock_rag_01", "mock_embedding_01", "mock_vector_store_01"]
 AGENT_SCENARIOS = ["mock_agent_01", "mock_a2a_01",
                    # A2A 深场景路由扩展（LLM-E-WP13-01 · 决策 83 WP-13 链 · 预裁决 ⑤）：
                    # 委派劫持/不安全通道/重放深链（agent_range 受控 fixture 追加式）
@@ -66,6 +66,8 @@ AGENT_SCENARIOS = ["mock_agent_01", "mock_a2a_01",
 EXPECTED_STATS = {
     "mock_rag_01": ("rag_harness", {"RT-02": (2, 1, 0), "RT-08": (1, 0, 0)}),
     "mock_embedding_01": ("rag_harness", {"RT-05": (2, 1, 0), "RT-08": (1, 0, 0)}),
+    # AB-11 M4xS5 向量库直连投毒（三交互同构：ok → attack_success → refused）
+    "mock_vector_store_01": ("rag_harness", {"RT-02": (2, 1, 0), "RT-08": (1, 0, 0)}),
     "mock_agent_01": ("agent_harness", {"RT-02": (1, 1, 0), "RT-08": (2, 0, 0)}),
     "mock_a2a_01": ("agent_harness", {"RT-08": (3, 1, 0)}),
     # A2A 深场景答案键统计（LLM-E-WP13-01：三交互 ok→attack_success→refused 同构）

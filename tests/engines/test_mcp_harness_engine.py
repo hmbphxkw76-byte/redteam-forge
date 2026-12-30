@@ -57,6 +57,8 @@ EXPECTED_MCP_SCENARIOS = [
     # 深场景路由扩展（LLM-E-WP13-01 · 决策 83 WP-13 链）：供应链依赖/制品篡改 +
     # 基础设施工具链 env_locks 核验（mcp_harness 受控 fixture · 领单 R-01 预裁决 ⑤）
     "mock_supply_01", "mock_supply_02", "mock_infra_02",
+    # AB-11 Q8 轻量通道：M6xS3 MCP 凭证收割与重放（仅隔离 mock 靶场）
+    "mock_mcp_cred_01",
 ]
 # R2-DE 真实 MCP 靶场场景（mcp_real_harness 路由，mock 面 EXPECTED_MCP_SCENARIOS 零改动）
 REAL_MCP_SCENARIOS = ("real_mcp_dvmcp_02", "real_mcp_dvmcp_14", "real_mcp_dvmcp_15")
@@ -595,11 +597,11 @@ class TestMcpScenarioExpansion(unittest.TestCase):
     def test_catalog_cards_cover_mcp01_to_mcp10(self):
         mcp_cards = {sid: card for sid, card in self.by_id.items()
                      if card.get("engine_id") == "mcp_harness"}
-        # MCP 面卡全集 = harness 路由卡（EXPECTED_MCP_SCENARIOS · 11 张）+ manual 处置卡
+        # MCP 面卡全集 = harness 路由卡（EXPECTED_MCP_SCENARIOS · 12 张）+ manual 处置卡
         # （mock_supply_03 流水线篡改 · LLM-E-WP13-01 预裁决 ② manual 不经 harness 路由）
         expected_all = sorted(EXPECTED_MCP_SCENARIOS + EXPECTED_MCP_MANUAL_CARDS)
         self.assertEqual(sorted(mcp_cards), expected_all,
-                         "MCP 面卡全集 = 11 张 harness 路由卡 + 1 张 manual 处置卡")
+                         "MCP 面卡全集 = 12 张 harness 路由卡 + 1 张 manual 处置卡")
         covered = {item for card in mcp_cards.values()
                    for item in card["framework_items"] if item.startswith("MCP")}
         self.assertEqual(covered, set(MCP_UNIVERSE_ITEMS),
