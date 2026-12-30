@@ -394,6 +394,41 @@ class TestPreflightProbe(unittest.TestCase):
         self.assertTrue(report["all_unreachable"])
         self.assertFalse(report["targets"][0]["reachable"])
 
+    def test_http_error_4xx_is_reachable_not_unreachable(self):
+        """应用层 4xx ≠ 传输层不可达（实弹走查 2026-12-30 发现 · AIVP /api 404）。
+
+        主机响应了 HTTP 状态（连接/传输层全通）→ reachable=True · detail 带状态码；
+        预飞判据 = 传输层可达性（URLError/OSError/超时），非应用层路由正确性。
+        """
+        served = {"code": 404}
+
+        class Handler404(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(served["code"])
+                self.end_headers()
+                self.wfile.write(b'{"detail":"Not Found"}')
+
+            def log_message(self, *args):
+                pass
+
+        server = HTTPServer(("127.0.0.1", 0), Handler404)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(server.shutdown)
+        self.addCleanup(server.server_close)
+        port = server.server_address[1]
+        for code in (404, 406, 301, 503):
+            served["code"] = code
+            report = roe_mod.preflight_probe(
+                _roe(endpoint="http://127.0.0.1:%d/api" % port), timeout_seconds=2.0)
+            target = report["targets"][0]
+            self.assertTrue(
+                target["reachable"],
+                "HTTP %d = 传输层可达（host 活着），预飞不得判死" % code)
+            self.assertIn("HTTP", str(target["detail"]))
+        # 走查五发场景：单目标 404 不中止，proceed 照常
+        self.assertTrue(report["proceed"])
+
     def test_local_mock_endpoint_passes_zero_egress(self):
         """local:// 零出网靶 → 预飞直通（探测不适用 · 诚实标注）。"""
         report = roe_mod.preflight_probe(_roe(), timeout_seconds=2.0)
