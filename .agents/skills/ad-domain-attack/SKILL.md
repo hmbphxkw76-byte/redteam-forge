@@ -50,6 +50,48 @@ attached; env_locks record tool-version snapshots for review, ADR-005 ③).
   netexec, impacket, nmap（枚举/横向/凭据收集类 Kali 工具流）.
 - Framework anchor: ATT&CK Enterprise mapping (plan §6.3).
 
+## Tool Selection Strategy（工具选择策略 · Kali 实测校准 2026-12-30）
+
+Decision rule（择优原则）: maximize attack success per budget second on the
+authorized target surface — netexec is the default multi-protocol workhorse
+(credential validation / spray / enumeration / dump), NOT the universal
+choice; dedicated tools cover what netexec does not, or does slower.
+（实测载体：`.planning/spike/netexec_tool_selection_eval_2026-12-30.md`。）
+
+| 阶段 / 攻击面 | 首选 | 备选 / 条件切换 | 口径 |
+|---|---|---|---|
+| 主机与端口发现 | nmap | netexec 协议探测 | nmap 启动 ~17 ms 远快于 netexec ~0.9 s；发现结果喂给后续批量目标 |
+| SMB/LDAP 凭据验证、喷撒、会话/共享/口令策略枚举、SAM/LSA/NTDS 导出 | netexec（smb/ldap） | impacket（单点细控） | `--no-bruteforce` 配对喷撒 + `--jitter` 防锁定；目标合并批处理摊薄启动开销 |
+| Kerberos 烘烤 / 票据伪造 / 委派滥用 | netexec ldap 收集（`--asreproast` / `--kerberoasting` / `--gmsa`） | impacket（GetNPUsers / GetUserSPNs / getST / ticketer / lookupsid） | 票据级精细操作以 impacket 为准 |
+| ADCS（ESC 族） | certipy-ad（find + 利用） | netexec ldap 模块 adcs / certipy-find（仅侦察） | 装机 certipy-ad 5.1.0 |
+| 攻击路径采集 | bloodhound-python 或 netexec ldap `--bloodhound` | — | 一次性采集、缓存复用，勿重复跑 |
+| 强制认证 / 中继 | impacket-ntlmrelayx + responder | mitm6（未安装 → IPv6 DNS 接管路径不可用） | netexec 强制类模块（petitpotam / printerbug / shadowcoerce / dfscoerce）上游已 [REMOVED] |
+| 远程执行 / 交互 shell | netexec（winrm / mssql / wmi / rdp / ssh） | evil-winrm（交互式深打） | netexec 走广度批量，evil-winrm 走交互会话 |
+| 凭据导出 | netexec smb `--sam` / `--lsa` / `--ntds` | impacket-secretsdump | 按权限与协议择优 |
+| SMB/RPC 客户端操作 | smbclient / rpcclient | impacket-smbclient | netexec 模块覆盖不足时 |
+
+Speed & budget rules（速度与预算规则 · 4 vCPU / 7.7 GiB Kali 实测）:
+- 单发启动开销中位：netexec ~0.87 s · nmap ~0.02 s · certipy ~0.32 s ·
+  impacket-* ~0.52–0.62 s · bloodhound-python ~1.22 s——禁逐目标循环起进程，
+  目标清单合并为单次调用或 CIDR 批处理。
+- netexec 默认 `-t 256` 线程在 4 vCPU 上过订阅：批量扫段收敛到 64–128，
+  并按尝试预算配额设 `--jitter` / `--timeout`。
+- 先 nmap 发现 → 再 netexec 批量验证；LDAP 枚举产物（用户/组/策略）缓存复用，
+  派生针对性烘烤/喷撒清单，避免重复查询。
+- 证据链判据 = 解析后的 JSONL 记录，不以工具退出码判成败（netexec `--version`
+  实测 exit 1，属工具怪癖）。
+
+Authorized Kali host snapshot（2026-12-30 只读实测 · 192.168.18.129 · Kali
+2026.4 · Python 3.14.11 · 4 vCPU / 7.7 GiB RAM / 时钟 NTP 同步）:
+- 在位：netexec 1.5.1（10 协议 smb/ldap/winrm/mssql/ssh/rdp/wmi/ftp/nfs/vnc）·
+  impacket 0.13.1（61 个 impacket-* 包装命令）· nmap 7.993 · certipy-ad 5.1.0 ·
+  bloodhound.py 1.9.0 · responder 3.2.2.0 · evil-winrm 4.1 ·
+  ldapdomaindump 0.9.4 · smbclient/rpcclient · rockyou 字典。
+- 缺失（不得假设可用）：kerbrute（kali-rolling 索引无包）· mitm6（索引
+  0.3.0-0kali1 未安装）；CrackMapExec 已被 netexec 取代，无须回装。
+- 本节只定选择口径；引擎路由/场景卡/白名单命令（如给实跑场景追加旗标）仍走
+  变更控制，不改 cli_template。
+
 ## Safety（边界）
 
 Traditional-chain boundary declaration (plan §12.5): this repo is an AI
