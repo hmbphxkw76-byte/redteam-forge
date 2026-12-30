@@ -152,9 +152,26 @@ def validate_certificate_exclusion(texts):
 
 
 def resolve_anchor(anchor):
-    """锚点解析：dotted python 引用逐级 getattr；仓内相对路径检查存在性。返回 None = 解析失败。"""
+    """锚点解析：path.py#Symbol 或 path.py#Class.method → importlib 实测符号在位；
+    纯路径/目录锚点 → 文件系统存在性。返回 None = 解析失败。"""
+    if "#" in anchor:
+        path_ref, sym = anchor.split("#", 1)
+        if not (REPO / path_ref).is_file():
+            return None
+        try:
+            mod_name = "glue." + pathlib.Path(path_ref).stem
+            mod = importlib.import_module(mod_name)
+        except ImportError:
+            return None
+        obj = mod
+        for attr in sym.split("."):
+            obj = getattr(obj, attr, None)
+            if obj is None:
+                return None
+        return obj
     if "/" in anchor or anchor.endswith(".py") or anchor.endswith(".yaml"):
-        return "ok" if (REPO / anchor).is_file() else None
+        full = REPO / anchor
+        return "ok" if (full.is_file() or full.is_dir()) else None
     parts = anchor.split(".")
     mod = importlib.import_module(".".join(parts[:2]))
     obj = mod

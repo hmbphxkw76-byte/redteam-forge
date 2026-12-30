@@ -55,11 +55,12 @@ PROTOCOL = {
     "blocked_not_evaluable_outcomes": ["detected", "decoy", "drift"],   # O-11/R-03 口径
     "success_criteria_source": "config/scenarios/catalog.yaml",
     "judge": "deterministic_only",
-    # 本地代表性靶场路径集 = 全部 8 条模板（R1-05 拍板 A 修正后 execution_order = 逻辑链序，
-    # 默认导航下 8/8 确定性可达 COMPLETED 终态；SSOT v7.4 注记，决策 79）
+    # 本地代表性靶场路径集 = 全部 9 条模板（8 基线 R1-05 拍板 A + AB-12 sp_methodology_skeleton
+    # 基线 5.4 节方法论骨架链；execution_order = 逻辑链序，默认导航下全量确定性可达 COMPLETED 终态）
     "included_path_ids": sorted([
         "sp_llm_direct", "sp_mcp_toolchain", "sp_rag_pipeline", "sp_embedding_vector",
         "sp_agent_chain", "sp_multi_agent_chain", "sp_a2a_chain", "sp_cross_surface_campaign",
+        "sp_methodology_skeleton",
     ]),
     "path_selection_rule": "default_navigation_deterministic_completion",
 }
@@ -427,7 +428,7 @@ class ProtocolPreregistrationTest(EvaluationBaselineTestBase):
     def test_included_path_ids_exist_in_templates(self):
         templates = orchestrate.load_path_templates()
         self.assertEqual(set(PROTOCOL["included_path_ids"]), set(templates),
-                         "基线路径集 = 全部 8 条模板（R1-05 拍板 A 修正后全量可达）")
+                         "基线路径集 = 全部 9 条模板（8 基线 + AB-12 方法论骨架链，全量可达）")
         self.assertEqual(PROTOCOL["path_selection_rule"],
                          "default_navigation_deterministic_completion")
 

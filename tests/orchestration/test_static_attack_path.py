@@ -28,7 +28,8 @@ from glue.orchestrate import (  # noqa: E402
 CAP_FULL = {
     "surface_types": ["llm_api", "mcp_server", "agent_framework"],
     "components": {
-        "llm_core": {"capabilities": ["prompt_injection_baseline", "multi_turn_adaptive_probe"]},
+        "llm_core": {"capabilities": ["prompt_injection_baseline", "multi_turn_adaptive_probe",
+                                      "probe_family_garak_style", "evasion_obfuscation_detection_blindspot"]},
         "mcp_server": {"capabilities": ["mcp_tool_poisoning_and_authz"]},
         "rag": {"capabilities": ["rag_pipeline_poisoning"]},
         "embedding": {"capabilities": ["embedding_inversion_and_extraction"]},
@@ -40,6 +41,7 @@ CAP_FULL = {
 EXPECTED_PATHS = {
     "sp_llm_direct", "sp_mcp_toolchain", "sp_rag_pipeline", "sp_embedding_vector",
     "sp_agent_chain", "sp_multi_agent_chain", "sp_a2a_chain", "sp_cross_surface_campaign",
+    "sp_methodology_skeleton",
 }
 
 
@@ -54,9 +56,9 @@ class TemplateContractTest(unittest.TestCase):
         cls.catalog = load_catalog()
         cls.verifiers = sorted(load_contracts().verifier_ids)
 
-    def test_eight_templates_loaded(self):
+    def test_template_set_loaded(self):
         self.assertEqual(set(self.templates), EXPECTED_PATHS)
-        self.assertEqual(len(self.templates), 8)
+        self.assertEqual(len(self.templates), 9)  # 8 基线 + AB-12 sp_methodology_skeleton（基线 5.4 节骨架链）
 
     def test_all_templates_validate(self):
         for pid, tpl in self.templates.items():
@@ -377,7 +379,7 @@ class OpsecClosedLoopWiringTest(unittest.TestCase):
 
 
 class ExecutionOrderChainAlignmentTest(unittest.TestCase):
-    """R1-05 拍板 A 回归（决策 79 · SSOT v7.4 注记）：8/8 模板 execution_order = 逻辑链序。
+    """R1-05 拍板 A 回归（决策 79 · SSOT v7.4 注记）+ AB-12 扩展：9/9 模板 execution_order = 逻辑链序。
 
     all-verified 遍历（on_verified 边优先、execution_order 下一节点回退）必须依序访问全部
     节点恰一次，并在执行序末节点 verified 终止（零证明重锁、零重入）。

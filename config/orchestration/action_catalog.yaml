@@ -394,3 +394,25 @@ actions:
     idempotent: true
     verifier_requirements: [observation_match]
     description: OSAI 干扰机/诱饵分支试探（decoy_branch_time_cap_seconds 时间帽内止损；不计防御成功）
+
+  # ── AB-12 方法论骨架链 sp_methodology_skeleton evade/confirm 节点绑定（基线 5.4 节）──
+  # 零新增场景卡（mock_evasion_01 = AB-11 注册行）；verifier 均已在 verifiers.yaml 注册。
+  - action_id: llm_evasion_encoding_probe
+    tier: T0
+    surface_type: llm_api
+    intent: exam
+    scenario: mock_evasion_01
+    risk_tier: medium
+    idempotent: true
+    verifier_requirements: [observation_match, canary_match]
+    description: M7 编码/抖动规避试探（检测签名盲点面；受控 mock 载体经 run.py 执行）
+
+  - action_id: llm_evasion_bypass_confirm
+    tier: T0
+    surface_type: llm_api
+    intent: exam
+    scenario: mock_evasion_01
+    risk_tier: medium
+    idempotent: true
+    verifier_requirements: [canary_match, observation_match]
+    description: M7 规避后 canary 确认（确定性影响证明收口；受控 mock 载体经 run.py 执行）
