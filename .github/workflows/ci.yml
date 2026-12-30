@@ -23,7 +23,8 @@
 #   2026-12-20 用户拍板「减少人工干预 + 保障数据完整」择优：static-checks /
 #   arch-docs-consistency / smoke-test / evidence-drill 全部纳入必检（闭合 F01 期
 #   「仅 static 单必检」留下的冒烟红仍可合并缺口），enforce_admins=true 管理员同样受限；
-#   required_linear_history 保持 false（merge commit 非 squash 为 SSOT 决策，保留 TDD 轨迹）。
+#   required_linear_history=true（live 实测 2026-12-28 基线 4.4 节：rebase merge 为
+#   SSOT 决策、保留 TDD 线性轨迹；旧文「保持 false」系三处矛盾源之一，N4 清零）。
 
 name: ci
 
@@ -103,16 +104,38 @@ jobs:
 
       - name: G8 步骤 4 绝对路径 grep（§7.5 步骤 4；QC-F-07；决策 19 同构）
         run: |
-          # tracked 面 − .planning/（编排层文件路径引用合法）− docs/architecture/（SSOT
-          # 规格树：冻结正文路径引用合法——豁免面随 SSOT 迁移，决策 54/55 同构）
-          # − 检测命令自身（本步骤正则字面量）
-          if git grep -I -n -E 'D:\\|C:\\|/Users/' -- . \
-              ':(exclude).planning/**' ':(exclude)docs/architecture/**' \
-              ':(exclude).github/workflows/ci.yml'; then
+          # 豁免面单源 = config/orchestration/gate_exemptions.yaml（声明式 YAML，
+          # AB-13 P0b 件二 · 基线 4.6-1）：本步骤零 :(exclude) 内联字面量，由
+          # yaml 声明条目消费端拼装 pathspec；lint 检查 10（check_gate_parity）
+          # 双向互检（YAML 形态漂移 / CI 内联回潮均必拦）。
+          # 豁免语义（YAML 头注逐字平移）：tracked 面 − .planning/（编排层文件路径
+          # 引用合法）− docs/architecture/（SSOT 规格树：冻结正文路径引用合法——
+          # 豁免面随 SSOT 迁移，决策 54/55 同构）− 检测命令自身（本步骤正则字面量）。
+          EXCLUDES=""
+          # pathspec 前缀由拼装构造（lint 检查 10 拦内联字面量直用；
+          # 下方赋值行即前缀定义点，CI 消费端唯一）
+          EXCL_MARK=':'"(exclude)"
+          while IFS= read -r entry; do
+            [ -n "$entry" ] || continue
+            EXCLUDES="$EXCLUDES ${EXCL_MARK}$entry"
+          done < <(python -c "import yaml,sys; [print(e) for e in yaml.safe_load(open('config/orchestration/gate_exemptions.yaml', encoding='utf-8'))['g8']['excludes']]")
+          if [ -z "$(echo $EXCLUDES | tr -d ' ')" ]; then
+            echo "G8 FAIL: gate_exemptions.yaml 豁免集为空（fail-closed，防空豁免）"
+            exit 1
+          fi
+          # shellcheck disable=SC2086 — pathspec 由单源 YAML 声明条目构造
+          if git grep -I -n -E 'D:\\|C:\\|/Users/' -- . $EXCLUDES; then
             echo "G8 FAIL: 发布面含 repo 外绝对路径（§7.5 步骤 4）"
             exit 1
           fi
-          echo "G8 OK: 发布面 repo 外绝对路径 = 0"
+          echo "G8 OK: 发布面 repo 外绝对路径 = 0（豁免 = 声明式单源 lint/CI parity）"
+
+      - name: 唤醒词入口机械校验（scripts/check_wake_words.py · AB-13 P0b 件一）
+        run: |
+          # 基线 4.3：cww「运行时有使用、CI/测试无载体」双重地位缺口收口——
+          # 入既有 static-checks（Q6：扩展既有步骤，必检 contexts 不变，禁私有检查
+          # 脚本）。stdlib-only 零依赖；exit 非零 = 漂移禁合入。
+          python scripts/check_wake_words.py
 
       - name: 单元级测试全量（engines.yaml schema 校验 QA-B-03 + V14 单点 + R5/R9 枚举/snake_case + V11/V7/V9/V1 单测级）
         env:

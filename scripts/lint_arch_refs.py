@@ -427,6 +427,134 @@ def _handwritten_lines(path):
     return count
 
 
+# ---- 检查 10：G8 豁免声明式 YAML + lint/CI parity 互检（AB-13 · P0b 件二 · P1） ----
+# 旧错形态（基线 3.5 P1 / 4.5 / 4.6-1）：G8 豁免以 ci.yml 内联 pathspec 存在——
+# 「有声明式载体但无反漂移互检」，lint 与 CI 两清单间无 parity 机械互检。
+# 修复 = 豁免单源 config/orchestration/gate_exemptions.yaml（声明式 YAML）；
+# CI G8 步骤消费该文件拼装 pathspec（消费端构造，禁字面量回潮）；本检查双向拦截：
+#   ① YAML 缺失 / 形态漂移（schema 钉版 / excludes 空列表 fail-closed）→ 单源断裂；
+#   ② ci.yml 回潮内联 :(exclude) pathspec 字面量 → 绕过单源必拦。
+GATE_EXEMPTIONS_YAML = os.path.join(REPO, "config", "orchestration",
+                                    "gate_exemptions.yaml")
+CI_YML = os.path.join(REPO, ".github", "workflows", "ci.yml")
+_EXCLUDE_PATHSPEC = re.compile(r":\(exclude\)")
+
+
+def _load_gate_exemptions(path):
+    """最小 stdlib YAML 解析（schema_version=1 平铺形态：顶层标量 + g8.excludes
+    字符串列表）。lint 保持仅 stdlib（arch-docs-consistency job 无 PyYAML）；
+    schema 演进须同步本解析器并递增 schema_version。返回 (data, err)。"""
+    data = {}
+    current = None      # 当前嵌套 dict（仅支持 g8 一层）
+    pending_key = None  # 当前等待列表项的键（仅支持 excludes）
+    with io.open(path, "r", encoding="utf-8") as fh:
+        for lineno, raw in enumerate(fh, 1):
+            line = raw.rstrip("\n").rstrip("\r")
+            stripped = line.strip()
+            if not stripped or stripped.startswith("#"):
+                continue
+            indent = len(line) - len(line.lstrip(" "))
+            if stripped.startswith("- "):
+                if current is not None and pending_key == "excludes" and indent >= 2:
+                    current["excludes"].append(stripped[2:].strip().strip("'\""))
+                    continue
+                return None, "gate_exemptions.yaml:%d 无法解析的列表项（schema_version=1 仅支持 g8.excludes 列表）" % lineno
+            if ":" in stripped:
+                key, _, val = stripped.partition(":")
+                key = key.strip()
+                val = val.strip()
+                if indent == 0:
+                    if val:
+                        try:
+                            data[key] = int(val)
+                        except ValueError:
+                            data[key] = val.strip("'\"")
+                        current = None
+                        pending_key = None
+                    elif key == "g8":
+                        data[key] = {}
+                        current = data[key]
+                        pending_key = None
+                    else:
+                        return None, "gate_exemptions.yaml:%d 不支持的空值顶层键 %r（schema_version=1）" % (lineno, key)
+                else:
+                    if current is None or val or key != "excludes":
+                        return None, "gate_exemptions.yaml:%d 不支持的嵌套形态（schema_version=1 仅 g8.excludes 列表）" % lineno
+                    current[key] = []
+                    pending_key = "excludes"
+                continue
+            return None, "gate_exemptions.yaml:%d 无法解析（schema_version=1）" % lineno
+    return data, None
+
+
+def check_gate_parity(problems):
+    if not os.path.isfile(GATE_EXEMPTIONS_YAML):
+        problems.append("gate_exemptions.yaml 缺失：G8 豁免必须声明式单源"
+                        "（config/orchestration/gate_exemptions.yaml；基线 4.6-1）")
+    else:
+        data, err = _load_gate_exemptions(GATE_EXEMPTIONS_YAML)
+        if err:
+            problems.append(err)
+        elif not isinstance(data, dict) or "schema_version" not in data:
+            problems.append("gate_exemptions.yaml 缺 schema_version（schema 钉版，"
+                            "基线 4.6-1/P8 同口径）")
+        elif data["schema_version"] != 1:
+            problems.append("gate_exemptions.yaml schema_version=%r 非 1（lint 解析器"
+                            "钉版 v1；升版须同步 _load_gate_exemptions）"
+                            % (data["schema_version"],))
+        elif not isinstance(data.get("g8"), dict) or "excludes" not in data["g8"]:
+            problems.append("gate_exemptions.yaml 缺 g8.excludes 结构"
+                            "（schema = {schema_version, g8: {excludes: [...]}}）")
+        elif not data["g8"]["excludes"]:
+            problems.append("gate_exemptions.yaml g8.excludes 为空（fail-closed 必拦，"
+                            "防空豁免静默清空门禁排除集；基线 4.6-1）")
+        else:
+            for entry in data["g8"]["excludes"]:
+                if not isinstance(entry, str) or _EXCLUDE_PATHSPEC.search(entry):
+                    problems.append(
+                        "gate_exemptions.yaml 条目非法（须纯路径 glob，禁自带"
+                        " :(exclude) 前缀——pathspec 由 CI 消费端拼装）：%r" % (entry,))
+    if os.path.isfile(CI_YML):
+        for i, ln in enumerate(read_text(CI_YML).splitlines(), 1):
+            # 注释行豁免（自描述行合法提及标记字面量）；字符串拼装构造的
+            # pathspec（赋值/内插形态）不匹配本正则、不被误拦。
+            if ln.lstrip().startswith("#"):
+                continue
+            if _EXCLUDE_PATHSPEC.search(ln.replace("' :(exclude)'", "")
+                                        .replace('":(exclude)"', "")):
+                problems.append(
+                    "ci.yml:%d 内联 :(exclude) pathspec 回潮（G8 豁免必须走"
+                    " gate_exemptions.yaml 单源，消费端拼装构造）：\"%s\""
+                    % (i, ln.strip()[:80]))
+
+
+# ---- 检查 11：P7 branch-delete 前树等价核验命令登记载体（AB-13 · P0b 件三） ----
+# 旧错形态（基线 3.5 P7 / 4.6-3）：scripts/ 与 .github/ 全树零命中树等价前置命令；
+# 核验命令仅以散文散布于治理文档，无机械登记。修复 = 现役登记载体机械钉住
+# （三者正文均含 `git diff origin/main` 前置核验命令形态，实核 2026-12-30）：
+# 任一载体文件缺失或命令形态失守即 FAIL。载体增删走变更控制同步本元组；
+# 核验命令本身仍以文档登记为准（禁新增私有检查脚本，契约不变量 3——删分支前
+# 由执行体按登记命令实跑 `git diff origin/main <branch> --stat` 空判定）。
+TREE_EQUIV_MARK = "git diff origin/main"
+TREE_EQUIV_CARRIERS = (
+    os.path.join(REPO, ".planning", "documents", "night-relay-ops.md"),
+    os.path.join(REPO, ".planning", "skills", "night-relay-ops", "SKILL.md"),
+    os.path.join(REPO, ".planning", "skills", "ops-improvement-loop", "SKILL.md"),
+)
+
+
+def check_tree_equiv_carriers(problems):
+    for path in TREE_EQUIV_CARRIERS:
+        rel = path if os.path.isabs(path) else \
+            os.path.relpath(path, REPO).replace("\\", "/")
+        if not os.path.isfile(path):
+            problems.append("%s 缺失：P7 树等价核验登记载体失守（基线 4.6-3）" % rel)
+            continue
+        if TREE_EQUIV_MARK not in read_text(path):
+            problems.append("%s 未登记树等价核验命令形态（git diff origin/main 前置"
+                            "核验 = 删分支先决；基线 4.6-3/P7）" % rel)
+
+
 def check_budget(problems):
     # 行数口径 = len(splitlines())，与批准基线对账口径一致（2089/2350；
     # 等价于 wc -l 对尾换行文件的语义；禁用 count('\n')+1，其多计尾换行 1 行/文件）
@@ -468,6 +596,8 @@ def main(argv=None):
     check_engineering_face(problems)
     check_process_content(problems)
     check_glue_registration(problems)
+    check_gate_parity(problems)
+    check_tree_equiv_carriers(problems)
     check_budget(problems)
     if problems:
         sys.stderr.write("lint_arch_refs: %d 项漂移\n" % len(problems))
@@ -475,7 +605,8 @@ def main(argv=None):
             sys.stderr.write("  - %s\n" % p)
         return 1
     sys.stdout.write("lint_arch_refs: OK（引用可解析/版本三处一致/锚点唯一/注册表一致/"
-                     "重组装一致/归档纪律/frontmatter 仅 section/过程内容探测/glue 登记对账/预算门全过）\n")
+                     "重组装一致/归档纪律/frontmatter 仅 section/过程内容探测/glue 登记对账/"
+                     "G8 豁免声明式 parity/树等价登记载体/预算门全过）\n")
     return 0
 
 

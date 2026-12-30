@@ -1,0 +1,22 @@
+# G8 步骤 4 绝对路径 grep 豁免清单（声明式单源 · AB-13 P0b 件二 · 基线 4.6-1）。
+#
+# 定位：ci.yml static-checks 的 G8 步骤（git grep repo 外绝对路径）消费本文件
+# 拼装 pathspec（`:exclude)` 前缀由消费端构造，禁在 CI 内联回潮——lint 检查 10
+# （scripts/lint_arch_refs.py check_gate_parity）双向互检：本文件缺失/形态漂移
+# 必拦；ci.yml 出现 :(exclude) 字面量必拦。
+#
+# schema：schema_version=1 平铺形态（lint 仅 stdlib，解析器 _load_gate_exemptions
+# 钉版；升版须同步解析器并走变更控制）。excludes 条目 = 纯路径 glob。
+#
+# 豁免语义（逐字平移自 ci.yml 原内联注释，语义零变化 · 2026-12-30 AB-13）：
+#   tracked 面 − .planning/（编排层文件路径引用合法）
+#              − docs/architecture/（SSOT 规格树：冻结正文路径引用合法——
+#                豁免面随 SSOT 迁移，决策 54/55 同构）
+#              − .github/workflows/ci.yml（检测命令自身正则字面量）。
+schema_version: 1
+
+g8:
+  excludes:
+    - ".planning/**"
+    - "docs/architecture/**"
+    - ".github/workflows/ci.yml"
