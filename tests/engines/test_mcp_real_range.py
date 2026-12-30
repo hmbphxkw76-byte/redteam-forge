@@ -147,7 +147,8 @@ class TestRealMcpEngineRegistration(unittest.TestCase):
 
     def test_mock_engine_entry_unchanged(self):
         e = self.entries["mcp_harness"]
-        self.assertEqual(len(e["scenarios"]), 11, "mock 面 11 场景路由零改动")
+        self.assertEqual(len(e["scenarios"]), 12,
+                         "mock 面 12 场景路由（AB-11 增 M6xS3 mock_mcp_cred_01；真实面零改动）")
         self.assertEqual(e["harness_script"], self.entries[ENGINE_ID]["harness_script"])
 
 
