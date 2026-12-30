@@ -18,7 +18,7 @@
 │   ├── stages/                      #   A–F 工单与条目清单
 │   ├── topics/dev-workflow-alignment/  # 闭环专题四件套
 │   └── *.md                         #   4 个 legacy 快照（指针头留顶层）
-├── skills/                          # 工具层：治理/流程技能（现役 9 个，登记与防通胀不建清单见 §7）
+├── skills/                          # 工具层：治理/流程技能（现役 10 个，登记与防通胀不建清单见 §7）
 ├── documents/                       # 文档层：可复制提示词全文（当前唯一 = 必清，跨 IDE 用）
 └── spike/                           # 冻结不动（硬引用见 §5）
 ```
@@ -99,6 +99,7 @@
 | ops-improvement-loop | v1.1 | 运维治理闭环（七相 P0–P6 + 载体五级分级晋升 + terminal_state_check 终态机械化核验） | 「治理闭环」/ 显式输入 | `必优` |
 | day-shift-ops | v1.3 | 白天开发流程（高攻击成功率择优 + L1/L2 数据分析反哺 + 日→夜交接七检 G1–G7 fail-closed · G7 后台任务清算自检 + 预确认桥接；v1.1 增 apply 在飞检测防双派发 + append 分支 B 机械载体 + 多队列识别/代际格式兼容/显式队列裁决；手册 v2.9 接口 2.6/2.8 节） | 「白天开发」/「交接夜跑」/ 收工自动触发 | `白班` |
 | assurance-methodology | v1.2 | 工程保障链方法论引擎（纵轴 M0–M7 一次性深评 + 横轴 P1–P7 常态化兑换链共用六相微迭代环「分析-解决-反馈-再分析-通过-下一阶段」· 可复核性→进攻有效性 · state/ 跨会话续接 · 零债务移交） | `必保` / 「按 assurance-methodology 执行 <链/环> <相>」/ 显式点名 | `必保` |
+| roe-authoring | v1.0 | ROE 创建标准技能（G0 技能载体：Phase A 缺口检测 fail-closed → B 生成与回读确认 → C 单源双形态与派生签名 → D 交付登记 · 设计 §7） | engagement kick-off 前置 / 「按 roe-authoring 起草 ROE」/ 显式输入 | — |
 
 纪律：每个新技能落 `.planning/skills/<name>/`（SKILL.md + scripts/validate_skill.py，可选 references/），自校验退出码 0 方可用；禁复制到 `.agents/skills/`；本表与技能 SKILL.md「记录」节同批登记。
 
@@ -110,6 +111,7 @@
 | 质量线 | framework-review · arch-ssot-governance | 映射复核与 SSOT 防漂移 |
 | 运维线 | night-relay-ops · day-shift-ops · ops-improvement-loop | 夜跑执行、日班交接、问题沉淀 |
 | 保障线 | assurance-methodology | 纵横两轴同构六相引擎（ASR 第一原则兑换链 · 深评 + 常态化） |
+| ROE 治理线 | roe-authoring | G0 技能载体：ROE-I 起草 → 全量确认 → 派生签署（engagement kick-off 前置 · 设计 §7） |
 
 ### 7.2 防通胀不建清单（已评估否决的候补技能；重提前须有新触发证据）
 
