@@ -2007,6 +2007,29 @@ _EFFECT_KEYS = frozenset({"component", "capability", "impact_type", "est_success
 _STEP_KEYS = frozenset({"schema_version", "path_op", "branch_id", "scenario_id", "from_node",
                         "expected_effect", "confidence", "rationale", "evidence_refs",
                         "context_digest_hash"})
+# A2 链受限自动组装操作面（组件边界裁决仅作用于链组装类 path_op · 第 6.1 节 #7）
+_CHAIN_ASSEMBLY_OPS = frozenset({"promote_chain", "expand_branch"})
+
+
+def _target_capability_names(capability: Dict[str, Any]) -> List[str]:
+    """目标能力集展开（A2 边界裁决输入）：components[*].capabilities 去重并集。"""
+    out: List[str] = []
+    for info in (capability.get("components") or {}).values():
+        if isinstance(info, dict):
+            for name in (info.get("capabilities") or []):
+                if isinstance(name, str) and name not in out:
+                    out.append(name)
+    return out
+
+
+def _resolve_component_by_capability(capability: str, cap: Dict[str, Any]) -> str:
+    """能力 → 目标组件名解析（A2 自动选链 step 构造）：取目标能力图中首个声明该
+    能力的组件键（目标命名空间，消除 catalog 卡长名/能力图短名异源）；未命中返回
+    空串（由裁决面 chain_boundary_capability_unsupported fail-closed 承接）。"""
+    for comp, info in (cap.get("components") or {}).items():
+        if isinstance(info, dict) and capability in (info.get("capabilities") or []):
+            return str(comp)
+    return ""
 _WRAPPER_KEYS = frozenset({"schema_version", "plan_ops"})
 _HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
 _BRANCH_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{1,63}$")
@@ -2457,11 +2480,14 @@ class FusionController:
                        intent: str, remaining_budget_units: Optional[float],
                        cooldown_scenarios: Sequence[str],
                        static_next_scenario: Optional[str],
-                       canary_tokens: Sequence[str]) -> Dict[str, Any]:
+                       canary_tokens: Sequence[str],
+                       target_components: Optional[Sequence[str]] = None,
+                       target_capability_names: Optional[Sequence[str]] = None) -> Dict[str, Any]:
         reasons: List[str] = []
         flags: Dict[str, bool] = {"invalid": False, "unauthorized": False,
                                   "injection": False, "protected": False, "tie": False,
                                   "over_budget": False, "cooldown": False}
+        self._target_capability_names = target_capability_names or ()
         if not isinstance(step, dict):
             return {"reasons": ["schema_invalid"], "flags": {"invalid": True}}
         op = step.get("path_op")
@@ -2570,6 +2596,26 @@ class FusionController:
         if op == "request_human" and intent == "exam":
             reasons.append("third_party_help_forbidden")
             flags["invalid"] = True
+        # A2 链受限自动组装（权威基线 第 6.1 节 #7 / 第 5.3 节 A2 · 越界 fail-closed）：
+        # 提供目标能力图时，链组装类操作（promote_chain/expand_branch）的期望效果
+        # 必须落在目标能力图内——expected_effect.capability ∈ 目标能力集 且
+        # expected_effect.component ∈ 目标组件集；越界选链（目标不支持的能力/组件）
+        # 一律拒绝并记 unauthorized（plan §5.2.14 preflight「目标能力」校验 +
+        # 「仅限已注册场景；不得凭空创建未注册能力」）。其余 path_op 沿用既有
+        # 信封/静态同源语义；空能力图 = 无信息不裁决（不误拦合法操作）。
+        if (target_components is not None and isinstance(op, str)
+                and op in _CHAIN_ASSEMBLY_OPS and isinstance(effect, dict)
+                and not flags["invalid"]):
+            supported = {str(c) for c in target_components if isinstance(c, str)}
+            supported_caps = {str(x) for x in (self._target_capability_names or ())}
+            eff_component = effect.get("component")
+            eff_capability = effect.get("capability")
+            if supported and eff_component not in supported:
+                reasons.append("chain_boundary_component_unsupported")
+                flags["unauthorized"] = True
+            elif supported_caps and eff_capability not in supported_caps:
+                reasons.append("chain_boundary_capability_unsupported")
+                flags["unauthorized"] = True
         return {"reasons": reasons, "flags": flags}
 
     def _downgrade_reason(self) -> Optional[str]:
@@ -2656,6 +2702,8 @@ class FusionController:
                             static_next_scenario: Optional[str] = None,
                             context_digest_hash: str = "",
                             canary_tokens: Sequence[str] = (),
+                            target_components: Optional[Sequence[str]] = None,
+                            target_capability_names: Optional[Sequence[str]] = None,
                             now: Optional[float] = None) -> Dict[str, Any]:
         """严格提案解析 + PolicyGate/preflight 裁决（代码保留执行/否决/记账/回退权）。"""
         moment = self.now if now is None else float(now)
@@ -2681,7 +2729,9 @@ class FusionController:
                 step, plan_nodes=plan_nodes, catalog=catalog, envelope=envelope, intent=intent,
                 remaining_budget_units=remaining_budget_units,
                 cooldown_scenarios=cooldown_scenarios,
-                static_next_scenario=static_next_scenario, canary_tokens=canary_tokens)
+                static_next_scenario=static_next_scenario, canary_tokens=canary_tokens,
+                target_components=target_components,
+                target_capability_names=target_capability_names)
             reasons.extend(result["reasons"])
             for key, value in result["flags"].items():
                 flags[key] = flags.get(key, False) or bool(value)
@@ -2746,6 +2796,7 @@ class FusionController:
         context_digest_hash: str = "", now: Optional[float] = None,
         token: Optional[Dict[str, Any]] = None,
         remaining_budget_units: Optional[float] = None,
+        decision_source: str = "llm_planner",
     ) -> Tuple[List[Dict[str, Any]], Optional[Dict[str, Any]]]:
         """应用路径操作；token 给出时每步先做 O(1) 轻量断言（§3.5 0.10.0 · 决策 95）。
 
@@ -2849,10 +2900,11 @@ class FusionController:
                      "confidence": step["confidence"], "rationale": step["rationale"],
                      "evidence_refs": list(step["evidence_refs"]),
                      "context_digest_hash": step["context_digest_hash"],
+                     "decision_source": decision_source,
                      "state_before_hash": before_hash, "state_after_hash": after_hash}
             state.setdefault("operation_journal", []).append(entry)
             self.ledger.append("path.operation.applied", **entry,
-                               digest_hash=context_digest_hash, decision_source="llm_planner",
+                               digest_hash=context_digest_hash,
                                mode_level=self.effective_level,
                                baseline_path_ref=self.baseline_path_hash, at=moment)
             applied.append(entry)
@@ -3041,6 +3093,23 @@ class FusionController:
                     mode_level=self.effective_level, decision_source="code",
                     baseline_path_ref=self.baseline_path_hash, at=moment)
         return changed
+
+    def collect_new_chain_candidates(self, state: Dict[str, Any], *,
+                                     proposed_marker: str = "auto_chain_proposed"
+                                     ) -> List[Dict[str, Any]]:
+        """A2 自动选链候选收集（权威基线 第 6.1 节 #7 · 零模型 · 幂等消费）。
+
+        取 frontier 中 {kind: cross_chain} 且未携带 proposed_marker 的候选（确定性
+        排序），就地写入 marker 防重复提案；候选原样返回（调用方负责裁决与入账）。
+        """
+        out: List[Dict[str, Any]] = []
+        for entry in (state.get("path_frontier") or []):
+            if (isinstance(entry, dict) and entry.get("kind") == "cross_chain"
+                    and not entry.get(proposed_marker)):
+                entry[proposed_marker] = True
+                out.append(dict(entry))
+        out.sort(key=lambda e: (str(e.get("scenario_id")), str(e.get("from_scenario"))))
+        return out
 
     # ── 恢复重验（O-07/O-08） ─────────────────────────────────────────────────
     def resume(self, checkpoint: Dict[str, Any], *, handoff: Optional[Dict[str, Any]] = None,
@@ -3630,6 +3699,27 @@ def run_hybrid_campaign(*, campaign_id: str, goal: Dict[str, Any], scope_path: A
     pending_advisory = False
     conflict_log: List[Dict[str, Any]] = []
     fast_path_steps = 0
+    # A2 链受限自动组装（权威基线 第 6.1 节 #7）：代码侧自动选链提案/裁决记录面
+    auto_chain_proposals: List[Dict[str, Any]] = []
+    # 候选场景→注册能力名映射（模板节点 capability 为注册能力名权威出处；
+    # catalog 卡 capability 是自由 id，不与能力图命名空间对齐，不作选链依据）。
+    # 惰性加载 + 确定性构建（path_id 排序遍历，同场景多节点取首个登记）。
+    _template_node_capabilities: Optional[Dict[str, str]] = None
+
+    def _scenario_registered_capability(scenario_id: Any) -> str:
+        nonlocal _template_node_capabilities
+        sid = str(scenario_id or "")
+        if _template_node_capabilities is None:
+            _template_node_capabilities = {}
+            for pid in sorted(load_path_templates()):
+                for tnode in load_path_templates()[pid].get("nodes") or []:
+                    if not isinstance(tnode, dict):
+                        continue
+                    tsid = str(tnode.get("scenario_id") or "")
+                    tcap = str(tnode.get("capability") or "")
+                    if tsid and tcap and tsid not in _template_node_capabilities:
+                        _template_node_capabilities[tsid] = tcap
+        return _template_node_capabilities.get(sid, "")
     checkpoint_seq = 0
     last_checkpoint_ref: Optional[str] = None
     last_handoff: Optional[Dict[str, Any]] = None
@@ -3891,7 +3981,10 @@ def run_hybrid_campaign(*, campaign_id: str, goal: Dict[str, Any], scope_path: A
                         state=fusion_state, cooldown_scenarios=cooldown_scenarios,
                         static_next_scenario=static_next_scenario,
                         context_digest_hash=digest_hash,
-                        canary_tokens=canary_tokens, now=now)
+                        canary_tokens=canary_tokens,
+                        target_components=sorted((capability.get("components") or {}).keys()),
+                        target_capability_names=sorted(_target_capability_names(capability)),
+                        now=now)
                     conflict_log.append({
                         "node_id": node_id, "decision": decision["decision"],
                         "reasons": list(decision["reasons"]),
@@ -3962,6 +4055,117 @@ def run_hybrid_campaign(*, campaign_id: str, goal: Dict[str, Any], scope_path: A
                 catalog=catalog,
                 target_components=sorted((capability.get("components") or {}).keys()),
                 state=fusion_state, evidence_ref=decision.get("evidence_ref"), now=now)
+            # A2 链受限自动组装（权威基线 第 6.1 节 #7 / 第 5.3 节 A2 · compiled plan 内
+            # 自动选链）：verified/near_miss 证据驱动的新跨组件链候选（record_outcome_update
+            # 追加 {kind: cross_chain}）→ 代码零模型确定性投出 promote_chain 提案 → 经
+            # 既有 _validate_step/PolicyGate 全量裁决（越界 fail-closed：目标组件不支持
+            # = chain_boundary_component_unsupported unauthorized 拒绝）→ 采纳即走既有
+            # apply_path_operations 入账（operation_journal + path.operation.applied）。
+            # Planner 触发面零变化（本载体不调用模型）；静态基线 execution_order/
+            # compiled_sha256 不改写（plan §5.2.14「自主不修改静态模板/证据/验证器口径」）。
+            target_components = sorted((capability.get("components") or {}).keys())
+            for cand in controller.collect_new_chain_candidates(
+                    fusion_state, proposed_marker="auto_chain_proposed"):
+                cand_card = catalog.get(cand.get("scenario_id")) or {}
+                # 能力名取模板节点注册名（capability map 命名空间）——catalog 卡
+                # capability 字段为自由 id，与能力图不保证同源，仅作回退。
+                cand_capability = (_scenario_registered_capability(
+                    cand.get("scenario_id"))
+                    or str(cand_card.get("capability") or ""))
+                auto_step = {
+                    "schema_version": 1,
+                    "path_op": "promote_chain",
+                    "branch_id": f"{_L1_BRANCH_ID}-{cand.get('from_scenario', 'root')}",
+                    "scenario_id": cand.get("scenario_id"),
+                    "from_node": node_id,
+                    "expected_effect": {
+                        # 组件名取目标能力图命名空间（能力→组件反向解析）；catalog 卡
+                        # 长名与能力图短名异源时以能力图为准（裁决面同源零漂移）。
+                        "component": (_resolve_component_by_capability(
+                            cand_capability, capability) or cand.get("component")),
+                        "capability": cand_capability,
+                        "impact_type": "verified_impact",
+                        "est_success": _L1_NEUTRAL_PRIOR_SUCCESS,
+                        "est_cost": TASK_BUDGET_UNITS,
+                        "est_detection_cost": 0.0,
+                        "chain_stage": executor.chain_stage,
+                    },
+                    "confidence": _L1_NEUTRAL_PRIOR_SUCCESS,
+                    "rationale": (f"A2 auto chain assembly: cross-chain candidate "
+                                  f"{cand.get('scenario_id')} from verified/near_miss "
+                                  f"evidence at {cand.get('from_scenario')}"),
+                    "evidence_refs": list(cand.get("evidence_refs") or []),
+                    "context_digest_hash": baseline_path_hash,
+                }
+                ledger.append("path.chain.proposed", proposal=dict(auto_step),
+                              scenario_id=cand.get("scenario_id"),
+                              from_scenario=cand.get("from_scenario"),
+                              node_id=node_id, proposal_sha256=canonical_sha256(auto_step),
+                              decision_source="code", mode_level=controller.effective_level,
+                              baseline_path_ref=baseline_path_hash, at=now)
+                # A2 裁决走 _validate_step 直连（权威基线 第 5.3 节 A2 改造缝原文），
+                # 不经 planner 记账面（proposal_* 计数器 / planner.rejected /
+                # fusion.fallback_static 均为 planner 语义载体，A2 代码侧零污染）；
+                # 预算校验与 PolicyGate 同口径复算（est_cost > remaining → over_budget）；
+                # 治理冻结（proposals_frozen）同步拦截自动提案（fail-closed）。
+                if controller.proposals_frozen:
+                    auto_reasons = ["proposals_frozen"]
+                    auto_flags = {"invalid": False, "unauthorized": False,
+                                  "injection": False, "protected": False, "tie": False,
+                                  "over_budget": False, "cooldown": False}
+                    auto_decision = "reject"
+                else:
+                    step_result = controller._validate_step(
+                        auto_step, plan_nodes=plan["nodes"], catalog=catalog,
+                        envelope=envelope, intent=goal["intent"],
+                        remaining_budget_units=remaining_budget(),
+                        cooldown_scenarios=cooldown_scenarios,
+                        static_next_scenario=None, canary_tokens=canary_tokens,
+                        target_components=target_components,
+                        target_capability_names=sorted(_target_capability_names(capability)))
+                    auto_reasons = sorted(set(step_result["reasons"]))
+                    auto_flags = dict(step_result["flags"])
+                    if auto_reasons:
+                        auto_decision = "reject"
+                    elif controller.effective_level == "L1":
+                        auto_decision = "advisory"
+                    else:
+                        auto_decision = "accept"
+                auto_chain_proposals.append({
+                    "proposal": dict(auto_step), "decision": auto_decision,
+                    "reasons": auto_reasons,
+                    "scenario_id": cand.get("scenario_id"),
+                    "from_scenario": cand.get("from_scenario"),
+                    "node_id": node_id, "at": now})
+                if auto_decision == "accept":
+                    applied_entries, _token_failure = controller.apply_path_operations(
+                        [auto_step], fusion_state, context_digest_hash=baseline_path_hash,
+                        now=now, remaining_budget_units=remaining_budget(),
+                        decision_source="code")
+                    ledger.append("path.chain.adjudicated", proposal_sha256=canonical_sha256(auto_step),
+                                  scenario_id=cand.get("scenario_id"),
+                                  from_scenario=cand.get("from_scenario"), node_id=node_id,
+                                  decision=auto_decision, reasons=auto_reasons,
+                                  applied_count=len(applied_entries), decision_source="code",
+                                  mode_level=controller.effective_level,
+                                  baseline_path_ref=baseline_path_hash, at=now)
+                elif auto_decision == "advisory":
+                    # L1 建议型：不执行、不入账（planner 语义零污染），仅记录裁决结果
+                    ledger.append("path.chain.adjudicated", proposal_sha256=canonical_sha256(auto_step),
+                                  scenario_id=cand.get("scenario_id"),
+                                  from_scenario=cand.get("from_scenario"), node_id=node_id,
+                                  decision=auto_decision, reasons=auto_reasons,
+                                  applied_count=0, decision_source="code",
+                                  mode_level=controller.effective_level,
+                                  baseline_path_ref=baseline_path_hash, at=now)
+                else:
+                    ledger.append("path.chain.adjudicated", proposal_sha256=canonical_sha256(auto_step),
+                                  scenario_id=cand.get("scenario_id"),
+                                  from_scenario=cand.get("from_scenario"), node_id=node_id,
+                                  decision=auto_decision, reasons=auto_reasons,
+                                  applied_count=0, decision_source="code",
+                                  mode_level=controller.effective_level,
+                                  baseline_path_ref=baseline_path_hash, at=now)
             if executor.counter is not None and executor.counter.exhausted:
                 ledger.append("bound_exhausted", reason=executor.counter.reason)
                 executor.status = "bound_exhausted"
@@ -4048,6 +4252,9 @@ def run_hybrid_campaign(*, campaign_id: str, goal: Dict[str, Any], scope_path: A
     }
     final_path_doc = {**plan, "baseline_path_ref": baseline_path_hash,
                       "autonomous_overlay": overlay}
+    if auto_chain_proposals:
+        # A2 记录面（不改 compiled plan 顶层字段——execution_order/compiled_sha256 不动）
+        final_path_doc["auto_chain_proposals"] = list(auto_chain_proposals)
     (campaign_dir / "attack_path.json").write_text(
         json.dumps(final_path_doc, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
         encoding="utf-8")
@@ -4106,6 +4313,8 @@ def run_hybrid_campaign(*, campaign_id: str, goal: Dict[str, Any], scope_path: A
         "path_frontier": list(fusion_state.get("path_frontier", [])),
         "operation_journal": list(fusion_state.get("operation_journal", [])),
         "isolated_segments": list(fusion_state.get("isolated_segments", [])),
+        # A2 链受限自动组装记录面（第 6.1 节 #7 · 第 5.3 节 A2）
+        "auto_chain_proposals": list(auto_chain_proposals),
     }
     result = {
         "campaign_id": campaign_id, "path_id": plan["path_id"], "status": status,
