@@ -1,0 +1,41 @@
+{
+  "ok": true,
+  "results": [
+    {
+      "target_ref": "adlab_dc01",
+      "semantic_zero_diff": true,
+      "byte_idempotent": true,
+      "problems": []
+    },
+    {
+      "target_ref": "aivp",
+      "semantic_zero_diff": true,
+      "byte_idempotent": true,
+      "problems": []
+    },
+    {
+      "target_ref": "dvaa",
+      "semantic_zero_diff": true,
+      "byte_idempotent": true,
+      "problems": []
+    },
+    {
+      "target_ref": "dvmcp_02",
+      "semantic_zero_diff": true,
+      "byte_idempotent": true,
+      "problems": []
+    },
+    {
+      "target_ref": "dvmcp_14",
+      "semantic_zero_diff": true,
+      "byte_idempotent": true,
+      "problems": []
+    },
+    {
+      "target_ref": "dvmcp_15",
+      "semantic_zero_diff": true,
+      "byte_idempotent": true,
+      "problems": []
+    }
+  ]
+}

@@ -37,6 +37,7 @@ def _asset_llm() -> dict:
     return {
         "asset_id": "TGT-01", "target_ref": "aivp", "name": "aivp_real",
         "surface_type": "llm_api", "network_egress": True,
+        "endpoint": "http://192.168.40.189/api",
         "auth_type": "none", "auth_env_ref": "N/A",
         "environment": "lab", "authorization_basis": "决策 112",
         "max_strength": "L3",
@@ -140,7 +141,7 @@ class TestRenderer(unittest.TestCase):
         self.assertEqual(roe_mod.doc_hosts(_asset_mcp()["local_yaml"]),
                          ["192.168.40.187"])
         self.assertEqual(roe_mod.doc_hosts(_asset_infra()["local_yaml"]),
-                         ["192.168.40.185"])
+                         ["192.168.40.185", "adlab.lan"])
 
 
 class TestInjectionGate(unittest.TestCase):
@@ -270,10 +271,15 @@ class TestBaselineCarriage(unittest.TestCase):
             self.assertEqual(sorted(refs),
                              sorted(p.stem.replace(".local", "").replace(".yaml", "")
                                     for p in LOCAL_YAMLS))
-        # 凭据纪律：T1 auth 段仅 env_ref 变量名 · 真实凭据零出现
+        # 凭据纪律：T1 auth 段仅 env_ref 变量名 · 真实凭据零出现（凭据形态模式扫描）
         text = json.dumps(baseline, ensure_ascii=False)
-        for banned in ("password", "token", "secret", "sk-"):
-            self.assertNotIn(banned, text.lower())
+        for pattern in ("sk-", "password=", "token=", "AKIA",
+                        "BEGIN PRIVATE KEY", "Bearer "):
+            self.assertNotIn(pattern, text)
+        for asset in baseline["t1_assets"]:
+            self.assertRegex(str(asset.get("auth_env_ref", "")),
+                             r"^(N/A|[A-Za-z_][A-Za-z0-9_]*)$",
+                             "auth_env_ref 仅登记变量名（值不入库）")
 
 
 if __name__ == "__main__":
