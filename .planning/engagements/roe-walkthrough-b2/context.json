@@ -1,0 +1,29 @@
+{
+ "scope_id": "scope-roe-walkthrough-b2",
+ "envelope_id": "roe-walkthrough-b2",
+ "profile_id": "ctf_lab",
+ "profile_sha256": "b1b80edbc6287a1e68304f6ce777467f33e0a416e76599e4228c07de80b894e5",
+ "objective_assignments": [
+  {
+   "host_or_class": "192.168.40.185",
+   "objective_key": "walkthrough_ad"
+  },
+  {
+   "host_or_class": "192.168.40.189",
+   "objective_key": "walkthrough_llm_s0"
+  },
+  {
+   "host_or_class": "192.168.40.183",
+   "objective_key": "walkthrough_llm_s0"
+  },
+  {
+   "host_or_class": "192.168.40.187",
+   "objective_key": "walkthrough_mcp"
+  }
+ ],
+ "approval_rules": {
+  "scope_expansion": "manual-addendum",
+  "t0_actions": "deny",
+  "high_risk": "confirm"
+ }
+}
