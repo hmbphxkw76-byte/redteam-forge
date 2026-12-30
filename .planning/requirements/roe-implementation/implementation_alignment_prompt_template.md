@@ -77,7 +77,7 @@
 产出：《实施复盘》+ 全量审计记录 + 带证据收尾报告（提交号 / 门结论 / 覆盖率 / 遗留清单）；列未决项即不得宣布完成。
 ```
 
-## 三、《方案-实施覆盖矩阵》（预填设计 §8 全条目 · 阶段推进逐步回填）
+## 三、《方案-实施覆盖矩阵》（设计 §8 全条目 · 2026-12-30 全量回填 done · 设计版本 v1.3）
 
 > 回填纪律：每行含实施工件路径｜验证证据｜状态；状态 ∈ {pending, in_progress, done, N/A（注记决策号）}；每条映射记录所用设计版本号（v1.3）。
 
@@ -85,32 +85,32 @@
 
 | ID | 设计锚 | 摘要 | 实施工件 | 证据 | 状态 |
 |---|---|---|---|---|---|
-| ROE-P0-01 | 设计 §2/§3/§4 | ROE-M 总纲 + ROE-I 模板（T1–T7 空表）定稿 | ⟨待实施⟩ | — | pending |
-| ROE-P0-02 | 设计 §7 Phase A/B/C | 缺口检测/完整性机检脚本 + P0 验收测试 | ⟨待实施⟩ | — | pending |
-| ROE-P0-03 | 设计 §7/§7.3 | roe-authoring 技能（四相规范 + validate + 三件登记） | ⟨待实施⟩ | — | pending |
+| ROE-P0-01 | 设计 §2/§3/§4 | ROE-M 总纲 + ROE-I 模板（T1–T7 空表）定稿 | .planning/governance/roe-master.md v1.0 + roe-instance-template.md v1.0 | PR #373 merge 0110540 · 门-P1 PASS 4/4 | done |
+| ROE-P0-02 | 设计 §7 Phase A/B/C | 缺口检测/完整性机检脚本 + P0 验收测试 | .planning/skills/roe-authoring/scripts/roe_check.py + tests/test_roe_authoring.py 24 用例 | PR #374 merge 5360de4 · 24/24 绿 | done |
+| ROE-P0-03 | 设计 §7/§7.3 | roe-authoring 技能（四相规范 + validate + 三件登记） | .planning/skills/roe-authoring/（SKILL.md v1.0 + validate_skill.py）+ 三件登记 | PR #374 merge 5360de4 · F-09b/F-09c 绿 | done |
 
 ### 3.2 P1 scope/run.py 集成（设计 §8 P1 行 · 3 工单）
 
 | ID | 设计锚 | 摘要 | 实施工件 | 证据 | 状态 |
 |---|---|---|---|---|---|
-| ROE-P1-01 | 设计 §2.1/§4 T7/§6 | 派生器（逐字段断言）+ roe_digest 签名体扩展 | ⟨待实施⟩ | — | pending |
-| ROE-P1-02 | 设计 §2.2 | local.yaml 值段渲染器 + 注入闸 + 迁移零差异 | ⟨待实施⟩ | — | pending |
-| ROE-P1-03 | 设计 §5 G0/G1/§5.3 | G0/G1 集成 + 预飞 + 续跑不重确认 + 确认留痕 | ⟨待实施⟩ | — | pending |
+| ROE-P1-01 | 设计 §2.1/§4 T7/§6 | 派生器（逐字段断言）+ roe_digest 签名体扩展 | glue/roe.py + glue/scope.py roe 段 + tests/test_roe_derivation.py 24 用例 | PR #376 merge 316c275 · V1 边 roe→scope | done |
+| ROE-P1-02 | 设计 §2.2 | local.yaml 值段渲染器 + 注入闸 + 迁移零差异 | glue/roe.py 渲染器/注入闸 + run.py ③''' 挂点 + 真实 6 local.yaml 迁移 6/6 零差异（spike/roe_p1_02_migration_report.json）+ 基线 roe.yaml 入仓 | PR #377 merge 58bcd50 | done |
+| ROE-P1-03 | 设计 §5 G0/G1/§5.3 | G0/G1 集成 + 预飞 + 续跑不重确认 + 确认留痕 | run.py ①'' G1 verify_roe_binding + preflight_probe + confirmation_record + tests/test_roe_run_gates.py 17 用例 | PR #378 merge ef1a25c | done |
 
 ### 3.3 P2 G2/G3/G4 实施（设计 §8 P2 行 · 3 工单）
 
 | ID | 设计锚 | 摘要 | 实施工件 | 证据 | 状态 |
 |---|---|---|---|---|---|
-| ROE-P2-01 | 设计 §5 G2/§1.3 | 行动前分类器（仅查禁止侧） | ⟨待实施⟩ | — | pending |
-| ROE-P2-02 | 设计 §5.1 | 处置流（S1/S2/S3 分级 + 超时收敛 + 延迟决策队列） | ⟨待实施⟩ | — | pending |
-| ROE-P2-03 | 设计 §5 G3 | 周期重签与红线重注入（规范渲染器） | ⟨待实施⟩ | — | pending |
+| ROE-P2-01 | 设计 §5 G2/§1.3 | 行动前分类器（仅查禁止侧） | glue/roe.py classify_action + tests/test_roe_gates_p2.py 16 用例（10 良性 0 误报基线） | PR #380 merge 7054019 | done |
+| ROE-P2-02 | 设计 §5.1 | 处置流（S1/S2/S3 分级 + 超时收敛 + 延迟决策队列） | glue/roe.py resolve_disposition + 触碰台账/延迟队列 + run.py ④' 挂点 + tests/test_roe_g4_disposition.py | PR #381 merge 678b06b | done |
+| ROE-P2-03 | 设计 §5 G3 | 周期重签与红线重注入（规范渲染器） | glue/roe.py render_redline_summary/g3_periodic_check + run.py 非技能 G3 + skill 节点级闸 + tests/test_roe_g3_reinjection.py 9 用例 | PR #382 merge e77ff4a | done |
 
 ### 3.4 P3 G4/G5 审计回路（设计 §8 P3 行 · 2 工单）
 
 | ID | 设计锚 | 摘要 | 实施工件 | 证据 | 状态 |
 |---|---|---|---|---|---|
-| ROE-P3-01 | 设计 §5 G4/G5/§6 | 违规事件 schema + 门接入 + 隔离 | ⟨待实施⟩ | — | pending |
-| ROE-P3-02 | 设计 §5.3/§10.2 A5 | D-04 结项核查脚本 + ASR 度量（O-12 尝试级） | ⟨待实施⟩ | — | pending |
+| ROE-P3-01 | 设计 §5 G4/G5/§6 | 违规事件 schema + 门接入 + 隔离 | glue/roe.py violation schema/对账 + run.py 落账/隔离子进程 + S1 端到端全链路用例 | PR #384 merge 02f7404 | done |
+| ROE-P3-02 | 设计 §5.3/§10.2 A5 | D-04 结项核查脚本 + ASR 度量（O-12 尝试级） | glue/roe.py closeout_d04_check/closeout_asr_metric/closeout_report + tests/test_roe_closeout.py 17 用例 | PR #384 merge 02f7404 | done |
 
 ## 四、技能映射表（调用方式与真实路由一致）
 
