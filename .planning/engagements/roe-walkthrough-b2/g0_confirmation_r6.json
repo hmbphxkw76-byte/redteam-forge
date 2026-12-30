@@ -1,0 +1,8 @@
+{
+  "event": "roe.g0.confirmed",
+  "engagement_id": "roe-walkthrough-b2",
+  "roe_digest": "7f20ae9ce99834456539979b4ae2a98ff65539db2d513943d1d9efe4ccefabc4",
+  "actor": "user@2026-12-30T18:00指令（SSH 清点 4 台全部服务 · AI 相关组件均可攻击 · 覆盖广度深度）",
+  "revision": "r6",
+  "ts": "2026-12-30T10:12:00Z"
+}
