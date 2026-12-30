@@ -180,6 +180,8 @@ class TestRunG4Gates(unittest.TestCase):
                 shutil.rmtree(p, ignore_errors=True)
         for d in self._tmpdirs:
             shutil.rmtree(d, ignore_errors=True)
+        for p in (_ROOT / ".planning" / "engagements").glob("ENG-G4-E2E-*"):
+            shutil.rmtree(p, ignore_errors=True)  # 测试账本卫生（engagement 级载体隔离）
 
     def tmpdir(self):
         d = pathlib.Path(tempfile.mkdtemp(prefix="roe_g4_"))
@@ -193,7 +195,9 @@ class TestRunG4Gates(unittest.TestCase):
 
     def _prepared(self, objective, allow=None):
         roe = _roe_for_g2()
-        roe["engagement_id"] = "ENG-G4-E2E"
+        # 唯一 engagement_id → 触碰台账/延迟队列按测试隔离（engagement 级账本语义）
+        import time as _time
+        roe["engagement_id"] = "ENG-G4-E2E-" + str(int(_time.time() * 1000))
         roe["t1_assets"][0]["target_ref"] = "g4_target"
         roe["t1_assets"][0]["endpoint"] = "http://stub.invalid"
         roe["t1_assets"][0]["local_yaml"] = {
