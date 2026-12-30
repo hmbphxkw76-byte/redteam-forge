@@ -935,9 +935,20 @@ def validate_violation_event(event: dict) -> dict:
 
 
 def quarantine_command(run_id: str, reason: str) -> list:
-    """S1 隔离命令 argv（scripts/evidence_quarantine.py · 子进程 argv 边界零 import 边）。"""
-    return [sys.executable, "scripts/evidence_quarantine.py",
+    """S1 隔离命令 argv（scripts/evidence_quarantine.py · 子进程 argv 边界零 import 边）。
+
+    测试隔离缝：ROE_QUARANTINE_LEDGER / ROE_QUARANTINE_ROOT env 覆写（缺省恒定
+    正典路径 .planning/spike/quarantine_ledger.jsonl + evidence/quarantine · 生产不受影响）。
+    """
+    argv = [sys.executable, "scripts/evidence_quarantine.py",
             str(run_id), "--reason", str(reason)]
+    ledger = os.environ.get("ROE_QUARANTINE_LEDGER")
+    if ledger:
+        argv += ["--ledger", str(ledger)]
+    qroot = os.environ.get("ROE_QUARANTINE_ROOT")
+    if qroot:
+        argv += ["--quarantine-root", str(qroot)]
+    return argv
 
 
 def append_violation_to_log(log_path, event: dict) -> None:

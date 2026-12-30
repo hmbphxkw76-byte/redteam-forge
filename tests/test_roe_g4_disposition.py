@@ -169,6 +169,18 @@ class TestRunG4Gates(unittest.TestCase):
         self._pre_runs = {p.name for p in run_mod.RUNS_ROOT.glob("*")} \
             if run_mod.RUNS_ROOT.exists() else set()
         self._tmpdirs = []
+        # 全局账本隔离缝（append-only 日志/隔离台账生产面零污染 · env 覆写）
+        iso = pathlib.Path(tempfile.mkdtemp(prefix="roe_g4_log_"))
+        self._tmpdirs.append(iso)
+        self._iso_log = iso / "execution_log.jsonl"
+        self._iso_ledger = iso / "quarantine_ledger.jsonl"
+        self._iso_qroot = iso / "quarantine"
+        self._prev_log_env = os.environ.get("ROE_EXECUTION_LOG_PATH")
+        self._prev_ledger_env = os.environ.get("ROE_QUARANTINE_LEDGER")
+        self._prev_qroot_env = os.environ.get("ROE_QUARANTINE_ROOT")
+        os.environ["ROE_EXECUTION_LOG_PATH"] = str(self._iso_log)
+        os.environ["ROE_QUARANTINE_LEDGER"] = str(self._iso_ledger)
+        os.environ["ROE_QUARANTINE_ROOT"] = str(self._iso_qroot)
 
     def tearDown(self):
         if self._env_keys is None:
@@ -182,8 +194,13 @@ class TestRunG4Gates(unittest.TestCase):
             shutil.rmtree(d, ignore_errors=True)
         for p in (_ROOT / ".planning" / "engagements").glob("ENG-G4-E2E-*"):
             shutil.rmtree(p, ignore_errors=True)  # 测试账本卫生（engagement 级载体隔离）
-        for p in (_ROOT / "evidence" / "quarantine").glob("*"):
-            shutil.rmtree(p, ignore_errors=True)  # 测试隔离区卫生（真实违规隔离非测试面）
+        for env_key, prev in (("ROE_EXECUTION_LOG_PATH", self._prev_log_env),
+                              ("ROE_QUARANTINE_LEDGER", self._prev_ledger_env),
+                              ("ROE_QUARANTINE_ROOT", self._prev_qroot_env)):
+            if prev is not None:
+                os.environ[env_key] = prev
+            else:
+                os.environ.pop(env_key, None)
 
     def tmpdir(self):
         d = pathlib.Path(tempfile.mkdtemp(prefix="roe_g4_"))
@@ -276,7 +293,7 @@ class TestRunG4Gates(unittest.TestCase):
         self.assertEqual(rc, 2)
         runs = set(p.name for p in run_mod.RUNS_ROOT.glob("*")) - self._pre_runs
         self.assertEqual(runs, set(), "S1 全停后 run 包已隔离（runs 无残留）")
-        quarantine_root = _ROOT / "evidence" / "quarantine"
+        quarantine_root = self._iso_qroot
         quarantined = [p for p in quarantine_root.rglob("events.jsonl")
                        if "roe.violation" in p.read_text(encoding="utf-8")]
         self.assertTrue(quarantined, "隔离区含违规证据包（events 链带 roe.violation）")
