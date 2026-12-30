@@ -9,6 +9,7 @@
 > 修订记录：v1.1（2026-12-29 19:48）——新增 §2.2 最后一公里目标值注入链：核实 `engines.py:587` 已机械注入 `{host}/{domain}`（fail-closed、禁凭据字面量）；缺口 = `config/targets/*.local.yaml` 值段人工维护（与 T1/包络三源漂移）；v1.1 起 T1 升 target 值 SSOT，local.yaml 改「模板骨架 + 派生值段」禁手改，新增**注入闸**（注入值须过已签包络校验，复用 match_discovered_host）；ROE 签署后 local.yaml 生成→scope 派生→占位符注入→包络校验全链零人工；现存 6 个 local.yaml 值段 P1 一次性等价迁移。
 > 修订记录：v1.2（2026-12-29 19:54 · 全链断点审计）——新增 §5.3 签署后全链衔接矩阵 + 四断点闭合：①凭据供给（G0 同窗预置 env 变量，T1 仅 env_ref 名，E-02 先例；运行时缺失 fail-closed 拒跑）；②预飞可达性探测（E-04 教训入规：T1 全端点探测，不可达 fail-closed 中止+晨报，不挂起）；③续跑不重确认（digest 未变 + 有效期内 → resume 直接续，relay 接管语义一致）；④阶段衔接零会话记忆（全链走结构化产物，每衔接段输入/输出/失败处置入矩阵）；§7.1 Phase B 增凭据同批预置；残余人工触点诚实清单四项入档。
 > 修订记录：v1.3（2026-12-29 20:01 · 再度评审，外部技能槽位）——ASR-first 主轴复审（槽位调用：pstack principle-never-block-on-the-human / principle-outcome-oriented-execution + matt-pocock code-review 双轴）：①预飞改按目标粒度（单目标不可达跳过继续，全部不可达才中止——outcome-oriented：终态优先于平滑中间态）；②unattended 下 S2 拒绝增「延迟决策队列」（拒绝+留痕入队→晨报→下一 attended 窗口一次性预授权→自动执行——never-block-on-the-human 同构，不阻塞也不永久弃权）；③预算内自适应重试/策略切换零确认显式化（§5.2 第 5 条）；④G5 结项报告增 ASR 度量（O-12 尝试级口径）使择优可迭代；⑤双轴 Spec 检查：六条上游口径全覆盖；记录见 §10.2。
+> 拍板登记（2026-12-30 09:51）：启动闸①闭合——scope schema 变更（roe_digest + 派生器 + local.yaml 值段渲染 + 注入闸 + 预飞 + 续跑语义）已获用户批准实施；②立项与③状态机推进经启动提示词（.planning/governance/roe-implementation-kickoff-prompt.md）在新会话执行；版本维持 v1.3（无语义变更）。
 > 上游口径（用户 2026-12-29 五轮拍板汇总裁决 · v1.0 定稿）：
 > ① ROE 于攻击正式开始前由 roe-authoring 技能起草，经用户**全量确认**后方可启动（无 ROE / 未确认不启动，fail-closed）；
 > ② 持续确认机制唯一执法对象 = **明令禁止清单**；**允许清单内无任何限制**（default-permit-except-deny，允许侧零干预）；
@@ -388,6 +389,7 @@ ROE 生效后，人工介入**仅存在于以下两点**（均为用户明示要
 | P3 G4/G5 审计回路 | 违规事件 schema、门接入、结项 D-04 核查脚本 | 违规→隔离→日志→门全链路用例 |
 
 变更控制注记：scope schema 新增字段（roe_digest）与 G2 挂点属 glue 运行时面，按 AGENTS.md 决策自主权条款属「架构调整重大事项」→ 实施前需用户拍板一次；P0 文档层为规划产物可直接做。
+> **拍板登记（2026-12-30 09:51）：启动闸①已闭合**——用户批准 scope schema 变更实施（roe_digest + 派生器 + local.yaml 值段渲染 + 注入闸 + 预飞探测 + 续跑不重确认语义，即 v1.0–v1.3 全部 glue 面）；②requirement-bootstrap 立项与③dev-workflow 状态机推进经启动提示词 `.planning/governance/roe-implementation-kickoff-prompt.md` 在新会话执行，实施全程优先本地技能组合并对齐本文档 v1.3 语义。
 
 ---
 
