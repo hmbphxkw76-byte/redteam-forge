@@ -54,6 +54,7 @@
 | ops-improvement-loop（第 7 技能） | `.planning/skills/ops-improvement-loop/`（2026-12-25 v1.0） | 治理迭代元循环（七相 P0–P6 + 载体五级分级晋升）；SSOT 间接触达 = 经 arch-ssot-governance 三命令通道（晋升恒量可能落 docs/** 时走 §0.4） |
 | day-shift-ops（第 8 技能） | `.planning/skills/day-shift-ops/`（2026-12-27 v1.0 · 现势 v1.2） | 白班高吞吐开发 + 日→夜交接六检 G1–G6；SSOT 触达面 = 00 §0.4 L0 七项清单转述 + 04 §4.3 唯一入口 + 08 §8.1 fail-closed 转述面 |
 | assurance-methodology（第 9 技能） | `.planning/skills/assurance-methodology/`（2026-12-29 v1.0） | 工程保障链方法论引擎（六相微迭代环 · 纵轴 M0–M7 + 横轴 P1–P7 · ASR 第一原则兑换链）；SSOT 触达面 = 无直触（评估输入只读 execution_status.md；文档面一律走 arch-ssot-governance 三命令） |
+| roe-authoring（第 10 技能） | `.planning/skills/roe-authoring/`（2026-12-30 v1.0） | ROE 创建标准技能（G0 技能载体 · 设计 §7 四相流水线 A–D：缺口检测 fail-closed / 回读确认 / 单源双形态 digest / 交付登记）；SSOT 触达面 = 无直触（规格 = roe-design-v0.1.md v1.3 + roe-master.md 基线 + roe-instance-template.md 模板；机检 = scripts/roe_check.py + tests/test_roe_authoring.py） |
 
 ## 三、使用协议（R-03 文档联动门 · 半自动）
 
