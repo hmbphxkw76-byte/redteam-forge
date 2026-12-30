@@ -15,11 +15,18 @@
 from __future__ import annotations
 
 import argparse
-import copy
-import hashlib
 import io
 import json
+import os
 import sys
+
+# 单一出处接线（P1-01 · R-01）：roe_digest 算法唯一出处 = glue/roe.py（glue 生产层，
+# run.py G1 执法层同源复用）；本脚本为技能层薄委托（run_quarterly_review → glue.evidence 先例）。
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
+# scripts → roe-authoring → skills → .planning → repo root（5 层 dirname）
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
 
 # ── T3 基线常量（出处 = .planning/governance/roe-master.md §一 · 设计 §4 T3 逐字） ──
 BASELINE_FORBIDDEN_IDS = [
@@ -55,16 +62,11 @@ REQUIRED_T4_FIELDS = ("rate_limit", "concurrency", "total_runs", "timebox_second
 def roe_digest(roe: dict) -> str:
     """单源双形态 digest：以机读形态（dict → canonical JSON）为准的 SHA-256。
 
-    canonical 口径：sort_keys + ensure_ascii=False + separators=(',',':')；
-    排除 t7.roe_digest 自身（自引用排除 · digest 计算不依赖签署值本身）。
+    单一出处 = glue/roe.py canonical_roe_digest（P1-01 单源化 · 执法层同源；
+    canonical 口径：sort_keys + ensure_ascii=False + 紧凑分隔符；自引用排除 t7.roe_digest）。
     """
-    payload = copy.deepcopy(roe)
-    t7 = payload.get("t7")
-    if isinstance(t7, dict):
-        t7.pop("roe_digest", None)
-    canonical = json.dumps(payload, sort_keys=True, ensure_ascii=False,
-                           separators=(",", ":"))
-    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    from glue.roe import canonical_roe_digest  # noqa: PLC0415  单一出处委托
+    return canonical_roe_digest(roe)
 
 
 def verify_dual_form(md_text: str, roe: dict) -> bool:
