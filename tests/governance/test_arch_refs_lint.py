@@ -445,5 +445,55 @@ class TestLintBudgetGate(TestLintArchRefs):
         self.assertEqual(1, lint.main())
 
 
+class TestLintGlueModuleRegistration(TestLintArchRefs):
+    """检查 9 glue 模块登记对账（v8.4 · 决策 196 SSOT 反向联动闭环）。
+
+    双向核对 glue/*.py 文件集 ↔ ch03 §3.3 注册行集：未登记模块 / 登记了
+    不存在的模块，任一方向漂移即 FAIL，报错指明登记出处（ch03 §3.3 表）。
+    旧错必失败（决策 177）：roe-implementation 实施后 SSOT 零登记树
+    （glue/roe.py 在、ch03 §3.3 无该行）必拦——v8.3 前真实历史先例。
+    """
+
+    # fixture 假仓 glue 目录无 .py 文件 → 基线双向空集一致
+    def test_baseline_empty_glue_green(self):
+        problems = []
+        lint.check_glue_registration(problems)
+        self.assertFalse(problems)
+        self.assertEqual(0, lint.main())
+
+    def test_unregistered_glue_module_fails(self):
+        # 旧错必失败：glue/roe.py 落盘但 ch03 §3.3 无注册行（v8.3 前先例）
+        (self.fx.root / "glue").mkdir()
+        (self.fx.root / "glue" / "roe.py").write_text("# roe\n", encoding="utf-8")
+        problems = []
+        lint.check_glue_registration(problems)
+        self.assertTrue(any("roe.py" in p and "3.3" in p for p in problems))
+        self.assertEqual(1, lint.main())
+
+    def test_registered_but_missing_module_fails(self):
+        # 反向：ch03 登记了不存在的模块
+        (self.fx.root / "glue").mkdir()
+        (self.fx.root / "glue" / "scope.py").write_text("# scope\n", encoding="utf-8")
+        ch03 = self.fx.arch / "chapters" / "03_execution.md"
+        ch03.write_text('---\nsection: "3"\n---\n\n## 3. 章\n\n'
+                        "| `glue/scope.py` | 签名 scope |\n"
+                        "| `glue/ghost.py` | 幽灵模块 |\n", encoding="utf-8")
+        problems = []
+        lint.check_glue_registration(problems)
+        self.assertTrue(any("ghost.py" in p for p in problems))
+        self.assertEqual(1, lint.main())
+
+    def test_registered_module_green(self):
+        # 双向一致 → PASS
+        (self.fx.root / "glue").mkdir()
+        (self.fx.root / "glue" / "scope.py").write_text("# scope\n", encoding="utf-8")
+        ch03 = self.fx.arch / "chapters" / "03_execution.md"
+        ch03.write_text('---\nsection: "3"\n---\n\n## 3. 章\n\n'
+                        "| `glue/scope.py` | 签名 scope |\n", encoding="utf-8")
+        problems = []
+        lint.check_glue_registration(problems)
+        self.assertFalse(problems)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -271,6 +271,43 @@ def check_process_content(problems):
         PROC_ALLOW_HITS += hits
 
 
+# ---- 检查 9：glue 模块登记对账（v8.4 · 决策 196 SSOT 反向联动闭环） ----
+# 双向核对 glue/*.py 文件集 ↔ ch03 §3.3 注册行集：
+#   ① glue/*.py 落盘但 ch03 §3.3 无注册行 → SSOT 登记缺口（旧错：roe-implementation
+#      实施后 glue/roe.py 零登记，靠人工对齐终验才补 v8.3——决策 195）；
+#   ② ch03 §3.3 登记了不存在的 glue 模块 → SSOT 幽灵登记。
+# 任一方向漂移即 FAIL，报错指明登记出处（ch03 §3.3 模块表）。
+GLUE_REG_ROW = re.compile(r"^\|\s*`glue/([a-z_0-9]+)\.py`")
+
+
+def check_glue_registration(problems):
+    ch03_name = next((n for n in gen.chapter_files() if n.startswith("03_")), None)
+    ch03 = os.path.join(CH_DIR, ch03_name) if ch03_name else None
+    if not ch03_name or not os.path.isfile(ch03):
+        problems.append("ch03 文件缺失，glue 登记对账无法执行（检查 9）")
+        return
+    registered = set()
+    for i, ln in enumerate(read_text(ch03).split("\n"), 1):
+        m = GLUE_REG_ROW.match(ln)
+        if m:
+            registered.add(m.group(1))
+    glue_dir = os.path.join(REPO, "glue")
+    on_disk = set()
+    if os.path.isdir(glue_dir):
+        for fn in os.listdir(glue_dir):
+            if fn.endswith(".py") and fn != "__init__.py":
+                on_disk.add(fn[:-3])
+    for stem in sorted(on_disk - registered):
+        problems.append(
+            "glue/%s.py 已落盘但 ch03 §3.3 无注册行（检查 9 SSOT 反向登记对账；"
+            "SSOT v8.3 先例：需求实施引入架构语义须同步登记——走 §0.4 事务在"
+            " ch03 §3.3 模块表登记该行）" % stem)
+    for stem in sorted(registered - on_disk):
+        problems.append(
+            "ch03 §3.3 登记了不存在的 glue/%s.py（检查 9 幽灵登记；删除该行"
+            "须走 §0.4 变更控制）" % stem)
+
+
 # ---- 检查 4：重组装 diff 为空 ----
 def check_assembly(problems):
     version, date = gen.index_version_line()
@@ -430,6 +467,7 @@ def main(argv=None):
     check_archive(problems)
     check_engineering_face(problems)
     check_process_content(problems)
+    check_glue_registration(problems)
     check_budget(problems)
     if problems:
         sys.stderr.write("lint_arch_refs: %d 项漂移\n" % len(problems))
@@ -437,7 +475,7 @@ def main(argv=None):
             sys.stderr.write("  - %s\n" % p)
         return 1
     sys.stdout.write("lint_arch_refs: OK（引用可解析/版本三处一致/锚点唯一/注册表一致/"
-                     "重组装一致/归档纪律/frontmatter 仅 section/过程内容探测/预算门全过）\n")
+                     "重组装一致/归档纪律/frontmatter 仅 section/过程内容探测/glue 登记对账/预算门全过）\n")
     return 0
 
 
