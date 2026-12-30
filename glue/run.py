@@ -21,6 +21,7 @@ glue.engines` 执行器，零 import 边——路径 B 分派缝见 _dispatch_pa
 """
 
 import argparse
+import os
 import copy
 import json
 import pathlib
@@ -1492,8 +1493,10 @@ def _cmd_run(args, run_id: str = None) -> int:
                 disposition=disposition["disposition"], run_id=run_id,
                 detail=g2_verdict.get("detail", ""))
             _write_event(run_dir, dict(violation))
-            append_violation_to_log(REPO / ".planning" / "execution_log.jsonl",
-                                    violation)
+            roe_log_path = (pathlib.Path(os.environ["ROE_EXECUTION_LOG_PATH"])
+                            if os.environ.get("ROE_EXECUTION_LOG_PATH")
+                            else REPO / ".planning" / "execution_log.jsonl")
+            append_violation_to_log(roe_log_path, violation)
             if disposition["disposition"] == "deny_skip":
                 return _finalize_failure(
                     run_dir, manifest, run_id=run_id, status="denied",
