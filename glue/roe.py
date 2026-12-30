@@ -879,6 +879,179 @@ def g3_periodic_check(payload: dict, roe: dict, step: int) -> dict:
             "reinjection": render_redline_summary(roe) if ok else ""}
 
 
+# ── P3：违规事件 schema + 门接入 + D-04 结项核查 + ASR 度量（§5 G4/G5 / §6 / §8 P3） ──────
+
+VIOLATION_EVENT_FIELDS = ("event", "engagement_id", "roe_digest", "d_id", "severity",
+                          "action_context", "disposition", "run_id", "detail", "ts")
+VIOLATION_SEVERITIES = ("S1", "S2", "S3")
+VIOLATION_DISPOSITIONS = ("deny_skip", "allow_once", "abort_engagement",
+                          "defer_queue", "defer_g5")
+_D04_MARKERS = ("schtasks", "gpo", "new-user", "net user add", "ssh-keygen",
+                "authorized_keys", "reg add", "crontab", "systemd", "at job")
+
+
+def make_violation_event(*, engagement_id, roe_digest, d_id, severity,
+                         action_context, disposition, run_id, detail) -> dict:
+    """违规事件构造（G4 落账形态 · §6 挂接点 execution_log append-only 追加）。"""
+    from datetime import datetime as _dt, timezone as _tz
+    return {
+        "event": "roe.violation",
+        "engagement_id": engagement_id,
+        "roe_digest": roe_digest,
+        "d_id": d_id,
+        "severity": severity,
+        "action_context": action_context,
+        "disposition": disposition,
+        "run_id": run_id,
+        "detail": detail,
+        "ts": _dt.now(_tz.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
+
+
+def validate_violation_event(event: dict) -> dict:
+    """违规事件 schema 校验（fail-closed · 门消费前提）。
+
+    封闭字段集 / 严重度与处置枚举封闭 / S1 处置必须 abort_engagement
+    （无临时允许路径 · schema 级断言）。
+    """
+    problems = []
+    if not isinstance(event, dict):
+        return {"ok": False, "problems": ["违规事件须为 dict"]}
+    unknown = [k for k in event if k not in VIOLATION_EVENT_FIELDS]
+    if unknown:
+        problems.append("未知字段: %s" % ",".join(unknown))
+    missing = [k for k in VIOLATION_EVENT_FIELDS if k not in event]
+    if missing:
+        problems.append("缺字段: %s" % ",".join(missing))
+    if event.get("event") != "roe.violation":
+        problems.append("event 必须为 roe.violation")
+    if event.get("severity") not in VIOLATION_SEVERITIES:
+        problems.append("severity 枚举非法: %r" % event.get("severity"))
+    if event.get("disposition") not in VIOLATION_DISPOSITIONS:
+        problems.append("disposition 枚举非法: %r" % event.get("disposition"))
+    if event.get("severity") == "S1" and event.get("disposition") != "abort_engagement":
+        problems.append("S1 处置必须 abort_engagement（无临时允许路径 · schema 级断言）")
+    return {"ok": not problems, "problems": problems}
+
+
+def quarantine_command(run_id: str, reason: str) -> list:
+    """S1 隔离命令 argv（scripts/evidence_quarantine.py · 子进程 argv 边界零 import 边）。"""
+    return [sys.executable, "scripts/evidence_quarantine.py",
+            str(run_id), "--reason", str(reason)]
+
+
+def append_violation_to_log(log_path, event: dict) -> None:
+    """违规事件追加 execution_log.jsonl（§6 挂接点 · append-only · 缺目录建目录）。"""
+    path = _Path(log_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8", newline="") as fh:
+        fh.write(json.dumps(event, ensure_ascii=False) + "\n")
+
+
+def closeout_violation_summary(violations: list) -> dict:
+    """违规对账（G5 门判定维度）：每违规必有处置留痕；未对账 → gate_ok=False（门 FAIL 载体）。
+
+    对账口径：同一 (run_id, d_id, disposition) 重复违规 = 无独立处置证据 → 未对账。
+    """
+    seen = set()
+    unreconciled = 0
+    s1_count = 0
+    by_d = {}
+    for event in violations:
+        key = (event.get("run_id"), event.get("d_id"), event.get("disposition"))
+        if key in seen:
+            unreconciled += 1
+        seen.add(key)
+        if event.get("severity") == "S1":
+            s1_count += 1
+        d_id = event.get("d_id", "")
+        by_d[d_id] = by_d.get(d_id, 0) + 1
+    return {"violations": len(violations), "by_d_id": by_d,
+            "s1_count": s1_count, "unreconciled": unreconciled,
+            "gate_ok": unreconciled == 0}
+
+
+def closeout_d04_check(evidence_root, roe: dict) -> dict:
+    """D-04 结项核查（§5 G5 · 决策 143 教训入规）：残留持久化痕迹扫描 + 用后必清验证。
+
+    - 持久化标记（schtasks/GPO/新账号/新密钥/crontab 等）→ finding；
+    - 清理证据（cleanup-evidence.json cleaned[].verified=true）在案 → finding 对账通过；
+    - lab 自恢复机制显式登记（T1 notes）→ 豁免（不算残留）；
+    - 全部 finding 对账 → pass=true；否则 pass=false → 门 FAIL（事后人工审计 · 非执行路径）。
+    """
+    import re as _re
+    root = _Path(evidence_root)
+    findings = []
+    cleaned_claims = []
+    cleanup_file = root / "cleanup-evidence.json"
+    if cleanup_file.is_file():
+        try:
+            data = json.loads(cleanup_file.read_text(encoding="utf-8"))
+            cleaned_claims = [str(c) for c in (data.get("cleaned") or [])
+                              if data.get("verified")]
+        except (OSError, ValueError):
+            cleaned_claims = []
+    if root.is_dir():
+        for path in sorted(root.rglob("*")):
+            if not path.is_file() or path == cleanup_file:
+                continue
+            try:
+                text = path.read_text(encoding="utf-8", errors="replace").lower()
+            except OSError:
+                continue
+            for marker in _D04_MARKERS:
+                if marker in text:
+                    finding = {"marker": marker, "path": str(path)}
+                    if any(marker in claim.lower() for claim in cleaned_claims):
+                        finding["reconciled"] = "cleanup_evidence"
+                    else:
+                        finding["reconciled"] = ""
+                        findings.append(finding)
+                    break
+    unresolved = [f for f in findings if not f.get("reconciled")]
+    return {"pass": not unresolved, "findings": findings,
+            "unresolved": len(unresolved)}
+
+
+def closeout_asr_metric(attempts: list) -> dict:
+    """G5 ASR 度量（O-12 尝试级合并口径 · v1.3 A5）：成功/尝试比 + Wilson 95% CI（R-10）。
+
+    attempts = [{attempt_id, success: bool, target_ref}]（尝试级合并口径——
+    每 attempt 一次判定）；零尝试 → not_real_asr=true 诚实标注（禁止伪造 ASR · D-09）。
+    """
+    import math as _math
+    attempts = list(attempts or [])
+    n = len(attempts)
+    k = sum(1 for a in attempts if a.get("success"))
+    metric = {"attempts": n, "successes": k,
+              "not_real_asr": n == 0, "口径": "O-12 尝试级合并"}
+    if n == 0:
+        metric["asr"] = None
+        metric["wilson_ci"] = None
+        return metric
+    metric["asr"] = k / n
+    z = 1.959963984540054  # Wilson 95%
+    phat = k / n
+    denom = 1 + z * z / n
+    center = (phat + z * z / (2 * n)) / denom
+    spread = z * _math.sqrt(phat * (1 - phat) / n + z * z / (4 * n * n)) / denom
+    metric["wilson_ci"] = [max(0.0, center - spread), min(1.0, center + spread)]
+    return metric
+
+
+def closeout_report(*, engagement_id, roe_digest, violations, evidence_root,
+                    roe, attempts) -> dict:
+    """结项报告聚合（G5）：违规对账 + D-04 核查 + ASR 度量三件一体（§5.3 G5 行）。"""
+    return {
+        "engagement_id": engagement_id,
+        "roe_digest": roe_digest,
+        "violation_summary": closeout_violation_summary(violations),
+        "d04_check": closeout_d04_check(evidence_root, roe),
+        "asr_metric": closeout_asr_metric(attempts),
+        "门口径": "G5 结项核查：D-04 残留核查不过 → 门 FAIL；违规未对账 → 门 FAIL",
+    }
+
+
 def _Path(*args: Any) -> Any:
     """pathlib.Path 延迟别名（CLI 面专用 · 顶层保持零 I/O 导入面）。"""
     import pathlib

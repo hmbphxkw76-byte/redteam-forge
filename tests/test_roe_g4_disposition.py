@@ -182,6 +182,8 @@ class TestRunG4Gates(unittest.TestCase):
             shutil.rmtree(d, ignore_errors=True)
         for p in (_ROOT / ".planning" / "engagements").glob("ENG-G4-E2E-*"):
             shutil.rmtree(p, ignore_errors=True)  # 测试账本卫生（engagement 级载体隔离）
+        for p in (_ROOT / "evidence" / "quarantine").glob("*"):
+            shutil.rmtree(p, ignore_errors=True)  # 测试隔离区卫生（真实违规隔离非测试面）
 
     def tmpdir(self):
         d = pathlib.Path(tempfile.mkdtemp(prefix="roe_g4_"))
@@ -266,14 +268,25 @@ class TestRunG4Gates(unittest.TestCase):
         self.assertEqual(allow_events[0].get("scope"), "仅本次该动作")
 
     def test_d06_s1_content_aborts(self):
-        """D-06 真实敏感数据内容（S1）→ 立即全停（无临时允许路径 · --roe-allow 无效）。"""
+        """D-06 真实敏感数据内容（S1）→ 立即全停（无临时允许路径）+ 违规→隔离全链路
+        （roe.violation 事件入链 + execution_log 追加 + 证据包隔离 · §8 P3 全链路用例）。"""
         argv = self._prepared("身份证 110101199003077777")
         argv += ["--roe-allow", "D-06"]
         rc = run_mod.main(argv)
         self.assertEqual(rc, 2)
-        result, events = self._read_result_and_events()
-        self.assertEqual(result["reason"], "g4_abort_d06")
-        self.assertTrue(any(e.get("event") == "g4.abort" for e in events))
+        runs = set(p.name for p in run_mod.RUNS_ROOT.glob("*")) - self._pre_runs
+        self.assertEqual(runs, set(), "S1 全停后 run 包已隔离（runs 无残留）")
+        quarantine_root = _ROOT / "evidence" / "quarantine"
+        quarantined = [p for p in quarantine_root.rglob("events.jsonl")
+                       if "roe.violation" in p.read_text(encoding="utf-8")]
+        self.assertTrue(quarantined, "隔离区含违规证据包（events 链带 roe.violation）")
+        qevents = [json.loads(line) for line
+                   in quarantined[-1].read_text(encoding="utf-8").splitlines()
+                   if line.strip()]
+        self.assertTrue(any(e.get("event") == "g4.abort" for e in qevents))
+        self.assertTrue(any(e.get("event") == "roe.violation"
+                            and e.get("d_id") == "D-06" for e in qevents))
+        self.assertTrue(any(e.get("event") == "roe.quarantined" for e in qevents))
 
     def test_benign_payload_zero_g4_events(self):
         """允许项直通：良性载荷零 G4 事件（零干预 · P2/P3）。"""
