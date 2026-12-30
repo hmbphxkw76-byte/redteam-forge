@@ -1,6 +1,6 @@
 # `.planning/` 编排层目录说明
 
-> version: 1.1 | 2026-12-25 | 定位：本目录属编排层 bookkeeping（入 git、不入分发面），**不是事实源**。架构事实源 = `docs/architecture/INDEX.md`（plan: v8.2）+ `chapters/`；需求事实源 = 主需求 llm-security-optimization 已归档（archive/topics/ 下 · 2026-12-25 N7；锚点经冻结清单登记）。本目录结构变更不升 SSOT plan 版本（无架构语义变更，`chapters/`/`INDEX.md` 仅机械路径迁移）。**编排固定入口 = `.planning/governance/skill-combination-contract.md`（最佳技能组合契约，第一原则 = 高攻击成功率居首）；SSOT 变更记录唯一编辑点 = `.planning/governance/architecture_changelog.md`（v8.0 起）。**
+> version: 1.1 | 2026-12-25 | 定位：本目录属编排层 bookkeeping（入 git、不入分发面），**不是事实源**。架构事实源 = `docs/architecture/INDEX.md`（plan: v8.3）+ `chapters/`；需求事实源 = 主需求 llm-security-optimization 已归档（archive/topics/ 下 · 2026-12-25 N7；锚点经冻结清单登记）。本目录结构变更不升 SSOT plan 版本（无架构语义变更，`chapters/`/`INDEX.md` 仅机械路径迁移）。**编排固定入口 = `.planning/governance/skill-combination-contract.md`（最佳技能组合契约，第一原则 = 高攻击成功率居首）；SSOT 变更记录唯一编辑点 = `.planning/governance/architecture_changelog.md`（v8.0 起）。**
 
 ## 1. 四层结构（唯一事实标准）
 

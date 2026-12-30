@@ -44,7 +44,6 @@ glue 层（最小自研，§3.3）：run.py 唯一入口（scope 校验→载荷
 
 > ⚠️ v5.1 差异（C2）：`ad-domain-attack` 执行策略由 manual（v5.0 §3.2/§7.1）改判为**路径 B system 态引擎**（ADR-005/D12），执行机非 Kali 时降级 manual 流程引导；`network_infra` 面随之按 skill 拆分。联动同步：§1(2)、§2.2 D6、§3.1、§6.2、§9 阶段 D/E、§10（新增 Kali 依赖风险行）、§11.3 S-AR-1。
 
-
 ### 3.3 glue 层最小自研清单（唯一出处；路径 A 6 文件 + 路径 B 专用 1 文件）
 
 | 文件 | 职责 | 为何不可再减 |
@@ -62,6 +61,7 @@ glue 层（最小自研，§3.3）：run.py 唯一入口（scope 校验→载荷
 | `glue/engagement.py`（v7.7 登记） | 战役初始化：加载/验签 envelope；资产发现（`scope.discovered`）；资产图/会话/凭据引用 CRUD（append-only 事件派生快照）；主机任务状态机 | 信封匹配器无实现则 scope 外发现无拒绝路径（fail-closed 落空）；凭据只存引用（env_var/secret_ref）不入明文 |
 | `glue/proof.py`（v7.7 登记） | Proof Card 组装/校验；截图摄取（hash、脱敏记录、原件 quarantine 引用）；proof_id 与 operator 账本对齐；报告门判据 | 双层 gate 无载体则报告门可绕（OSAI 双证与内部三证缺一即 `blocked_incomplete`）；禁止伪造时间戳 |
 | `glue/report_export.py`（v7.7 登记） | 数据驱动报告模板渲染（Markdown→HTML→PDF）；逐目标章节与 proof 引用绑定；`.7z` 打包与命名规则；导出清单入账 | 模板无 evidence ref 校验则报告可幻觉（§5.4 反幻觉规则扩展到逐目标断言）；导出产物 SHA-256 入 manifest |
+| `glue/roe.py`（v8.3 登记） | ROE 核心模块：roe_digest canonical SHA-256（自引用排除）/ROE-I 派生器/签名派生/local.yaml 渲染迁移/注入闸 doc_hosts/绑定校验 G1/预飞/G2 行动分类器/G4 处置+触碰台账/G3 周期重检/G5 结项三件（违规对账+D-04+ASR Wilson） | ROE 护栏（G0–G5）无独立载体则 run.py 单文件膨胀且 digest 单一出处失守（§4.1 v8.3 增补）；纯函数层符合 glue 威胁模型（ADR-003）；凭据仅 env_ref 名（T1 纪律） |
 
 > 【v7.1 实施状态注记（2026-12-20 · 决策 57）】上表「启用路径 B 前不实现（D7 条件验收）」为 v6.8 冻结基线表述；**现势 = D7 条件已满足、路径 B 于阶段 E 落地**：`glue/engines.py` 已实现 venv 生命周期 + 子进程调度 + 文件交换，`config/engines.yaml` 已注册 `mcp_harness`（runtime: venv）与 `ad_system`（runtime: system），V15 七断言全绿（阶段 E done）。本注记仅登记实施状态，不改动冻结原文与 § 号。
 
