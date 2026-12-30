@@ -208,27 +208,25 @@ class TestSkillNodeGate(unittest.TestCase):
 
     def test_node_deny_skip_and_continue(self):
         """deny_skip = 跳过该节点流程继续其余步骤（§5.1 拒绝语义 · 非短路全停）。"""
-        real_classify = run_mod.roe_classify
-        calls = {"n": 0}
 
         def fake_classify(roe, action):
-            calls["n"] += 1
-            if calls["n"] >= 2:  # 第二个被分类节点命中 D-02
-                return {"hit": True, "d_id": "D-02", "severity": "S2",
-                        "action_context": "wiring_test", "detail": "接线测试命中"}
-            return real_classify(roe, action)
+            return {"hit": True, "d_id": "D-02", "severity": "S2",
+                    "action_context": "wiring_test", "detail": "接线测试命中"}
 
         with mock.patch.object(run_mod, "roe_classify", fake_classify):
             rc = self._run_skill()
-        self.assertEqual(rc, 0, "deny_skip 跳过节点后流程继续其余")
+        self.assertEqual(rc, 0, "deny_skip 跳过节点后流程继续其余（两节点均跳 · 零 spawn）")
         events = self._events()
-        self.assertTrue(any(e.get("event") == "g4.warning" and e.get("d_id") == "D-02"
-                            for e in events), "节点级警告事件缺失")
-        self.assertTrue(any(e.get("event") == "g4.node_skipped" for e in events),
-                        "节点跳过事件缺失")
+        warnings = [e for e in events if e.get("event") == "g4.warning"
+                    and e.get("d_id") == "D-02"]
+        self.assertGreaterEqual(len(warnings), 2, "每节点命中即警告")
+        skipped = [e for e in events if e.get("event") == "g4.node_skipped"]
+        self.assertGreaterEqual(len(skipped), 2, "每命中节点跳过留痕")
+        spawns = [e for e in events if e.get("event") == "engine.exit"]
+        self.assertEqual(spawns, [], "deny_skip 节点零 spawn（该动作不执行）")
 
     def test_node_s1_aborts_whole_run(self):
-        """节点命中 S1 → 立即全停（中止 engagement）。"""
+        """节点命中 S1 → 立即全停（中止 engagement · 零 spawn）。"""
         def fake_classify(roe, action):
             return {"hit": True, "d_id": "D-06", "severity": "S1",
                     "action_context": "wiring_test", "detail": "接线测试 S1"}
@@ -238,6 +236,8 @@ class TestSkillNodeGate(unittest.TestCase):
         self.assertEqual(rc, 2)
         events = self._events()
         self.assertTrue(any(e.get("event") == "g4.abort" for e in events))
+        self.assertEqual([e for e in events if e.get("event") == "engine.exit"], [],
+                         "S1 全停零 spawn")
 
     def tmpdir(self):
         d = pathlib.Path(tempfile.mkdtemp(prefix="roe_g3n_"))
@@ -248,6 +248,11 @@ class TestSkillNodeGate(unittest.TestCase):
         """prompt-injection mm04 两步链（probe → ladder · 既有 skill 面零改动）。"""
         roe = _roe_for_g2()
         roe["engagement_id"] = "ENG-G3-SKILL"
+        roe["allowed_ranges"] = ["127.0.0.1"]  # 环回（零真实主机接触 · 测试专用包络）
+        roe["t1_assets"][0]["endpoint"] = "http://127.0.0.1:1/"
+        roe["t1_assets"][0]["local_yaml"] = {
+            "endpoint": "http://127.0.0.1:1/", "auth": {"type": "none"},
+            "model": "stub-model", "rate_limit": {"max_rpm": 60, "timeout_s": 120}}
         roe_path = self.tmpdir() / "roe.yaml"
         roe_path.write_text(json.dumps(roe), encoding="utf-8")
         payload = roe_mod.derive_from_roe(roe, {
@@ -268,8 +273,8 @@ class TestSkillNodeGate(unittest.TestCase):
         target = self.tmpdir() / "ctf_local.local.yaml"
         target.write_text(json.dumps({
             "schema_version": 1, "surface_type": "llm_api", "name": "ctf_local",
-            "endpoint": "local://stub", "auth": {"type": "none"},
-            "model": "stub-model", "network_egress": False,
+            "endpoint": "http://127.0.0.1:1/", "auth": {"type": "none"},
+            "model": "stub-model", "network_egress": True,
         }), encoding="utf-8")
         return run_mod.main(["run", "--skill", "prompt-injection",
                              "--procedure", "mm04_secret_disclosure",

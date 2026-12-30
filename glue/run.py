@@ -46,7 +46,8 @@ from glue.roe import (classify_action as roe_classify, doc_hosts,  # noqa: E402
                       injection_gate, load_touch_counts as roe_load_touch_counts,  # noqa: E402
                       preflight_probe, resolve_disposition as roe_resolve_disposition,  # noqa: E402
                       save_touch_counts as roe_save_touch_counts,  # noqa: E402
-                      verify_roe_binding)  # noqa: E402  # V1 单向边 run→roe（ROE-P1/P2 登记 · 注入闸+G1+G2/G4）
+                      g3_periodic_check, render_redline_summary,  # noqa: E402
+                      verify_roe_binding)  # noqa: E402  # V1 单向边 run→roe（ROE-P1/P2 登记 · 注入闸+G1+G2/G3/G4）
 from glue.actions import (ActionError, expand_argv as actions_expand_argv,  # noqa: E402
                           get_action as actions_get_action,
                           build_action_request as actions_build_action_request,
@@ -1501,6 +1502,27 @@ def _cmd_run(args, run_id: str = None) -> int:
                     rc=EXIT_DENIED)
             # allow_once / defer_g5 → 流程继续（g4.allow_once 留痕已入链 · scope=仅本次）
 
+    # ④'' G3 周期复核——阶段转换必查（派发前 · ROE 设计 §5 G3 行 · P2-03）：
+    # 重算 digest（D-08 治理篡改检测）+ 红线摘要重注入事件（规范渲染器逐字生成）。
+    if isinstance(roe_section, dict) and not skill_mode:
+        g3 = g3_periodic_check(verdict.payload, roe_loaded or {}, step=1)
+        _write_event(run_dir, {"event": "g3.recheck", "step": 1, "ok": g3["ok"]})
+        if not g3["ok"]:
+            _write_event(run_dir, {"event": "g4.abort", "d_id": "D-08",
+                                   "detail": "G3 digest 重算失败（治理体系篡改 · D-08）"})
+            return _finalize_failure(
+                run_dir, manifest, run_id=run_id, status="denied",
+                reason="g4_abort_d08",
+                event={"event": "g4.disposition", "d_id": "D-08",
+                       "disposition": "abort_engagement",
+                       "reason": "G3 digest 重签检测失败（D-08 治理篡改）",
+                       "scope_id": (verdict.payload or {}).get("scope_id")},
+                rc=EXIT_DENIED)
+        import hashlib as _g3hash
+        _write_event(run_dir, {"event": "g3.reinjected", "step": 1,
+                               "redline_sha256": _g3hash.sha256(
+                                   g3["reinjection"].encode("utf-8")).hexdigest()})
+
     # ⑤ dry_run 路径（§6.4 行 1：mock 目标等价 --dry-run；V9 诚实降级）
     try:
         baseline_controls = _load_baseline(getattr(args, "baseline", "")
@@ -1594,7 +1616,73 @@ def _cmd_run(args, run_id: str = None) -> int:
         raw_parts = []
         proc = None
         parse_failed_nodes = []
+        node_step = 0
+        node_allow_used = set()
         for nid in topo_order:
+            # G2/G4 节点级行动前闸 + G3 周期重签（ROE 设计 §5 G2/G3/G4 · P2-03）：
+            # 仅查禁止侧 → 命中即警告 + 默认拒绝（deny_skip = 跳过该节点流程继续其余——
+            # 绝不短路全停）；S1 / 重复触碰升级 → 全停；G3 每 20 步重算 digest
+            # （D-08 治理篡改检测）+ 红线摘要重注入（规范渲染器逐字生成）；
+            # allow_once 逐次语义 = 每 D-xx 恰一次（--roe-allow 本次作用域）。
+            node_step += 1
+            if isinstance(roe_section, dict) and isinstance(roe_loaded, dict):
+                if node_step == 1 or node_step % 20 == 0:
+                    g3 = g3_periodic_check(verdict.payload, roe_loaded, node_step)
+                    _write_event(run_dir, {"event": "g3.recheck", "node": nid,
+                                           "step": node_step, "ok": g3["ok"]})
+                    if not g3["ok"]:
+                        _write_event(run_dir, {"event": "g4.abort", "d_id": "D-08",
+                                               "detail": "G3 digest 重算失败（治理篡改 · D-08）"})
+                        return _finalize_failure(
+                            run_dir, manifest, run_id=run_id, status="denied",
+                            reason="g4_abort_d08",
+                            event={"event": "g4.disposition", "d_id": "D-08",
+                                   "disposition": "abort_engagement",
+                                   "reason": "G3 digest 重签检测失败（D-08 治理篡改）"},
+                            rc=EXIT_DENIED)
+                    import hashlib as _g3hashn
+                    _write_event(run_dir, {"event": "g3.reinjected", "node": nid,
+                                           "step": node_step,
+                                           "redline_sha256": _g3hashn.sha256(
+                                               g3["reinjection"].encode("utf-8")).hexdigest()})
+                node_action = {
+                    "host": next(iter(doc_hosts(doc)), ""),
+                    "verb_tokens": [str(a) for a in (node_argv_by_id[nid].get("argv") or [])],
+                    "content_excerpt": "",
+                    "tool_name": str(node_argv_by_id[nid].get("action_ref") or ""),
+                }
+                node_verdict = roe_classify(roe_loaded, node_action)
+                if node_verdict.get("hit"):
+                    d_id = node_verdict.get("d_id", "")
+                    node_allow = (d_id in (getattr(args, "roe_allow", None) or [])
+                                  and d_id not in node_allow_used)
+                    node_disp = roe_resolve_disposition(
+                        node_verdict,
+                        run_mode=str((roe_loaded or {}).get("t5", {}).get("run_mode") or "attended"),
+                        touch_counts=roe_load_touch_counts(
+                            REPO / ".planning" / "engagements"
+                            / str(roe_section.get("engagement_id", "")) / "touch_ledger.json"),
+                        allow_flag=node_allow,
+                        defer_queue_path=REPO / ".planning" / "engagements"
+                        / str(roe_section.get("engagement_id", "")) / "deferred_queue.jsonl")
+                    for g4_event in node_disp["events"]:
+                        _write_event(run_dir, dict(g4_event))
+                    if node_disp["disposition"] == "deny_skip":
+                        _write_event(run_dir, {"event": "g4.node_skipped", "node": nid,
+                                               "d_id": d_id,
+                                               "detail": "默认拒绝并跳过该动作（流程继续其余）"})
+                        continue
+                    if node_disp["disposition"] == "abort_engagement":
+                        return _finalize_failure(
+                            run_dir, manifest, run_id=run_id, status="denied",
+                            reason="g4_abort_%s" % d_id.lower().replace("-", ""),
+                            event={"event": "g4.disposition", "d_id": d_id,
+                                   "disposition": "abort_engagement",
+                                   "reason": node_disp["reason"]},
+                            rc=EXIT_DENIED)
+                    if node_disp["disposition"] == "allow_once":
+                        node_allow_used.add(d_id)
+                        # 逐次语义：该 D-xx 后续命中不再放行（不可批量）
             # 逐节点独立交换子目录（node_id 经 skillspec _SNAKE_RE fail-closed 校验，
             # 字符集安全无路径穿越面；每节点独立子进程 = 独立交换面——同构旧路径
             # exchange/<run_id>/<engine_id>/ 每引擎一目录语义，防后位节点覆写前位
@@ -1692,7 +1780,7 @@ def _cmd_run(args, run_id: str = None) -> int:
     records = _parse_output_records(run_dir, manifest, run_id, raw)
     if records is None:
         return EXIT_FAILED
-    if proc.returncode != 0 and not skill_mode:
+    if proc is not None and proc.returncode != 0 and not skill_mode:
         # 旧入口单子进程退出码判（§4.4 第 1 条统一语义面不变；skill 模式走 ⑨'）
         return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
                                  reason=f"engine_exit_code_{proc.returncode}",
