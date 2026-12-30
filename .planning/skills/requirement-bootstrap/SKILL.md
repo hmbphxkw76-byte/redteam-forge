@@ -34,6 +34,7 @@ description: redteam-forge 新需求立项实例化技能——开辟新需求�
 ### 3.1 立项实例化
 
 - slug 命名先过纪律（小写英文/数字/连字符或中文主题名，禁空格特殊字符，全库唯一）；以最近归档先例为格式基准实例化三配套：`skill_driven_*_design.md`（或同级方案）+ `implementation_alignment_prompt_template.md` + `automated_execution_master_control.md`；总控 §〇 续跑入口 + §九 9.7 预置清单逐节对齐先例（含 SSOT 版本引用现势值）。
+- **架构语义面预判（反向联动立项项 · 决策 196）**：立项时在总控预置清单登记本方案预期触碰的 SSOT 语义面（新 glue 模块 / 新 scope-target-config schema 段 / 新门或管线语义 / 新顶层目录 / V1 边集新增——判据表 = dev-workflow `references/linkage-map.md` §〇）；预判「无」也须显式写明；实施中超出预判的架构语义走 R1 方案级改判补登。完成判据：总控含预判行（有面列出处 / 无面写「无」）。
 - 完成判据：三配套落盘 + 目录内自包含（新会话只靠总控 §〇 即可续跑）+ 总控含现势 SSOT 版本串。
 
 ### 3.2 slug 置位与 CI 联动核对
