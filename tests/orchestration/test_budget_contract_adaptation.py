@@ -10,7 +10,7 @@ TASK_BUDGET_UNITS 单一出处；编译序 execution_order[:affordable]（低噪
 其余 planned 节点标 not_tested + reason=budget_constrained；账本 path.budget_constrained；
 compiled_sha256 确定性重算；契约聚合 ≤ goal；执行器硬闸与契约口径统一。
 纪律：全 mock 本地靶场；真实动作仅经 argv 数组 glue/run.py（V14 零引擎 CLI 字面量）；
-零 SSOT 升版注记（v7.4 时点冻结；现势 v8.2 随 docs-slim v8.2 升版同步）；零 schema/bounds/验收阈值改动；零生产语义变更。
+零 SSOT 升版注记（v7.4 时点冻结；现势 v8.3 随 ROE 契约升版同步）；零 schema/bounds/验收阈值改动；零生产语义变更。
 运行：PYTHONPATH= .venvs/pyrit/Scripts/python.exe -m unittest discover -s tests
 """
 
@@ -270,10 +270,12 @@ class GuardrailsTest(BudgetAdaptationBase):
         self.assertEqual(schema["definitions"]["goal"]["properties"]["budget_units"]["minimum"], 1)
 
     def test_ssot_version_unchanged_after_implementation_alignment(self):
+        """SSOT 版本锚（随 v8.3 ROE 契约升版同步，test_budget_contract_adaptation
+        升版先例：v7.4 冻结注记 → v8.2 docs-slim 同步 → v8.3）。"""
         index = (REPO / "docs" / "architecture" / "INDEX.md").read_text(encoding="utf-8")
-        self.assertIn("plan: v8.2", index)
+        self.assertIn("plan: v8.3", index)
         agents = (REPO / "AGENTS.md").read_text(encoding="utf-8")
-        self.assertIn("plan: v8.2", agents)
+        self.assertIn("plan: v8.3", agents)
 
 
 if __name__ == "__main__":

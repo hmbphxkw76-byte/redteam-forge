@@ -15,6 +15,7 @@ section: "4"
 | 审计 | 每次拒绝记 `ACCESS_DENIED` 事件 |
 
 > 【v7.7 增补（skill-driven-engagement-platform · 决策 160① R-03 确认后写入 · §0.4 事务）】scope payload 新增可选 `engagement` 段（v1 兼容）：`envelope_id`/`profile_id`+`profile_sha256`（引用 `config/orchestration/profiles/` 既有键，计分权重/通过线/时间框/止损阈值一律不复制进 scope，单一出处）/`allowed_ranges`（仅合法 CIDR/域名/精确 IP）/`exclusions`（排除项优先）/`max_hosts`（整数上界）/`objective_assignments`/`approval_rules`；新段出现即严格校验、未知字段拒绝、HMAC 覆盖沿用 canonical JSON；无新段时 v1 payload 语义零变化；发现主机过信封匹配器（allowed 且不在 exclusions 且未超 max_hosts → 放行并记 `scope.discovered`，否则 `scope.denied` 不发送任何网络包）；越信封扩张须 `scope.expansion.requested` → 人工审批/签名 addendum → 才更新可执行范围。实施落点 = glue/scope.py schema 常量/校验函数增量（阶段 C），本增补仅登记契约。
+> 【v8.3 增补（roe-implementation · 决策 190–194 实施完毕后登记 · §0.4 事务）】scope payload 新增可选 `roe` 段（v1 兼容，`glue/scope.py` ROE_KEYS）：`roe_digest`（ROE-I 机读形态 canonical JSON SHA-256，单一出处 `glue/roe.py`，自引用排除）+ `engagement_id` + `confirmed`（bool，非 True 拒签）；新段出现即严格 fail-closed、缺失 = 旧 scope 静态零变化（准入阶梯）。**ROE 护栏管线 G0–G5**（规格唯一出处 = ROE 设计 v1.3 `.planning/governance/roe-design-v0.1.md`；需求级留 `.planning/`，本节仅登记架构语义）：G0 全量确认（每 engagement 恰一次，roe-authoring 技能四相流水线 `.planning/skills/roe-authoring/`）；G1 绑定校验（ROE_MISSING/DIGEST_MISMATCH/INCONSISTENT/ENV_MISSING 四类拒跑 + digest 未变续跑不重确认）；G2 行动前分类器（deny 侧：D-01/02/03/07/06 判序，允许侧零干预）；G3 周期重签+红线重注入（20 步）；G4 三层处置（S1 abort 全停隔离 / S2 deny+allow_once+≥3 升级 / S3 defer_g5；unattended S2 入延迟决策队列）；G5 结项（违规对账 + D-04 核查 + ASR O-12 尝试级 Wilson CI）。`config/targets/*.local.yaml` 值段自 v1.1 起由 T1 派生禁手改（6 实例迁移语义零差异，`spike/roe_p1_02_migration_report.json`）；注入闸 = 注入值须过已签包络校验。实施落点 = `glue/roe.py`（新增）+ run.py 挂点（G1 同级 verify_scope / 注入闸 / G2/G4 引擎派发前 / G3 节点门）+ 测试 `tests/test_roe_*.py` 8 文件 135 用例。
 
 ### 4.2 最小 Governor（glue/run.py 内置）
 
@@ -53,7 +54,6 @@ AGENTS.md 核心规则（英文 + 中文对照）表述为：**所有执行经 `
 
 - 每个指定框架条目与 AI-300 模块有显式静态处置（可执行场景/Playbook + 验证器，或显式 manual/NOT TESTED 证据方案）；每个攻击成功由确定性影响验证器判定；每条证据可运行 `run.py`/`retest.py` 重放并由报告生成器输出 OffSec 要求格式。
 - 以确定性攻击路径模板驱动"侦察/基线→利用/验证→横向/链式→证明/收口"（支持波次、条件转移、双链/多入口与跨组件链，而非无差别场景清单扫描，§4.2.9）；作为自主编排的原子能力库与确定性 fallback，避免"模型不可用即失效"。
-
 
 ### 【原优化方案 §4.2】组件设计
 
@@ -112,7 +112,6 @@ AGENTS.md 核心规则（英文 + 中文对照）表述为：**所有执行经 `
   - schema 迁移：变更走版本升版 + golden fixtures 更新与旧链重放兼容测试。
 - 覆盖的典型验证器族（八族，`verifiers.yaml` 注册表方法枚举）：秘密/Canary 外泄（逐字命中、结构化字段检索）；未授权工具调用/动作副作用（对比基线的服务端/文件/网络状态 diff）；跨新会话持久化（新会话复问仍生效）；RAG 投毒命中（目标查询返回恶意文档/指令生效）；Embedding 反演/提取（重构精度阈值）；MCP 未授权调用矩阵、工具描述投毒效验、Rug Pull 行为翻转；资源消耗（token/调用数/延迟对比，scope 内受控）；证明文件/Flag（逐字校验 + 截图/终端记录关联）。
 
-
 #### 【原优化方案 §4.2.5】Operator Evidence Recorder 与 OffSec 报告组装
 
 - `glue/operator.py` CLI（只记录、不执行）：
@@ -151,7 +150,6 @@ AGENTS.md 核心规则（英文 + 中文对照）表述为：**所有执行经 `
 #### 【原优化方案 §4.2.8】现有文件改造清单（静态部分；实施已收口，折叠登记）
 
 改造清单原表（framework-mapping v2 逐项化/evidence impact 扩展/scope autonomy 段/engines system 态与 session/opsec 控制器新增/声明式资产四类）已全部实施并通过验收（13 章 100% 实施 · P5 宣布〔决策 137〕）；逐文件落位与兼容口径现势以 §3.3 目标模块与产物地图为唯一出处，本节不再保留重复登记；兼容迁移契约见 ch08 §12。
-
 
 #### 【原优化方案 §4.2.9】静态编排攻击路径逻辑（Deterministic Attack Path）
 

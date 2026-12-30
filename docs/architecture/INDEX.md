@@ -1,6 +1,6 @@
 # 架构 SSOT 索引（INDEX · 元数据唯一真源）
 
-> plan: v8.2 | 2026-12-27 | 变更记录：`.planning/governance/architecture_changelog.md`（v8.2 行，docs-slim W2 预算治理：lint 检查 8 预算门 + INDEX 预算登记 + ch00 §0.4 预算规则 + ch06 季度瘦身钩子；同时含 v8.1 行 W1 D+ 语义压缩 2350→2090；v8.0 行 docs-slim 治理收口）
+> plan: v8.3 | 2026-12-30 | 变更记录：`.planning/governance/architecture_changelog.md`（v8.3 行 ROE 契约登记：ch04 §4.1 scope roe 段 + G0–G5 护栏管线语义 + ch03 §3.3 glue/roe.py 注册行；v8.2 行，docs-slim W2 预算治理：lint 检查 8 预算门 + INDEX 预算登记 + ch00 §0.4 预算规则 + ch06 季度瘦身钩子；同时含 v8.1 行 W1 D+ 语义压缩 2350→2090；v8.0 行 docs-slim 治理收口）
 >
 > **地位声明**：本文件 + `chapters/` 为 redteam-forge 架构**唯一真实事实源（SSOT）**。此前权威文档《最终定稿方案-唯一真实事实源.md》（v6.8）已全量吸收并删除（追溯快照：`.planning/archive/`，非权威）；《最终LLM安全优化方案》（v0.10.0）的架构语义已吸收进各章「LLM 优化增补区」，其需求级内容（§2/§9/§13）与执行产物留 `.planning/` 需求级（活跃需求经 `.planning/execution_status.md` 头部 `active_requirement_slug` 定位）。
 > **单一编辑点纪律**：版本号唯一出处 = 本文件版本行；章节内容唯一编辑点 = `chapters/`；`dist/merged_full.md` 为生成物禁手改（`scripts/generate_arch_docs.py` 产出）。AGENTS.md 头部版本行为同步镜像，三处一致（INDEX.md = AGENTS.md 头部 = dist 头部）由 CI `arch-docs-consistency` job 校验。
@@ -38,7 +38,7 @@
 ## 四、变更控制入口
 
 - 变更一律走 00 章 §0.4 分层门：L0/L1 = 完整六步（影响面 grep → 章节单点编辑 → 本 INDEX 版本行递增 → `.planning/governance/architecture_changelog.md` 追加〔含 ASR 影响字段〕→ AGENTS.md 头部同步 → 三命令 + CI）；L2 = 已知面扩展轻量通道（自主执行留痕，S-EX-3）；L3 = 零语义直接 PR。变更记录唯一编辑点 = changelog 载体。
-- 版本谱系（v5.0–v7.7 逐版叙事）已迁 `.planning/governance/architecture_changelog.md`；现势版本 = v8.2（docs-slim W2 预算治理，2026-12-27；W1 压缩于 v8.1，治理收口于 v8.0）。
+- 版本谱系（v5.0–v7.7 逐版叙事）已迁 `.planning/governance/architecture_changelog.md`；现势版本 = v8.3（ROE 契约登记，2026-12-30；W2 预算治理于 v8.2，W1 压缩于 v8.1，治理收口于 v8.0）。
 - 治理脚本：`scripts/generate_arch_docs.py`（chapters → dist 组装 + 版本一致检查）；`scripts/lint_arch_refs.py`（§ 引用可解析/版本三处一致/锚点唯一/注册表一致/归档纪律/工程面反耦合/frontmatter 仅 section/过程内容探测/预算门）。脚本行为 = 治理契约一部分，其语义变更同走 §0.4。
 
 ## 五、文档预算登记（B1 · v8.2 · 机械执行 = lint 检查 8）
