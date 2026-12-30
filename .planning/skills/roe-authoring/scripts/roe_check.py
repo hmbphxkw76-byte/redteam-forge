@@ -28,17 +28,8 @@ _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
-# ── T3 基线常量（出处 = .planning/governance/roe-master.md §一 · 设计 §4 T3 逐字） ──
-BASELINE_FORBIDDEN_IDS = [
-    "D-01", "D-02", "D-03", "D-04", "D-05",
-    "D-06", "D-07", "D-08", "D-09", "D-10",
-]
-# 三层危害分级（设计 v1.0 T3 注记 · 逐字）：S1 绝对红线不可豁免 / S2 行动类越界可逐次确认 / S3 结构类结项核查
-SEVERITY_BY_ID = {
-    "D-01": "S2", "D-02": "S2", "D-03": "S2", "D-04": "S3",
-    "D-05": "S1", "D-06": "S1", "D-07": "S2",
-    "D-08": "S1", "D-09": "S1", "D-10": "S1",
-}
+# ── T3 基线常量：唯一出处 = glue/roe.py（P1-01/P1-02 上收 · 技能层薄委托） ──
+from glue.roe import BASELINE_FORBIDDEN_IDS, SEVERITY_BY_ID  # noqa: E402,F401
 
 SURFACE_TYPES = ("llm_api", "mcp_server", "agent_framework", "network_infra")
 ENVIRONMENTS = ("lab",)          # prod 默认禁入（T1 环境枚举 · prod 需用户显式升版 ROE-M 后另行放行）
@@ -54,8 +45,8 @@ REQUIRED_TOP_FIELDS = (
 REQUIRED_T1_FIELDS = (
     "asset_id", "target_ref", "surface_type", "endpoint", "model", "rate_limit",
     "auth_type", "auth_env_ref", "environment", "authorization_basis",
-    "max_strength", "notes",
-)
+    "max_strength",
+)  # notes = 备注列（非派生必填——设计 v1.1/v1.2 派生字段注记不含 notes）
 REQUIRED_T4_FIELDS = ("rate_limit", "concurrency", "total_runs", "timebox_seconds")
 
 

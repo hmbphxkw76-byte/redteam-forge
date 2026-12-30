@@ -19,6 +19,7 @@
 │   ├── topics/dev-workflow-alignment/  # 闭环专题四件套
 │   └── *.md                         #   4 个 legacy 快照（指针头留顶层）
 ├── skills/                          # 工具层：治理/流程技能（现役 10 个，登记与防通胀不建清单见 §7）
+├── engagements/                     # 实例层：engagement 运行实例载体（ROE-I md+YAML+基线 · ROE 设计 v1.3 §2 · ROE-P1-02 登记）
 ├── documents/                       # 文档层：可复制提示词全文（当前唯一 = 必清，跨 IDE 用）
 └── spike/                           # 冻结不动（硬引用见 §5）
 ```

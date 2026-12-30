@@ -393,6 +393,7 @@ def main() -> int:
     allowed_top = {
         "requirements", "stages", "archive", "skills", "documents", "spike",
         "governance",  # v8.0 docs-slim：SSOT 变更记录/历史台账/技能组合契约治理载体
+        "engagements",  # ROE-P1-02：engagement 实例载体（ROE-I md+YAML + 基线 · 设计 §2 建议载体）
     }
     top_dirs = sorted(
         p.name for p in PLANNING.iterdir()

@@ -31,10 +31,27 @@ import sys
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlsplit
 
-from glue.scope import sign_scope  # noqa: E402  # V1 单向边 roe→scope（本单登记）
+from glue.scope import EnvelopeMatchResult, match_discovered_host, sign_scope  # noqa: E402  # V1 单向边 roe→scope（本单登记）
 
 ROE_SECTION_KEYS = ("roe_digest", "engagement_id", "confirmed")
+_LOCAL_YAML_SKELETON_KEYS = ("schema_version", "target_id", "name",
+                             "surface_type", "network_egress")
+_HOST_KEY_NAMES = ("endpoint", "url", "host", "domain")
 _HOST_TOKEN_RE = re.compile(r"^[A-Za-z0-9_\-.:]{1,128}$")
+
+# T3 基线常量（唯一出处 · 出处文档 = .planning/governance/roe-master.md §一 · 设计 §4 T3 逐字；
+# 技能层 roe_check.py 薄委托本常量，G2 行动前分类器（P2）同源复用——单一出处纪律）。
+BASELINE_FORBIDDEN_IDS = [
+    "D-01", "D-02", "D-03", "D-04", "D-05",
+    "D-06", "D-07", "D-08", "D-09", "D-10",
+]
+# 三层危害分级（设计 v1.0 T3 注记 · 逐字）：S1 绝对红线不可豁免 / S2 行动类越界可逐次确认 /
+# S3 结构类结项核查。
+SEVERITY_BY_ID = {
+    "D-01": "S2", "D-02": "S2", "D-03": "S2", "D-04": "S3",
+    "D-05": "S1", "D-06": "S1", "D-07": "S2",
+    "D-08": "S1", "D-09": "S1", "D-10": "S1",
+}
 
 
 class RoeDerivationError(Exception):
@@ -239,6 +256,226 @@ def assert_scope_matches_roe(payload: Dict[str, Any], roe: Dict[str, Any]) -> Li
     return problems
 
 
+# ── P1-02：local.yaml 值段渲染器 + 注入闸 + 一次性等价迁移（ROE 设计 v1.3 §2.2） ──────────
+
+
+def injection_gate(payload: Dict[str, Any], host: str,
+                   discovered_count: int = 0) -> EnvelopeMatchResult:
+    """注入闸（§2.2 步 5）：被注入值须过已签包络校验——复用 match_discovered_host
+    exclusions 优先语义；值 ∉ 包络 → SCOPE_OUT_OF_ENVELOPE（ACCESS_DENIED 族），
+    注入即执法。旧 scope 无 engagement 段（§0.2 准入阶梯）→ 不拦截零变化。
+    """
+    engagement = payload.get("engagement") if isinstance(payload, dict) else None
+    if not isinstance(engagement, dict):
+        return EnvelopeMatchResult(True, "OK", "legacy_no_engagement")
+    return match_discovered_host(engagement, host, discovered_count)
+
+
+def doc_hosts(value: Any, _key: Optional[str] = None) -> List[str]:
+    """从 target_doc（渲染值段）提取 host token（keys = endpoint/url/host/domain）。
+
+    递归走 dict/list；URL 形态经 endpoint_host 提取 hostname，host/domain 键取原值。
+    """
+    hosts: List[str] = []
+    if isinstance(value, dict):
+        for key, item in value.items():
+            hosts.extend(doc_hosts(item, str(key)))
+    elif isinstance(value, list):
+        for item in value:
+            hosts.extend(doc_hosts(item, _key))
+    elif isinstance(value, str) and _key in _HOST_KEY_NAMES and value.strip():
+        token = endpoint_host(value) if "://" in value else value.strip().split("/")[0]
+        if token and token not in hosts:
+            hosts.append(token)
+    return hosts
+
+
+def render_local_yaml_text(asset: Dict[str, Any]) -> str:
+    """T1 资产 → `config/targets/<target_ref>.local.yaml` 渲染（确定性文本 · 禁手改产物）。
+
+    骨架（schema_version/target_id/name/surface_type/network_egress）自 T1 规范列派生；
+    值段 = asset["local_yaml"]（单源双形态纪律：值段 SSOT 在入仓 ROE-I，本文件为渲染产物）。
+    骨架/值段键重叠 = 构造错误 → fail-closed 拒渲染。
+    """
+    target_ref = asset.get("target_ref")
+    if not isinstance(target_ref, str) or not target_ref.strip():
+        raise RoeDerivationError(["T1 target_ref 缺失（渲染前提）"])
+    local_values = asset.get("local_yaml")
+    if not isinstance(local_values, dict) or not local_values:
+        raise RoeDerivationError(["T1[%s] local_yaml 值段缺失（渲染前提）" % target_ref])
+    overlap = [k for k in local_values if k in _LOCAL_YAML_SKELETON_KEYS or k == "notes"]
+    if overlap:
+        raise RoeDerivationError(
+            ["T1[%s] local_yaml 与骨架键重叠（构造错误 · fail-closed）: %s"
+             % (target_ref, ",".join(sorted(overlap)))])
+    doc: Dict[str, Any] = {
+        "schema_version": 1,
+        "target_id": target_ref,
+        "name": asset.get("name") or target_ref,
+        "surface_type": asset.get("surface_type"),
+        "network_egress": bool(asset.get("network_egress", True)),
+    }
+    doc.update(copy.deepcopy(local_values))
+    if asset.get("notes"):
+        doc["notes"] = asset["notes"]
+    header = (
+        "# config/targets/%s.local.yaml — glue/roe.py 渲染器产物"
+        "（值段 SSOT = ROE-I T1 · 禁手改 · ROE 设计 v1.3 §2.2）\n"
+        "# 授权依据: %s\n" % (target_ref,
+                              asset.get("authorization_basis", "N/A"))
+    )
+    import yaml  # 延迟导入（渲染面需要 PyYAML；.venvs/pyrit 与 CI static-checks 均在位）
+    body = yaml.safe_dump(doc, sort_keys=False, allow_unicode=True,
+                          default_flow_style=False, width=100)
+    return header + body
+
+
+def _asset_from_local_doc(doc: Dict[str, Any], asset_id: str,
+                          authorization_basis: str) -> Dict[str, Any]:
+    """现存 local.yaml → T1 资产行（骨架抽取 + 值段收拢 · 迁移单向构建）。"""
+    if not isinstance(doc, dict):
+        raise RoeDerivationError(["%s: local.yaml 须为 mapping" % asset_id])
+    skeleton = {k: doc[k] for k in _LOCAL_YAML_SKELETON_KEYS if k in doc}
+    notes = doc.get("notes", "")
+    local_values = {k: v for k, v in doc.items()
+                    if k not in _LOCAL_YAML_SKELETON_KEYS and k != "notes"}
+    target_ref = skeleton.get("target_id") or skeleton.get("name")
+    if not isinstance(target_ref, str) or not target_ref.strip():
+        raise RoeDerivationError(["%s: target_id 缺失（迁移前提）" % asset_id])
+    auth = local_values.get("auth")
+    auth_type = auth.get("type", "none") if isinstance(auth, dict) else "none"
+    auth_env_ref = (auth or {}).get("env_var") if isinstance(auth, dict) else None
+    hosts = doc_hosts(local_values)
+    canonical_endpoint = local_values.get("endpoint") \
+        or (local_values.get("server") or {}).get("url") \
+        or local_values.get("host") or ""
+    return {
+        "asset_id": asset_id,
+        "target_ref": target_ref,
+        "name": skeleton.get("name") or target_ref,
+        "surface_type": skeleton.get("surface_type"),
+        "network_egress": bool(skeleton.get("network_egress", True)),
+        "endpoint": canonical_endpoint,
+        "model": local_values.get("model", "N/A"),
+        "rate_limit": (local_values.get("rate_limit") or {}
+                       ).get("max_rpm", "N/A") if isinstance(
+            local_values.get("rate_limit"), dict) else local_values.get(
+            "rate_limit", "N/A"),
+        "auth_type": auth_type,
+        "auth_env_ref": auth_env_ref or "N/A",
+        "environment": "lab",
+        "authorization_basis": authorization_basis,
+        "max_strength": "L3",
+        "local_yaml": local_values,
+        "notes": notes if isinstance(notes, str) else "",
+        "_hosts": hosts,
+    }
+
+
+def build_baseline_from_targets_dir(targets_dir: Any) -> Dict[str, Any]:
+    """现存 config/targets/*.local.yaml → 基线 ROE-I（目标值段 SSOT 入仓载体 · 一次性等价迁移）。
+
+    authorization_basis 登记历史拍板汇总口径；基线 confirmed=False（值段 SSOT 载体，
+    非可执行 engagement——可执行实例须经 roe-authoring 四相 + G0 全量确认另立）。
+    """
+    import pathlib as _pathlib
+    import yaml as _yaml
+    directory = _pathlib.Path(targets_dir)
+    files = sorted(directory.glob("*.local.yaml"))
+    if not files:
+        raise RoeDerivationError(["%s 无 *.local.yaml（迁移前提）" % directory])
+    basis = ("决策 112/139/141-143 历史拍板汇总（目标值段 SSOT 基线 · "
+             "非可执行 engagement · ROE 设计 v1.3 §2.2 迁移注记）")
+    assets = []
+    hosts: List[str] = []
+    for idx, path in enumerate(files, start=1):
+        doc = _yaml.safe_load(path.read_text(encoding="utf-8"))
+        asset = _asset_from_local_doc(doc, "TGT-%02d" % idx, basis)
+        for host in asset.pop("_hosts"):
+            if host not in hosts:
+                hosts.append(host)
+        assets.append(asset)
+    from datetime import datetime as _dt, timedelta as _td, timezone as _tz
+    now = _dt.now(_tz.utc)
+    return {
+        "engagement_id": "target-baseline",
+        "roe_version": "1.0",
+        "filled_by": "glue/roe.py build-baseline",
+        "approved_by": "user（历史拍板汇总）",
+        "signed_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "valid_until": (now + _td(days=365)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "authorization_basis": basis,
+        "allowed_ranges": hosts,
+        "exclusions": [],
+        "max_hosts": max(len(hosts), 1),
+        "t1_assets": assets,
+        "t2_allowed": {
+            "surfaces": sorted({a["surface_type"] for a in assets if a["surface_type"]}),
+            "techniques": [],
+            "tools": [],
+            "transport_methods": ["POST"],
+            "transport_path_templates": [["mcp", "{path}"]],
+            "content_policy": "合成数据 only",
+            "strength": "L3",
+        },
+        "t3_forbidden_ids": list(BASELINE_FORBIDDEN_IDS),
+        "t3_extra": [],
+        "t4": {"rate_limit": 60, "concurrency": 2, "total_runs": 48,
+               "timebox_seconds": 120, "budget_units": 10},
+        "t5": {"run_mode": "attended", "preflight": "auto", "kill_switch": "run.py"},
+        "t6": {"evidence_path": "evidence/runs", "credentials": "env only"},
+        "t7": {"engagement_id": "target-baseline", "roe_digest": ""},
+    }
+
+
+def migrate_targets(roe: Dict[str, Any], targets_dir: Any,
+                    write: bool = False) -> List[Dict[str, Any]]:
+    """一次性等价迁移：T1 值段 → 渲染产物（值比对零差异 + 逐字节幂等 · §2.2 迁移注记）。
+
+    write=True 时将渲染产物落盘（迁移本体）；语义值漂移（现存文件与渲染值段不一致）
+    → fail-closed 拒写该文件（禁覆盖漂移值）。
+    """
+    import pathlib as _pathlib
+    import yaml as _yaml
+    directory = _pathlib.Path(targets_dir)
+    results: List[Dict[str, Any]] = []
+    for asset in roe.get("t1_assets", []):
+        target_ref = asset.get("target_ref")
+        path = directory / (str(target_ref) + ".local.yaml")
+        rendered_text = render_local_yaml_text(asset)
+        problems: List[str] = []
+        semantic_zero_diff = True
+        pre_doc = None
+        if path.is_file():
+            try:
+                pre_doc = _yaml.safe_load(path.read_text(encoding="utf-8"))
+            except _yaml.YAMLError as exc:
+                problems.append("%s 解析失败: %s" % (path.name, exc))
+                pre_doc = None
+        post_doc = _yaml.safe_load(rendered_text)
+        if pre_doc is not None and pre_doc != post_doc:
+            semantic_zero_diff = False
+            for key in sorted(set(list(pre_doc or {}) + list(post_doc or {}))):
+                if (pre_doc or {}).get(key) != (post_doc or {}).get(key):
+                    problems.append("值段漂移: %s = %r != %r"
+                                    % (key, (pre_doc or {}).get(key),
+                                       (post_doc or {}).get(key)))
+        rebuilt = _asset_from_local_doc(post_doc, asset.get("asset_id", "TGT-00"),
+                                        asset.get("authorization_basis", ""))
+        byte_idempotent = render_local_yaml_text(rebuilt) == rendered_text
+        if write and semantic_zero_diff:
+            path.write_text(rendered_text, encoding="utf-8")
+        results.append({
+            "target_ref": target_ref,
+            "path": str(path),
+            "semantic_zero_diff": semantic_zero_diff,
+            "byte_idempotent": byte_idempotent,
+            "problems": problems,
+            "rendered_text": rendered_text,
+        })
+    return results
+
+
 def derive_and_sign(roe: Dict[str, Any], context: Dict[str, Any],
                     keys: Optional[Dict[str, bytes]] = None,
                     active_key_id: Optional[str] = None,
@@ -253,36 +490,94 @@ def derive_and_sign(roe: Dict[str, Any], context: Dict[str, Any],
     return sign_scope(payload, keys=keys, active_key_id=active_key_id)
 
 
+def _Path(*args: Any) -> Any:
+    """pathlib.Path 延迟别名（CLI 面专用 · 顶层保持零 I/O 导入面）。"""
+    import pathlib
+    return pathlib.Path(*args)
+
+
 def _cli(argv: Optional[List[str]] = None) -> int:
-    """派生器 CLI（governance 工具面 · 与 glue/scope.py sign/verify 同族，非引擎 CLI）。"""
+    """派生器 CLI（governance 工具面 · 与 glue/scope.py sign/verify 同族，非引擎 CLI）。
+
+    子命令：derive（派生即校验）/ build-baseline（现存 local.yaml → 基线 ROE-I）/
+    migrate（一次性等价迁移 · --write 落盘）。
+    """
     import argparse
     parser = argparse.ArgumentParser(
-        description="ROE-I → scope payload 派生器（派生即校验 · fail-closed · 设计 §2.1）")
-    parser.add_argument("--roe", required=True, help="ROE-I 机读 YAML 路径")
-    parser.add_argument("--context", required=True, help="engagement 上下文 JSON 路径")
-    parser.add_argument("--out", help="派生 payload 写出路径（缺省 stdout）")
+        description="ROE-I 派生器 / 值段迁移工具（fail-closed · 设计 §2.1/§2.2）")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_derive = sub.add_parser("derive", help="ROE-I → scope payload（派生即校验）")
+    p_derive.add_argument("--roe", required=True, help="ROE-I 机读 YAML 路径")
+    p_derive.add_argument("--context", required=True, help="engagement 上下文 JSON 路径")
+    p_derive.add_argument("--out", help="派生 payload 写出路径（缺省 stdout）")
+
+    p_baseline = sub.add_parser("build-baseline",
+                                help="现存 config/targets/*.local.yaml → 基线 ROE-I YAML")
+    p_baseline.add_argument("--targets-dir", required=True)
+    p_baseline.add_argument("--out", required=True)
+
+    p_migrate = sub.add_parser("migrate", help="T1 值段 → local.yaml 渲染（一次性等价迁移）")
+    p_migrate.add_argument("--roe", required=True)
+    p_migrate.add_argument("--targets-dir", required=True)
+    p_migrate.add_argument("--write", action="store_true",
+                           help="渲染产物落盘（语义值漂移时 fail-closed 拒写）")
     args = parser.parse_args(argv)
+
+    if args.command == "derive":
+        try:
+            import yaml  # 延迟导入（CLI 面才需要 PyYAML）
+            roe = yaml.safe_load(open(args.roe, "r", encoding="utf-8").read())
+            context = json.loads(open(args.context, "r", encoding="utf-8").read())
+        except (OSError, ValueError) as exc:
+            print(json.dumps({"ok": False, "problems": ["输入加载失败: %s" % exc]},
+                             ensure_ascii=False))
+            return 1
+        try:
+            payload = derive_from_roe(roe, context)
+        except RoeDerivationError as exc:
+            print(json.dumps({"ok": False, "problems": exc.problems}, ensure_ascii=False))
+            return 1
+        rendered = json.dumps({"ok": True, "payload": payload}, ensure_ascii=False,
+                              indent=2, sort_keys=True)
+        if args.out:
+            with open(args.out, "w", encoding="utf-8") as fh:
+                fh.write(rendered)
+        else:
+            print(rendered)
+        return 0
+
+    if args.command == "build-baseline":
+        try:
+            baseline = build_baseline_from_targets_dir(args.targets_dir)
+        except RoeDerivationError as exc:
+            print(json.dumps({"ok": False, "problems": exc.problems}, ensure_ascii=False))
+            return 1
+        import yaml  # 延迟导入
+        out_path = _Path(args.out)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(yaml.safe_dump(baseline, sort_keys=False,
+                                           allow_unicode=True, width=100),
+                            encoding="utf-8")
+        print(json.dumps({"ok": True, "assets": len(baseline["t1_assets"]),
+                          "out": str(out_path)}, ensure_ascii=False))
+        return 0
+
+    # migrate
     try:
-        import yaml  # 延迟导入（CLI 面才需要 PyYAML）
+        import yaml
         roe = yaml.safe_load(open(args.roe, "r", encoding="utf-8").read())
-        context = json.loads(open(args.context, "r", encoding="utf-8").read())
     except (OSError, ValueError) as exc:
-        print(json.dumps({"ok": False, "problems": ["输入加载失败: %s" % exc]},
+        print(json.dumps({"ok": False, "problems": ["ROE 加载失败: %s" % exc]},
                          ensure_ascii=False))
         return 1
-    try:
-        payload = derive_from_roe(roe, context)
-    except RoeDerivationError as exc:
-        print(json.dumps({"ok": False, "problems": exc.problems}, ensure_ascii=False))
-        return 1
-    rendered = json.dumps({"ok": True, "payload": payload}, ensure_ascii=False,
-                          indent=2, sort_keys=True)
-    if args.out:
-        with open(args.out, "w", encoding="utf-8") as fh:
-            fh.write(rendered)
-    else:
-        print(rendered)
-    return 0
+    results = migrate_targets(roe, args.targets_dir, write=args.write)
+    ok = all(r["semantic_zero_diff"] and r["byte_idempotent"] for r in results)
+    print(json.dumps({"ok": ok, "results": [
+        {"target_ref": r["target_ref"], "semantic_zero_diff": r["semantic_zero_diff"],
+         "byte_idempotent": r["byte_idempotent"], "problems": r["problems"]}
+        for r in results]}, ensure_ascii=False, indent=2))
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":

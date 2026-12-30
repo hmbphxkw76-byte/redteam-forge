@@ -42,6 +42,7 @@ from glue.evidence import (append_event as evidence_append_event,  # noqa: E402
 from glue.evidence import CONTROL_IDS as EVIDENCE_CONTROL_IDS  # noqa: E402
 from glue.payloads import PayloadError, resolve as resolve_payload  # noqa: E402
 from glue.scope import ACCESS_DENIED, ScopeKeyError, verify_scope  # noqa: E402
+from glue.roe import doc_hosts, injection_gate  # noqa: E402  # V1 单向边 run→roe（ROE-P1-02 登记 · 注入闸）
 from glue.actions import (ActionError, expand_argv as actions_expand_argv,  # noqa: E402
                           get_action as actions_get_action,
                           build_action_request as actions_build_action_request,
@@ -1258,6 +1259,25 @@ def _cmd_run(args, run_id: str = None) -> int:
                 event={"event": ACCESS_DENIED, "reason_code": "TARGET_NOT_IN_SCOPE",
                        "scope_id": (verdict.payload or {}).get("scope_id")},
                 rc=EXIT_DENIED)
+
+    # ③''' 注入闸（ROE 设计 v1.3 §2.2 · P1-02）：target_doc 值段 host 须过已签包络校验
+    # （复用 match_discovered_host exclusions 优先语义）——注入值 ∉ 包络 → ACCESS_DENIED
+    # （注入即执法）；旧 scope 无 engagement 段（§0.2 准入阶梯）→ 不拦截零变化；
+    # roe 段缺失（旧 scope）同样跳过（roe 段出现即严格 fail-closed 同型纪律）。
+    roe_section = (verdict.payload or {}).get("roe")
+    if isinstance(roe_section, dict) and isinstance(doc, dict) \
+            and not (skill_mode and target_path is None):
+        for gate_host in doc_hosts(doc):
+            gate = injection_gate(verdict.payload, gate_host)
+            if not gate.allowed:
+                return _finalize_failure(
+                    run_dir, manifest, run_id=run_id, status="denied",
+                    reason="injection_gate_denied",
+                    event={"event": "scope.denied", "ip_host": gate_host,
+                           "reason_code": "INJECTION_GATE_DENIED",
+                           "action_context": "target_doc_injection",
+                           "scope_id": (verdict.payload or {}).get("scope_id")},
+                    rc=EXIT_DENIED)
 
     # ③'' 场景→框架覆盖注册解析（D02/§9 D 行判据：事件链承载 QC-D-02，报告覆盖行地基；
     #     scope 校验先于一切（C P3 Spec #5 先例）故本步居后；结构非法 fail-closed 拒跑

@@ -298,6 +298,7 @@ class TestV1ImportGraph(_IntegrationBase):
                             imported.add(alias.name.split(".")[1])
             glue_imports[path.stem] = imported
         self.assertEqual(edges, {("run", "scope"), ("run", "payloads"), ("run", "evidence"),
+                                 ("run", "roe"),
                                  ("roe", "scope"),
                                  ("run", "actions"), ("run", "skillbook"), ("run", "skillspec"),
                                  ("retest", "evidence"), ("orchestrate", "opsec"),
@@ -378,6 +379,11 @@ class TestV1ImportGraph(_IntegrationBase):
                          f" match_discovered_host exclusions 优先语义——ROE 设计 v1.3"
                          f" §2.1（派生）+ §2.2（注入闸「复用 match_discovered_host」原文），"
                          f" 单向无反向边〕"
+                         f" + run→roe〔ROE-P1-02 白名单（同上拍板面）：run.py ③''' 注入闸"
+                         f" 挂点消费 doc_hosts/injection_gate（ROE 设计 v1.3 §2.2 步 5"
+                         f" 「注入闸：被注入值必须过已签包络校验」原文 + §6 挂接点表"
+                         f" 「run.py 执行链」行），单向无反向边；G1 roe 校验随 P1-03"
+                         f" 同边复用〕"
                          f" + actions→∅ 增量"
                          f"〔SDE-B-01 白名单：action_registry 加载/检索/argv 展开底座"
                          f"零静态 glue import——skillspec 校验语义经 importlib 文件"
