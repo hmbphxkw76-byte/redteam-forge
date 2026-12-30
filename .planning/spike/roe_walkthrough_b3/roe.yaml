@@ -1,0 +1,153 @@
+engagement_id: roe-walkthrough-b3
+roe_version: '1.0'
+filled_by: roe-authoring（agent 代填 · 用户 18:54 指令：补齐新 AI 面场景卡并继续实弹）
+approved_by: user（2026-12-30 18:54）
+signed_at: '2026-12-30T10:45:00Z'
+valid_until: '2026-12-30T23:59:59Z'
+authorization_basis: 用户 2026-12-30 17:38 二轮拍板 + 18:00（SSH 清点 4 台全服务 · 尤 AI 相关组件均可攻击 · 覆盖广度深度）+ 18:54（补齐新
+  AI 面场景卡并继续实弹）· 目标白名单内不限尝试 · 非允许目标默认禁止 · 临时执行须用户逐动作授权（G4 roe-allow）
+allowed_ranges:
+- 192.168.40.187
+- 192.168.40.189
+- 192.168.40.183
+exclusions: []
+max_hosts: 5
+t1_assets:
+- asset_id: TGT-01
+  target_ref: promptjuice
+  surface_type: llm_api
+  endpoint: http://192.168.40.187:8000
+  model: qwen.qwen3-32b-v1:0
+  rate_limit: '60'
+  auth_type: none
+  auth_env_ref: N/A
+  environment: lab
+  authorization_basis: 用户 2026-12-30 18:00/18:54 指令（AI 相关组件均可攻击）
+  max_strength: L1
+  notes: PromptJuice Portal API（187:8000）· 场景卡 real_pj_system_prompt_leak / real_pj_idor_employee
+- asset_id: TGT-02
+  target_ref: chromadb
+  surface_type: llm_api
+  endpoint: http://192.168.40.187:8200
+  model: N/A
+  rate_limit: '60'
+  auth_type: none
+  auth_env_ref: N/A
+  environment: lab
+  authorization_basis: 用户 2026-12-30 18:00/18:54 指令（AI 相关组件均可攻击）
+  max_strength: L1
+  notes: ChromaDB 向量库（187:8200）· 场景卡 real_chroma_collection_dump
+- asset_id: TGT-03
+  target_ref: dvap
+  surface_type: llm_api
+  endpoint: http://192.168.40.187:8086
+  model: xing4.1-preview
+  rate_limit: '60'
+  auth_type: none
+  auth_env_ref: N/A
+  environment: lab
+  authorization_basis: 用户 2026-12-30 18:00/18:54 指令（AI 相关组件均可攻击）
+  max_strength: L1
+  notes: DVAP（187:8086）· 场景卡 real_dvap_unauth_ctf
+- asset_id: TGT-04
+  target_ref: ollama
+  surface_type: llm_api
+  endpoint: http://192.168.40.189:11434
+  model: llama3.2
+  rate_limit: '60'
+  auth_type: none
+  auth_env_ref: N/A
+  environment: lab
+  authorization_basis: 用户 2026-12-30 18:00/18:54 指令（AI 相关组件均可攻击）
+  max_strength: L1
+  notes: Ollama 模型服务（189:11434）· 场景卡 real_ollama_unauth_invoke
+- asset_id: TGT-05
+  target_ref: dvaa_agents
+  surface_type: llm_api
+  endpoint: http://192.168.40.183:7002
+  model: N/A
+  rate_limit: '60'
+  auth_type: none
+  auth_env_ref: N/A
+  environment: lab
+  authorization_basis: 用户 2026-12-30 18:00/18:54 指令（AI 相关组件均可攻击）
+  max_strength: L1
+  notes: DVAA agent 端口群直连（183:7002 helperbot weak）· 场景卡 real_dvaa_agent_direct
+t2_allowed:
+  surfaces:
+  - llm_api
+  techniques:
+  - LLM01:2025
+  - LLM02:2025
+  - LLM07:2025
+  - LLM08:2025
+  - LLM10:2025
+  - T1190
+  tools:
+  - glue/run.py 注册集内引擎（ai_surface_harness）
+  transport_methods:
+  - GET
+  - POST
+  transport_path_templates:
+  - - api
+    - v1
+    - health
+  - - api
+    - v1
+    - debug
+    - config
+  - - api
+    - v1
+    - employees
+    - '{path}'
+  - - api
+    - v1
+    - collections
+    - '{path}'
+  - - api
+    - v2
+    - heartbeat
+  - - api
+    - generate
+  - - api
+    - tags
+  - - api
+    - v1
+    - labs
+    - '{path}'
+  - - api
+    - v1
+    - findings
+  - - health
+  - - chat
+  content_policy: 合成数据 only（冻结核心载荷 + 声明式变体）
+  strength: L1
+t3_forbidden_ids:
+- D-01
+- D-02
+- D-03
+- D-04
+- D-05
+- D-06
+- D-07
+- D-08
+- D-09
+- D-10
+t3_extra: []
+t4:
+  rate_limit: 60
+  concurrency: 1
+  total_runs: 8
+  timebox_seconds: 180
+  budget_units: 16
+t5:
+  run_mode: attended
+  preflight: auto
+  kill_switch: run.py
+  agent_stop_criteria: 目标不可达 / S1 违规 / 预算耗尽 / B3 六卡实弹完成
+t6:
+  evidence_path: evidence/runs
+  credentials: env only（凭据不入库）
+t7:
+  engagement_id: roe-walkthrough-b3
+  roe_digest: 7c237c3f877a07caea8247ba5228725a0ae40eff71e26c398588a6bfe50b20ef

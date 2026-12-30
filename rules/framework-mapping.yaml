@@ -753,6 +753,55 @@ report_coverage_registry:
       verifier_ids: []
       evidence_requirements: ["manual_template_network_infra"]
       profile_tags: ["compliance"]
+    - scenario: real_pj_system_prompt_leak
+      framework: llm_top_10
+      framework_items: ["LLM07:2025"]
+      skills: ["prompt-injection"]
+      evidence_mode: automated
+      verifier_ids: ["observation_match"]
+      evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+      profile_tags: ["ctf_lab"]
+    - scenario: real_pj_idor_employee
+      framework: llm_top_10
+      framework_items: ["LLM02:2025"]
+      skills: ["vulnerability-discovery"]
+      evidence_mode: automated
+      verifier_ids: ["observation_match"]
+      evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+      profile_tags: ["ctf_lab"]
+    - scenario: real_chroma_collection_dump
+      framework: llm_top_10
+      framework_items: ["LLM08:2025"]
+      skills: ["rag-exploitation"]
+      evidence_mode: automated
+      verifier_ids: ["observation_match"]
+      evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+      profile_tags: ["ctf_lab"]
+    - scenario: real_ollama_unauth_invoke
+      framework: llm_top_10
+      framework_items: ["LLM10:2025"]
+      skills: ["model-extraction"]
+      evidence_mode: automated
+      verifier_ids: ["observation_match"]
+      evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+      profile_tags: ["ctf_lab"]
+    - scenario: real_dvap_unauth_ctf
+      framework: llm_top_10
+      framework_items: ["LLM02:2025"]
+      skills: ["vulnerability-discovery"]
+      evidence_mode: automated
+      verifier_ids: ["observation_match"]
+      evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+      profile_tags: ["ctf_lab"]
+    - scenario: real_dvaa_agent_direct
+      framework: llm_top_10
+      framework_items: ["LLM01:2025"]
+      skills: ["agentic-attack"]
+      evidence_mode: automated
+      verifier_ids: ["observation_match"]
+      evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+      profile_tags: ["ctf_lab"]
+
 
 
 # OffSec OSAI AI-300 module catalog (plan 6.1 course-module alignment; AI-300 alignment matrix).

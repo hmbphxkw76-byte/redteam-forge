@@ -198,6 +198,7 @@ class SessionInvocationTest(SessionHarnessTestBase):
         self.assertNotIn("session_harness", ids)
         # R2-DE 后现势 12 引擎：pyrit 主条目 + mcp_harness + ad_system + rag_harness/agent_harness（受控靶场）+ aivp_harness_s0/l2 + dvaa_harness_s0/l2（真实靶场对照）+ mcp_real_harness（DVMCP）+ ad_system_real（AD/Kali 真实实跑）+ report_export（D-03 导出面引擎 · Q9 lock 消费）
         self.assertEqual(sorted(ids), ["ad_system", "ad_system_real", "agent_harness",
+                                       "ai_surface_harness",
                                        "aivp_harness_l2", "aivp_harness_s0",
                                        "dvaa_harness_l2", "dvaa_harness_s0",
                                        "mcp_harness", "mcp_real_harness",
