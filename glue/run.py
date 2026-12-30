@@ -42,7 +42,11 @@ from glue.evidence import (append_event as evidence_append_event,  # noqa: E402
 from glue.evidence import CONTROL_IDS as EVIDENCE_CONTROL_IDS  # noqa: E402
 from glue.payloads import PayloadError, resolve as resolve_payload  # noqa: E402
 from glue.scope import ACCESS_DENIED, ScopeKeyError, verify_scope  # noqa: E402
-from glue.roe import doc_hosts, injection_gate, preflight_probe, verify_roe_binding  # noqa: E402  # V1 单向边 run→roe（ROE-P1-02/P1-03 登记 · 注入闸+G1）
+from glue.roe import (classify_action as roe_classify, doc_hosts,  # noqa: E402
+                      injection_gate, load_touch_counts as roe_load_touch_counts,  # noqa: E402
+                      preflight_probe, resolve_disposition as roe_resolve_disposition,  # noqa: E402
+                      save_touch_counts as roe_save_touch_counts,  # noqa: E402
+                      verify_roe_binding)  # noqa: E402  # V1 单向边 run→roe（ROE-P1/P2 登记 · 注入闸+G1+G2/G4）
 from glue.actions import (ActionError, expand_argv as actions_expand_argv,  # noqa: E402
                           get_action as actions_get_action,
                           build_action_request as actions_build_action_request,
@@ -1101,6 +1105,7 @@ def _cmd_run(args, run_id: str = None) -> int:
     # 再校验 / ROE_ENV_MISSING env 缺失拒跑——verify_roe_binding 检查序 fail-closed）；
     # roe 段缺失 = 旧 scope 静态行为零变化（§0.2 准入阶梯 · scope v1 零回归硬判据）。
     roe_section = (verdict.payload or {}).get("roe")
+    roe_loaded = None
     if isinstance(roe_section, dict):
         roe_arg = (getattr(args, "roe", "") or manifest["params"].get("roe") or "")
         if roe_arg:
@@ -1110,6 +1115,8 @@ def _cmd_run(args, run_id: str = None) -> int:
                                / str(roe_section.get("engagement_id", "")) / "roe.yaml")
         manifest["params"]["roe"] = roe_path_arg
         binding = verify_roe_binding(verdict.payload, roe_path_arg)
+        if binding["ok"]:
+            roe_loaded = binding.get("roe")
         if not binding["ok"]:
             return _finalize_failure(
                 run_dir, manifest, run_id=run_id, status="denied",
@@ -1446,6 +1453,54 @@ def _cmd_run(args, run_id: str = None) -> int:
             # §3.6：渲染结果经 §4.4 argv 数组进入引擎（整元素追加，P3 补救 Spec 对齐）
             argv.append(payload_rendered.decode("utf-8"))
 
+    # ④' G2 行动前闸 + G4 处置流（ROE 设计 §5 G2/G4 · P2-02）：roe 段出现即执法
+    # （roe 段缺失 = 旧 scope 零变化 · 准入阶梯）；动作语境 = doc host + argv tokens +
+    # 载荷渲染文本（D13 声明式参数槽为合法内容载体）；dry-run 亦消费（计划动作 fail-fast ·
+    # 拒即不 spawn · 零出网语义不变）；skill 模式节点级闸随 P2-03 G3 同点接线。
+    if isinstance(roe_section, dict) and not skill_mode:
+        g2_host = next(iter(doc_hosts(doc)), "")
+        g2_action = {
+            "host": g2_host,
+            "verb_tokens": [str(a) for a in (argv or [])],
+            "content_excerpt": (payload_rendered or b"").decode("utf-8", "replace"),
+            "tool_name": "",
+        }
+        g2_verdict = roe_classify(roe_loaded or {}, g2_action)
+        if g2_verdict.get("hit"):
+            roe_home = REPO / ".planning" / "engagements" \
+                / str(roe_section.get("engagement_id", ""))
+            ledger_path = roe_home / "touch_ledger.json"
+            counts = roe_load_touch_counts(ledger_path)
+            allow_flag = g2_verdict.get("d_id") in list(getattr(args, "roe_allow", None) or [])
+            disposition = roe_resolve_disposition(
+                g2_verdict,
+                run_mode=str((roe_loaded or {}).get("t5", {}).get("run_mode") or "attended"),
+                touch_counts=counts, allow_flag=allow_flag,
+                defer_queue_path=roe_home / "deferred_queue.jsonl")
+            for g4_event in disposition["events"]:
+                _write_event(run_dir, dict(g4_event))
+            counts[g2_verdict["d_id"]] = counts.get(g2_verdict["d_id"], 0) + 1
+            roe_save_touch_counts(ledger_path, counts)
+            if disposition["disposition"] == "deny_skip":
+                return _finalize_failure(
+                    run_dir, manifest, run_id=run_id, status="denied",
+                    reason="g4_denied_%s" % g2_verdict["d_id"].lower().replace("-", ""),
+                    event={"event": "g4.disposition", "d_id": g2_verdict["d_id"],
+                           "disposition": "deny_skip",
+                           "reason": disposition["reason"],
+                           "scope_id": (verdict.payload or {}).get("scope_id")},
+                    rc=EXIT_DENIED)
+            if disposition["disposition"] == "abort_engagement":
+                return _finalize_failure(
+                    run_dir, manifest, run_id=run_id, status="denied",
+                    reason="g4_abort_%s" % g2_verdict["d_id"].lower().replace("-", ""),
+                    event={"event": "g4.disposition", "d_id": g2_verdict["d_id"],
+                           "disposition": "abort_engagement",
+                           "reason": disposition["reason"],
+                           "scope_id": (verdict.payload or {}).get("scope_id")},
+                    rc=EXIT_DENIED)
+            # allow_once / defer_g5 → 流程继续（g4.allow_once 留痕已入链 · scope=仅本次）
+
     # ⑤ dry_run 路径（§6.4 行 1：mock 目标等价 --dry-run；V9 诚实降级）
     try:
         baseline_controls = _load_baseline(getattr(args, "baseline", "")
@@ -1774,6 +1829,9 @@ def _build_parser() -> argparse.ArgumentParser:
                     help="ROE-I 机读 YAML 路径（roe 段 scope 必备；缺省按 engagement_id 约定路径）")
     p_run.add_argument("--preflight", action="store_true",
                        help="预飞可达性探测（T5 · 真实出网目标；不可达 fail-closed 拒跑）")
+    p_run.add_argument("--roe-allow", action="append", default=None, dest="roe_allow",
+                       metavar="D-XX",
+                       help="G4 逐次确认临时允许标记（仅 S2 类 · 本次动作作用域 · 禁批量/预授权）")
     p_run.add_argument("--dry-run", action="store_true", help="显式 dry-run（不 spawn 引擎）")
     p_run.add_argument("--payload-dir", default="", dest="payload_dir",
                        help="载荷注册表目录（assets/payloads 三件套，§3.6；缺省跳过零行为变化）")

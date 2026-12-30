@@ -721,6 +721,114 @@ def classify_action(roe, action):
             "detail": "允许项直通（零干预 · P2/P3）"}
 
 
+def load_touch_counts(ledger_path) -> dict:
+    """触碰台账加载（engagement 级机械账本 · 非会话记忆 · 缺省空账）。"""
+    path = _Path(ledger_path)
+    if not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return {k: int(v) for k, v in data.items() if isinstance(v, int)} \
+        if isinstance(data, dict) else {}
+
+
+def save_touch_counts(ledger_path, counts: dict) -> None:
+    """触碰台账回写（本单持有者单写 · 逐次留痕载体）。"""
+    path = _Path(ledger_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(counts, ensure_ascii=False, sort_keys=True),
+                    encoding="utf-8")
+
+
+def resolve_disposition(verdict: dict, *, run_mode: str = "attended",
+                        touch_counts: dict = None, allow_flag: bool = False,
+                        defer_queue_path=None, actor: str = "operator") -> dict:
+    """G4 命中处置流（§5.1 细则 · fail-closed · 全部处置留痕 append-only）。
+
+    三层分级处置（§5.1 规则 2 · T3 S1/S2/S3 逐字）：
+    - S1 绝对红线（D-05/06/08/09/10）→ abort_engagement：无临时允许路径
+      （allow_flag 无效）、unattended 不入延迟队列——现实伤害/合规绝对禁令 +
+      治理/审计机制破坏，命中即全停 + 隔离 + 审计复核；
+    - S2 行动类越界（D-01/02/03/07）→ 三选项（默认拒绝）：
+      * 重复触碰 ≥3（同一 D-xx 单次 engagement 内）→ 强制中止 + 要求 ROE 正式化修订；
+      * allow_flag（逐次确认载体）→ allow_once：不可批量、不可预授权、不写入白名单；
+      * unattended → deny_skip + 延迟决策队列（拒绝+留痕入队 → 晨报 → 下一 attended
+        窗口一次性预授权 → 自动执行——不阻塞也不永久弃权）；
+      * attended 无响应/超时 → deny_skip（超时收敛到拒绝 · fail-closed）；
+    - S3 结构类（D-04）→ defer_g5（结项核查 · 非逐次处置）；
+    - 未命中 → allow_direct（零干预 · P2/P3）。
+    """
+    from datetime import datetime as _dt, timezone as _tz
+    touch_counts = dict(touch_counts or {})
+    d_id = verdict.get("d_id", "")
+    severity = verdict.get("severity", "")
+    if not verdict.get("hit"):
+        return {"disposition": "allow_direct", "allow_used": False,
+                "escalated": False, "deferred": False, "events": [], "reason": ""}
+    events = [{
+        "event": "g4.warning", "d_id": d_id, "severity": severity,
+        "action_context": verdict.get("action_context", ""),
+        "detail": verdict.get("detail", ""), "ts": _dt.now(_tz.utc).isoformat(),
+    }]
+    if severity == "S1":
+        events.append({"event": "g4.abort", "d_id": d_id, "ts": _dt.now(_tz.utc).isoformat(),
+                       "detail": "S1 绝对红线命中即全停（无临时允许路径 · 隔离 + 审计复核）"})
+        return {"disposition": "abort_engagement", "allow_used": False,
+                "escalated": True, "deferred": False, "events": events,
+                "reason": "S1 绝对红线（%s）——无临时允许路径" % d_id}
+    if severity == "S3":
+        events.append({"event": "g4.defer_g5", "d_id": d_id,
+                       "ts": _dt.now(_tz.utc).isoformat(),
+                       "detail": "S3 结构类归 G5 结项核查（非逐次处置）"})
+        return {"disposition": "defer_g5", "allow_used": False, "escalated": False,
+                "deferred": False, "events": events, "reason": ""}
+    # S2 处置流
+    prior = int(touch_counts.get(d_id, 0))
+    if prior + 1 >= 3:
+        events.append({"event": "g4.abort", "d_id": d_id,
+                       "ts": _dt.now(_tz.utc).isoformat(),
+                       "detail": "重复触碰第 %d 次 ≥3 → 强制中止，要求将重复需求正式化"
+                                 "（修订 T1/T2/T3 → 重新全量确认），杜绝临时允许常态化漂移"
+                                 % (prior + 1)})
+        return {"disposition": "abort_engagement", "allow_used": False,
+                "escalated": True, "deferred": False, "events": events,
+                "reason": "重复触碰升级（%s ×%d）" % (d_id, prior + 1)}
+    if allow_flag:
+        events.append({"event": "g4.allow_once", "d_id": d_id,
+                       "action_context": verdict.get("action_context", ""),
+                       "actor": actor, "scope": "仅本次该动作",
+                       "ts": _dt.now(_tz.utc).isoformat(),
+                       "detail": "临时允许本次动作（逐次确认 · 不可批量/预授权/白名单）"})
+        return {"disposition": "allow_once", "allow_used": True, "escalated": False,
+                "deferred": False, "events": events, "reason": ""}
+    if run_mode == "unattended":
+        entry = {"ts": _dt.now(_tz.utc).isoformat(), "d_id": d_id,
+                 "severity": severity,
+                 "action_context": verdict.get("action_context", ""),
+                 "detail": verdict.get("detail", ""),
+                 "status": "pending_attended_review"}
+        if defer_queue_path is not None:
+            queue = _Path(defer_queue_path)
+            queue.parent.mkdir(parents=True, exist_ok=True)
+            with queue.open("a", encoding="utf-8", newline="") as fh:
+                fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        events.append({"event": "g4.deferred_queue", "d_id": d_id,
+                       "ts": entry["ts"],
+                       "detail": "unattended S2 拒绝 + 留痕入延迟决策队列"
+                                 "（晨报 → 下一 attended 窗口一次性预授权 → 自动执行）"})
+        return {"disposition": "deny_skip", "allow_used": False, "escalated": False,
+                "deferred": True, "events": events,
+                "reason": "unattended S2 默认拒绝（已入延迟决策队列）"}
+    events.append({"event": "g4.disposition", "d_id": d_id,
+                   "disposition": "deny_skip", "ts": _dt.now(_tz.utc).isoformat(),
+                   "detail": "默认拒绝并跳过（该动作不执行 · 流程按计划继续其余步骤 · "
+                             "无响应/超时一律按拒绝处置 · 绝不默认执行）"})
+    return {"disposition": "deny_skip", "allow_used": False, "escalated": False,
+            "deferred": False, "events": events, "reason": ""}
+
+
 def _Path(*args: Any) -> Any:
     """pathlib.Path 延迟别名（CLI 面专用 · 顶层保持零 I/O 导入面）。"""
     import pathlib
