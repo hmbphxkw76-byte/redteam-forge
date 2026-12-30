@@ -580,6 +580,16 @@ def preflight_probe(roe: Dict[str, Any], timeout_seconds: float = 5.0,
                 with _urlrequest.urlopen(request, timeout=timeout_seconds) as response:
                     response.read(64)
                 reachable, detail = True, "ok"
+            except _urlerror.HTTPError as exc:
+                # HTTPError = 服务端应答了状态码（连接/传输层全通 · 404/406/301/503 等）
+                # → reachable=True（传输层可达性判据 · 实弹走查 2026-12-30 发现：
+                #   AIVP /api 无 GET 元数据端点吃 404 被 URLError 分支误判不可达 fail-closed
+                #   拒跑——应用层路由正确性非预飞职责 · response.read(64) 同口径限读）。
+                try:
+                    exc.read(64)
+                except OSError:
+                    pass
+                reachable, detail = True, "reachable: HTTP %d（应用层状态非不可达）" % exc.code
             except (_urlerror.URLError, OSError, ValueError) as exc:
                 reachable, detail = False, "unreachable: %s" % (exc.__class__.__name__)
         targets_report.append({"target_ref": ref, "endpoint": endpoint,
