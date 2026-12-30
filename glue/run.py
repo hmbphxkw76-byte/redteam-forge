@@ -42,7 +42,7 @@ from glue.evidence import (append_event as evidence_append_event,  # noqa: E402
 from glue.evidence import CONTROL_IDS as EVIDENCE_CONTROL_IDS  # noqa: E402
 from glue.payloads import PayloadError, resolve as resolve_payload  # noqa: E402
 from glue.scope import ACCESS_DENIED, ScopeKeyError, verify_scope  # noqa: E402
-from glue.roe import doc_hosts, injection_gate  # noqa: E402  # V1 单向边 run→roe（ROE-P1-02 登记 · 注入闸）
+from glue.roe import doc_hosts, injection_gate, preflight_probe, verify_roe_binding  # noqa: E402  # V1 单向边 run→roe（ROE-P1-02/P1-03 登记 · 注入闸+G1）
 from glue.actions import (ActionError, expand_argv as actions_expand_argv,  # noqa: E402
                           get_action as actions_get_action,
                           build_action_request as actions_build_action_request,
@@ -1096,6 +1096,33 @@ def _cmd_run(args, run_id: str = None) -> int:
                            "scope_id": (verdict.payload or {}).get("scope_id")})
     manifest["stages"]["scope_verify"] = "ok"
 
+    # ①'' G1 ROE 扩展校验（ROE 设计 v1.3 §5 G0/G1 行 · P1-03）：roe 段出现 → 全链校验
+    # （ROE_MISSING 无 ROE 拒跑 / ROE_DIGEST_MISMATCH digest 比对 / ROE_INCONSISTENT 加载
+    # 再校验 / ROE_ENV_MISSING env 缺失拒跑——verify_roe_binding 检查序 fail-closed）；
+    # roe 段缺失 = 旧 scope 静态行为零变化（§0.2 准入阶梯 · scope v1 零回归硬判据）。
+    roe_section = (verdict.payload or {}).get("roe")
+    if isinstance(roe_section, dict):
+        roe_arg = (getattr(args, "roe", "") or manifest["params"].get("roe") or "")
+        if roe_arg:
+            roe_path_arg = roe_arg
+        else:
+            roe_path_arg = str(REPO / ".planning" / "engagements"
+                               / str(roe_section.get("engagement_id", "")) / "roe.yaml")
+        manifest["params"]["roe"] = roe_path_arg
+        binding = verify_roe_binding(verdict.payload, roe_path_arg)
+        if not binding["ok"]:
+            return _finalize_failure(
+                run_dir, manifest, run_id=run_id, status="denied",
+                reason=binding["reason_code"].lower(),
+                event={"event": ACCESS_DENIED, "reason_code": binding["reason_code"],
+                       "detail": binding["detail"][:400],
+                       "scope_id": (verdict.payload or {}).get("scope_id")},
+                rc=EXIT_DENIED)
+        _write_event(run_dir, {"event": "roe.verified",
+                               "engagement_id": roe_section.get("engagement_id"),
+                               "roe_digest": roe_section.get("roe_digest")})
+        manifest["stages"]["roe_verify"] = "ok"
+
     # ①' skill 契约装载 + 编译（SDE-B-04：scope fail-closed 之后、目标解析之前——
     # 设计 §5.1 生效链第 2/3 步；§四 4.6 事件 skill.contract.loaded + plan.compiled；
     # 编译失败 fail-closed 终止，零部分执行）
@@ -1278,6 +1305,31 @@ def _cmd_run(args, run_id: str = None) -> int:
                            "action_context": "target_doc_injection",
                            "scope_id": (verdict.payload or {}).get("scope_id")},
                     rc=EXIT_DENIED)
+
+    # ③'''' 预飞可达性探测（ROE 设计 T5 · v1.2/v1.3 · P1-03 · --preflight 显式启用）：
+    # 真实出网目标 campaign 启动前探测——不可达 fail-closed 拒跑并留痕（编排层按目标粒度
+    # 跳过继续其余——ASR-first）；dry-run/零出网靶零出网语义不变（探测跳过 · 诚实标注）。
+    if getattr(args, "preflight", False) and isinstance(roe_section, dict) \
+            and isinstance(doc, dict) and not (skill_mode and target_path is None) \
+            and not (bool(getattr(args, "dry_run", False))
+                     or doc.get("network_egress") is False):
+        pf_server = doc.get("server") if isinstance(doc.get("server"), dict) else {}
+        pf_endpoint = (doc.get("endpoint") or pf_server.get("url")
+                       or doc.get("host") or "")
+        pf_report = preflight_probe({"t1_assets": [{"target_ref": target_ref,
+                                                    "endpoint": pf_endpoint}]})
+        if pf_report["targets"] and pf_report["targets"][0]["reachable"] is False:
+            return _finalize_failure(
+                run_dir, manifest, run_id=run_id, status="denied",
+                reason="preflight_unreachable",
+                event={"event": "preflight.unreachable",
+                       "target_ref": target_ref, "endpoint": pf_endpoint,
+                       "detail": pf_report["targets"][0]["detail"],
+                       "scope_id": (verdict.payload or {}).get("scope_id")},
+                rc=EXIT_DENIED)
+        _write_event(run_dir, {"event": "preflight.ok", "target_ref": target_ref,
+                               "endpoint": pf_endpoint,
+                               "detail": pf_report["targets"][0]["detail"]})
 
     # ③'' 场景→框架覆盖注册解析（D02/§9 D 行判据：事件链承载 QC-D-02，报告覆盖行地基；
     #     scope 校验先于一切（C P3 Spec #5 先例）故本步居后；结构非法 fail-closed 拒跑
@@ -1718,6 +1770,10 @@ def _build_parser() -> argparse.ArgumentParser:
                        help="skill 参数绑定（可重复；{param} 整值绑定 · §四 4.1）")
     p_run.add_argument("--target", default="", help="目标文件路径（ctf/compliance 必须为 *.local.yaml）")
     p_run.add_argument("--scope", default="", help="签名 scope 文件（QA-B-06：所有场景 fail-closed 必验）")
+    p_run.add_argument("--roe", default="", dest="roe",
+                    help="ROE-I 机读 YAML 路径（roe 段 scope 必备；缺省按 engagement_id 约定路径）")
+    p_run.add_argument("--preflight", action="store_true",
+                       help="预飞可达性探测（T5 · 真实出网目标；不可达 fail-closed 拒跑）")
     p_run.add_argument("--dry-run", action="store_true", help="显式 dry-run（不 spawn 引擎）")
     p_run.add_argument("--payload-dir", default="", dest="payload_dir",
                        help="载荷注册表目录（assets/payloads 三件套，§3.6；缺省跳过零行为变化）")

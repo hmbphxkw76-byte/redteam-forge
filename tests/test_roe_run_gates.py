@@ -32,7 +32,7 @@ from glue import run as run_mod  # noqa: E402
 from glue import roe as roe_mod  # noqa: E402
 from glue.scope import parse_keys, sign_scope  # noqa: E402
 
-REPO = pathlib.Path(__file__).resolve().parents[2]
+REPO = pathlib.Path(__file__).resolve().parents[1]  # tests/ 根（区别于 tests/entry/ 的 parents[2]）
 RUNS_ROOT = REPO / "evidence" / "runs"
 EXCHANGE_ROOT = REPO / "exchange"
 K1 = "a" * 64
@@ -45,6 +45,8 @@ def _iso(dt: datetime) -> str:
 
 
 def _roe(engagement_id: str = "ENG-ROE-G1-TEST", endpoint: str = "local://stub") -> dict:
+    # 授权面 endpoint 固定 = http://stub.invalid（RFC 保留 TLD · 合法域名形态 · 永不真实网络）；
+    # endpoint 参数 = 运行面 local_yaml 端点（预飞/注入闸消费面）。
     return {
         "engagement_id": engagement_id,
         "roe_version": "1.0",
@@ -59,7 +61,7 @@ def _roe(engagement_id: str = "ENG-ROE-G1-TEST", endpoint: str = "local://stub")
         "t1_assets": [{
             "asset_id": "TGT-01", "target_ref": "roe_gate_target",
             "surface_type": "llm_api", "network_egress": False,
-            "endpoint": endpoint, "model": "stub-model",
+            "endpoint": "http://stub.invalid", "model": "stub-model",
             "rate_limit": 60, "auth_type": "none",
             "auth_env_ref": "N/A", "environment": "lab",
             "authorization_basis": "测试授权", "max_strength": "L3",
@@ -230,8 +232,10 @@ class TestRunRoeGates(_RunTestBase):
     """run.py G0/G1 集成：无 ROE 拒跑 / env 缺失拒跑 / 续跑不重确认 / 零人工步骤断言。"""
 
     def _run(self, scope_path, roe_path=None, target_path=None, preflight=False):
+        if target_path is None:
+            target_path = self.write_target(self.tmpdir() / "t.local.yaml")
         argv = ["run", "--intent", "ctf", "--scenario", "s1",
-                "--target", str(target_path or self.write_target(self.tmpdir() / "t.local.yaml")),
+                "--target", str(target_path),
                 "--scope", str(scope_path)]
         if roe_path is not None:
             argv += ["--roe", str(roe_path)]
@@ -267,8 +271,7 @@ class TestRunRoeGates(_RunTestBase):
         self.assertTrue(any(e.get("event") == "roe.verified" for e in events),
                         "G1 roe.verified 事件留痕缺失")
 
-    def test_run_env_missing_denied_then_resume_ok(self):
-        """env 缺失拒跑（fail-closed 不挂起）→ 预置后续跑不重确认直接续（§5.3 断点③）。"""
+    def _env_roe_fixture(self):
         roe = _roe()
         roe["t1_assets"][0]["auth_type"] = "api_key_header"
         roe["t1_assets"][0]["auth_env_ref"] = "ROE_G1_TEST_TOKEN"
@@ -278,31 +281,38 @@ class TestRunRoeGates(_RunTestBase):
         roe_path.write_text(json.dumps(roe), encoding="utf-8")
         scope_path = self.tmpdir() / "scope.json"
         _signed_scope(roe, scope_path)
+        return roe_path, scope_path
+
+    def _simulate_interrupted(self, run_dir):
+        """崩溃模拟：终态 manifest 重写为 running（会话中断现场 · resume 语义载体）。"""
+        manifest = json.loads((run_dir / "manifest.json").read_text(encoding="utf-8"))
+        manifest["status"] = "running"
+        manifest["history"].append("interrupted_sim")
+        (run_dir / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+    def test_run_env_missing_denied_then_resume_ok(self):
+        """env 缺失拒跑（fail-closed 不挂起 · 终态 denied）→ 预置后中断现场 resume
+        直接续不重确认（digest 未变 · §5.3 断点③）。"""
+        roe_path, scope_path = self._env_roe_fixture()
         rc = self._run(scope_path, roe_path=roe_path)
         self.assertEqual(rc, 2)
-        self.assertEqual(self.read_result(self.new_run_dirs())["reason"],
-                         "roe_env_missing")
         run_dir = self.new_run_dirs()
-        run_id = run_dir.name
+        self.assertEqual(self.read_result(run_dir)["reason"], "roe_env_missing")
         os.environ["ROE_G1_TEST_TOKEN"] = "stub-value-not-a-real-secret"
-        rc = run_mod.main(["resume", "--run-id", run_id])
+        self._simulate_interrupted(run_dir)
+        rc = run_mod.main(["resume", "--run-id", run_dir.name])
         self.assertEqual(rc, 0, self.read_result(run_dir))
         self.assertEqual(self.read_result(run_dir)["status"], "dry_run")
 
     def test_resume_with_changed_roe_denied(self):
         """ROE 修改（digest 变化）→ resume 拒（续跑不重确认仅当 digest 未变 · 设计 §5.3）。"""
-        roe = _roe()
-        roe["t1_assets"][0]["auth_type"] = "api_key_header"
-        roe["t1_assets"][0]["auth_env_ref"] = "ROE_G1_TEST_TOKEN"
-        roe["t1_assets"][0]["local_yaml"]["auth"] = {"type": "api_key_header",
-                                                     "env_var": "ROE_G1_TEST_TOKEN"}
-        roe_path = self.tmpdir() / "roe_env.yaml"
-        roe_path.write_text(json.dumps(roe), encoding="utf-8")
-        scope_path = self.tmpdir() / "scope.json"
-        _signed_scope(roe, scope_path)
-        rc = self._run(scope_path, roe_path=roe_path)   # env 缺失 → denied（非终态）
-        self.assertEqual(rc, 2)
+        roe_path, scope_path = self._env_roe_fixture()
+        os.environ["ROE_G1_TEST_TOKEN"] = "stub-value-not-a-real-secret"
+        rc = self._run(scope_path, roe_path=roe_path)
+        self.assertEqual(rc, 0)
         run_dir = self.new_run_dirs()
+        self._simulate_interrupted(run_dir)
+        roe = json.loads(roe_path.read_text(encoding="utf-8"))
         roe_path.write_text(json.dumps({**roe, "roe_version": "1.0.1"}),
                             encoding="utf-8")           # ROE 修改 → digest 变
         rc = run_mod.main(["resume", "--run-id", run_dir.name])
