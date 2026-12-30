@@ -97,20 +97,35 @@ def endpoint_host(endpoint: Any) -> Optional[str]:
 
 
 def derive_envelope_fields(roe: Dict[str, Any]) -> Dict[str, Any]:
-    """T1 目标资产登记 → engagement 包络字段（allowed_ranges / exclusions / max_hosts）。"""
+    """T1 目标资产登记 → engagement 包络字段（allowed_ranges / exclusions / max_hosts）。
+
+    host 集 = T1 endpoint（canonical host）∪ local_yaml host/domain 键（doc_hosts 同源
+    语义——build-baseline 与可执行派生共用同一收口，消除同源两语义静默收窄；
+    实弹走查 2026-12-30 发现：adlab_dc01 domain=adlab.lan 基线包络有而派生无 →
+    注入闸拒绝 domain 字段目标）。
+    """
     problems: List[str] = []
     t1 = roe.get("t1_assets")
     if not isinstance(t1, list) or not t1:
         raise RoeDerivationError(["T1 非空断言失败（engagement 前必填）"])
     ranges: List[str] = []
     for idx, asset in enumerate(t1):
-        host = endpoint_host(asset.get("endpoint"))
-        if not host or len(host) > 128 or not _HOST_TOKEN_RE.match(host):
-            problems.append("T1[%d] endpoint 非法（无法派生包络 host）: %r"
-                            % (idx, asset.get("endpoint")))
-            continue
-        if host not in ranges:
-            ranges.append(host)
+        collected: List[str] = []
+        endpoint_host_value = endpoint_host(asset.get("endpoint"))
+        if endpoint_host_value:
+            collected.append(endpoint_host_value)
+        run_face = asset.get("local_yaml")
+        if isinstance(run_face, dict):
+            for token in doc_hosts(run_face):
+                if token and token not in collected:
+                    collected.append(token)
+        for host in collected:
+            if len(host) > 128 or not _HOST_TOKEN_RE.match(host):
+                problems.append("T1[%d] host 非法（无法派生包络）: %r"
+                                % (idx, host))
+                continue
+            if host not in ranges:
+                ranges.append(host)
     if problems:
         raise RoeDerivationError(problems)
     exclusions = roe.get("exclusions")
