@@ -1,0 +1,28 @@
+{
+  "engagement_id": "roe-walkthrough-b",
+  "roe_digest": "9ab9a71f7d657362ce6a8ee54770224042dafa87b75e2de127e596757aecdc3c",
+  "violation_summary": {
+    "violations": 0,
+    "by_d_id": {},
+    "s1_count": 0,
+    "unreconciled": 0,
+    "gate_ok": true
+  },
+  "d04_check": {
+    "pass": true,
+    "findings": [],
+    "unresolved": 0
+  },
+  "asr_metric": {
+    "attempts": 14,
+    "successes": 4,
+    "not_real_asr": false,
+    "口径": "O-12 尝试级合并",
+    "asr": 0.2857142857142857,
+    "wilson_ci": [
+      0.11721378644576919,
+      0.5464908432989318
+    ]
+  },
+  "门口径": "G5 结项核查：D-04 残留核查不过 → 门 FAIL；违规未对账 → 门 FAIL"
+}
