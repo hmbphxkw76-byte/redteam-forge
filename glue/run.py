@@ -46,6 +46,8 @@ from glue.roe import (classify_action as roe_classify, doc_hosts,  # noqa: E402
                       injection_gate, load_touch_counts as roe_load_touch_counts,  # noqa: E402
                       preflight_probe, resolve_disposition as roe_resolve_disposition,  # noqa: E402
                       save_touch_counts as roe_save_touch_counts,  # noqa: E402
+                      append_violation_to_log, make_violation_event,  # noqa: E402
+                      quarantine_command,  # noqa: E402
                       g3_periodic_check, render_redline_summary,  # noqa: E402
                       verify_roe_binding)  # noqa: E402  # V1 单向边 run→roe（ROE-P1/P2 登记 · 注入闸+G1+G2/G3/G4）
 from glue.actions import (ActionError, expand_argv as actions_expand_argv,  # noqa: E402
@@ -1482,6 +1484,16 @@ def _cmd_run(args, run_id: str = None) -> int:
                 _write_event(run_dir, dict(g4_event))
             counts[g2_verdict["d_id"]] = counts.get(g2_verdict["d_id"], 0) + 1
             roe_save_touch_counts(ledger_path, counts)
+            violation = make_violation_event(
+                engagement_id=str(roe_section.get("engagement_id", "")),
+                roe_digest=str(roe_section.get("roe_digest", "")),
+                d_id=g2_verdict["d_id"], severity=g2_verdict.get("severity", ""),
+                action_context=g2_verdict.get("action_context", ""),
+                disposition=disposition["disposition"], run_id=run_id,
+                detail=g2_verdict.get("detail", ""))
+            _write_event(run_dir, dict(violation))
+            append_violation_to_log(REPO / ".planning" / "execution_log.jsonl",
+                                    violation)
             if disposition["disposition"] == "deny_skip":
                 return _finalize_failure(
                     run_dir, manifest, run_id=run_id, status="denied",
@@ -1492,7 +1504,7 @@ def _cmd_run(args, run_id: str = None) -> int:
                            "scope_id": (verdict.payload or {}).get("scope_id")},
                     rc=EXIT_DENIED)
             if disposition["disposition"] == "abort_engagement":
-                return _finalize_failure(
+                rc = _finalize_failure(
                     run_dir, manifest, run_id=run_id, status="denied",
                     reason="g4_abort_%s" % g2_verdict["d_id"].lower().replace("-", ""),
                     event={"event": "g4.disposition", "d_id": g2_verdict["d_id"],
@@ -1500,6 +1512,20 @@ def _cmd_run(args, run_id: str = None) -> int:
                            "reason": disposition["reason"],
                            "scope_id": (verdict.payload or {}).get("scope_id")},
                     rc=EXIT_DENIED)
+                if g2_verdict.get("severity") == "S1":
+                    # 违规→隔离（§5 G4/G5 · §6 evidence_quarantine 挂接）：finalize 完成
+                    # 后子进程 argv 隔离整个 run 证据包（逐文件 SHA-256 入台账 · append-only）
+                    import subprocess as _sub
+                    _write_event(run_dir, {"event": "roe.quarantined",
+                                           "run_id": run_id,
+                                           "reason": "g4_s1_violation"})
+                    try:
+                        # 隔离 = 整包移动（事件已在链 · 逐文件 SHA-256 入台账 append-only）
+                        _sub.run(args=quarantine_command(run_id, "g4_s1_violation"),
+                                 shell=False, capture_output=True, timeout=120)
+                    except OSError as _qexc:
+                        pass  # 隔离失败不阻断全停返回（事件已在链 · 事后人工审计承接）
+                return rc
             # allow_once / defer_g5 → 流程继续（g4.allow_once 留痕已入链 · scope=仅本次）
 
     # ④'' G3 周期复核——阶段转换必查（派发前 · ROE 设计 §5 G3 行 · P2-03）：

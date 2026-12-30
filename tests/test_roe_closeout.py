@@ -79,12 +79,9 @@ class TestQuarantineLinkage(unittest.TestCase):
         argv = roe_mod.quarantine_command(
             run_id="20261230T000000Z-test01",
             reason="g4_s1_violation")
-        self.assertEqual(argv[1:3], ["scripts", "evidence_quarantine.py"]
-                         if argv[1] == "scripts" else argv[1:2])
-        joined = " ".join(argv)
-        self.assertIn("evidence_quarantine.py", joined)
-        self.assertIn("20261230T000000Z-test01", joined)
-        self.assertIn("g4_s1_violation", joined)
+        self.assertEqual(argv[1], "scripts/evidence_quarantine.py")
+        self.assertIn("20261230T000000Z-test01", argv)
+        self.assertIn("g4_s1_violation", argv)
 
 
 class TestExecutionLogLinkage(unittest.TestCase):
