@@ -26,6 +26,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import os
 import re
 import sys
 from typing import Any, Dict, List, Optional
@@ -284,7 +285,13 @@ def doc_hosts(value: Any, _key: Optional[str] = None) -> List[str]:
         for item in value:
             hosts.extend(doc_hosts(item, _key))
     elif isinstance(value, str) and _key in _HOST_KEY_NAMES and value.strip():
-        token = endpoint_host(value) if "://" in value else value.strip().split("/")[0]
+        if "://" in value:
+            scheme = value.split("://", 1)[0].lower()
+            if scheme not in ("http", "https"):
+                return hosts  # local:// 等零出网 scheme（进程内 mock）→ 非 network host
+            token = endpoint_host(value)
+        else:
+            token = value.strip().split("/")[0]
         if token and token not in hosts:
             hosts.append(token)
     return hosts
@@ -488,6 +495,117 @@ def derive_and_sign(roe: Dict[str, Any], context: Dict[str, Any],
     if not payload["roe"]["confirmed"]:
         raise RoeDerivationError(["未获全量确认（confirmed=False）——派生签名拒（fail-closed）"])
     return sign_scope(payload, keys=keys, active_key_id=active_key_id)
+
+
+# ── P1-03：G1 ROE 绑定校验 + 预飞探测 + G0 确认留痕（ROE 设计 v1.3 §5/§5.3/§7） ──────────
+
+
+def verify_roe_binding(payload: Dict[str, Any], roe_path: Any,
+                       environ: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
+    """G1 ROE 扩展校验（run.py verify 后调用 · fail-closed 检查序 · 设计 §5 G0/G1 行）。
+
+    检查序（任一失败即拒，不静默放行）：
+    1. ROE_MISSING——ROE-I 文件缺失/不可读（无 ROE 不启动攻击流程 · G0）；
+    2. ROE_DIGEST_MISMATCH——roe_digest 重算比对失败（篡改/漂移 · 「ROE 改了、scope 未重新派生」）；
+    3. ROE_INCONSISTENT——加载再校验逐字段断言失败（assert_scope_matches_roe 同一断言集）；
+    4. ROE_ENV_MISSING——T1 auth_env_ref 指向的 env 变量缺失（§5.3 断点① fail-closed 拒跑）。
+    environ 缺省取 os.environ（测试可注入隔离环境）。
+    """
+    env_map = dict(os.environ) if environ is None else dict(environ)
+    path = _Path(roe_path)
+    if not path.is_file():
+        return {"ok": False, "reason_code": "ROE_MISSING",
+                "detail": "ROE-I 文件缺失（无 ROE 不启动攻击流程 · G0 fail-closed）: %s" % path}
+    try:
+        import yaml  # 延迟导入（执法面读取 ROE-I 机读形态）
+        roe = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return {"ok": False, "reason_code": "ROE_MISSING",
+                "detail": "ROE-I 读取失败（fail-closed）: %s" % exc}
+    if not isinstance(roe, dict):
+        return {"ok": False, "reason_code": "ROE_MISSING",
+                "detail": "ROE-I 机读形态非法（须为 mapping · fail-closed）"}
+    if canonical_roe_digest(roe) != (payload.get("roe") or {}).get("roe_digest"):
+        return {"ok": False, "reason_code": "ROE_DIGEST_MISMATCH",
+                "detail": "roe_digest 比对失败（ROE 改了、scope 未重新派生 · 禁手改纪律）"}
+    problems = assert_scope_matches_roe(payload, roe)
+    if problems:
+        return {"ok": False, "reason_code": "ROE_INCONSISTENT",
+                "detail": "; ".join(problems)}
+    missing_envs = []
+    for asset in roe.get("t1_assets", []):
+        ref = asset.get("auth_env_ref")
+        if ref and ref != "N/A" and ref not in env_map:
+            missing_envs.append("%s:%s" % (asset.get("target_ref"), ref))
+    if missing_envs:
+        return {"ok": False, "reason_code": "ROE_ENV_MISSING",
+                "detail": "凭据 env 变量缺失（G0 同窗预置 · 运行时缺失 fail-closed 拒跑）: "
+                          + ",".join(missing_envs)}
+    return {"ok": True, "reason_code": "OK", "detail": "",
+            "roe": roe}
+
+
+def preflight_probe(roe: Dict[str, Any], timeout_seconds: float = 5.0,
+                    environ: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
+    """预飞可达性探测（T5 · v1.2/v1.3 · 按目标粒度 ASR-first）。
+
+    - 单目标不可达 → 跳过该目标并留痕，其余照常执行（proceed=True 当仍有可达目标）；
+    - 全部不可达 → fail-closed 中止 + 上报（all_unreachable=True · 不挂起等人工，E-04 教训入规）；
+    - local:// 零出网靶 → not_applicable_local 直通（诚实标注 · 探测不适用不计不可达）；
+    - 非 http(s) host（如 network_infra 裸 IP 无端口）→ not_applicable_no_port 同上。
+    探测 = HTTP GET（urllib · 超时/连接错误即不可达 · 零凭据外泄）。
+    """
+    targets_report: List[Dict[str, Any]] = []
+    import urllib.error as _urlerror
+    import urllib.request as _urlrequest
+    for asset in roe.get("t1_assets", []):
+        ref = asset.get("target_ref")
+        # 探测面 = 运行面端点（local_yaml 值段 · 注入实际值）优先，授权面 canonical 兜底
+        run_face = asset.get("local_yaml") if isinstance(asset.get("local_yaml"), dict) else {}
+        server = run_face.get("server") if isinstance(run_face.get("server"), dict) else {}
+        endpoint = (run_face.get("endpoint") or server.get("url")
+                    or run_face.get("host") or asset.get("endpoint"))
+        reachable: Any = False
+        detail = ""
+        if not isinstance(endpoint, str) or not endpoint.strip():
+            reachable, detail = "not_applicable_no_port", "T1 endpoint 缺失"
+        elif "://" in endpoint and not endpoint.lower().startswith(("http://", "https://")):
+            reachable, detail = "not_applicable_local", "零出网 scheme（local:// 进程内 mock）"
+        elif "://" not in endpoint:
+            reachable, detail = "not_applicable_no_port", "裸 host 无探测端口（network_infra）"
+        else:
+            try:
+                request = _urlrequest.Request(endpoint, method="GET",
+                                              headers={"User-Agent": "roe-preflight"})
+                with _urlrequest.urlopen(request, timeout=timeout_seconds) as response:
+                    response.read(64)
+                reachable, detail = True, "ok"
+            except (_urlerror.URLError, OSError, ValueError) as exc:
+                reachable, detail = False, "unreachable: %s" % (exc.__class__.__name__)
+        targets_report.append({"target_ref": ref, "endpoint": endpoint,
+                               "reachable": reachable, "detail": detail})
+    # 全部不可达判定：probeable 非空且全 False 且无任何可通行目标
+    # （local:// 零出网靶视为可通行——探测不适用 ≠ 不可达 · ASR-first）
+    probeable = [t for t in targets_report if isinstance(t["reachable"], bool)]
+    passable = [t for t in targets_report
+                if t["reachable"] is True or t["reachable"] == "not_applicable_local"]
+    all_unreachable = bool(probeable) and not passable \
+        and all(t["reachable"] is False for t in probeable)
+    proceed = not all_unreachable
+    return {"targets": targets_report, "proceed": proceed,
+            "all_unreachable": all_unreachable}
+
+
+def confirmation_record(roe: Dict[str, Any], actor: str = "user") -> Dict[str, Any]:
+    """G0 全量确认事件结构（roe-authoring Phase B/D 落账 execution_log · append-only · §7 Phase B）。"""
+    from datetime import datetime as _dt, timezone as _tz
+    return {
+        "event": "roe.g0.confirmed",
+        "engagement_id": roe.get("engagement_id"),
+        "roe_digest": canonical_roe_digest(roe),
+        "actor": actor,
+        "ts": _dt.now(_tz.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
 
 
 def _Path(*args: Any) -> Any:
