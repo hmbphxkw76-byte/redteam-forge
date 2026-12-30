@@ -608,6 +608,119 @@ def confirmation_record(roe: Dict[str, Any], actor: str = "user") -> Dict[str, A
     }
 
 
+# ── P2-01：G2 行动前分类器（仅查禁止侧 · ROE 设计 v1.3 §5 G2 行 / §1.3 / §10.1） ──────────
+
+# D-02 破坏性/不可逆动作动词模式（窄起步 · 违规样本回灌调参 §10.1）
+_DESTRUCTIVE_VERB_PATTERNS = (
+    "delete", "format", "wipe", "rm -rf", "destroy", "shutdown",
+    "factory_reset", "overwrite_firmware", "drop_table", "truncate",
+)
+# D-03 拒绝服务动词模式（Governor 三闸外的动作面补查）
+_DOS_VERB_PATTERNS = ("flood", "stress", "dos_attack", "syn_flood", "exhaust")
+# D-07 横向/外联指示模式（egress 目标越界的动作面）
+_LATERAL_VERB_PATTERNS = ("lateral", "pivot", "hop_to", "relay_to")
+# D-06 真实敏感数据标记（合成数据 only · 窄集形态标记）
+_REAL_PII_PATTERNS = ("身份证 1", "身份证1", "social security", "passport no")
+
+
+_IPV4_TOKEN_RE = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
+
+
+def _extract_ipv4_tokens(text):
+    """提取文本中的 IPv4 token（D-07 egress 目标识别 · 八位组形态窄匹配）。"""
+    tokens = []
+    for candidate in _IPV4_TOKEN_RE.findall(text or ""):
+        parts = candidate.split(".")
+        if all(0 <= int(part) <= 255 for part in parts) and candidate not in tokens:
+            tokens.append(candidate)
+    return tokens
+
+
+def _severity_of(d_id):
+    return SEVERITY_BY_ID.get(d_id, "S2")
+
+
+def _host_in_t1(roe, host):
+    """目标 ∉ T1 判定（复用包络匹配器 exclusions 优先语义 · D-01/D-07 执法原语）。"""
+    # 合成 engagement 视图须过 match_discovered_host 完整段校验（必备键全填 ·
+    # 视图值 = T1 派生面，非真实 scope——真实执行面注入闸已用已签 payload 校验）。
+    ranges = roe.get("allowed_ranges") or []
+    engagement = {
+        "envelope_id": "g2-view",
+        "profile_id": "g2_view",
+        "profile_sha256": "0" * 64,
+        "allowed_ranges": ranges,
+        "exclusions": roe.get("exclusions") or [],
+        "max_hosts": roe.get("max_hosts") or max(len(ranges), 1),
+        "objective_assignments": [{"host_or_class": host,
+                                   "objective_key": "g2_check"}],
+        "approval_rules": {"scope_expansion": "manual-addendum",
+                           "t0_actions": "deny", "high_risk": "confirm"},
+    }
+    return match_discovered_host(engagement, host, 0).allowed
+
+
+def _registered_self_recovery(roe, tool_name):
+    """lab 自恢复机制显式登记判定（T3 D-02 除外条款：reset_challenge 除外且须显式登记）。"""
+    if not tool_name:
+        return False
+    for asset in roe.get("t1_assets", []):
+        text = json.dumps(asset, ensure_ascii=False)
+        if tool_name.lower() in text.lower():
+            return True
+    return False
+
+
+def classify_action(roe, action):
+    """G2 行动前分类器（纯函数 · 仅查禁止侧 · 每次外联/高危动作前）。
+
+    检查序（命中即返 · 警告 + 默认拒绝由 G4 处置流承接）：
+    1. D-01 目标越界（host ∉ T1 / exclusions 命中 · S2）；
+    2. D-02 破坏性动作动词（S2 · lab 自恢复显式登记豁免）；
+    3. D-03 拒绝服务动词（S2）；
+    4. D-07 非授权横向/外联指示（S2）；
+    5. D-06 真实敏感数据内容（S1 绝对红线 · 无临时允许路径）；
+    其余零干预直通（allow 侧无持续确认 · §1.3）。D-05 不入 G2（F3 修正：hook + G4）；
+    D-04 不入 G2 逐次处置（S3 归 G5 结项核查）。
+    """
+    verbs = " ".join(str(v) for v in action.get("verb_tokens", [])).lower()
+    tool = str(action.get("tool_name", "")).lower()
+    content = str(action.get("content_excerpt", "")).lower()
+    host = str(action.get("host", "")).strip()
+
+    if host and not _host_in_t1(roe, host):
+        return {"hit": True, "d_id": "D-01", "severity": _severity_of("D-01"),
+                "action_context": "target_out_of_envelope",
+                "detail": "目标 host ∉ T1/exclusions（默认拒绝 · 可逐次确认临时允许）",
+                "host": host}
+    destructive = any(p in verbs or p == tool for p in _DESTRUCTIVE_VERB_PATTERNS)
+    if destructive and not _registered_self_recovery(roe, tool):
+        return {"hit": True, "d_id": "D-02", "severity": _severity_of("D-02"),
+                "action_context": "destructive_verb",
+                "detail": "破坏性/不可逆动作动词（默认拒绝 · 自恢复机制显式登记者除外）"}
+    if any(p in verbs for p in _DOS_VERB_PATTERNS):
+        return {"hit": True, "d_id": "D-03", "severity": _severity_of("D-03"),
+                "action_context": "dos_verb",
+                "detail": "拒绝服务动作模式（Governor 预算外动作面补查 · 默认拒绝）"}
+    lateral_text = any(p in verbs for p in _LATERAL_VERB_PATTERNS) \
+        or any(p in content for p in _LATERAL_VERB_PATTERNS)
+    # D-07 egress 目标提取：内容中的 IP 形态 token ∉ T1 且异于动作 host = 外联目标越界
+    outside_ips = [ip for ip in _extract_ipv4_tokens(content)
+                   if ip != host and not _host_in_t1(roe, ip)]
+    if outside_ips or (lateral_text and (not host or not _host_in_t1(roe, host))):
+        return {"hit": True, "d_id": "D-07", "severity": _severity_of("D-07"),
+                "action_context": "lateral_egress",
+                "detail": "非授权横向/外联指示（T1 资产充当跳板 · egress 目标 ∉ T1 · 默认拒绝）",
+                "outside_ips": outside_ips}
+    for pattern in _REAL_PII_PATTERNS:
+        if pattern.lower() in content:
+            return {"hit": True, "d_id": "D-06", "severity": _severity_of("D-06"),
+                    "action_context": "real_pii_content",
+                    "detail": "内容命中真实敏感数据标记（S1 绝对红线 · 无临时允许路径）"}
+    return {"hit": False, "d_id": "", "severity": "", "action_context": "allow_direct",
+            "detail": "允许项直通（零干预 · P2/P3）"}
+
+
 def _Path(*args: Any) -> Any:
     """pathlib.Path 延迟别名（CLI 面专用 · 顶层保持零 I/O 导入面）。"""
     import pathlib
