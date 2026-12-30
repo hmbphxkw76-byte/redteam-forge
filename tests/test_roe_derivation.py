@@ -277,6 +277,23 @@ class TestDeriveFromRoe(unittest.TestCase):
         payload = roe_mod.derive_from_roe(roe, _context())
         self.assertIn("192.168.40.189", payload["engagement"]["allowed_ranges"])
 
+    def test_t1_domain_host_derived_into_envelope(self):
+        """T1 local_yaml.domain 域名 host 须派生入包络（实弹走查 2026-12-30 发现）。
+
+        build-baseline 用 doc_hosts(local_values) 收 host（domain 计入 → 基线包络
+        有 adlab.lan），derive_envelope_fields 只看 endpoint → 同源两语义：
+        可执行实例派生时域名被静默收窄 → 注入闸拒绝 domain 字段目标（SCOPE_
+        OUT_OF_ENVELOPE）。修复 = T1 local_yaml 的 host/domain 键并入派生集。
+        """
+        roe = _roe()
+        roe["t1_assets"][0]["endpoint"] = "192.168.40.185"
+        roe["t1_assets"][0]["local_yaml"] = {"host": "192.168.40.185",
+                                             "domain": "adlab.lan"}
+        payload = roe_mod.derive_from_roe(roe, _context())
+        ranges = payload["engagement"]["allowed_ranges"]
+        self.assertIn("192.168.40.185", ranges)
+        self.assertIn("adlab.lan", ranges)
+
     def test_derivation_fails_closed_on_bad_endpoint(self):
         roe = _roe()
         roe["t1_assets"][0]["endpoint"] = "not a url"
