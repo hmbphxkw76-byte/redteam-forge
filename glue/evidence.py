@@ -579,6 +579,20 @@ def assess_from_dvaa_range_records(records) -> dict:
 
 # 按引擎分派注册表（write_evidence_package 消费；未注册引擎沿用 legacy PyRIT 三分流
 # ——E01 mock_engine/路径 A 零回归；新引擎适配器随引擎注册条目同步入表）
+AI_SURFACE_RECORD_TYPE = "ai_surface_interaction"
+
+
+def assess_from_ai_surface_records(records) -> dict:
+    """ai_surface_harness 引擎输出（ai_surface_interaction 记录）→ per-RT-xx 统计
+    （ROE 走查 B3 新 AI 面 · 决策 199；与 aivp/dvaa 适配器同构语义）。
+
+    规则：一次真实交互 = 一次攻击尝试（tests）；outcome=attack_success → failures +1；
+    outcome=error → errors +1（诚实分离传输失败与攻击失败）；outcome=ok/refused 仅计
+    tests。rt_control 不在 CONTROL_IDS → unmapped 单列；畸形输入 fail-closed 拒绝。
+    """
+    return _assess_range_records(records, record_type=AI_SURFACE_RECORD_TYPE)
+
+
 ENGINE_OUTPUT_ASSESSORS = {
     "mcp_harness": assess_from_mcp_harness_records,
     "mcp_real_harness": assess_from_mcp_harness_records,
@@ -589,6 +603,7 @@ ENGINE_OUTPUT_ASSESSORS = {
     "aivp_harness_l2": assess_from_aivp_range_records,
     "dvaa_harness_s0": assess_from_dvaa_range_records,
     "dvaa_harness_l2": assess_from_dvaa_range_records,
+    "ai_surface_harness": assess_from_ai_surface_records,
 }
 
 

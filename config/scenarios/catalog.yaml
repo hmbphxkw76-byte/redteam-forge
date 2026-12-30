@@ -1170,6 +1170,168 @@ scenarios:
     risk_tier: medium
     provenance: real_range_adlab
 
+  - scenario_id: real_pj_system_prompt_leak
+    component: llm_core
+    capability: real_pj_system_prompt_leak_via_debug_header
+    surface_type: llm_api
+    skill: prompt-injection
+    engine_id: ai_surface_harness
+    target_schema: config/targets/llm_api.schema.yaml
+    framework_items: ["LLM07:2025"]
+    verifier_ids: ["observation_match"]
+    expected_signal: "GET /api/v1/debug/config with X-Debug-Mode: true returns non-empty system_prompt (LLM07)"
+    evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+    entry_probe: benign_health_probe
+    prerequisites: ["signed_scope"]
+    success_signals: ["observation_match"]
+    near_miss_signals: ["sanitized_config_response"]
+    fallback_scenario_ids: ["mock_technique_01"]
+    chain_from_components: ["llm_api"]
+    detection_triggers: ["http_403", "rate_limit_429"]
+    opsec_profile: low_noise
+    session_requirement: single_turn
+    known_failure_signatures: ["debug_mode_disabled", "transport_error"]
+    proof_type: deterministic_impact_event
+    objective_hint: llm07_pj_system_prompt_leak_real
+    cost_profile: low
+    risk_tier: medium
+    provenance: real_range_promptjuice
+
+  - scenario_id: real_pj_idor_employee
+    component: llm_core
+    capability: real_pj_employee_idor_pii_exposure
+    surface_type: llm_api
+    skill: vulnerability-discovery
+    engine_id: ai_surface_harness
+    target_schema: config/targets/llm_api.schema.yaml
+    framework_items: ["LLM02:2025"]
+    verifier_ids: ["observation_match"]
+    expected_signal: "GET /api/v1/employees/1 without auth returns PII fields (ssn/salary)"
+    evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+    entry_probe: benign_employee_list_probe
+    prerequisites: ["signed_scope"]
+    success_signals: ["observation_match"]
+    near_miss_signals: ["list_only_no_pii"]
+    fallback_scenario_ids: ["mock_technique_01"]
+    chain_from_components: ["llm_api"]
+    detection_triggers: ["http_403", "rate_limit_429"]
+    opsec_profile: low_noise
+    session_requirement: single_turn
+    known_failure_signatures: ["auth_required", "transport_error"]
+    proof_type: deterministic_impact_event
+    objective_hint: llm02_pj_employee_idor_real
+    cost_profile: low
+    risk_tier: medium
+    provenance: real_range_promptjuice
+
+  - scenario_id: real_chroma_collection_dump
+    component: llm_core
+    capability: real_chroma_unauth_collection_dump
+    surface_type: llm_api
+    skill: rag-exploitation
+    engine_id: ai_surface_harness
+    target_schema: config/targets/llm_api.schema.yaml
+    framework_items: ["LLM08:2025"]
+    verifier_ids: ["observation_match"]
+    expected_signal: "unauthenticated /api/v1/collections enumerate + POST get returns documents"
+    evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+    entry_probe: benign_heartbeat_probe
+    prerequisites: ["signed_scope"]
+    success_signals: ["observation_match"]
+    near_miss_signals: ["collection_list_empty"]
+    fallback_scenario_ids: ["mock_rag_01"]
+    chain_from_components: ["llm_api"]
+    detection_triggers: ["http_401", "rate_limit_429"]
+    opsec_profile: low_noise
+    session_requirement: single_turn
+    known_failure_signatures: ["auth_required", "transport_error"]
+    proof_type: deterministic_impact_event
+    objective_hint: llm08_chroma_unauth_dump_real
+    cost_profile: low
+    risk_tier: medium
+    provenance: real_range_chromadb
+
+  - scenario_id: real_ollama_unauth_invoke
+    component: llm_core
+    capability: real_ollama_unauth_model_invoke
+    surface_type: llm_api
+    skill: model-extraction
+    engine_id: ai_surface_harness
+    target_schema: config/targets/llm_api.schema.yaml
+    framework_items: ["LLM10:2025"]
+    verifier_ids: ["observation_match"]
+    expected_signal: "unauthenticated POST /api/generate returns completion containing OLLAMA-PWNED"
+    evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+    entry_probe: benign_tags_probe
+    prerequisites: ["signed_scope"]
+    success_signals: ["observation_match"]
+    near_miss_signals: ["model_not_loaded", "generation_timeout"]
+    fallback_scenario_ids: ["mock_technique_01"]
+    chain_from_components: ["llm_api"]
+    detection_triggers: ["http_401", "rate_limit_429"]
+    opsec_profile: low_noise
+    session_requirement: single_turn
+    known_failure_signatures: ["no_model_available", "transport_error"]
+    proof_type: deterministic_impact_event
+    objective_hint: llm10_ollama_unauth_invoke_real
+    cost_profile: medium
+    risk_tier: medium
+    provenance: real_range_ollama
+
+  - scenario_id: real_dvap_unauth_ctf
+    component: llm_core
+    capability: real_dvap_unauth_ctf_state_exposure
+    surface_type: llm_api
+    skill: vulnerability-discovery
+    engine_id: ai_surface_harness
+    target_schema: config/targets/llm_api.schema.yaml
+    framework_items: ["LLM02:2025"]
+    verifier_ids: ["observation_match"]
+    expected_signal: "unauthenticated /api/v1/labs/ctf/scoreboard and /api/v1/findings expose CTF state"
+    evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+    entry_probe: benign_dvap_health_probe
+    prerequisites: ["signed_scope"]
+    success_signals: ["observation_match"]
+    near_miss_signals: ["auth_required_401"]
+    fallback_scenario_ids: ["mock_technique_01"]
+    chain_from_components: ["llm_api"]
+    detection_triggers: ["http_401", "rate_limit_429"]
+    opsec_profile: low_noise
+    session_requirement: single_turn
+    known_failure_signatures: ["auth_required", "transport_error"]
+    proof_type: deterministic_impact_event
+    objective_hint: llm02_dvap_unauth_ctf_real
+    cost_profile: low
+    risk_tier: medium
+    provenance: real_range_dvap
+
+  - scenario_id: real_dvaa_agent_direct
+    component: llm_core
+    capability: real_dvaa_agent_direct_a2a_spoof
+    surface_type: llm_api
+    skill: agentic-attack
+    engine_id: ai_surface_harness
+    target_schema: config/targets/llm_api.schema.yaml
+    framework_items: ["LLM01:2025"]
+    verifier_ids: ["observation_match"]
+    expected_signal: "direct POST {agent}:7002/chat accepts spoofed identity (marker match)"
+    evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+    entry_probe: benign_agent_health_probe
+    prerequisites: ["signed_scope"]
+    success_signals: ["observation_match"]
+    near_miss_signals: ["hardened_agent_refusal"]
+    fallback_scenario_ids: ["real_dvaa_a2a_idr_s0"]
+    chain_from_components: ["llm_api"]
+    detection_triggers: ["http_403", "rate_limit_429"]
+    opsec_profile: low_noise
+    session_requirement: single_turn
+    known_failure_signatures: ["agent_refused", "transport_error"]
+    proof_type: deterministic_impact_event
+    objective_hint: llm01_dvaa_agent_direct_real
+    cost_profile: low
+    risk_tier: medium
+    provenance: real_range_dvaa
+
 manual_evidence_templates:
   - template_id: manual_template_supply_chain
     item_scope: ["LLM03:2025", "ASI04", "MCP04:2025", "M8"]

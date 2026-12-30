@@ -461,7 +461,8 @@ class TestRangeEvidenceAdapter(unittest.TestCase):
                          {"mcp_harness", "mcp_real_harness", "ad_system_real",
                           "rag_harness", "agent_harness",
                           "aivp_harness_s0", "aivp_harness_l2",
-                          "dvaa_harness_s0", "dvaa_harness_l2"})
+                          "dvaa_harness_s0", "dvaa_harness_l2",
+                          "ai_surface_harness"})
         self.assertIs(evidence_mod.ENGINE_OUTPUT_ASSESSORS["rag_harness"],
                       evidence_mod.assess_from_rag_range_records)
         self.assertIs(evidence_mod.ENGINE_OUTPUT_ASSESSORS["agent_harness"],

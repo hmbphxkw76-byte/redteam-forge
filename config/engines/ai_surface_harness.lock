@@ -1,0 +1,8 @@
+# config/engines/ai_surface_harness.lock — ai_surface_harness 引擎依赖快照（方案 §7.1 T9 树行 ⟨engine_id⟩.lock 语义）
+# generated: 2026-12-30 | interpreter: CPython 3.13（.venvs/ai_surface_harness · venv 由 glue/engines.py ensure_venv 首跑自动创建） | source: pip freeze（空 = 零外部依赖）
+# 锁定依据: harness 零外部依赖（纯 stdlib：argparse/json/pathlib/sys/time/urllib）；真实 HTTP/JSON 通道经 stdlib urllib（授权真实靶场 · 签名 scope fail-closed 前置）
+# 隔离约束: 独立 venv（V15① 依赖哈希互不污染语义）；升级走变更控制
+# 规范不变量: 本 harness 仅 import 标准库；任何新增第三方 import 须先走 ADR-004 流程更新本文件
+schema_version: 1
+runtime: venv
+tools: []

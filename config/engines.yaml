@@ -216,6 +216,24 @@ engines:
     provenance:
       reviewed_at: 2026-12-23
       license_verified: true
+  - id: ai_surface_harness
+    surface_type: llm_api                       # §3.2 llm_api 行（ROE 走查 B3 · 新 AI 面场景卡：PromptJuice/ChromaDB/Ollama/DVAP/DVAA agent 端口）
+    runtime: venv                               # ADR-005：受管 venv .venvs/ai_surface_harness（ensure_venv 首跑自动创建）
+    execution: path_b                           # QC-E-07：engines.py 执行器分派
+    scenarios: [real_pj_system_prompt_leak, real_pj_idor_employee, real_chroma_collection_dump, real_ollama_unauth_invoke, real_dvap_unauth_ctf, real_dvaa_agent_direct]  # 六张新 AI 面场景卡
+    target_schema: config/targets/llm_api.schema.yaml   # 真实目标 *.local.yaml（egress=true + 签名 scope）
+    venv_path: .venvs/ai_surface_harness        # 独立 venv（零外部依赖）
+    install_spec: config/engines/ai_surface_harness.lock
+    cli_template: "{harness_script} --scenario {scenario} --target-ref {target} --target-path {target_path} --exchange {exchange_dir} --budget-seconds {budget_seconds}"
+    harness_script: .agents/skills/agentic-attack/scripts/ai_surface_harness_runner.py   # 同 harness 执行器（六场景统一分支）
+    output_format: jsonl
+    evidence_adapter: glue/evidence.py          # QC-E-08：assess_from_ai_surface_records
+    license: MIT                                # in-repo harness（stdlib urllib 零第三方）
+    maturity: in-repo real-range harness（ROE 走查 B3 新 AI 面引擎）
+    invocation: oneshot
+    provenance:
+      reviewed_at: 2026-12-30
+      license_verified: true
   - id: report_export
     surface_type: llm_api                       # §3.2 llm_api 行（导出面引擎——报告导出非攻击输出，R5 四值枚举内唯一合规面）
     runtime: venv

@@ -87,8 +87,8 @@ class TestEngineRegistration(unittest.TestCase):
         self.assertEqual(self.doc["schema_version"], 2)
         self.assertEqual(
             sorted(e["id"] for e in self.doc["engines"]),
-            ["ad_system", "ad_system_real", "agent_harness", "aivp_harness_l2",
-             "aivp_harness_s0", "dvaa_harness_l2", "dvaa_harness_s0",
+            ["ad_system", "ad_system_real", "agent_harness", "ai_surface_harness",
+             "aivp_harness_l2", "aivp_harness_s0", "dvaa_harness_l2", "dvaa_harness_s0",
              "mcp_harness", "mcp_real_harness", "pyrit", "rag_harness",
              "report_export"])
         for eid in ("pyrit", "mcp_harness", "ad_system", "rag_harness", "agent_harness"):
