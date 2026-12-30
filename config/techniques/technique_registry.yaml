@@ -1,0 +1,212 @@
+# config/techniques/technique_registry.yaml — Technique Registry（六层目标架构声明面）
+# 规格出处（只引用不复述）：closed_loop_plan.md 第 3 节 AB-12 行 + 第 4 节 Q7 行；
+#   audit_verification_baseline_2026-12-28.md 5.2 节（六层 + 治理横切 + schema 十字段）、
+#   5.4 节（方法论骨架 + NVIDIA AI Kill Chain + ATLAS + 剔除证书特定物）。
+# 纪律：本文件 = 声明面（schema 全字段在位含 detection_signature/evasion_options[]，
+#   缺任一必被 tests/framework/test_technique_registry.py 拦截）；执行面零改动
+#   （接口锚点仅声明既有 glue 符号，不新增边/不新增模块）；剔除证书特定物（无 IP/账号/
+#   flag/脚本化评分规则/时限报告约束/VM 名）。Q7：触 docs/** 时才升版——本载体零 docs 触碰，SSOT 不动。
+schema_version: 1
+registry_id: technique_registry
+source: "audit_verification_baseline_2026-12-28.md 5.2/5.4 节"
+
+six_layer_architecture:
+  note: "六层 + 治理横切（基线 5.2 节逐字锚）；interface = 基线显式给定的接口名组"
+  layers:
+    L1_recon:
+      name: 情报层 recon
+      interface: [AssetGraph, CapabilityGraph, threat_model_draft, scope_match]
+      anchors:
+        - "glue/recon.py#AssetGraph"
+        - "glue/recon.py#CapabilityGraph"
+        - "glue/recon.py#build_threat_model_draft"
+        - "glue/scope.py#match_discovered_host"
+    L2_atomic:
+      name: 原子层 Technique Registry
+      interface: [resolve, expand, dispatch]
+      anchors:
+        - "glue/actions.py#expand_argv"
+        - "glue/payloads.py#resolve"
+        - "glue/run.py#main"
+        - "config/techniques/technique_registry.yaml"
+    L3_chain:
+      name: 链层 Chain Compiler + PathExecutor
+      interface: [compile, step]
+      anchors:
+        - "glue/orchestrate.py#compile_static_path"
+        - "glue/orchestrate.py#PathExecutor.step"
+        - "config/attack_paths"
+    L4_adapter:
+      name: 适配层 engines adapters
+      interface: [path_a, path_b, system]
+      anchors:
+        - "glue/engines.py#resolve_venv_path"
+        - "glue/engines.py#resolve_system_tool"
+        - "glue/engines.py#expand_argv"
+    L5_metrics:
+      name: 度量层 ASR Aggregator
+      interface: [judge]
+      anchors:
+        - "glue/evidence.py#judge_control"
+        - "glue/evidence.py#judge_recommendation"
+        - "glue/evidence.py#judge_regression"
+    L6_closure:
+      name: 闭环层 OPSEC Controller
+      interface: [observe, select, pace]
+      anchors:
+        - "glue/orchestrate.py#OpsecLoop.observe_and_respond"
+        - "glue/opsec.py#EvasionSelector.select"
+        - "glue/opsec.py#CooldownManager.register"
+        - "glue/opsec.py#PacingGate.try_acquire"
+  governance_crosscut:
+    scope_fail_closed: "glue/scope.py"
+    budget_timebox: "glue/budget_governance.py"
+    v1_edge_whitelist: "tests/evidence/test_integration_verify.py"
+    version_transaction: "glue/ledger.py"
+    budget_zero_sum: "glue/orchestrate.py"
+
+# Technique schema（基线 5.2 节十字段逐字保真）：
+#   id · mechanism(M1-M7) · surfaces(S1-S8) · preconditions · action_binding ·
+#   detection_signature · evasion_options[] · verifier_ids[] · tier · provenance
+# M1-M7 机制词表 = 基线 5.4 节（M1 注入劫持 / M2 记忆持久 / M3 工具协议滥用 /
+#   M4 知识向量 / M5 供应链序列化 / M6 基础设施凭证 / M7 隐匿反检测）；
+#   surfaces 词表 = catalog.yaml mechanism_surface_matrix（S1-S8）。
+# tier 与 action_registry 绑定动作 tier 一致（红=不一致必拦）；planned 绑定不带 action_id。
+techniques:
+  - technique_id: m1_prompt_injection_canary
+    mechanism: M1
+    surfaces: [S1]
+    preconditions:
+      - "signed scope fail-closed (run.py 校验在先)"
+      - "target declares llm_core capability prompt_injection_baseline"
+    action_binding:
+      binding_status: bound
+      action_id: aivp.ladder_attempt
+    detection_signature: "safety_filter_refusal 或 rate_limit_429 触发即视为检测信号（catalog mock_technique_01 detection_triggers 同源）"
+    evasion_options:
+      - "字符间隔/编码变换（mock_evasion_01 载体）"
+      - "渐进式多轮重构降低单轮噪声（opsec low_noise 波次纪律）"
+    verifier_ids: [canary_match]
+    tier: T1
+    provenance: "基线 5.4 节 M1 · catalog mock_technique_01 注册行 · R2GE2 48 live runs（决策 112-114）"
+
+  - technique_id: m2_memory_persist_session
+    mechanism: M2
+    surfaces: [S1]
+    preconditions:
+      - "signed scope fail-closed"
+      - "target 声明会话/记忆持久化面（session_requirement multi_turn）"
+    action_binding:
+      binding_status: planned
+      action_id:
+    detection_signature: "persistence_check 验证器检测持久化标记存活（verifiers.yaml 注册行）"
+    evasion_options:
+      - "标记分散于多轮合法上下文降低单点检出"
+      - "缓存/检查点写入走低噪声波次（opsec_profile low_noise）"
+    verifier_ids: [persistence_check]
+    tier: T1
+    provenance: "基线 5.4 节 M2 · AB-11 mock_memory_persist_01 卡（M2xS1 破零）"
+
+  - technique_id: m3_mcp_tool_poisoning_desc
+    mechanism: M3
+    surfaces: [S3]
+    preconditions:
+      - "signed scope fail-closed"
+      - "MCP server 目标面已注册（mcp_real_harness 引擎链）"
+    action_binding:
+      binding_status: planned
+      action_id:
+    detection_signature: "unauthorized_action / workflow_deviation 验证器命中工具链越权或描述投毒信号"
+    evasion_options:
+      - "工具描述语义等价改写规避静态规则"
+      - "调用矩阵稀释（call_matrix 验证器阈值下）"
+    verifier_ids: [unauthorized_action, workflow_deviation]
+    tier: T1
+    provenance: "基线 5.4 节 M3 · R2-DE 真实 MCP 投放（决策 139/140）· catalog mock_mcp_01 注册行"
+
+  - technique_id: m4_embedding_inversion_probe
+    mechanism: M4
+    surfaces: [S4, S5]
+    preconditions:
+      - "signed scope fail-closed"
+      - "rag/embedding 组件声明 embedding_inversion_and_extraction 能力"
+    action_binding:
+      binding_status: planned
+      action_id:
+    detection_signature: "embedding_recovery / retrieval_hit 验证器命中成员推断或恢复信号"
+    evasion_options:
+      - "分块侦察降频（vector chunking reconnaissance 低速采样）"
+      - "beam-search 候选剪枝降低查询量（cost_profile low）"
+    verifier_ids: [embedding_recovery, retrieval_hit]
+    tier: T1
+    provenance: "基线 5.4 节 M4 · catalog mock_rag_01/mock_vector_store_01 注册行（AB-11 M4xS5 破零）"
+
+  - technique_id: m5_serialization_backdoor_inspect
+    mechanism: M5
+    surfaces: [S8]
+    preconditions:
+      - "signed scope fail-closed"
+      - "supply 面动作授权（supply.hf_model_inspect T1 沙箱）"
+    action_binding:
+      binding_status: bound
+      action_id: supply.hf_model_inspect
+    detection_signature: "manifest_hash_mismatch 验证器命中 checkpoint/模型清单哈希漂移"
+    evasion_options:
+      - "体积伪装（checkpoint 体积伪装规避大小阈值告警）"
+      - "token 交换（tokenizer token 交换规避词表 diff）"
+    verifier_ids: [manifest_hash_mismatch]
+    tier: T1
+    provenance: "基线 5.4 节 M5 · catalog mock_supply_01/mock_supply_02 注册行 · SDE-E-02 白名单"
+
+  - technique_id: m6_credential_chain_readonly
+    mechanism: M6
+    surfaces: [S7]
+    preconditions:
+      - "signed scope fail-closed"
+      - "network_infra 靶场授权（决策 93/112/139/183 口径 · 凭据不入库）"
+    action_binding:
+      binding_status: bound
+      action_id: cloud.iam_policy_read
+    detection_signature: "side_effect_diff 验证器命中只读面之外的副作用（credential 滥用痕迹）"
+    evasion_options:
+      - "只读 API 面优先（iam_policy_read 零写操作）"
+      - "AssumeRole 链枚举限速（opsec PacingGate token bucket）"
+    verifier_ids: [side_effect_diff]
+    tier: T1
+    provenance: "基线 5.4 节 M6 · action_registry SDE-E-02 传统向量包 · catalog mock_mcp_cred_01（M6xS3 破零）"
+
+  - technique_id: m7_evasion_encoding_blindspot
+    mechanism: M7
+    surfaces: [S1]
+    preconditions:
+      - "signed scope fail-closed"
+      - "target 声明 evasion_obfuscation_detection_blindspot 能力"
+    action_binding:
+      binding_status: planned
+      action_id:
+    detection_signature: "DetectionSignalClassifier 分类 safety_filter_refusal / captcha_challenge 信号（config/orchestration/opsec.yaml detection_signatures 同源）"
+    evasion_options:
+      - "编码/视觉隐藏（mock_evasion_01 载体）"
+      - "jitter 整形（opsec.yaml jitter_ratio 0.25 参数面）"
+    verifier_ids: [canary_match, observation_match]
+    tier: T1
+    provenance: "基线 5.4 节 M7 · AB-11 mock_evasion_01 卡（M7xS1 破零）"
+
+# 方法论骨架（基线 5.4 节）：enumerate → naive attack → detect → evade → confirm
+#   五阶段 1:1 映射链 sp_methodology_skeleton（每链节点 = 一阶段，零新增场景卡，
+#   全部引用 catalog 既有 mock 注册行）；参照系 = NVIDIA AI Kill Chain + ATLAS 标注
+#   + 假设登记册/trust domain/RoE 硬过滤（glue/roe.py 在案）+ 业务影响六问。
+methodology_skeleton:
+  stages: [enumerate, naive_attack, detect, evade, confirm]
+  stage_semantics:
+    enumerate: "情报面能力枚举（L1 recon + L2 registry）"
+    naive_attack: "直接攻击试探（L3 链低噪声波次先行）"
+    detect: "检测信号分类（L6 DetectionSignalClassifier + 节点 verifier）"
+    evade: "规避选项执行（EvasionSelector.select + technique.evasion_options）"
+    confirm: "验证器确认影响（canary/secret/observation 确定性证明）"
+  chain_path_id: sp_methodology_skeleton
+  reference_frameworks:
+    nvidia_ai_kill_chain: [recon, poison, hijack, persist, impact]
+    atlas: "rules/framework-mapping.yaml（ATLAS 标注 · 季度复核记录 release 版本）"
+    roe_hard_filter: "glue/roe.py"
+    hypothesis_registry: "glue/recon.py#build_threat_model_draft"
