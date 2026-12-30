@@ -298,6 +298,7 @@ class TestV1ImportGraph(_IntegrationBase):
                             imported.add(alias.name.split(".")[1])
             glue_imports[path.stem] = imported
         self.assertEqual(edges, {("run", "scope"), ("run", "payloads"), ("run", "evidence"),
+                                 ("roe", "scope"),
                                  ("run", "actions"), ("run", "skillbook"), ("run", "skillspec"),
                                  ("retest", "evidence"), ("orchestrate", "opsec"),
                                  ("operator", "ledger"), ("context", "ledger"),
@@ -371,6 +372,12 @@ class TestV1ImportGraph(_IntegrationBase):
                          f"〔SDE-A-02 白名单：四契约校验器与 D13 载荷注册表勾稽"
                          f"（设计 §三 3.1/§四 4.1 · item_list §二 SDE-A-02 ·"
                          f" 2026-12-26E 队列工单 E1），单向无反向边〕"
+                         f" + roe→scope〔ROE-P1-01 白名单（roe-implementation 需求 ·"
+                         f" 拍板登记 2026-12-30 scope schema 变更 v1.0–v1.3 全部 glue 面"
+                         f" · 用户批准）：glue/roe.py 派生器/注入闸复用 sign_scope 与"
+                         f" match_discovered_host exclusions 优先语义——ROE 设计 v1.3"
+                         f" §2.1（派生）+ §2.2（注入闸「复用 match_discovered_host」原文），"
+                         f" 单向无反向边〕"
                          f" + actions→∅ 增量"
                          f"〔SDE-B-01 白名单：action_registry 加载/检索/argv 展开底座"
                          f"零静态 glue import——skillspec 校验语义经 importlib 文件"

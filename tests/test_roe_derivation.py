@@ -175,14 +175,27 @@ class TestScopeRoeSection(unittest.TestCase):
         result = verify_scope(signed, keys=KEYS, now=now)
         self.assertTrue(result.ok, result.reason_code)
 
+    def _signed_envelope(self, payload: dict, now: datetime) -> dict:
+        """手造合法签名信封（绕过 sign_scope 校验面 · verify 层独立拒的纵深防御载体）。"""
+        from glue.scope import canonical_json
+        import hashlib as _hmac_mod
+        import hmac as _hmac
+        signature = _hmac.new(KEYS["k1"], canonical_json(payload),
+                              _hmac_mod.sha256).hexdigest()
+        return {"payload": payload, "key_id": "k1", "signature": signature,
+                "signed_at": _iso(now - timedelta(minutes=1))}
+
     def test_roe_unknown_field_rejected(self):
         now = datetime.now(timezone.utc)
         payload = self._payload()
         payload["roe"]["extra"] = 1
         payload["valid_from"] = _iso(now - timedelta(minutes=1))
         payload["valid_until"] = _iso(now + timedelta(hours=1))
-        signed = sign_scope(payload, keys=KEYS, active_key_id="k1")
-        result = verify_scope(signed, keys=KEYS, now=now)
+        from glue.scope import ScopeError
+        with self.assertRaises(ScopeError) as ctx:
+            sign_scope(payload, keys=KEYS, active_key_id="k1")
+        self.assertIn("ROE_UNKNOWN_FIELD", str(ctx.exception))
+        result = verify_scope(self._signed_envelope(payload, now), keys=KEYS, now=now)
         self.assertFalse(result.ok)
         self.assertEqual(result.reason_code, "ROE_UNKNOWN_FIELD")
 
@@ -192,20 +205,33 @@ class TestScopeRoeSection(unittest.TestCase):
         payload["roe"]["roe_digest"] = "not-hex"
         payload["valid_from"] = _iso(now - timedelta(minutes=1))
         payload["valid_until"] = _iso(now + timedelta(hours=1))
-        signed = sign_scope(payload, keys=KEYS, active_key_id="k1")
-        result = verify_scope(signed, keys=KEYS, now=now)
+        from glue.scope import ScopeError
+        with self.assertRaises(ScopeError) as ctx:
+            sign_scope(payload, keys=KEYS, active_key_id="k1")
+        self.assertIn("ROE_DIGEST_INVALID", str(ctx.exception))
+        result = verify_scope(self._signed_envelope(payload, now), keys=KEYS, now=now)
         self.assertFalse(result.ok)
         self.assertEqual(result.reason_code, "ROE_DIGEST_INVALID")
 
     def test_unconfirmed_roe_rejected(self):
-        """未获全量确认（confirmed=False）→ verify 即拒（G0 fail-closed）。"""
+        """未获全量确认（confirmed=False）→ 签发层即拒 + verify 层独立拒（纵深防御）。"""
+        from glue.scope import ScopeError, canonical_json
+        import hashlib as _hmac_mod
+        import hmac as _hmac
         now = datetime.now(timezone.utc)
         payload = self._payload()
         payload["roe"]["confirmed"] = False
         payload["valid_from"] = _iso(now - timedelta(minutes=1))
         payload["valid_until"] = _iso(now + timedelta(hours=1))
-        signed = sign_scope(payload, keys=KEYS, active_key_id="k1")
-        result = verify_scope(signed, keys=KEYS, now=now)
+        with self.assertRaises(ScopeError) as ctx:
+            sign_scope(payload, keys=KEYS, active_key_id="k1")
+        self.assertIn("ROE_NOT_CONFIRMED", str(ctx.exception))
+        # 手造合法签名信封（绕过 sign_scope 校验面）→ verify 仍独立拒（G0 fail-closed 双层）
+        signature = _hmac.new(KEYS["k1"], canonical_json(payload),
+                              _hmac_mod.sha256).hexdigest()
+        envelope = {"payload": payload, "key_id": "k1", "signature": signature,
+                    "signed_at": _iso(now - timedelta(minutes=1))}
+        result = verify_scope(envelope, keys=KEYS, now=now)
         self.assertFalse(result.ok)
         self.assertEqual(result.reason_code, "ROE_NOT_CONFIRMED")
         self.assertEqual(result.event.get("event"), ACCESS_DENIED)
