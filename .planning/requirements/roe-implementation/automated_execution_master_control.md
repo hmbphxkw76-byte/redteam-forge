@@ -1,7 +1,7 @@
 # 自动化执行总控（roe-implementation · 配套设计 ROE v1.3）
 
-> 版本：v1.0｜日期：2026-12-30｜初始化（requirement-bootstrap 立项 · 用户 2026-12-30 `确认` 启动提示词 `.planning/governance/roe-implementation-kickoff-prompt.md`）：以需求先例 skill-driven-engagement-platform 总控 v1.1 为格式基准实例化；状态机 = 设计 §8 阶段 P0→P1→P2→P3（串行）；SSOT 版本引用 **v8.2**（CI 版本一致步骤依赖——ci.yml P1-2 slug 动态校验：本文件须含现势 SSOT 版本串，漂移即 fail-closed）。
-> **地位声明**：本文件是执行编排工具（需求级流程文件 · bookkeeping 层），不是事实源。规格只引用 ROE 设计 v1.3（`.planning/governance/roe-design-v0.1.md`，评审定稿——规格唯一出处，语义逐字保真、禁凭记忆复述）与 `docs/architecture/INDEX.md`（SSOT v8.2）。冲突以设计/SSOT 原文为准；本文件禁含设计/SSOT 语义改写，发现规格问题一律走 P4 变更控制，禁止就地私改。
+> 版本：v1.0｜日期：2026-12-30｜初始化（requirement-bootstrap 立项 · 用户 2026-12-30 `确认` 启动提示词 `.planning/governance/roe-implementation-kickoff-prompt.md`）：以需求先例 skill-driven-engagement-platform 总控 v1.1 为格式基准实例化；状态机 = 设计 §8 阶段 P0→P1→P2→P3（串行）；SSOT 版本引用 **v8.3**（2026-12-30 决策 195 随 SSOT 升版同步；CI 版本一致步骤依赖——ci.yml P1-2 slug 动态校验：本文件须含现势 SSOT 版本串，漂移即 fail-closed）。
+> **地位声明**：本文件是执行编排工具（需求级流程文件 · bookkeeping 层），不是事实源。规格只引用 ROE 设计 v1.3（`.planning/governance/roe-design-v0.1.md`，评审定稿——规格唯一出处，语义逐字保真、禁凭记忆复述）与 `docs/architecture/INDEX.md`（SSOT v8.3）。冲突以设计/SSOT 原文为准；本文件禁含设计/SSOT 语义改写，发现规格问题一律走 P4 变更控制，禁止就地私改。
 > **已拍板项（不得重复询问）**：scope schema 变更（roe_digest + 派生器 + local.yaml 值段渲染 + 注入闸 + 预飞 + 续跑语义）已获用户批准（设计 header 拍板登记 2026-12-30 09:51）。
 > **续跑方式**：任意新会话引用本文件 → 读 `.planning/execution_status.md`（本需求经头部 `active_requirement_slug: roe-implementation` 定位）→ 按本文状态机定位当前工单续行；按 §五 单写者协议落账。
 
@@ -16,10 +16,10 @@
 
 一、唯一权威（只引用路径与章节号，禁止凭记忆复述规格）
 - ROE 规格：.planning/governance/roe-design-v0.1.md（v1.3 评审定稿；语义逐字保真）
-- 架构 SSOT：docs/architecture/INDEX.md（v8.2；chapters 00–12 为架构唯一事实源；变更控制 = chapters/00 §0.4）
+- 架构 SSOT：docs/architecture/INDEX.md（v8.3；chapters 00–12 为架构唯一事实源；变更控制 = chapters/00 §0.4）
 - 进度真源：.planning/execution_status.md（决策日志 / 待拍板 / 环境依赖）
 - 编排：.planning/requirements/roe-implementation/automated_execution_master_control.md（本文）+ item_list_and_tickets.md（工单队列）
-- 上下文：AGENTS.md（核心规则/扩展规则/资产索引；plan:v8.2）
+- 上下文：AGENTS.md（核心规则/扩展规则/资产索引；plan:v8.3）
 - 流程技能：.planning/skills/dev-workflow/SKILL.md（唯一流程编排入口）+ skill-onboarding（P0 技能落位）+ requirement-bootstrap（立项/归档）
 
 二、环境（已就绪，禁止重复安装）
