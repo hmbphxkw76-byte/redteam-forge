@@ -3,6 +3,19 @@
 > 单一出处：章节号 = `docs/architecture/`（INDEX.md + chapters/ §0–§12 冻结）；本表登记「该章节语义变更时需联动核对的活文档条目」，供 SKILL.md §3.5 文档联动门产出《联动更新清单》。
 > 纪律：本表 **append-only**（新配套文档接入时登记一行；删除或改写既有行须走 P4 变更控制）；联动写入必须过人工门（禁全自动改写）；写入后跑 validate_skill.py + scripts/lint_arch_refs.py 双绿。
 
+## 〇、反向联动（需求实施 → SSOT 登记 · v8.4 决策 196 新增）
+
+> 正向表（下节）管「SSOT 变更 → 反查需求文档」；本节管反向链「**需求实施引入架构级语义 → 必须↑登记进 SSOT**」——堵 v7.7/roe-implementation 两例登记滞后缺口（旧错先例留痕 `.planning/governance/ssot-reverse-linkage/gap-analysis-2026-12-30.md`）。
+
+| 需求实施产物形态 | SSOT 登记出处 | 机械对账 | 时点 |
+|---|---|---|---|
+| 新 glue 模块（glue/*.py） | ch03 §3.3 模块表登记行 | lint 检查 9（双向对账 · CI static-checks） | 收口 PR 内 §0.4 事务，禁事后补 |
+| 新 scope/target/config schema 段（可选段） | ch04 §4.1（scope）或对应章节契约行 | 门-P3 双轴评审 Standards 轴 | 同上 |
+| 新门/管线/执法语义（G0–G5 类） | ch04 对应节增补块（规格唯一出处留需求级） | 门-P3 双轴评审 Standards 轴 | 同上 |
+| 新顶层目录 | ch07 §7.1 树（或实施注记） | validate_skill S-09 白名单断言 | 同上 |
+| V1 边集新增边 | tests/evidence/test_integration_verify.py 精确边集（V1 边集登记口径） | TestV1ImportGraph | 随代码落盘同步 |
+
+
 ## 一、章节 → 配套文档映射表
 
 | 架构章节（chapters/） | 主题 | 需联动核对的活文档 | 联动动作 |

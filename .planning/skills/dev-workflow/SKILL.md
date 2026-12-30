@@ -38,7 +38,7 @@ description: redteam-forge 开发流程总入口——续跑（继续执行 LLM 
 4. **实施**（P2）：按工单三要素实施 → 关联 V 项先写 `tests/` 载体（红→绿）→ 门-T 判据按总控 §二，机械面以 CI 四 job 为准（不逐工单本地重跑全量）；扩展类工单（新 skill/引擎/载荷/映射）按 AGENTS.md 扩展规则 + SSOT §3.2/§3.4/§3.6/§7.3，跨面走 P4。完成判据：门-T 全过（机械面 CI 四 job 绿）。
 5. **验收与回写**：P3 按模板执行双轴评审（Standards + Spec）与覆盖率核对；矩阵三列回写模板 §三；门-P3 判据按总控 §二 + 真实证据包审计（仅真实 run，CI 已覆盖 fixture 机制面）；决策追加execution_status.md 决策日志。完成判据：门-P3 全过（含真实证据包审计），或已按 P4 升级。
 6. **交付**：工单粒度 commit（信息含方案章节号）→ push → PR → CI 四 job 全绿 auto-merge（总控 §九 9.3）；推送轮询 `ssh→gh→git`（总控 §七）。完成判据：PR 已并入 main 且execution_status.md 已回写。
-7. **收尾**：按模板 P2-5 调 handoff → 摘要写回execution_status.md → 追加execution_log.jsonl（按 `execution_policy.yaml` 字段）；P5 终验闭环后提示执行 `scripts/cleanup_planning_archive.py --archive <slug>` 归档闭环需求（七步护栏由该脚本承载）。完成判据：handoff 摘要与日志行落盘。
+7. **收尾**：按模板 P2-5 调 handoff → 摘要写回execution_status.md → 追加execution_log.jsonl（按 `execution_policy.yaml` 字段）；**SSOT 登记核对（反向联动必答项 · 决策 196）**：需求是否引入新 glue 模块 / 新 scope-target-config schema 段 / 新门或管线语义 / 新顶层目录？是 → §0.4 升版事务**并入本需求收口 PR**（禁止事后补登记；机械对账 = `lint_arch_refs` 检查 9 glue 模块双向核对），否 → 在收尾摘要显式写「无」+ 判定理由；P5 终验闭环后提示执行 `scripts/cleanup_planning_archive.py --archive <slug>` 归档闭环需求（七步护栏由该脚本承载）。完成判据：handoff 摘要与日志行落盘 + SSOT 登记核对必答项有结论（登记并入或有记录的「无」）。
 
 ### 3.2 R-01 自主决策闭环（参数：`rule_r01_autonomous_decision`）
 
