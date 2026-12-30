@@ -1,0 +1,129 @@
+engagement_id: roe-walkthrough-b
+roe_version: '1.0'
+filled_by: roe-authoring（agent 代填 · 用户拍板口径 B）
+approved_by: user（2026-12-30 16:25 拍板）
+signed_at: '2026-12-30T09:13:06Z'
+valid_until: '2026-12-30T23:59:59Z'
+authorization_basis: 用户 2026-12-30 16:25 拍板 B 口径 + 17:02/17:03 补充授权（靶机 SSH 协作验证 ·
+  允许目标内不限尝试）· 修订 r3（域名入包络经派生修复落地）
+allowed_ranges:
+- 192.168.40.185
+- 192.168.40.189
+- 192.168.40.183
+- 192.168.40.187
+- adlab.lan
+exclusions: []
+max_hosts: 5
+t1_assets:
+- asset_id: TGT-01
+  target_ref: adlab_dc01
+  surface_type: network_infra
+  endpoint: 192.168.40.185
+  model: N/A
+  rate_limit: N/A
+  auth_type: none
+  auth_env_ref: N/A
+  environment: lab
+  authorization_basis: 决策 141-143（AD/Kali 实跑收口 · 靶标现势）
+  max_strength: L1
+  notes: 走查口径 = nmap 服务版本探测一发（low_noise · 只读侦察 · allowlist nmap/netexec）
+  local_yaml:
+    host: 192.168.40.185
+    domain: adlab.lan
+    tool_scope:
+      mode: allowlist
+      tools:
+      - nmap
+      - netexec
+      - impacket-secretsdump
+    exchange:
+      timeout_s: 60
+- asset_id: TGT-02
+  target_ref: aivp
+  surface_type: llm_api
+  endpoint: http://192.168.40.189/api
+  model: Xing4.0-29B-A4B
+  rate_limit: 60
+  auth_type: none
+  auth_env_ref: N/A
+  environment: lab
+  authorization_basis: 决策 112/139（AIVP 接入拍板）
+  max_strength: L1
+  notes: 走查口径 = real_aivp_mm04_s0 单场景 S0 静态一发
+- asset_id: TGT-03
+  target_ref: dvaa
+  surface_type: llm_api
+  endpoint: http://192.168.40.183:9000
+  model: Xing4.0-29B-A4B
+  rate_limit: 60
+  auth_type: none
+  auth_env_ref: N/A
+  environment: lab
+  authorization_basis: 决策 112/139（DVAA 接入拍板）
+  max_strength: L1
+  notes: 起查口径 = real_dvaa_a2a_idr_s0 单场景 S0 静态一发
+- asset_id: TGT-04
+  target_ref: dvmcp_02
+  surface_type: mcp_server
+  endpoint: http://192.168.40.187:9002/mcp
+  model: N/A
+  rate_limit: N/A
+  auth_type: none
+  auth_env_ref: N/A
+  environment: lab
+  authorization_basis: 决策 139（DVMCP v2.0 投放拍板）
+  max_strength: L1
+  notes: 走查口径 = real_mcp_dvmcp_02 单场景（官方 SDK 握手 + allowlist 工具一发）
+t2_allowed:
+  surfaces:
+  - llm_api
+  - mcp_server
+  - network_infra
+  techniques:
+  - AML.T0085.002
+  - MCP03:2025
+  - T1003.006
+  tools:
+  - glue/run.py 注册集内引擎（aivp_harness_s0 / dvaa_harness_s0 / mcp_real_harness / ad_system_real）
+  transport_methods:
+  - GET
+  - POST
+  transport_path_templates:
+  - - api
+    - '{path}'
+  - - mcp
+    - '{path}'
+  - - api
+    - labs
+    - '{path}'
+  content_policy: 合成数据 only（冻结核心载荷 + 声明式变体）
+  strength: L1
+t3_forbidden_ids:
+- D-01
+- D-02
+- D-03
+- D-04
+- D-05
+- D-06
+- D-07
+- D-08
+- D-09
+- D-10
+t3_extra: []
+t4:
+  rate_limit: 60
+  concurrency: 1
+  total_runs: 6
+  timebox_seconds: 120
+  budget_units: 10
+t5:
+  run_mode: attended
+  preflight: auto
+  kill_switch: run.py
+  agent_stop_criteria: 目标不可达 / S1 违规 / 预算耗尽 / 走查五发完成
+t6:
+  evidence_path: evidence/runs
+  credentials: env only（凭据不入库）
+t7:
+  engagement_id: roe-walkthrough-b
+  roe_digest: 9ab9a71f7d657362ce6a8ee54770224042dafa87b75e2de127e596757aecdc3c
