@@ -1,6 +1,6 @@
-# 实施对齐与验证提示词模板（ad-tooling-asr-optimization · 配套设计 v1.0）
+# 实施对齐与验证提示词模板（ad-tooling-asr-optimization · 配套设计 v1.1）
 
-> 版本：v1.0｜日期：2026-12-30｜地位：流程工具（bookkeeping 层），不是事实源；规格只引用设计方案 `ad_tooling_asr_optimization_design.md`（v1.0）与 `docs/architecture/INDEX.md`（SSOT v8.3）。冲突以设计与 SSOT 为准；发现规格缺口走 P4 变更控制。
+> 版本：v1.1｜日期：2026-12-30｜地位：流程工具（bookkeeping 层），不是事实源；规格只引用设计方案 `ad_tooling_asr_optimization_design.md`（v1.1）与 `docs/architecture/INDEX.md`（SSOT v8.3）。冲突以设计与 SSOT 为准；发现规格缺口走 P4 变更控制。
 
 ## 一、使用说明（何时用哪块）
 
@@ -13,7 +13,7 @@
 
 ```text
 【ad-tooling-asr-optimization · P1 对齐】
-读 .planning/requirements/ad-tooling-asr-optimization/ 三配套（设计方案 v1.0 + 本模板 + 总控 v1.0）与工单队列；读 .planning/execution_status.md 现势。
+读 .planning/requirements/ad-tooling-asr-optimization/ 三配套（设计方案 v1.1 + 本模板 + 总控 v1.1）与工单队列；读 .planning/execution_status.md 现势。
 确认：本阶段工单 ↔ 设计方案验收列逐条对齐（零遗漏零弱化）；工单三要素齐；已拍板项不重复询问；待拍板项已列。
 产出：阶段对齐结论 + 门-P1 判定记录落 .planning/stages/ad-tooling-asr-optimization/<stage>/。
 禁止：绕过 glue/run.py 的命令；把具体目标 IP/域名写进策略/配置/测试。
@@ -93,3 +93,4 @@
 - 三配套 = 设计方案（`ad_tooling_asr_optimization_design.md`）+ 本模板 + 总控（`automated_execution_master_control.md`）+ 工单队列（`item_list_and_tickets.md`）。
 - 设计方案升版：总控头部版本 + 状态机工单映射 + 本模板矩阵 + 工单队列同事务联动（详见总控 §十一）。
 - 涉架构语义：先走 `chapters/00 §0.4` 变更控制（SSOT 升版三处一致）再回写本层。
+- 2026-12-30 v1.1：随设计方案 v1.1 同步升版引用；覆盖矩阵含 §7.5 全流程衔接口径行；详见设计方案 §十二 v1.1 记录。
