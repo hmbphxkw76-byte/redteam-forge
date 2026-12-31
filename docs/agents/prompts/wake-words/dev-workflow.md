@@ -2,7 +2,7 @@
 wake_word: 必开
 aliases: ["按 dev-workflow 执行", "继续开发", "继续执行 LLM 安全优化总控"]
 skill_source: .planning/skills/dev-workflow/SKILL.md
-skill_version: "1.12"
+skill_version: "1.13"
 ---
 
 # 必开（dev-workflow）唤醒词入口

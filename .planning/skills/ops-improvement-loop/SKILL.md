@@ -1,6 +1,6 @@
 ---
 name: ops-improvement-loop
-version: "1.1"
+version: "1.2"
 description: redteam-forge 运维治理闭环技能——发现运维问题、机制缺口或实战经验需要「问题→优化→实施→验证→沉淀」全流程处置时使用：七相闭环（P0 现势核查→P1 缺口分析→P2 拍板→P3 隔离实施→P4 验证对齐→P5 收口迁移→P6 沉淀晋升），载体五级分级表（会话记忆→决策表→恒量→prompt→ADR），晋升触发判定（≥2 执行体复用必晋升恒量），终态机械化核验（terminal_state_check.py fail-closed），先分析后动手纪律。
 ---
 
@@ -63,6 +63,7 @@ python .planning/skills/ops-improvement-loop/scripts/terminal_state_check.py --r
 | worktree remove --force 丢未提交工作 | 清理无 porcelain 防线 | remove 前 porcelain 必须为空，非空中止上报（手册 2.1.B v2.5） | 12-25 nru 清理实录（侥幸合规→防线入册） |
 | 并发会话互相踩写面 | 写面所有权靠临场判断，未成文 | 按 2.5 节写面所有权表认领；零交集方可并行；新角色进场先查表 | 12-25 三方并发零冲突实录恒量化 |
 | 新技能落盘后未入 linkage-map/README 登记面，R-03 门静默漏检 | 登记靠手工记忆，无覆盖度机械断言 | dev-workflow validate F-09b/F-09c 断言拦截（skills/ 目录集 ⊆ linkage-map §二 + README §7.1 版本一致）；落新技能必须同批登记三源（SKILL 记录节 + §7.1 + linkage-map §二） | 12-28 审计：5 技能未入册 + 2 版本漂移（day-shift v1.1 vs 1.2 · night-relay v1.4 vs 1.5）实弹拦截 |
+| 巨函数提取重构漏参数（闭包自由变量未转显式参数，分支专用变量最易漏）| 提取时手工列参数，主路径测试不覆盖该分支（AB-17 capability 仅自治委派分支使用）| 提取前 AST 自由变量比对（Load 引用 − 本地绑定 − 内建 ⊆ 参数 ∪ 模块级绑定，载体 tests/orchestration/test_orchestrate_extraction_integrity.py 可复用于任意提取工单）；受影响面定向回归前移到绿笔 commit 之前 | 2026-12-31 AB-17 实测：_rsc_autonomy_gate 漏 capability → NameError 由编排回归 934 用例后置暴露（PR #410 修复 · 账本 AB-17 在案） |
 
 ## 六、与现有技能分工
 
