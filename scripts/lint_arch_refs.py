@@ -555,6 +555,119 @@ def check_tree_equiv_carriers(problems):
                             "核验 = 删分支先决；基线 4.6-3/P7）" % rel)
 
 
+# ---- 检查 12：SSOT 升版涟漪清单机械化（AB-19 · P2 · 基线 4.6 节建议 4） ----
+# 旧错形态（基线 3.5 P2）：SSOT plan 版本升版后涟漪点漏改（AGENTS 头部/INDEX/
+# dist 头部/changelog 登记行停留旧版本），既有机械面仅有版本三处一致（检查 2）
+# 与 CI slug 动态校验，无声明式全量涟漪清单、changelog 登记行零机械覆盖。
+# 修复 = 声明式单源 config/orchestration/version_ripples.yaml（{version} 机械
+# 替换占位符）+ 本检查逐条目实核；条目削减 = 门禁弱化必拦（测试钉住集），
+# 增项走变更控制同步清单与钉住集。
+VERSION_RIPPLES_YAML = os.path.join(REPO, "config", "orchestration",
+                                    "version_ripples.yaml")
+# fixture 免疫（同型先例 = 检查 10/11 恒 live 绝对路径）：检查 12 的解析基面
+# 在 import 期捕获 live 根与 live AGENTS.md（测试对 REPO/AGENTS_PATH 的
+# patch 不影响本检查语义——声明式清单与版本源恒为 live 仓）。
+_RIPPLE_REPO_BASE = REPO
+_RIPPLE_AGENTS_PATH = os.path.join(REPO, "AGENTS.md")
+_PLAN_VERSION_RE = re.compile(r"plan:\s*v(\d+(?:\.\d+)+)")
+
+
+def _live_plan_version():
+    """SSOT 当前 plan 版本（含 v 前缀；读 live AGENTS.md 头部，fixture 免疫）。
+    缺版本行返回 None（fail-closed 由调用方落题）。"""
+    m = _PLAN_VERSION_RE.search(read_text(_RIPPLE_AGENTS_PATH))
+    return None if m is None else "v" + m.group(1)
+
+
+def _load_version_ripples(path):
+    """最小 stdlib YAML 解析（schema_version=1 平铺形态：顶层标量 + ripples
+    平铺 dict 列表，字段 = id/path/pattern/description 字符串标量）。lint 保持
+    仅 stdlib（arch-docs-consistency job 无 PyYAML）；schema 演进须同步本解析器
+    与测试钉住集并递增 schema_version。返回 (data, err)。"""
+    data = {"ripples": []}
+    current = None
+    in_ripples = False
+    try:
+        fh = io.open(path, "r", encoding="utf-8")
+    except OSError:
+        return None, ("version_ripples.yaml 缺失（P2 升版涟漪声明式清单在位性；"
+                      "检查 12 fail-closed）")
+    with fh:
+        for lineno, raw in enumerate(fh, 1):
+            line = raw.rstrip("\n").rstrip("\r")
+            stripped = line.strip()
+            if not stripped or stripped.startswith("#"):
+                continue
+            if stripped == "ripples:":
+                in_ripples = True
+                continue
+            if stripped.startswith("- "):
+                if not in_ripples:
+                    return None, ("version_ripples.yaml:%d 无法解析的列表项"
+                                  "（schema_version=1 仅支持 ripples 平铺列表）"
+                                  % lineno)
+                current = {}
+                data["ripples"].append(current)
+                kv = stripped[2:].strip()
+                if ":" in kv:
+                    k, _, v = kv.partition(":")
+                    current[k.strip()] = v.strip().strip("'\"")
+                continue
+            if ":" in stripped:
+                key, _, val = stripped.partition(":")
+                key = key.strip()
+                val = val.strip().strip("'\"")
+                if in_ripples and current is not None:
+                    current[key] = val
+                elif key == "schema_version" and val:
+                    try:
+                        data["schema_version"] = int(val)
+                    except ValueError:
+                        return None, ("version_ripples.yaml:%d schema_version "
+                                      "必须为整数" % lineno)
+                continue
+            return None, ("version_ripples.yaml:%d 无法解析的行"
+                          "（schema_version=1 平铺形态）" % lineno)
+    return data, None
+
+
+def check_version_ripples(problems):
+    data, err = _load_version_ripples(VERSION_RIPPLES_YAML)
+    if err is not None:
+        problems.append(err)
+        return
+    if data.get("schema_version") != 1:
+        problems.append("version_ripples.yaml schema_version 钉版 v1（结构变更须"
+                        "递增并同步解析器与钉住集；检查 12 · P2）")
+        return
+    ripples = data.get("ripples") or []
+    if not ripples:
+        problems.append("version_ripples.yaml ripples 空列表 fail-closed"
+                        "（防空豁免；检查 12 · P2）")
+        return
+    version = _live_plan_version()
+    if version is None:
+        problems.append("AGENTS.md 头部缺 plan 版本行（检查 12 · P2 版本源 fail-closed）")
+        return
+    for item in ripples:
+        rid = item.get("id") or "<no-id>"
+        rel = item.get("path") or ""
+        pattern = item.get("pattern") or ""
+        if not rel or "{version}" not in pattern:
+            problems.append("version_ripples.yaml 条目 %s 形态漂移：path 必填且 "
+                            "pattern 必须携带 {version} 占位符（检查 12 · P2）" % rid)
+            continue
+        full = os.path.join(_RIPPLE_REPO_BASE, rel.replace("/", os.sep))
+        if not os.path.isfile(full):
+            problems.append("升版涟漪缺口（检查 12 · P2）：条目 %s 路径不存在：%s"
+                            % (rid, rel))
+            continue
+        if pattern.replace("{version}", version) not in read_text(full):
+            problems.append("升版涟漪缺口（检查 12 · P2）：条目 %s（%s）未随 SSOT "
+                            "%s 升版——升版照单执行（%s）"
+                            % (rid, rel, version, VERSION_RIPPLES_YAML))
+
+
 def check_budget(problems):
     # 行数口径 = len(splitlines())，与批准基线对账口径一致（2089/2350；
     # 等价于 wc -l 对尾换行文件的语义；禁用 count('\n')+1，其多计尾换行 1 行/文件）
@@ -598,6 +711,7 @@ def main(argv=None):
     check_glue_registration(problems)
     check_gate_parity(problems)
     check_tree_equiv_carriers(problems)
+    check_version_ripples(problems)
     check_budget(problems)
     if problems:
         sys.stderr.write("lint_arch_refs: %d 项漂移\n" % len(problems))
@@ -606,7 +720,7 @@ def main(argv=None):
         return 1
     sys.stdout.write("lint_arch_refs: OK（引用可解析/版本三处一致/锚点唯一/注册表一致/"
                      "重组装一致/归档纪律/frontmatter 仅 section/过程内容探测/glue 登记对账/"
-                     "G8 豁免声明式 parity/树等价登记载体/预算门全过）\n")
+                     "G8 豁免声明式 parity/树等价登记载体/升版涟漪清单/预算门全过）\n")
     return 0
 
 

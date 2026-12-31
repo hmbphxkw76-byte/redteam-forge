@@ -254,6 +254,26 @@ class IntentToCliTest(unittest.TestCase):
         self.assertEqual(" ".join(self.argv), self.template,
                          "cli_argv 数组拼接必须等于 cli_template（§4.4 第 1 条 argv 数组传递）")
 
+    def test_golden_argv_expansion_pinned(self):
+        """P8 golden argv 冒烟（基线 4.6 节建议 7 · AB-19）：设计口径↔实跑接口
+        钉版——engines.expand_argv 真实展开路径（Path B 子进程 argv 组装唯一实现）
+        对 pyrit 主条目模板 + 固定请求展开，冻结 argv 逐元素相等；模板/展开逻辑
+        漂移即拦截（P8 必拦；变更须经变更控制同步冻结值）。模板经 pyrit 主条目
+        动态取值（V14 纪律：本文件零引擎 CLI 字面量）。"""
+        from glue import engines as engines_mod
+        entry = {"cli_template": self.template}
+        request = {
+            "scenario": "garak.mock_smoke",
+            "target_ref": "mock_exam",
+            "target_path": "config/targets/mock_exam.yaml",
+            "exchange_dir": "exchange/20261231T000000Z-ab19c0",
+            "run_id": "20261231T000000Z-ab19c0",
+        }
+        argv = engines_mod.expand_argv(entry, request, 120)
+        self.assertEqual([PYRIT_CLI, "run", "garak.mock_smoke", "--target",
+                          "mock_exam"], argv,
+                         "golden argv 漂移 = 设计口径与实跑接口不符（P8 必拦）")
+
     def test_placeholders_are_whole_argv_elements(self):
         for name in self.template_placeholders:
             token = "{" + name + "}"
