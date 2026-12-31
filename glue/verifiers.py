@@ -25,6 +25,8 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import yaml
 
+from glue.ledger import canonical_bytes, canonical_sha256  # V1 白名单边 verifiers→ledger（AB-15 C3 单源化 · Q3 预确认；序列化单点 = glue/ledger.canonical_bytes）
+
 REPO = Path(__file__).resolve().parents[1]
 DEFAULT_REGISTRY = REPO / "config" / "orchestration" / "verifiers.yaml"
 SUPPORTED_SCHEMA_VERSION = 1
@@ -56,11 +58,9 @@ class VerifierSpec:
 
 
 def canonical_json(obj: Any) -> str:
-    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
-
-
-def canonical_sha256(obj: Any) -> str:
-    return hashlib.sha256(canonical_json(obj).encode("utf-8")).hexdigest()
+    """canonical JSON 字符串面（序列化单点 = glue/ledger.canonical_bytes；UTF-8 解码）。"""
+    return canonical_bytes(obj).decode("utf-8")
+# canonical_sha256 单点 re-export 自 glue/ledger（AB-15 C3），本地实现已移除。
 
 
 def _validate_schema(value: Any, schema: Dict[str, Any], path: str = "$") -> List[str]:

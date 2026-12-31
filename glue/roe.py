@@ -32,6 +32,7 @@ import sys
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlsplit
 
+from glue.ledger import canonical_sha256  # V1 白名单边 roe→ledger（AB-15 C3 单源化 · Q3 预确认；序列化单点 = glue/ledger.canonical_sha256）
 from glue.scope import EnvelopeMatchResult, match_discovered_host, sign_scope  # noqa: E402  # V1 单向边 roe→scope（本单登记）
 
 ROE_SECTION_KEYS = ("roe_digest", "engagement_id", "confirmed")
@@ -66,16 +67,15 @@ class RoeDerivationError(Exception):
 def canonical_roe_digest(roe: Dict[str, Any]) -> str:
     """单源双形态 digest：以机读形态（dict → canonical JSON）为准的 SHA-256。
 
-    canonical 口径（与 glue/scope.py canonical_json 同源）：sort_keys + ensure_ascii=False +
-    紧凑分隔符；排除 t7.roe_digest 自身（自引用排除 · digest 计算不依赖签署值本身）。
+    canonical 口径（序列化单点 = glue/ledger.canonical_sha256，AB-15 C3 · 与 glue/scope
+    canonical_json 同源）：sort_keys + ensure_ascii=False + 紧凑分隔符；排除 t7.roe_digest
+    自身（自引用排除 · digest 计算不依赖签署值本身）。
     """
     payload = copy.deepcopy(roe)
     t7 = payload.get("t7")
     if isinstance(t7, dict):
         t7.pop("roe_digest", None)
-    canonical = json.dumps(payload, sort_keys=True, ensure_ascii=False,
-                           separators=(",", ":"))
-    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    return canonical_sha256(payload)
 
 
 def endpoint_host(endpoint: Any) -> Optional[str]:

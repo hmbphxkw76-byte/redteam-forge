@@ -19,11 +19,20 @@ import hmac
 import ipaddress
 import json
 import os
+import pathlib
 import re
 import sys
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Optional
+
+# 脚本态引导（operator.py/run.py 同型先例）：python glue/scope.py 直跑时
+# sys.path[0] = glue/，须显式入库根才能解析 glue 包（V1 白名单边 scope→ledger）。
+_REPO = pathlib.Path(__file__).resolve().parents[1]
+if str(_REPO) not in sys.path:
+    sys.path.insert(0, str(_REPO))
+
+from glue.ledger import canonical_bytes  # V1 白名单边 scope→ledger（AB-15 C3 单源化 · Q3 预确认；序列化单点 = glue/ledger.canonical_bytes）  # noqa: E402
 
 # §4.1 口径落地：时间窗默认 7 天；"过旧"= 签发时间距今超过 MAX_AGE_DAYS 即拒绝
 # （长窗口 scope 的兜底上限，防无限续期；不可验证即拒绝 = 总控自主决策原则 4）
@@ -462,8 +471,8 @@ def _parse_iso(value: str) -> datetime:
 
 
 def canonical_json(obj: Any) -> bytes:
-    """canonical JSON：字段排序固定 + 紧凑分隔符（§4.1 不可变基础）。"""
-    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    """canonical JSON：字段排序固定 + 紧凑分隔符（§4.1 不可变基础；序列化单点 = glue/ledger.canonical_bytes）。"""
+    return canonical_bytes(obj)
 
 
 def parse_keys(env_value: Optional[str]) -> Dict[str, bytes]:

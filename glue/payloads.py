@@ -21,6 +21,8 @@ from datetime import date, datetime
 
 import yaml
 
+from glue.ledger import canonical_bytes  # V1 白名单边 payloads→ledger（AB-15 C3 单源化 · Q3 预确认；序列化单点 = glue/ledger.canonical_bytes）
+
 
 class PayloadError(Exception):
     """载荷解析失败（fail-closed 终止，§3.6）。"""
@@ -36,7 +38,8 @@ _SNAKE_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 
 
 def _canonical(obj) -> str:
-    return json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    """canonical JSON 字符串面（序列化单点 = glue/ledger.canonical_bytes；UTF-8 解码，AB-15 C3）。"""
+    return canonical_bytes(obj).decode("utf-8")
 
 
 def _sha256(data: bytes) -> str:

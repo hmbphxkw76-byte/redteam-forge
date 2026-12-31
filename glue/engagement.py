@@ -77,7 +77,12 @@ def _load_scope_module():
 
 
 def _canonical_bytes(obj: Any) -> bytes:
-    """确定性序列化（快照哈希与 allowed_ranges_hash 口径：sorted keys/紧凑分隔符）。"""
+    """确定性序列化（快照哈希与 allowed_ranges_hash 口径：sorted keys/紧凑分隔符）。
+
+    V1 纪律：engagement 零 glue import（EngagementModuleIsolationTest AST 载体），
+    保留本地实现；口径与 glue/ledger.canonical_bytes 单点逐字节一致（AB-15 C3
+    一致性电池钉版，漂移必拦）。
+    """
     return json.dumps(obj, ensure_ascii=False, sort_keys=True,
                       separators=(",", ":")).encode("utf-8")
 
