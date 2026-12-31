@@ -714,5 +714,135 @@ class TestNightSkillV17Contract(unittest.TestCase):
         self.assertIn('skill_version: "1.7"', text)
 
 
+class TestNightSkillV18HeartbeatlessContract(unittest.TestCase):
+    """v1.8 / 手册 v3.0 无心跳与执行效率契约（用户 2026-12-31 确认）。
+
+    根因实证：AB-13 遗弃 173min、AB-14 遗弃 ~205min（5 个执行体复用同型
+    变通，按 ops-improvement-loop 三级晋升硬规则必须晋升恒量）。旧语义
+    「锁 mtime 90min + 心跳行 + inflight 150min」产生 173–239min 空窗；
+    新语义取消强制心跳行，改为「锁 mtime 75min + 账本 workorder_start
+    120min 无终态 + 无 open PR / 无远端 auto/* 分支」三重现势判据，
+    停滞判定六条件 → 五条件。旧错必失败 fixture 见本类阈值断言。
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="nro-v18-")
+        os.makedirs(os.path.join(self.tmp, ".planning"))
+        os.makedirs(os.path.join(self.tmp, ".workbuddy"))
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _doctor(self):
+        return _load("nro_doc_v18", DOCTOR)
+
+    def _ledger(self, records):
+        p = os.path.join(self.tmp, ".planning", "execution_log.jsonl")
+        with io.open(p, "w", encoding="utf-8") as f:
+            for r in records:
+                f.write(json.dumps(r) + "\n")
+        return p
+
+    def test_manual_v30_no_heartbeat_constants(self):
+        with io.open(MANUAL, "r", encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn("v3.0", text, "手册须 bump v3.0")
+        self.assertIn("75min", text, "2.1.A 锁陈旧阈值须为 75min")
+        self.assertIn("120min", text, "2.1.B④ 遗弃阈值须为 120min")
+        self.assertIn("五条件", text, "2.2.C 停滞判定须由六条件收敛为五条件")
+        self.assertIn("无心跳", text, "手册须显式声明无心跳模式")
+        # 恒定不变量零破坏（E 项同口径回归）
+        for term in ["锁互斥", "写序列化", "停滞判定", "看门狗", "晨报", "残单排前"]:
+            self.assertIn(term, text)
+
+    def test_skill_and_entry_version_bumped_18(self):
+        with io.open(SKILL_MD, "r", encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn('version: "1.8"', text, "night-relay-ops 须 bump v1.8")
+        self.assertIn("AB-13", text, "决策表须增实测先例 AB-13/AB-14")
+        ww = os.path.join(_ROOT, "docs", "agents", "prompts", "wake-words",
+                          "night-relay-ops.md")
+        with io.open(ww, "r", encoding="utf-8") as f:
+            self.assertIn('skill_version: "1.8"', f.read())
+
+    def test_doctor_has_f4_and_classifier(self):
+        with io.open(DOCTOR, "r", encoding="utf-8") as f:
+            src = f.read()
+        for fn in ["classify_inflight_disposition", "doctor_inflight_disposition",
+                   "stall_five_conditions"]:
+            self.assertIn(f"def {fn}", src, f"doctor 缺无心跳判据函数 {fn}")
+        self.assertIn('"f4": doctor_inflight_disposition', src)
+
+    def test_stale_lock_75_beats_old_90(self):
+        """旧错必失败：锁龄 80min 在旧 90min 口径下判 yield-mutex，
+        新 75min 口径必须 takeover-stale-lock（缩短挂起空窗）。"""
+        mod = self._doctor()
+        self.assertEqual(
+            mod.classify_inflight_disposition(80, 0, False, False),
+            "takeover-stale-lock",
+        )
+
+    def test_abandon_120_beats_old_150(self):
+        """旧错必失败：start_age 130min 在旧 150min 口径下判 yield-inflight，
+        新 120min + 无 PR 无远端分支必须判 abandoned。"""
+        mod = self._doctor()
+        self.assertEqual(
+            mod.classify_inflight_disposition(20, 130, False, False),
+            "abandoned",
+        )
+
+    def test_open_pr_or_remote_branch_blocks_abandon(self):
+        """防误杀在飞：有 open PR 或远端 auto/* 分支时禁判遗弃，走续收。"""
+        mod = self._doctor()
+        self.assertEqual(
+            mod.classify_inflight_disposition(20, 130, True, False),
+            "in_progress_continue",
+        )
+        self.assertEqual(
+            mod.classify_inflight_disposition(20, 130, False, True),
+            "in_progress_continue",
+        )
+        self.assertEqual(
+            mod.classify_inflight_disposition(20, 60, False, False),
+            "yield-inflight",
+        )
+
+    def test_no_heartbeat_independence(self):
+        """无心跳语义：心跳文件存在与否不得改变 F4 处置与输出。"""
+        mod = self._doctor()
+        self._ledger([{"ts": "2026-12-31T02:41:13+08:00",
+                       "event": "workorder_start", "workorder": "AB-14"}])
+        lock = os.path.join(self.tmp, ".workbuddy", "night-relay.lock")
+        with io.open(lock, "w", encoding="utf-8") as f:
+            f.write("relay-024000\n")
+        old = time.time() - 130 * 60
+        os.utime(lock, (old, old))
+        ok1, msg1 = mod.doctor_inflight_disposition(self.tmp)
+        hb = os.path.join(self.tmp, ".workbuddy", "night-relay-heartbeat.log")
+        with io.open(hb, "w", encoding="utf-8") as f:
+            f.write("2026-12-31T02:30:00+08:00 | relay-024000 | still alive\n")
+        ok2, msg2 = mod.doctor_inflight_disposition(self.tmp)
+        self.assertEqual(ok1, ok2)
+        self.assertEqual(msg1, msg2)
+        self.assertIn("abandoned", msg1)
+
+    def test_stall_five_conditions_without_heartbeat(self):
+        mod = self._doctor()
+        self.assertTrue(mod.stall_five_conditions(True, True, True, True, True))
+        self.assertFalse(mod.stall_five_conditions(True, True, True, False, True))
+        with io.open(DOCTOR, "r", encoding="utf-8") as f:
+            src = f.read()
+        fn = src.split("def stall_five_conditions", 1)[1].split("\ndef ", 1)[0]
+        self.assertNotIn("heartbeat", fn, "五条件不得回退依赖心跳")
+
+    def test_inflight_disposition_corrupt_ledger_fail_closed(self):
+        mod = self._doctor()
+        with io.open(self._ledger([]), "a", encoding="utf-8") as f:
+            f.write("{broken\n")
+        ok, msg = mod.doctor_inflight_disposition(self.tmp)
+        self.assertFalse(ok, "账本损坏行必须 fail-closed")
+        self.assertIn("FAIL", msg)
+
+
 if __name__ == "__main__":
     unittest.main()
