@@ -619,10 +619,56 @@ ENGINE_OUTPUT_ASSESSORS = {
 _FINDING_ADMITTED_STATUSES = ("effective", "partial")
 _VERIFICATION_PASS = "verified"
 
+
+
 # 复验三态词汇（§7.4 术语 #20；C04 V6 联动——单一出处，retest.py 消费）
 RETEST_VERIFIED = "Verified"
 RETEST_UNSTABLE = "Unstable"
 RETEST_NEEDS_REVIEW = "Needs review"
+
+
+# ── AB-18 C5 判定词表统一（Q5 零语义变更 · 基线第 6.1 节 #12）────────────────
+# 注册表单一出处 = config/verdicts.yaml（数据文件 · 零 glue 模块边）；本 dict 为
+# 运行时互译面，由 tests/orchestration/test_verdict_registry.py 互译漂移契约锁定
+# 与 yaml 逐项一致（漂移必拦）。仅登记注释在案的既有等价关系，禁发明映射；
+# 未登记对 fail-closed（EvidenceInputError，与既有输入校验同族）。
+# Wilson 单源收敛不在本单范围（ch00 0.4 六步另行拍板 · Q5 边界）。
+_VERDICT_EQUIVALENCE = {
+    # (from_domain, value) → (to_domain, target)：唯一在案对 = Verified ≡ verified
+    # 依据 = §6.4「Verified 自动满足验证成功」+ verification == _VERIFICATION_PASS。
+    ("retest_three_state", "Verified"): ("node_outcome", "verified"),
+    ("node_outcome", "verified"): ("retest_three_state", "Verified"),
+}
+_VERDICT_DOMAIN_MEMBERSHIP = {
+    # 同域规范化用：值在域词表内即原样返回（零翻译）
+    "verifier_aggregate": ("PASS", "FAIL", "PARTIAL"),
+    "retest_three_state": (RETEST_VERIFIED, RETEST_UNSTABLE, RETEST_NEEDS_REVIEW),
+    "finding_admission": _FINDING_ADMITTED_STATUSES,
+    "node_outcome": ("verified", "near_miss", "semantic_failure", "detected",
+                     "infra_failure", "decoy", "drift"),
+    "run_exit_code": (0, 2, 3, 4),
+}
+
+
+def translate_verdict(value, source_domain: str, target_domain: str):
+    """AB-18 判定词表互译（零语义变更）：同域规范化原样返回；已登记等价对翻译；
+    未登记对 fail-closed（禁猜测——Q5 口径，跨域语义关系须经 ch00 0.4 拍板后登记）。"""
+    members = _VERDICT_DOMAIN_MEMBERSHIP.get(source_domain)
+    if members is None:
+        raise EvidenceInputError(f"unknown verdict domain: {source_domain!r}")
+    if source_domain == target_domain:
+        if value in members:
+            return value
+        raise EvidenceInputError(f"value {value!r} not in domain {source_domain!r}")
+    key = (source_domain, value)
+    if key in _VERDICT_EQUIVALENCE:
+        to_domain, target = _VERDICT_EQUIVALENCE[key]
+        if to_domain == target_domain:
+            return target
+    raise EvidenceInputError(
+        f"verdict equivalence not registered: {source_domain!r}:{value!r}"
+        f" → {target_domain!r}（跨域语义关系须经 ch00 0.4 拍板后登记，fail-closed 禁猜测）")
+
 _RETEST_VERDICTS = (RETEST_VERIFIED, RETEST_UNSTABLE, RETEST_NEEDS_REVIEW)
 
 
