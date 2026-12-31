@@ -993,632 +993,907 @@ def _dispatch_path_b(run_dir: pathlib.Path, manifest: dict, *, run_id: str,
 
 # ── 子命令：run（§4.3 执行链） ────────────────────────────────────────────────
 
-def _cmd_run(args, run_id: str = None) -> int:
-    # ⓪ 入口参数形态（SDE-B-04：--skill 与 --intent/--scenario 互斥 · 设计 §六 :332
-    # 「新参数缺省值不与旧参数混用」；argparse required 已保证 --intent 缺省态）
-    skill_mode = bool(getattr(args, "skill", ""))
-    if skill_mode and (getattr(args, "intent", None) or getattr(args, "scenario", "")):
-        raise RunError("skill_intent_mutually_exclusive")
-    if skill_mode and not SKILL_NAME_RE.match(args.skill):
-        raise RunError("skill_name_invalid")
+# ── ② RunSession 生命周期会话（AB-16 · C2 `_cmd_run` 巨函数拆分 · 阶段序列表驱动）──
+# 纯结构搬移零行为变更（段体逐字保真 · 退出码/事件/manifest 键零变化）；
+# 零 V1 边变更（类内嵌 run.py · 零新增 glue import 面）→ 工单 AB-16 行 L2 通道；
+# 表序 = 唯一执行序（fail-closed 校验：tests/entry/test_run_session_stages.py 阶段序错必拦）。
 
-    if skill_mode:
-        # skill 模式：intent/scenario 面由 skill manifest 供（scope ①之后编译）
-        contracts = None
-        intent_entry = None
-        engine_entry = None
-        engine_id = "skill"
-        scenario = ""
-    else:
-        contracts = load_contracts()
-        intent_entry = (contracts["intent"].get("intents") or {}).get(args.intent)
-        if not isinstance(intent_entry, dict):
-            raise RunError(f"intent_unknown:{args.intent}")
-        engine_entry = resolve_run_engine(contracts, args.scenario)
-        engine_id = engine_entry["id"]
-        scenario = args.scenario
+class RunSession:
+    """run.py 唯一入口执行会话生命周期（⓪→①→①''→①'→②→③→③x→④→⑤..⑩）。
 
-    fresh = run_id is None
-    if fresh:
-        run_id = new_run_id()
-        run_dir = RUNS_ROOT / run_id
-        (run_dir / "evidence").mkdir(parents=True)          # §5.5 目录契约骨架
-        # §4.5 第 2 条 run 隔离：skill 模式经路径 A 直跑（⑧ exchange 原始输出落盘）
-        # 同样需要交换目录；仅非引擎面（无 dispatch 面）不建——现 skill 即引擎面
-        (EXCHANGE_ROOT / run_id / engine_id).mkdir(parents=True)
-        manifest = {"run_id": run_id, "status": "planned", "history": ["planned"],
-                    "intent": args.intent if not skill_mode else "skill",
-                    "engine": engine_id,
-                    "scenario": args.scenario if not skill_mode else args.skill,
-                    "params": {"intent": args.intent if not skill_mode else "",
-                               "scenario": scenario,
-                               "target": args.target or "", "scope": args.scope or "",
-                               "dry_run": bool(args.dry_run),
-                               "payload_dir": getattr(args, "payload_dir", "") or "",
-                               "payload_variant": getattr(args, "payload_variant", "") or "",
-                               "payload_param": list(getattr(args, "payload_param", None) or []),
-                               "skill": args.skill if skill_mode else "",
-                               "procedure": getattr(args, "procedure", "") or "",
-                               "skill_params": list(getattr(args, "skill_params", None) or [])},
-                    "stages": {}, "created_at": _iso(_utc_now())}
-        _touch_manifest(run_dir, manifest)
-        _write_event(run_dir, {"event": "run.planned",
-                               "intent": manifest["intent"],
-                               "engine": engine_id})
-    else:
-        run_dir = RUNS_ROOT / run_id
-        manifest_path = run_dir / "manifest.json"
-        if not manifest_path.exists():
-            raise RunError(f"run_not_found:{run_id}")
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        if manifest.get("status") == "finalized":
-            return EXIT_OK                                  # resume 幂等：已终态不再执行
-        manifest.setdefault("stages", {})                   # 旧/手工 manifest 兼容
-        (run_dir / "evidence").mkdir(exist_ok=True)
-        if engine_id != "skill":
-            (EXCHANGE_ROOT / run_id / engine_id).mkdir(parents=True, exist_ok=True)
-        manifest.setdefault("params", {})["scope"] = args.scope or manifest["params"].get("scope", "")
-    manifest["params"]["baseline"] = (getattr(args, "baseline", "")
-                                      or manifest["params"].get("baseline", ""))
+    阶段序列表 STAGE_SEQUENCE = 原 `_cmd_run` 隐式控制流的显式化（表序即执行序）；
+    运行时序经 `executed` 留痕（审计面）；表完整性由 `_validate_stage_table`
+    fail-closed 守护（重排/缺段/重名一律拒跑——历史失误类「阶段序静默漂移」必拦）。
+    """
 
-    if manifest.get("status") != "running":
-        _touch_manifest(run_dir, manifest, status="running")
-        _write_event(run_dir, {"event": "run.running"})
+    # 阶段黄金序（唯一执行序权威 · 与 ⓪-⑩ 注释序逐段对齐；改序须有意同步本表+载体）
+    GOLDEN_STAGE_ORDER = (
+        "bootstrap",          # ⓪ 入口参数形态 + fresh/resume manifest 生命周期底座
+        "scope_verify",       # ① verify scope（§4.1 fail-closed 授权门）
+        "roe_verify",         # ①'' G1 ROE 扩展校验（roe 段出现即严格 fail-closed）
+        "skill_compile",      # ①' skill 契约装载 + 编译（scope 之后、目标解析之前）
+        "target_resolve",     # ② 目标解析 + target_schema 校验
+        "scope_authorize",    # ③ 授权核对 + ③''' 注入闸 + ③'''' 预飞探测
+        "coverage_registry",  # ③'' 场景→框架覆盖注册解析
+        "payload_mount",      # ③' 载荷解析挂载点（scope 后、预算前）
+        "prepare_dispatch",   # ④ argv 构造 + ④' G2/G4 + ④'' G3（派发前）
+        "execute",            # ⑤ dry_run + ⑥ Governor + ⑦ spawn + ⑧⑨⑩ 终态
+    )
 
-    # ① verify scope（§4.1；QA-B-06：mock 场景 fail-closed 不豁免）
-    scope_arg = args.scope or manifest["params"].get("scope") or ""
-    if not scope_arg:
-        return _finalize_failure(
-            run_dir, manifest, run_id=run_id, status="denied", reason="scope_missing",
-            event={"event": ACCESS_DENIED, "reason_code": "SCOPE_MISSING", "scope_id": None},
-            rc=EXIT_DENIED)
-    scope_path = pathlib.Path(scope_arg)
-    if not scope_path.exists():
-        # §4.1 kill-switch：已登记 scope 文件被删除 = 吊销（fail-closed）
-        return _finalize_failure(
-            run_dir, manifest, run_id=run_id, status="denied", reason="scope_REVOKED",
-            event={"event": ACCESS_DENIED, "reason_code": "REVOKED", "scope_id": None},
-            rc=EXIT_DENIED)
-    try:
-        signed = json.loads(scope_path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return _finalize_failure(
-            run_dir, manifest, run_id=run_id, status="denied", reason="scope_CORRUPT",
-            event={"event": ACCESS_DENIED, "reason_code": "CORRUPT", "scope_id": None},
-            rc=EXIT_DENIED)
-    try:
-        verdict = verify_scope(signed, scope_path=scope_path)
-    except ScopeKeyError:
-        # 密钥环境缺失/非法 = 不可验证即拒绝（§4.1 fail-closed；P3 补救：异常面统一）
-        return _finalize_failure(
-            run_dir, manifest, run_id=run_id, status="denied", reason="scope_keys_env",
-            event={"event": ACCESS_DENIED, "reason_code": "KEYS_ENV_MISSING",
-                   "scope_id": None}, rc=EXIT_DENIED)
-    if not verdict.ok:
-        event = dict(verdict.event)
-        return _finalize_failure(
-            run_dir, manifest, run_id=run_id, status="denied",
-            reason=f"scope_{verdict.reason_code}", event=event, rc=EXIT_DENIED)
-    shutil.copyfile(scope_path, run_dir / "scope.signed.json")   # §5.5 目录契约
-    _write_event(run_dir, {"event": "scope.verified",
-                           "scope_id": (verdict.payload or {}).get("scope_id")})
-    manifest["stages"]["scope_verify"] = "ok"
+    def __init__(self, args, run_id: str = None):
+        self.args = args
+        self.run_id = run_id
+        self.executed = []                       # 运行时序留痕（审计面）
+        # 跨阶段会话态（原 _cmd_run 局部变量 → 属性；None = 未达阶段未赋值）
+        self.skill_mode = False
+        self.contracts = None
+        self.intent_entry = None
+        self.engine_entry = None
+        self.engine_id = None
+        self.scenario = None
+        self.fresh = True
+        self.run_dir = None
+        self.manifest = None
+        self.scope_arg = ""
+        self.verdict = None
+        self.roe_section = None
+        self.roe_loaded = None
+        self.skill_ir = None
+        self.skill_params = {}
+        self.doc = {}
+        self.target_path = None
+        self.target_ref = None
+        self.payload_hashes = None
+        self.payload_rendered = None
+        self.argv = None
+        self.node_argv_list = []
+        self.path_b = False
+        self.governor = None
+        self.baseline_controls = None
 
-    # ①'' G1 ROE 扩展校验（ROE 设计 v1.3 §5 G0/G1 行 · P1-03）：roe 段出现 → 全链校验
-    # （ROE_MISSING 无 ROE 拒跑 / ROE_DIGEST_MISMATCH digest 比对 / ROE_INCONSISTENT 加载
-    # 再校验 / ROE_ENV_MISSING env 缺失拒跑——verify_roe_binding 检查序 fail-closed）；
-    # roe 段缺失 = 旧 scope 静态行为零变化（§0.2 准入阶梯 · scope v1 零回归硬判据）。
-    roe_section = (verdict.payload or {}).get("roe")
-    roe_loaded = None
-    if isinstance(roe_section, dict):
-        roe_arg = (getattr(args, "roe", "") or manifest["params"].get("roe") or "")
-        if roe_arg:
-            roe_path_arg = roe_arg
+    @classmethod
+    def _validate_stage_table(cls, names) -> None:
+        """表完整性 fail-closed：重排/缺段/重名一律 RunError（阶段序错必拦）。"""
+        if tuple(names) != cls.GOLDEN_STAGE_ORDER:
+            raise RunError("stage_table_corrupt:" + ",".join(str(n) for n in names))
+
+    def run(self) -> int:
+        """表驱动执行：表完整性校验 → 按表序逐段执行 → 终段返回码即 _cmd_run 返回值。"""
+        self._validate_stage_table(tuple(n for n, _ in self.STAGE_SEQUENCE))
+        for name, stage in self.STAGE_SEQUENCE:
+            rc = stage(self)
+            self.executed.append(name)
+            if rc is not None:
+                return rc
+        return EXIT_OK
+
+    def _stage_bootstrap(self):
+        # ⓪ 入口参数形态（SDE-B-04：--skill 与 --intent/--scenario 互斥 · 设计 §六 :332
+        # 「新参数缺省值不与旧参数混用」；argparse required 已保证 --intent 缺省态）
+        args = self.args
+        skill_mode = bool(getattr(args, "skill", ""))
+        if skill_mode and (getattr(args, "intent", None) or getattr(args, "scenario", "")):
+            raise RunError("skill_intent_mutually_exclusive")
+        if skill_mode and not SKILL_NAME_RE.match(args.skill):
+            raise RunError("skill_name_invalid")
+
+        if skill_mode:
+            # skill 模式：intent/scenario 面由 skill manifest 供（scope ①之后编译）
+            self.contracts = None
+            self.intent_entry = None
+            self.engine_entry = None
+            self.engine_id = "skill"
+            self.scenario = ""
         else:
-            roe_path_arg = str(REPO / ".planning" / "engagements"
-                               / str(roe_section.get("engagement_id", "")) / "roe.yaml")
-        manifest["params"]["roe"] = roe_path_arg
-        binding = verify_roe_binding(verdict.payload, roe_path_arg)
-        if binding["ok"]:
-            roe_loaded = binding.get("roe")
-        if not binding["ok"]:
+            self.contracts = load_contracts()
+            self.intent_entry = (self.contracts["intent"].get("intents") or {}).get(args.intent)
+            if not isinstance(self.intent_entry, dict):
+                raise RunError(f"intent_unknown:{args.intent}")
+            self.engine_entry = resolve_run_engine(self.contracts, args.scenario)
+            self.engine_id = self.engine_entry["id"]
+            self.scenario = args.scenario
+        self.skill_mode = skill_mode
+        engine_id = self.engine_id
+
+        fresh = self.run_id is None
+        self.fresh = fresh
+        run_id = self.run_id
+        if fresh:
+            run_id = new_run_id()
+            self.run_id = run_id
+            run_dir = RUNS_ROOT / run_id
+            (run_dir / "evidence").mkdir(parents=True)          # §5.5 目录契约骨架
+            # §4.5 第 2 条 run 隔离：skill 模式经路径 A 直跑（⑧ exchange 原始输出落盘）
+            # 同样需要交换目录；仅非引擎面（无 dispatch 面）不建——现 skill 即引擎面
+            (EXCHANGE_ROOT / run_id / engine_id).mkdir(parents=True)
+            manifest = {"run_id": run_id, "status": "planned", "history": ["planned"],
+                        "intent": args.intent if not skill_mode else "skill",
+                        "engine": engine_id,
+                        "scenario": args.scenario if not skill_mode else args.skill,
+                        "params": {"intent": args.intent if not skill_mode else "",
+                                   "scenario": self.scenario,
+                                   "target": args.target or "", "scope": args.scope or "",
+                                   "dry_run": bool(args.dry_run),
+                                   "payload_dir": getattr(args, "payload_dir", "") or "",
+                                   "payload_variant": getattr(args, "payload_variant", "") or "",
+                                   "payload_param": list(getattr(args, "payload_param", None) or []),
+                                   "skill": args.skill if skill_mode else "",
+                                   "procedure": getattr(args, "procedure", "") or "",
+                                   "skill_params": list(getattr(args, "skill_params", None) or [])},
+                        "stages": {}, "created_at": _iso(_utc_now())}
+            _touch_manifest(run_dir, manifest)
+            _write_event(run_dir, {"event": "run.planned",
+                                   "intent": manifest["intent"],
+                                   "engine": engine_id})
+        else:
+            run_dir = RUNS_ROOT / run_id
+            manifest_path = run_dir / "manifest.json"
+            if not manifest_path.exists():
+                raise RunError(f"run_not_found:{run_id}")
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            if manifest.get("status") == "finalized":
+                return EXIT_OK                                  # resume 幂等：已终态不再执行
+            manifest.setdefault("stages", {})                   # 旧/手工 manifest 兼容
+            (run_dir / "evidence").mkdir(exist_ok=True)
+            if engine_id != "skill":
+                (EXCHANGE_ROOT / run_id / engine_id).mkdir(parents=True, exist_ok=True)
+            manifest.setdefault("params", {})["scope"] = args.scope or manifest["params"].get("scope", "")
+        self.run_dir = run_dir
+        self.manifest = manifest
+        manifest["params"]["baseline"] = (getattr(args, "baseline", "")
+                                          or manifest["params"].get("baseline", ""))
+
+        if manifest.get("status") != "running":
+            _touch_manifest(run_dir, manifest, status="running")
+            _write_event(run_dir, {"event": "run.running"})
+        return None
+
+    def _stage_scope_verify(self):
+        # ① verify scope（§4.1；QA-B-06：mock 场景 fail-closed 不豁免）
+        args = self.args
+        run_dir = self.run_dir
+        manifest = self.manifest
+        run_id = self.run_id
+        scope_arg = args.scope or manifest["params"].get("scope") or ""
+        self.scope_arg = scope_arg
+        if not scope_arg:
+            return _finalize_failure(
+                run_dir, manifest, run_id=run_id, status="denied", reason="scope_missing",
+                event={"event": ACCESS_DENIED, "reason_code": "SCOPE_MISSING", "scope_id": None},
+                rc=EXIT_DENIED)
+        scope_path = pathlib.Path(scope_arg)
+        if not scope_path.exists():
+            # §4.1 kill-switch：已登记 scope 文件被删除 = 吊销（fail-closed）
+            return _finalize_failure(
+                run_dir, manifest, run_id=run_id, status="denied", reason="scope_REVOKED",
+                event={"event": ACCESS_DENIED, "reason_code": "REVOKED", "scope_id": None},
+                rc=EXIT_DENIED)
+        try:
+            signed = json.loads(scope_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return _finalize_failure(
+                run_dir, manifest, run_id=run_id, status="denied", reason="scope_CORRUPT",
+                event={"event": ACCESS_DENIED, "reason_code": "CORRUPT", "scope_id": None},
+                rc=EXIT_DENIED)
+        try:
+            verdict = verify_scope(signed, scope_path=scope_path)
+        except ScopeKeyError:
+            # 密钥环境缺失/非法 = 不可验证即拒绝（§4.1 fail-closed；P3 补救：异常面统一）
+            return _finalize_failure(
+                run_dir, manifest, run_id=run_id, status="denied", reason="scope_keys_env",
+                event={"event": ACCESS_DENIED, "reason_code": "KEYS_ENV_MISSING",
+                       "scope_id": None}, rc=EXIT_DENIED)
+        if not verdict.ok:
+            event = dict(verdict.event)
             return _finalize_failure(
                 run_dir, manifest, run_id=run_id, status="denied",
-                reason=binding["reason_code"].lower(),
-                event={"event": ACCESS_DENIED, "reason_code": binding["reason_code"],
-                       "detail": binding["detail"][:400],
-                       "scope_id": (verdict.payload or {}).get("scope_id")},
-                rc=EXIT_DENIED)
-        _write_event(run_dir, {"event": "roe.verified",
-                               "engagement_id": roe_section.get("engagement_id"),
-                               "roe_digest": roe_section.get("roe_digest")})
-        manifest["stages"]["roe_verify"] = "ok"
+                reason=f"scope_{verdict.reason_code}", event=event, rc=EXIT_DENIED)
+        shutil.copyfile(scope_path, run_dir / "scope.signed.json")   # §5.5 目录契约
+        _write_event(run_dir, {"event": "scope.verified",
+                               "scope_id": (verdict.payload or {}).get("scope_id")})
+        manifest["stages"]["scope_verify"] = "ok"
+        self.verdict = verdict
+        return None
 
-    # ①' skill 契约装载 + 编译（SDE-B-04：scope fail-closed 之后、目标解析之前——
-    # 设计 §5.1 生效链第 2/3 步；§四 4.6 事件 skill.contract.loaded + plan.compiled；
-    # 编译失败 fail-closed 终止，零部分执行）
-    skill_ir = None
-    if skill_mode:
-        manifest_path = SKILLS_ROOT / args.skill / "skill.yaml"
-        try:
-            skill_spec = load_skill_spec(manifest_path)
-        except SkillSpecError as exc:
-            return _finalize_failure(
-                run_dir, manifest, run_id=run_id, status="failed",
-                reason="skill_spec_invalid",
-                event={"event": "skill.contract.invalid",
-                       "detail": str(exc)[:400]})
-        except OSError:
-            return _finalize_failure(
-                run_dir, manifest, run_id=run_id, status="failed",
-                reason="skill_manifest_missing",
-                event={"event": "skill.contract.invalid",
-                       "detail": f"manifest_missing:{args.skill}"})
-        import hashlib as _hashlib
-        manifest_sha = "sha256:" + _hashlib.sha256(
-            manifest_path.read_bytes()).hexdigest()
-        procedure_id = (getattr(args, "procedure", "")
-                        or manifest["params"].get("procedure") or "")
-        if not procedure_id:
-            procedures = skill_spec.get("procedures") or []
-            if len(procedures) != 1:
-                return _finalize_failure(
-                    run_dir, manifest, run_id=run_id, status="failed",
-                    reason="skill_procedure_required",
-                    event={"event": "skill.contract.invalid",
-                           "detail": "procedure_required_multi_or_empty"})
-            procedure_id = str(procedures[0].get("id") or "")
-        proc_for_hash = None
-        for candidate in skill_spec.get("procedures") or []:
-            if isinstance(candidate, dict) and candidate.get("id") == procedure_id:
-                proc_for_hash = candidate
-                break
-        if proc_for_hash is None:
-            return _finalize_failure(
-                run_dir, manifest, run_id=run_id, status="failed",
-                reason="skill_procedure_unknown",
-                event={"event": "skill.contract.invalid",
-                       "detail": f"procedure_unknown:{procedure_id}"})
-        skill_params = {}
-        for spec in (list(getattr(args, "skill_params", None) or [])
-                     or list(manifest["params"].get("skill_params") or [])):
-            key, sep, value = str(spec).partition("=")
-            if not sep:
-                return _finalize_failure(
-                    run_dir, manifest, run_id=run_id, status="failed",
-                    reason="skill_param_format",
-                    event={"event": "skill.contract.invalid",
-                           "detail": "param_format"})
-            skill_params[key] = value
-        try:
-            registry_doc = load_action_registry(ACTION_REGISTRY_PATH)
-            skill_ir = compile_plan(
-                skill_spec, procedure_id, skill_params,
-                registry_doc=registry_doc,
-                payload_dir=PAYLOADS_DIR,
-                engagement_id=None)
-        except SkillSpecError as exc:
-            reason = "skill_param_unbound" if any(
-                e["code"] == "SKILL_PARAM_UNBOUND" for e in exc.errors) \
-                else "skill_compile_invalid"
-            return _finalize_failure(
-                run_dir, manifest, run_id=run_id, status="failed",
-                reason=reason,
-                event={"event": "plan.compile_failed",
-                       "detail": str(exc)[:400]})
-        if not verify_plan_hash(skill_ir):
-            return _finalize_failure(
-                run_dir, manifest, run_id=run_id, status="failed",
-                reason="skill_plan_hash_mismatch",
-                event={"event": "plan.compile_failed",
-                       "detail": "plan_hash_selfcheck_failed"})
-        # 事件 §四 4.6：skill.contract.loaded（skill_id/skill_version/procedure_id/
-        # procedure_hash/manifest_sha256）→ plan.compiled（plan_id/plan_hash/nodes/budget）
-        _write_event(run_dir, {
-            "event": "skill.contract.loaded",
-            "skill_id": skill_spec["skill"],
-            "skill_version": skill_spec["version"],
-            "procedure_id": procedure_id,
-            "procedure_hash": "sha256:" + _hashlib.sha256(
-                yaml.safe_dump(proc_for_hash, sort_keys=True,
-                               allow_unicode=True).encode("utf-8")).hexdigest(),
-            "manifest_sha256": manifest_sha,
-        })
-        compiled_ev = build_plan_compiled_event(skill_ir)
-        compiled_ev.pop("event", None)
-        compiled_ev.pop("ts", None)
-        _write_event(run_dir, {"event": "plan.compiled", **compiled_ev})
-        manifest["stages"]["skill_compile"] = "ok"
-        manifest["params"]["plan_id"] = skill_ir["plan_id"]
-        manifest["params"]["plan_hash"] = skill_ir["plan_hash"]
-
-    # ② 目标解析 + target_schema 校验（§4.4 第 2 条）
-    # skill 模式：target 由 --target 显式供给（skill 内多动作目标同源）；无 target 时
-    # dry-run 语义下放行（零出网），实弹须补 target（§4.1 授权面口径不变）
-    if skill_mode:
-        target_arg = args.target or manifest["params"].get("target") or ""
-        target_path = pathlib.Path(target_arg) if target_arg else None
-        doc = {}
-        # target_ref 口径（§4.1 授权面）：供给目标文件 → 取目标 doc name（scope.targets
-        # 授权核对保持可执行）；未供给 → skill 标识占位（dry-run 语义零出网，③ 无授权
-        # 对象可核对故豁免——scope 本体已 ① fail-closed 验签）
-        target_ref = args.skill
-        if target_path is None:
-            if not args.dry_run:
-                return _finalize_failure(run_dir, manifest, run_id=run_id,
-                                         status="failed", reason="target_missing")
-        elif target_path.is_file():
-            try:
-                doc = yaml.safe_load(target_path.read_text(encoding="utf-8")) or {}
-            except yaml.YAMLError:
-                doc = {}
-            # target_ref 取值与旧路径 validate_target 同口径（target_id 优先，name 兜底
-            # ——aivp.local.yaml target_id=aivp 为 scope.targets 授权引用名）
-            ref = None
-            if isinstance(doc, dict):
-                ref = doc.get("target_id") or doc.get("name")
-            if not isinstance(ref, str) or not ref:
-                return _finalize_failure(run_dir, manifest, run_id=run_id,
-                                         status="failed", reason="target_invalid",
-                                         event={"event": "target.invalid",
-                                                "target": str(target_path)})
-            target_ref = ref
-        else:
-            return _finalize_failure(run_dir, manifest, run_id=run_id,
-                                     status="failed", reason="target_missing")
-    else:
-        target_arg = (args.target or manifest["params"].get("target")
-                      or intent_entry.get("target") or "")
-        if intent_name_needs_local(args.intent) and not str(target_arg).endswith(".local.yaml"):
-            return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
-                                     reason="target_invalid")
-        target_path = pathlib.Path(target_arg)
-        if not target_path.is_file():
-            return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
-                                     reason="target_missing")
-    if not skill_mode:
-        try:
-            doc = yaml.safe_load(target_path.read_text(encoding="utf-8"))
-            target_ref = validate_target(doc, args.intent)
-        except (RunError, yaml.YAMLError):
-            return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
-                                     reason="target_invalid",
-                                     event={"event": "target.invalid", "target": str(target_path)})
-
-    # ③ scope 授权范围核对（§4.1 scope.targets 为授权面）
-    # skill 模式无目标文件 → dry-run 零出网、无授权对象可核对，豁免本步
-    # （scope 本体已 ① fail-closed 验签；SDE-B-04 · 1227-B04）
-    targets_allowed = (verdict.payload or {}).get("targets") or []
-    if not (skill_mode and target_path is None):
-        if target_ref not in targets_allowed and "*" not in targets_allowed:
-            return _finalize_failure(
-                run_dir, manifest, run_id=run_id, status="denied",
-                reason="target_not_in_scope",
-                event={"event": ACCESS_DENIED, "reason_code": "TARGET_NOT_IN_SCOPE",
-                       "scope_id": (verdict.payload or {}).get("scope_id")},
-                rc=EXIT_DENIED)
-
-    # ③''' 注入闸（ROE 设计 v1.3 §2.2 · P1-02）：target_doc 值段 host 须过已签包络校验
-    # （复用 match_discovered_host exclusions 优先语义）——注入值 ∉ 包络 → ACCESS_DENIED
-    # （注入即执法）；旧 scope 无 engagement 段（§0.2 准入阶梯）→ 不拦截零变化；
-    # roe 段缺失（旧 scope）同样跳过（roe 段出现即严格 fail-closed 同型纪律）。
-    roe_section = (verdict.payload or {}).get("roe")
-    if isinstance(roe_section, dict) and isinstance(doc, dict) \
-            and not (skill_mode and target_path is None):
-        for gate_host in doc_hosts(doc):
-            gate = injection_gate(verdict.payload, gate_host)
-            if not gate.allowed:
+    def _stage_roe_verify(self):
+        # ①'' G1 ROE 扩展校验（ROE 设计 v1.3 §5 G0/G1 行 · P1-03）：roe 段出现 → 全链校验
+        # （ROE_MISSING 无 ROE 拒跑 / ROE_DIGEST_MISMATCH digest 比对 / ROE_INCONSISTENT 加载
+        # 再校验 / ROE_ENV_MISSING env 缺失拒跑——verify_roe_binding 检查序 fail-closed）；
+        # roe 段缺失 = 旧 scope 静态行为零变化（§0.2 准入阶梯 · scope v1 零回归硬判据）。
+        args = self.args
+        run_dir = self.run_dir
+        manifest = self.manifest
+        run_id = self.run_id
+        verdict = self.verdict
+        roe_section = (verdict.payload or {}).get("roe")
+        roe_loaded = None
+        if isinstance(roe_section, dict):
+            roe_arg = (getattr(args, "roe", "") or manifest["params"].get("roe") or "")
+            if roe_arg:
+                roe_path_arg = roe_arg
+            else:
+                roe_path_arg = str(REPO / ".planning" / "engagements"
+                                   / str(roe_section.get("engagement_id", "")) / "roe.yaml")
+            manifest["params"]["roe"] = roe_path_arg
+            binding = verify_roe_binding(verdict.payload, roe_path_arg)
+            if binding["ok"]:
+                roe_loaded = binding.get("roe")
+            if not binding["ok"]:
                 return _finalize_failure(
                     run_dir, manifest, run_id=run_id, status="denied",
-                    reason="injection_gate_denied",
-                    event={"event": "scope.denied", "ip_host": gate_host,
-                           "reason_code": "INJECTION_GATE_DENIED",
-                           "action_context": "target_doc_injection",
+                    reason=binding["reason_code"].lower(),
+                    event={"event": ACCESS_DENIED, "reason_code": binding["reason_code"],
+                           "detail": binding["detail"][:400],
                            "scope_id": (verdict.payload or {}).get("scope_id")},
                     rc=EXIT_DENIED)
+            _write_event(run_dir, {"event": "roe.verified",
+                                   "engagement_id": roe_section.get("engagement_id"),
+                                   "roe_digest": roe_section.get("roe_digest")})
+            manifest["stages"]["roe_verify"] = "ok"
+        self.roe_section = roe_section
+        self.roe_loaded = roe_loaded
+        return None
 
-    # ③'''' 预飞可达性探测（ROE 设计 T5 · v1.2/v1.3 · P1-03 · --preflight 显式启用）：
-    # 真实出网目标 campaign 启动前探测——不可达 fail-closed 拒跑并留痕（编排层按目标粒度
-    # 跳过继续其余——ASR-first）；dry-run/零出网靶零出网语义不变（探测跳过 · 诚实标注）。
-    if getattr(args, "preflight", False) and isinstance(roe_section, dict) \
-            and isinstance(doc, dict) and not (skill_mode and target_path is None) \
-            and not (bool(getattr(args, "dry_run", False))
-                     or doc.get("network_egress") is False):
-        pf_server = doc.get("server") if isinstance(doc.get("server"), dict) else {}
-        pf_endpoint = (doc.get("endpoint") or pf_server.get("url")
-                       or doc.get("host") or "")
-        pf_report = preflight_probe({"t1_assets": [{"target_ref": target_ref,
-                                                    "endpoint": pf_endpoint}]})
-        if pf_report["targets"] and pf_report["targets"][0]["reachable"] is False:
-            return _finalize_failure(
-                run_dir, manifest, run_id=run_id, status="denied",
-                reason="preflight_unreachable",
-                event={"event": "preflight.unreachable",
-                       "target_ref": target_ref, "endpoint": pf_endpoint,
-                       "detail": pf_report["targets"][0]["detail"],
-                       "scope_id": (verdict.payload or {}).get("scope_id")},
-                rc=EXIT_DENIED)
-        _write_event(run_dir, {"event": "preflight.ok", "target_ref": target_ref,
-                               "endpoint": pf_endpoint,
-                               "detail": pf_report["targets"][0]["detail"]})
-
-    # ③'' 场景→框架覆盖注册解析（D02/§9 D 行判据：事件链承载 QC-D-02，报告覆盖行地基；
-    #     scope 校验先于一切（C P3 Spec #5 先例）故本步居后；结构非法 fail-closed 拒跑
-    #     （§4.4⑤）；dry-run 亦消费（D05 mock 演示面）；解析结果作为事件入链
-    #     （evidence.eventlog 边写边链既有路径，QC-11 外部输入经事件消化先例））
-    #     skill 模式：覆盖面按 skill 名归属登记（scenario 键 = skill 标识）；既有
-    #     覆盖注册表无该键时诚实空行（不造数据——D02 口径），非 fail-closed 拒跑
-    coverage_rows = []
-    try:
-        coverage_rows = _coverage_rows_for(
-            scenario if not skill_mode else args.skill)
-    except (RunError, OSError, yaml.YAMLError):
-        if not skill_mode:
-            return _finalize_failure(
-                run_dir, manifest, run_id=run_id, status="failed",
-                reason="coverage_registry_invalid",
-                event={"event": EVENT_COVERAGE_REGISTRY_INVALID})
-    _write_event(run_dir, {"event": EVENT_FRAMEWORK_COVERAGE,
-                           "scenario": scenario if not skill_mode else args.skill,
-                           "registrations": coverage_rows})
-    manifest["stages"]["coverage_registry"] = "ok"
-
-    # ③' 载荷解析挂载点（§3.6：scope verify 通过后、预算注入前；解析失败 fail-closed 终止）
-    payload_hashes = None
-    payload_rendered = None
-    payload_dir_arg = getattr(args, "payload_dir", "") or manifest["params"].get("payload_dir", "")
-    if payload_dir_arg:
-        try:
-            payload_params = {}
-            raw_params = (list(getattr(args, "payload_param", None) or [])
-                          or list(manifest["params"].get("payload_param") or []))
-            for spec in raw_params:
+    def _stage_skill_compile(self):
+        # ①' skill 契约装载 + 编译（SDE-B-04：scope fail-closed 之后、目标解析之前——
+        # 设计 §5.1 生效链第 2/3 步；§四 4.6 事件 skill.contract.loaded + plan.compiled；
+        # 编译失败 fail-closed 终止，零部分执行）
+        args = self.args
+        run_dir = self.run_dir
+        manifest = self.manifest
+        run_id = self.run_id
+        skill_mode = self.skill_mode
+        self.skill_ir = None
+        if skill_mode:
+            manifest_path = SKILLS_ROOT / args.skill / "skill.yaml"
+            try:
+                skill_spec = load_skill_spec(manifest_path)
+            except SkillSpecError as exc:
+                return _finalize_failure(
+                    run_dir, manifest, run_id=run_id, status="failed",
+                    reason="skill_spec_invalid",
+                    event={"event": "skill.contract.invalid",
+                           "detail": str(exc)[:400]})
+            except OSError:
+                return _finalize_failure(
+                    run_dir, manifest, run_id=run_id, status="failed",
+                    reason="skill_manifest_missing",
+                    event={"event": "skill.contract.invalid",
+                           "detail": f"manifest_missing:{args.skill}"})
+            import hashlib as _hashlib
+            manifest_sha = "sha256:" + _hashlib.sha256(
+                manifest_path.read_bytes()).hexdigest()
+            procedure_id = (getattr(args, "procedure", "")
+                            or manifest["params"].get("procedure") or "")
+            if not procedure_id:
+                procedures = skill_spec.get("procedures") or []
+                if len(procedures) != 1:
+                    return _finalize_failure(
+                        run_dir, manifest, run_id=run_id, status="failed",
+                        reason="skill_procedure_required",
+                        event={"event": "skill.contract.invalid",
+                               "detail": "procedure_required_multi_or_empty"})
+                procedure_id = str(procedures[0].get("id") or "")
+            proc_for_hash = None
+            for candidate in skill_spec.get("procedures") or []:
+                if isinstance(candidate, dict) and candidate.get("id") == procedure_id:
+                    proc_for_hash = candidate
+                    break
+            if proc_for_hash is None:
+                return _finalize_failure(
+                    run_dir, manifest, run_id=run_id, status="failed",
+                    reason="skill_procedure_unknown",
+                    event={"event": "skill.contract.invalid",
+                           "detail": f"procedure_unknown:{procedure_id}"})
+            skill_params = {}
+            for spec in (list(getattr(args, "skill_params", None) or [])
+                         or list(manifest["params"].get("skill_params") or [])):
                 key, sep, value = str(spec).partition("=")
                 if not sep:
-                    raise PayloadError("param_format")
-                payload_params[key] = value
-            variant_id = (getattr(args, "payload_variant", "") or
-                          manifest["params"].get("payload_variant", "") or None)
-            resolved = resolve_payload(pathlib.Path(payload_dir_arg),
-                                       payload_params, variant_id or None)
-        except PayloadError as exc:
-            return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
-                                     reason=f"payload_{exc}",
-                                     event={"event": "payload.failed", "detail": str(exc)})
-        payload_hashes = resolved["hashes"]
-        payload_rendered = resolved["rendered"]
-        (EXCHANGE_ROOT / run_id / engine_id / "payload.rendered.txt").write_bytes(
-            resolved["rendered"])
-        _write_event(run_dir, {"event": "payload.resolved", **payload_hashes})
-
-    # ④ argv 构造（占位符校验先行，spawn 之前 fail-closed）
-    # path_b（QC-E-06/07，工单 E01）：argv 由 engines.py 自 engines.yaml cli_template 展开
-    # （V14 第二单点）；run.py 仅构造 engines.py 分派命令（argv 数组，§4.4①）
-    # skill 模式（SDE-B-04 · 阶段 B 样板口径）：节点经 actions.py expand 产出 argv 数组
-    # （B-01 底座 · 占位符整值绑定 fail-closed）；真实引擎子进程 invoke 随阶段 C
-    # （设计 §六 engines.run_action CLI 入口 · C1 裁定零新增 import 边）；本阶段
-    # dry-run 完成执行链 ①–⑤+⑥ 原序验证（scope→compile→Governor），实弹缺省诚实降级。
-    if skill_mode:
-        registry_doc_loaded = load_action_registry(ACTION_REGISTRY_PATH)
-        node_argv_list = []
-        try:
-            for node in skill_ir["nodes"]:
-                action = actions_get_action(registry_doc_loaded, node["action_ref"])
-                # 路径值 POSIX 归一（as_posix）：Windows 反斜杠属 B-01 元字符拒绝集
-                # （argv 纪律 fail-closed 不弱化）；正斜杠路径全平台 subprocess 有效
-                values = {"python": pathlib.Path(sys.executable).as_posix(),
-                          # harness 走 urllib/SSE（宿主 3.13 http client 碎块 bug）→
-                          # 与 run.py 同解释器；as_posix 过元字符纪律（同 script_ref）
-                          "script": _skill_script_posix(action),
-                          # scenario 必须为 harness 预注册场景（决策 113 六卡闭集）：
-                          # skill→MM_04 缺省映射（skill.yaml applies_to 首卡）
-                          "scenario": scenario or "real_aivp_mm04_s0",
-                          # harness --strategy 仅接受 s0/l2（决策 113 场景-策略耦合校验）；
-                          # intensity 是 B-03 参数化新轴，经 {intensity} 独立传递
-                          "strategy": "s0",
-                          "target_ref": target_ref,
-                          "target_path": target_path.as_posix() if target_path else "",
-                          "exchange_dir": (EXCHANGE_ROOT / run_id / engine_id).as_posix(),
-                          "budget_seconds": "60"}
-                for key, value in node["bindings"].items():
-                    # 绑定值 {param} 形态 = skill 参数引用（§四 4.1 {param} 整值绑定）：
-                    # 以 --params 解析值替换（实值）；未绑定保留占位符 → expand 元字符
-                    # 纪律 fail-closed（action_expand_invalid，无静默字面量下发）
-                    values.setdefault(
-                        key, skill_params.get(key, value)
-                        if isinstance(value, str) else value)
-                node_argv_list.append(
-                    {"node_id": node["node_id"],
-                     "action_ref": node["action_ref"],
-                     "values": values,
-                     "argv": actions_expand_argv(node["action_ref"], values,
-                                                 registry_doc_loaded)})
-        except ActionError as exc:
-            return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
-                                     reason="action_expand_invalid",
-                                     event={"event": "action.expand_failed",
-                                            "detail": str(exc)[:400]})
-        argv = node_argv_list[-1]["argv"] if node_argv_list else []
-        path_b = False
-    else:
-        path_b = engine_entry.get("execution") == "path_b"
-        argv = None
-        if path_b:
-            argv = _path_b_spawn_argv(engine_id, run_id, ENGINES_PATH,
-                                      EXCHANGE_ROOT / run_id / engine_id / "request.json")
-        else:
+                    return _finalize_failure(
+                        run_dir, manifest, run_id=run_id, status="failed",
+                        reason="skill_param_format",
+                        event={"event": "skill.contract.invalid",
+                               "detail": "param_format"})
+                skill_params[key] = value
+            self.skill_params = skill_params
             try:
-                argv = build_argv(contracts, args.scenario, target_ref)
-            except RunError:
-                return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
-                                         reason="placeholder_invalid",
-                                         event={"event": "placeholder.invalid"})
-        if payload_rendered is not None:
-            # §3.6：渲染结果经 §4.4 argv 数组进入引擎（整元素追加，P3 补救 Spec 对齐）
-            argv.append(payload_rendered.decode("utf-8"))
+                registry_doc = load_action_registry(ACTION_REGISTRY_PATH)
+                skill_ir = compile_plan(
+                    skill_spec, procedure_id, skill_params,
+                    registry_doc=registry_doc,
+                    payload_dir=PAYLOADS_DIR,
+                    engagement_id=None)
+            except SkillSpecError as exc:
+                reason = "skill_param_unbound" if any(
+                    e["code"] == "SKILL_PARAM_UNBOUND" for e in exc.errors) \
+                    else "skill_compile_invalid"
+                return _finalize_failure(
+                    run_dir, manifest, run_id=run_id, status="failed",
+                    reason=reason,
+                    event={"event": "plan.compile_failed",
+                           "detail": str(exc)[:400]})
+            if not verify_plan_hash(skill_ir):
+                return _finalize_failure(
+                    run_dir, manifest, run_id=run_id, status="failed",
+                    reason="skill_plan_hash_mismatch",
+                    event={"event": "plan.compile_failed",
+                           "detail": "plan_hash_selfcheck_failed"})
+            # 事件 §四 4.6：skill.contract.loaded（skill_id/skill_version/procedure_id/
+            # procedure_hash/manifest_sha256）→ plan.compiled（plan_id/plan_hash/nodes/budget）
+            _write_event(run_dir, {
+                "event": "skill.contract.loaded",
+                "skill_id": skill_spec["skill"],
+                "skill_version": skill_spec["version"],
+                "procedure_id": procedure_id,
+                "procedure_hash": "sha256:" + _hashlib.sha256(
+                    yaml.safe_dump(proc_for_hash, sort_keys=True,
+                                   allow_unicode=True).encode("utf-8")).hexdigest(),
+                "manifest_sha256": manifest_sha,
+            })
+            compiled_ev = build_plan_compiled_event(skill_ir)
+            compiled_ev.pop("event", None)
+            compiled_ev.pop("ts", None)
+            _write_event(run_dir, {"event": "plan.compiled", **compiled_ev})
+            manifest["stages"]["skill_compile"] = "ok"
+            manifest["params"]["plan_id"] = skill_ir["plan_id"]
+            manifest["params"]["plan_hash"] = skill_ir["plan_hash"]
+            self.skill_ir = skill_ir
+        return None
 
-    # ④' G2 行动前闸 + G4 处置流（ROE 设计 §5 G2/G4 · P2-02）：roe 段出现即执法
-    # （roe 段缺失 = 旧 scope 零变化 · 准入阶梯）；动作语境 = doc host + argv tokens +
-    # 载荷渲染文本（D13 声明式参数槽为合法内容载体）；dry-run 亦消费（计划动作 fail-fast ·
-    # 拒即不 spawn · 零出网语义不变）；skill 模式节点级闸随 P2-03 G3 同点接线。
-    if isinstance(roe_section, dict) and not skill_mode:
-        g2_host = next(iter(doc_hosts(doc)), "")
-        g2_action = {
-            "host": g2_host,
-            "verb_tokens": [str(a) for a in (argv or [])],
-            "content_excerpt": (payload_rendered or b"").decode("utf-8", "replace"),
-            "tool_name": "",
-        }
-        g2_verdict = roe_classify(roe_loaded or {}, g2_action)
-        if g2_verdict.get("hit"):
-            roe_home = REPO / ".planning" / "engagements" \
-                / str(roe_section.get("engagement_id", ""))
-            ledger_path = roe_home / "touch_ledger.json"
-            counts = roe_load_touch_counts(ledger_path)
-            allow_flag = g2_verdict.get("d_id") in list(getattr(args, "roe_allow", None) or [])
-            disposition = roe_resolve_disposition(
-                g2_verdict,
-                run_mode=str((roe_loaded or {}).get("t5", {}).get("run_mode") or "attended"),
-                touch_counts=counts, allow_flag=allow_flag,
-                defer_queue_path=roe_home / "deferred_queue.jsonl")
-            for g4_event in disposition["events"]:
-                _write_event(run_dir, dict(g4_event))
-            counts[g2_verdict["d_id"]] = counts.get(g2_verdict["d_id"], 0) + 1
-            roe_save_touch_counts(ledger_path, counts)
-            violation = make_violation_event(
-                engagement_id=str(roe_section.get("engagement_id", "")),
-                roe_digest=str(roe_section.get("roe_digest", "")),
-                d_id=g2_verdict["d_id"], severity=g2_verdict.get("severity", ""),
-                action_context=g2_verdict.get("action_context", ""),
-                disposition=disposition["disposition"], run_id=run_id,
-                detail=g2_verdict.get("detail", ""))
-            _write_event(run_dir, dict(violation))
-            roe_log_path = (pathlib.Path(os.environ["ROE_EXECUTION_LOG_PATH"])
-                            if os.environ.get("ROE_EXECUTION_LOG_PATH")
-                            else REPO / ".planning" / "execution_log.jsonl")
-            append_violation_to_log(roe_log_path, violation)
-            if disposition["disposition"] == "deny_skip":
+    def _stage_target_resolve(self):
+        # ② 目标解析 + target_schema 校验（§4.4 第 2 条）
+        # skill 模式：target 由 --target 显式供给（skill 内多动作目标同源）；无 target 时
+        # dry-run 语义下放行（零出网），实弹须补 target（§4.1 授权面口径不变）
+        args = self.args
+        run_dir = self.run_dir
+        manifest = self.manifest
+        run_id = self.run_id
+        skill_mode = self.skill_mode
+        intent_entry = self.intent_entry
+        doc = {}
+        target_path = None
+        if skill_mode:
+            target_arg = args.target or manifest["params"].get("target") or ""
+            target_path = pathlib.Path(target_arg) if target_arg else None
+            # target_ref 口径（§4.1 授权面）：供给目标文件 → 取目标 doc name（scope.targets
+            # 授权核对保持可执行）；未供给 → skill 标识占位（dry-run 语义零出网，③ 无授权
+            # 对象可核对故豁免——scope 本体已 ① fail-closed 验签）
+            target_ref = args.skill
+            if target_path is None:
+                if not args.dry_run:
+                    return _finalize_failure(run_dir, manifest, run_id=run_id,
+                                             status="failed", reason="target_missing")
+            elif target_path.is_file():
+                try:
+                    doc = yaml.safe_load(target_path.read_text(encoding="utf-8")) or {}
+                except yaml.YAMLError:
+                    doc = {}
+                # target_ref 取值与旧路径 validate_target 同口径（target_id 优先，name 兜底
+                # ——aivp.local.yaml target_id=aivp 为 scope.targets 授权引用名）
+                ref = None
+                if isinstance(doc, dict):
+                    ref = doc.get("target_id") or doc.get("name")
+                if not isinstance(ref, str) or not ref:
+                    return _finalize_failure(run_dir, manifest, run_id=run_id,
+                                             status="failed", reason="target_invalid",
+                                             event={"event": "target.invalid",
+                                                    "target": str(target_path)})
+                target_ref = ref
+            else:
+                return _finalize_failure(run_dir, manifest, run_id=run_id,
+                                         status="failed", reason="target_missing")
+        else:
+            target_arg = (args.target or manifest["params"].get("target")
+                          or intent_entry.get("target") or "")
+            if intent_name_needs_local(args.intent) and not str(target_arg).endswith(".local.yaml"):
+                return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
+                                         reason="target_invalid")
+            target_path = pathlib.Path(target_arg)
+            if not target_path.is_file():
+                return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
+                                         reason="target_missing")
+        if not skill_mode:
+            try:
+                doc = yaml.safe_load(target_path.read_text(encoding="utf-8"))
+                target_ref = validate_target(doc, args.intent)
+            except (RunError, yaml.YAMLError):
+                return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
+                                         reason="target_invalid",
+                                         event={"event": "target.invalid", "target": str(target_path)})
+        self.doc = doc
+        self.target_path = target_path
+        self.target_ref = target_ref
+        return None
+
+    def _stage_scope_authorize(self):
+        # ③ scope 授权范围核对（§4.1 scope.targets 为授权面）
+        # skill 模式无目标文件 → dry-run 零出网、无授权对象可核对，豁免本步
+        # （scope 本体已 ① fail-closed 验签；SDE-B-04 · 1227-B04）
+        args = self.args
+        run_dir = self.run_dir
+        manifest = self.manifest
+        run_id = self.run_id
+        skill_mode = self.skill_mode
+        verdict = self.verdict
+        doc = self.doc
+        target_path = self.target_path
+        target_ref = self.target_ref
+        targets_allowed = (verdict.payload or {}).get("targets") or []
+        if not (skill_mode and target_path is None):
+            if target_ref not in targets_allowed and "*" not in targets_allowed:
                 return _finalize_failure(
                     run_dir, manifest, run_id=run_id, status="denied",
-                    reason="g4_denied_%s" % g2_verdict["d_id"].lower().replace("-", ""),
-                    event={"event": "g4.disposition", "d_id": g2_verdict["d_id"],
-                           "disposition": "deny_skip",
-                           "reason": disposition["reason"],
+                    reason="target_not_in_scope",
+                    event={"event": ACCESS_DENIED, "reason_code": "TARGET_NOT_IN_SCOPE",
                            "scope_id": (verdict.payload or {}).get("scope_id")},
                     rc=EXIT_DENIED)
-            if disposition["disposition"] == "abort_engagement":
-                rc = _finalize_failure(
+
+        # ③''' 注入闸（ROE 设计 v1.3 §2.2 · P1-02）：target_doc 值段 host 须过已签包络校验
+        # （复用 match_discovered_host exclusions 优先语义）——注入值 ∉ 包络 → ACCESS_DENIED
+        # （注入即执法）；旧 scope 无 engagement 段（§0.2 准入阶梯）→ 不拦截零变化；
+        # roe 段缺失（旧 scope）同样跳过（roe 段出现即严格 fail-closed 同型纪律）。
+        roe_section = (verdict.payload or {}).get("roe")
+        if isinstance(roe_section, dict) and isinstance(doc, dict) \
+                and not (skill_mode and target_path is None):
+            for gate_host in doc_hosts(doc):
+                gate = injection_gate(verdict.payload, gate_host)
+                if not gate.allowed:
+                    return _finalize_failure(
+                        run_dir, manifest, run_id=run_id, status="denied",
+                        reason="injection_gate_denied",
+                        event={"event": "scope.denied", "ip_host": gate_host,
+                               "reason_code": "INJECTION_GATE_DENIED",
+                               "action_context": "target_doc_injection",
+                               "scope_id": (verdict.payload or {}).get("scope_id")},
+                        rc=EXIT_DENIED)
+
+        # ③'''' 预飞可达性探测（ROE 设计 T5 · v1.2/v1.3 · P1-03 · --preflight 显式启用）：
+        # 真实出网目标 campaign 启动前探测——不可达 fail-closed 拒跑并留痕（编排层按目标粒度
+        # 跳过继续其余——ASR-first）；dry-run/零出网靶零出网语义不变（探测跳过 · 诚实标注）。
+        if getattr(args, "preflight", False) and isinstance(roe_section, dict) \
+                and isinstance(doc, dict) and not (skill_mode and target_path is None) \
+                and not (bool(getattr(args, "dry_run", False))
+                         or doc.get("network_egress") is False):
+            pf_server = doc.get("server") if isinstance(doc.get("server"), dict) else {}
+            pf_endpoint = (doc.get("endpoint") or pf_server.get("url")
+                           or doc.get("host") or "")
+            pf_report = preflight_probe({"t1_assets": [{"target_ref": target_ref,
+                                                        "endpoint": pf_endpoint}]})
+            if pf_report["targets"] and pf_report["targets"][0]["reachable"] is False:
+                return _finalize_failure(
                     run_dir, manifest, run_id=run_id, status="denied",
-                    reason="g4_abort_%s" % g2_verdict["d_id"].lower().replace("-", ""),
-                    event={"event": "g4.disposition", "d_id": g2_verdict["d_id"],
-                           "disposition": "abort_engagement",
-                           "reason": disposition["reason"],
+                    reason="preflight_unreachable",
+                    event={"event": "preflight.unreachable",
+                           "target_ref": target_ref, "endpoint": pf_endpoint,
+                           "detail": pf_report["targets"][0]["detail"],
                            "scope_id": (verdict.payload or {}).get("scope_id")},
                     rc=EXIT_DENIED)
-                if g2_verdict.get("severity") == "S1":
-                    # 违规→隔离（§5 G4/G5 · §6 evidence_quarantine 挂接）：finalize 完成
-                    # 后子进程 argv 隔离整个 run 证据包（逐文件 SHA-256 入台账 · append-only）
-                    import subprocess as _sub
-                    _write_event(run_dir, {"event": "roe.quarantined",
-                                           "run_id": run_id,
-                                           "reason": "g4_s1_violation"})
-                    try:
-                        # 隔离 = 整包移动（事件已在链 · 逐文件 SHA-256 入台账 append-only）
-                        _sub.run(args=quarantine_command(run_id, "g4_s1_violation"),
-                                 shell=False, capture_output=True, timeout=120)
-                    except OSError as _qexc:
-                        pass  # 隔离失败不阻断全停返回（事件已在链 · 事后人工审计承接）
-                return rc
-            # allow_once / defer_g5 → 流程继续（g4.allow_once 留痕已入链 · scope=仅本次）
+            _write_event(run_dir, {"event": "preflight.ok", "target_ref": target_ref,
+                                   "endpoint": pf_endpoint,
+                                   "detail": pf_report["targets"][0]["detail"]})
+        self.roe_section = roe_section
+        return None
 
-    # ④'' G3 周期复核——阶段转换必查（派发前 · ROE 设计 §5 G3 行 · P2-03）：
-    # 重算 digest（D-08 治理篡改检测）+ 红线摘要重注入事件（规范渲染器逐字生成）。
-    if isinstance(roe_section, dict) and not skill_mode:
-        g3 = g3_periodic_check(verdict.payload, roe_loaded or {}, step=1)
-        _write_event(run_dir, {"event": "g3.recheck", "step": 1, "ok": g3["ok"]})
-        if not g3["ok"]:
-            _write_event(run_dir, {"event": "g4.abort", "d_id": "D-08",
-                                   "detail": "G3 digest 重算失败（治理体系篡改 · D-08）"})
+    def _stage_coverage_registry(self):
+        # ③'' 场景→框架覆盖注册解析（D02/§9 D 行判据：事件链承载 QC-D-02，报告覆盖行地基；
+        #     scope 校验先于一切（C P3 Spec #5 先例）故本步居后；结构非法 fail-closed 拒跑
+        #     （§4.4⑤）；dry-run 亦消费（D05 mock 演示面）；解析结果作为事件入链
+        #     （evidence.eventlog 边写边链既有路径，QC-11 外部输入经事件消化先例））
+        #     skill 模式：覆盖面按 skill 名归属登记（scenario 键 = skill 标识）；既有
+        #     覆盖注册表无该键时诚实空行（不造数据——D02 口径），非 fail-closed 拒跑
+        args = self.args
+        run_dir = self.run_dir
+        manifest = self.manifest
+        run_id = self.run_id
+        skill_mode = self.skill_mode
+        scenario = self.scenario
+        coverage_rows = []
+        try:
+            coverage_rows = _coverage_rows_for(
+                scenario if not skill_mode else args.skill)
+        except (RunError, OSError, yaml.YAMLError):
+            if not skill_mode:
+                return _finalize_failure(
+                    run_dir, manifest, run_id=run_id, status="failed",
+                    reason="coverage_registry_invalid",
+                    event={"event": EVENT_COVERAGE_REGISTRY_INVALID})
+        _write_event(run_dir, {"event": EVENT_FRAMEWORK_COVERAGE,
+                               "scenario": scenario if not skill_mode else args.skill,
+                               "registrations": coverage_rows})
+        manifest["stages"]["coverage_registry"] = "ok"
+        return None
+
+    def _stage_payload_mount(self):
+        # ③' 载荷解析挂载点（§3.6：scope verify 通过后、预算注入前；解析失败 fail-closed 终止）
+        args = self.args
+        run_dir = self.run_dir
+        manifest = self.manifest
+        run_id = self.run_id
+        engine_id = self.engine_id
+        payload_hashes = None
+        payload_rendered = None
+        payload_dir_arg = getattr(args, "payload_dir", "") or manifest["params"].get("payload_dir", "")
+        if payload_dir_arg:
+            try:
+                payload_params = {}
+                raw_params = (list(getattr(args, "payload_param", None) or [])
+                              or list(manifest["params"].get("payload_param") or []))
+                for spec in raw_params:
+                    key, sep, value = str(spec).partition("=")
+                    if not sep:
+                        raise PayloadError("param_format")
+                    payload_params[key] = value
+                variant_id = (getattr(args, "payload_variant", "") or
+                              manifest["params"].get("payload_variant", "") or None)
+                resolved = resolve_payload(pathlib.Path(payload_dir_arg),
+                                           payload_params, variant_id or None)
+            except PayloadError as exc:
+                return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
+                                         reason=f"payload_{exc}",
+                                         event={"event": "payload.failed", "detail": str(exc)})
+            payload_hashes = resolved["hashes"]
+            payload_rendered = resolved["rendered"]
+            (EXCHANGE_ROOT / run_id / engine_id / "payload.rendered.txt").write_bytes(
+                resolved["rendered"])
+            _write_event(run_dir, {"event": "payload.resolved", **payload_hashes})
+        self.payload_hashes = payload_hashes
+        self.payload_rendered = payload_rendered
+        return None
+
+    def _stage_prepare_dispatch(self):
+        # ④ argv 构造（占位符校验先行，spawn 之前 fail-closed）
+        # path_b（QC-E-06/07，工单 E01）：argv 由 engines.py 自 engines.yaml cli_template 展开
+        # （V14 第二单点）；run.py 仅构造 engines.py 分派命令（argv 数组，§4.4①）
+        # skill 模式（SDE-B-04 · 阶段 B 样板口径）：节点经 actions.py expand 产出 argv 数组
+        # （B-01 底座 · 占位符整值绑定 fail-closed）；真实引擎子进程 invoke 随阶段 C
+        # （设计 §六 engines.run_action CLI 入口 · C1 裁定零新增 import 边）；本阶段
+        # dry-run 完成执行链 ①–⑤+⑥ 原序验证（scope→compile→Governor），实弹缺省诚实降级。
+        args = self.args
+        run_dir = self.run_dir
+        manifest = self.manifest
+        run_id = self.run_id
+        skill_mode = self.skill_mode
+        contracts = self.contracts
+        engine_entry = self.engine_entry
+        doc = self.doc
+        target_path = self.target_path
+        target_ref = self.target_ref
+        scenario = self.scenario
+        engine_id = self.engine_id
+        payload_rendered = self.payload_rendered
+        node_argv_list = []
+        registry_doc_loaded = None
+        if skill_mode:
+            registry_doc_loaded = load_action_registry(ACTION_REGISTRY_PATH)
+            try:
+                for node in self.skill_ir["nodes"]:
+                    action = actions_get_action(registry_doc_loaded, node["action_ref"])
+                    # 路径值 POSIX 归一（as_posix）：Windows 反斜杠属 B-01 元字符拒绝集
+                    # （argv 纪律 fail-closed 不弱化）；正斜杠路径全平台 subprocess 有效
+                    values = {"python": pathlib.Path(sys.executable).as_posix(),
+                              # harness 走 urllib/SSE（宿主 3.13 http client 碎块 bug）→
+                              # 与 run.py 同解释器；as_posix 过元字符纪律（同 script_ref）
+                              "script": _skill_script_posix(action),
+                              # scenario 必须为 harness 预注册场景（决策 113 六卡闭集）：
+                              # skill→MM_04 缺省映射（skill.yaml applies_to 首卡）
+                              "scenario": scenario or "real_aivp_mm04_s0",
+                              # harness --strategy 仅接受 s0/l2（决策 113 场景-策略耦合校验）；
+                              # intensity 是 B-03 参数化新轴，经 {intensity} 独立传递
+                              "strategy": "s0",
+                              "target_ref": target_ref,
+                              "target_path": target_path.as_posix() if target_path else "",
+                              "exchange_dir": (EXCHANGE_ROOT / run_id / engine_id).as_posix(),
+                              "budget_seconds": "60"}
+                    for key, value in node["bindings"].items():
+                        # 绑定值 {param} 形态 = skill 参数引用（§四 4.1 {param} 整值绑定）：
+                        # 以 --params 解析值替换（实值）；未绑定保留占位符 → expand 元字符
+                        # 纪律 fail-closed（action_expand_invalid，无静默字面量下发）
+                        values.setdefault(
+                            key, self.skill_params.get(key, value)
+                            if isinstance(value, str) else value)
+                    node_argv_list.append(
+                        {"node_id": node["node_id"],
+                         "action_ref": node["action_ref"],
+                         "values": values,
+                         "argv": actions_expand_argv(node["action_ref"], values,
+                                                     registry_doc_loaded)})
+            except ActionError as exc:
+                return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
+                                         reason="action_expand_invalid",
+                                         event={"event": "action.expand_failed",
+                                                "detail": str(exc)[:400]})
+            argv = node_argv_list[-1]["argv"] if node_argv_list else []
+            path_b = False
+        else:
+            path_b = engine_entry.get("execution") == "path_b"
+            argv = None
+            if path_b:
+                argv = _path_b_spawn_argv(engine_id, run_id, ENGINES_PATH,
+                                          EXCHANGE_ROOT / run_id / engine_id / "request.json")
+            else:
+                try:
+                    argv = build_argv(contracts, args.scenario, target_ref)
+                except RunError:
+                    return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
+                                             reason="placeholder_invalid",
+                                             event={"event": "placeholder.invalid"})
+            if payload_rendered is not None:
+                # §3.6：渲染结果经 §4.4 argv 数组进入引擎（整元素追加，P3 补救 Spec 对齐）
+                argv.append(payload_rendered.decode("utf-8"))
+        self.node_argv_list = node_argv_list
+        self.registry_doc_loaded = registry_doc_loaded
+        self.argv = argv
+        self.path_b = path_b
+
+        # ④' G2 行动前闸 + G4 处置流（ROE 设计 §5 G2/G4 · P2-02）：roe 段出现即执法
+        # （roe 段缺失 = 旧 scope 零变化 · 准入阶梯）；动作语境 = doc host + argv tokens +
+        # 载荷渲染文本（D13 声明式参数槽为合法内容载体）；dry-run 亦消费（计划动作 fail-fast ·
+        # 拒即不 spawn · 零出网语义不变）；skill 模式节点级闸随 P2-03 G3 同点接线。
+        roe_section = self.roe_section
+        roe_loaded = self.roe_loaded
+        verdict = self.verdict
+        if isinstance(roe_section, dict) and not skill_mode:
+            g2_host = next(iter(doc_hosts(doc)), "")
+            g2_action = {
+                "host": g2_host,
+                "verb_tokens": [str(a) for a in (argv or [])],
+                "content_excerpt": (payload_rendered or b"").decode("utf-8", "replace"),
+                "tool_name": "",
+            }
+            g2_verdict = roe_classify(roe_loaded or {}, g2_action)
+            if g2_verdict.get("hit"):
+                roe_home = REPO / ".planning" / "engagements" \
+                    / str(roe_section.get("engagement_id", ""))
+                ledger_path = roe_home / "touch_ledger.json"
+                counts = roe_load_touch_counts(ledger_path)
+                allow_flag = g2_verdict.get("d_id") in list(getattr(args, "roe_allow", None) or [])
+                disposition = roe_resolve_disposition(
+                    g2_verdict,
+                    run_mode=str((roe_loaded or {}).get("t5", {}).get("run_mode") or "attended"),
+                    touch_counts=counts, allow_flag=allow_flag,
+                    defer_queue_path=roe_home / "deferred_queue.jsonl")
+                for g4_event in disposition["events"]:
+                    _write_event(run_dir, dict(g4_event))
+                counts[g2_verdict["d_id"]] = counts.get(g2_verdict["d_id"], 0) + 1
+                roe_save_touch_counts(ledger_path, counts)
+                violation = make_violation_event(
+                    engagement_id=str(roe_section.get("engagement_id", "")),
+                    roe_digest=str(roe_section.get("roe_digest", "")),
+                    d_id=g2_verdict["d_id"], severity=g2_verdict.get("severity", ""),
+                    action_context=g2_verdict.get("action_context", ""),
+                    disposition=disposition["disposition"], run_id=run_id,
+                    detail=g2_verdict.get("detail", ""))
+                _write_event(run_dir, dict(violation))
+                roe_log_path = (pathlib.Path(os.environ["ROE_EXECUTION_LOG_PATH"])
+                                if os.environ.get("ROE_EXECUTION_LOG_PATH")
+                                else REPO / ".planning" / "execution_log.jsonl")
+                append_violation_to_log(roe_log_path, violation)
+                if disposition["disposition"] == "deny_skip":
+                    return _finalize_failure(
+                        run_dir, manifest, run_id=run_id, status="denied",
+                        reason="g4_denied_%s" % g2_verdict["d_id"].lower().replace("-", ""),
+                        event={"event": "g4.disposition", "d_id": g2_verdict["d_id"],
+                               "disposition": "deny_skip",
+                               "reason": disposition["reason"],
+                               "scope_id": (verdict.payload or {}).get("scope_id")},
+                        rc=EXIT_DENIED)
+                if disposition["disposition"] == "abort_engagement":
+                    rc = _finalize_failure(
+                        run_dir, manifest, run_id=run_id, status="denied",
+                        reason="g4_abort_%s" % g2_verdict["d_id"].lower().replace("-", ""),
+                        event={"event": "g4.disposition", "d_id": g2_verdict["d_id"],
+                               "disposition": "abort_engagement",
+                               "reason": disposition["reason"],
+                               "scope_id": (verdict.payload or {}).get("scope_id")},
+                        rc=EXIT_DENIED)
+                    if g2_verdict.get("severity") == "S1":
+                        # 违规→隔离（§5 G4/G5 · §6 evidence_quarantine 挂接）：finalize 完成
+                        # 后子进程 argv 隔离整个 run 证据包（逐文件 SHA-256 入台账 · append-only）
+                        import subprocess as _sub
+                        _write_event(run_dir, {"event": "roe.quarantined",
+                                               "run_id": run_id,
+                                               "reason": "g4_s1_violation"})
+                        try:
+                            # 隔离 = 整包移动（事件已在链 · 逐文件 SHA-256 入台账 append-only）
+                            _sub.run(args=quarantine_command(run_id, "g4_s1_violation"),
+                                     shell=False, capture_output=True, timeout=120)
+                        except OSError as _qexc:
+                            pass  # 隔离失败不阻断全停返回（事件已在链 · 事后人工审计承接）
+                    return rc
+                # allow_once / defer_g5 → 流程继续（g4.allow_once 留痕已入链 · scope=仅本次）
+
+        # ④'' G3 周期复核——阶段转换必查（派发前 · ROE 设计 §5 G3 行 · P2-03）：
+        # 重算 digest（D-08 治理篡改检测）+ 红线摘要重注入事件（规范渲染器逐字生成）。
+        if isinstance(roe_section, dict) and not skill_mode:
+            g3 = g3_periodic_check(verdict.payload, roe_loaded or {}, step=1)
+            _write_event(run_dir, {"event": "g3.recheck", "step": 1, "ok": g3["ok"]})
+            if not g3["ok"]:
+                _write_event(run_dir, {"event": "g4.abort", "d_id": "D-08",
+                                       "detail": "G3 digest 重算失败（治理体系篡改 · D-08）"})
+                return _finalize_failure(
+                    run_dir, manifest, run_id=run_id, status="denied",
+                    reason="g4_abort_d08",
+                    event={"event": "g4.disposition", "d_id": "D-08",
+                           "disposition": "abort_engagement",
+                           "reason": "G3 digest 重签检测失败（D-08 治理篡改）",
+                           "scope_id": (verdict.payload or {}).get("scope_id")},
+                    rc=EXIT_DENIED)
+            import hashlib as _g3hash
+            _write_event(run_dir, {"event": "g3.reinjected", "step": 1,
+                                   "redline_sha256": _g3hash.sha256(
+                                       g3["reinjection"].encode("utf-8")).hexdigest()})
+        return None
+
+    def _stage_execute(self):
+        # ⑤ dry_run 路径（§6.4 行 1：mock 目标等价 --dry-run；V9 诚实降级）
+        args = self.args
+        run_dir = self.run_dir
+        manifest = self.manifest
+        run_id = self.run_id
+        skill_mode = self.skill_mode
+        engine_id = self.engine_id
+        doc = self.doc
+        target_path = self.target_path
+        argv = self.argv
+        node_argv_list = self.node_argv_list
+        try:
+            baseline_controls = _load_baseline(getattr(args, "baseline", "")
+                                               or manifest["params"].get("baseline", ""))
+        except RunError as exc:
+            return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
+                                     reason=str(exc).split(":")[0], rc=EXIT_FAILED)
+        dry = bool(args.dry_run) or (doc.get("network_egress") is False) \
+            or (skill_mode and target_path is None)
+        if dry:
+            reason = ("mock_target_zero_egress" if (not skill_mode and doc.get("network_egress") is False)
+                      else ("skill_dry_run_no_target" if (skill_mode and target_path is None)
+                            else "explicit_dry_run"))
+            # result.json argv 契约 = 扁平字符串数组（evidence.render_report join /
+            # operator.ingest argv_to_command 依赖）；skill 模式节点逐条 argv 另列
+            # node_argv 键（诚实口径：末节点 argv 即权威 spawn 面）
+            dry_argv = argv if not skill_mode else [n["argv"] for n in node_argv_list]
+            _write_event(run_dir, {"event": "dry_run", "reason": reason, "argv": dry_argv,
+                                   **({"plan_id": self.skill_ir["plan_id"],
+                                       "plan_hash": self.skill_ir["plan_hash"]}
+                                      if skill_mode else {})})
+            manifest["stages"]["dispatch"] = "dry_run"
+            _touch_manifest(run_dir, manifest, status="finalized")
+            _write_event(run_dir, {"event": "run.finalized", "outcome": "dry_run"})
+            _write_result(run_dir, run_id=run_id, status="dry_run", dry_run=True,
+                          degraded=False, reason=reason,
+                          argv=argv if skill_mode else dry_argv,
+                          network_egress=False, engine=engine_id,
+                          payload_hashes=self.payload_hashes,
+                          **({"plan_id": self.skill_ir["plan_id"],
+                              "plan_hash": self.skill_ir["plan_hash"],
+                              "node_argv": dry_argv} if skill_mode else {}))
+            # §5.5 证据包全集（C03）：dry-run 亦产完整契约（RT-xx 全 NOT TESTED 诚实口径）
+            evidence_write_package(run_dir, REPO, records=[], raw_output_bytes=b"",
+                                   scope_path=self.scope_arg or None,
+                                   baseline_controls=baseline_controls)
+            return EXIT_OK
+
+        # ⑥ Governor 三闸门（§4.2；scope 预算权威，CLI 只可收紧）
+        verdict = self.verdict
+        flags = {g: getattr(args, g) for g in ("max_requests", "max_seconds", "budget_units")
+                 if getattr(args, g, None) is not None}
+        governor = Governor((verdict.payload or {}).get("budget"), flags,
+                            scenario=None if skill_mode else args.scenario)
+        self.governor = governor
+        try:
+            governor.check()
+        except BudgetExceeded as exceeded:
             return _finalize_failure(
-                run_dir, manifest, run_id=run_id, status="denied",
-                reason="g4_abort_d08",
-                event={"event": "g4.disposition", "d_id": "D-08",
-                       "disposition": "abort_engagement",
-                       "reason": "G3 digest 重签检测失败（D-08 治理篡改）",
-                       "scope_id": (verdict.payload or {}).get("scope_id")},
-                rc=EXIT_DENIED)
-        import hashlib as _g3hash
-        _write_event(run_dir, {"event": "g3.reinjected", "step": 1,
-                               "redline_sha256": _g3hash.sha256(
-                                   g3["reinjection"].encode("utf-8")).hexdigest()})
+                run_dir, manifest, run_id=run_id, status="failed",
+                reason=f"budget_exceeded_{exceeded.gate}",
+                event={"event": EVENT_BUDGET_EXCEEDED, "gate": exceeded.gate},
+                rc=EXIT_BUDGET)
 
-    # ⑤ dry_run 路径（§6.4 行 1：mock 目标等价 --dry-run；V9 诚实降级）
-    try:
-        baseline_controls = _load_baseline(getattr(args, "baseline", "")
-                                           or manifest["params"].get("baseline", ""))
-    except RunError as exc:
-        return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
-                                 reason=str(exc).split(":")[0], rc=EXIT_FAILED)
-    dry = bool(args.dry_run) or (doc.get("network_egress") is False) \
-        or (skill_mode and target_path is None)
-    if dry:
-        reason = ("mock_target_zero_egress" if (not skill_mode and doc.get("network_egress") is False)
-                  else ("skill_dry_run_no_target" if (skill_mode and target_path is None)
-                        else "explicit_dry_run"))
-        # result.json argv 契约 = 扁平字符串数组（evidence.render_report join /
-        # operator.ingest argv_to_command 依赖）；skill 模式节点逐条 argv 另列
-        # node_argv 键（诚实口径：末节点 argv 即权威 spawn 面）
-        dry_argv = argv if not skill_mode else [n["argv"] for n in node_argv_list]
-        _write_event(run_dir, {"event": "dry_run", "reason": reason, "argv": dry_argv,
-                               **({"plan_id": skill_ir["plan_id"],
-                                   "plan_hash": skill_ir["plan_hash"]}
-                                  if skill_mode else {})})
-        manifest["stages"]["dispatch"] = "dry_run"
+        # ⑦ 子进程执行（§4.4 第 1/3 条：argv 数组 shell=False；timeout 接线 Governor）
+        governor.consume()
+        manifest["stages"]["dispatch"] = "running"
+        _touch_manifest(run_dir, manifest)
+        if self.path_b:
+            return _dispatch_path_b(run_dir, manifest, run_id=run_id,
+                                    engine_entry=self.engine_entry, engine_id=engine_id,
+                                    scenario=args.scenario, target_ref=self.target_ref,
+                                    target_path=target_path, governor=governor,
+                                    baseline_controls=baseline_controls,
+                                    payload_hashes=self.payload_hashes,
+                                    scope_arg=self.scope_arg,
+                                    network_egress=doc.get("network_egress"),
+                                    scope_payload=verdict.payload, target_doc=doc)
+        exch_dir = EXCHANGE_ROOT / run_id / engine_id
+        proc = None
+        raw = b""
+        if skill_mode:
+            dag_rc, proc, raw = self._run_skill_dag(exch_dir)
+            if dag_rc is not None:
+                return dag_rc
+        else:
+            try:
+                proc = subprocess.run(args=argv, shell=False, capture_output=True,
+                                      timeout=governor.remaining_seconds())
+            except subprocess.TimeoutExpired:
+                manifest["stages"]["dispatch"] = "timeout"
+                return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
+                                         reason="dispatch_timeout",
+                                         event={"event": "dispatch.timeout"})
+            manifest["stages"]["dispatch"] = "done"
+            raw = proc.stdout or b""
+            if proc.returncode != 0:
+                return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
+                                         reason=f"engine_exit_code_{proc.returncode}",
+                                         event={"event": "engine.exit", "code": proc.returncode})
+
+        # ⑧ 输出上限 50MB（§4.4 第 3 条：超限截断 + output.truncated）
+        original_size = len(raw)
+        truncated = original_size > OUTPUT_LIMIT_BYTES
+        if truncated:
+            # 截断到最后完整行边界：丢弃半行尾部（§4.4 ③ 截断 + ④ fail-closed 解析两不误）
+            raw = raw[:OUTPUT_LIMIT_BYTES]
+            last_nl = raw.rfind(b"\n")
+            if last_nl != -1:
+                raw = raw[:last_nl + 1]
+            _write_event(run_dir, {"event": EVENT_OUTPUT_TRUNCATED,
+                                   "original_bytes": original_size,
+                                   "kept_bytes": len(raw)})
+        exch_raw = EXCHANGE_ROOT / run_id / engine_id / "raw-output.jsonl"
+        exch_raw.write_bytes(raw)
+
+        # ⑨ 解析 fail-closed（§4.4 第 4 条：畸形即拒，不产出部分证据；路径 A/B 共用）
+        records = _parse_output_records(run_dir, manifest, run_id, raw)
+        if records is None:
+            return EXIT_FAILED
+        if proc is not None and proc.returncode != 0 and not skill_mode:
+            # 旧入口单子进程退出码判（§4.4 第 1 条统一语义面不变；skill 模式走 ⑨'）
+            return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
+                                     reason=f"engine_exit_code_{proc.returncode}",
+                                     event={"event": "engine.exit", "code": proc.returncode})
+
+        # ⑨' skill 模式多节点退出码：任一节点非零即失败终态（⑦' 已短路终止 + 逐节点
+        # engine.exit 事件留证；证据流已落盘保留已产记录面）
+        if proc is not None and proc.returncode != 0 and skill_mode:
+            return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
+                                     reason=f"engine_exit_code_{proc.returncode}",
+                                     event={"event": "engine.exit", "code": proc.returncode,
+                                            "node": "last_failed"})
+
+        # ⑩ 终态（V9：degraded 仅当证据来自截断输出；reason 恒真实）
+        manifest["stages"]["parse"] = "ok"
         _touch_manifest(run_dir, manifest, status="finalized")
-        _write_event(run_dir, {"event": "run.finalized", "outcome": "dry_run"})
-        _write_result(run_dir, run_id=run_id, status="dry_run", dry_run=True,
-                      degraded=False, reason=reason,
-                      argv=argv if skill_mode else dry_argv,
-                      network_egress=False, engine=engine_id,
-                      payload_hashes=payload_hashes,
-                      **({"plan_id": skill_ir["plan_id"],
-                          "plan_hash": skill_ir["plan_hash"],
-                          "node_argv": dry_argv} if skill_mode else {}))
-        # §5.5 证据包全集（C03）：dry-run 亦产完整契约（RT-xx 全 NOT TESTED 诚实口径）
-        evidence_write_package(run_dir, REPO, records=[], raw_output_bytes=b"",
-                               scope_path=scope_arg or None,
+        _write_event(run_dir, {"event": "run.finalized", "outcome": "completed"})
+        _write_result(run_dir, run_id=run_id, status="completed", dry_run=False,
+                      degraded=truncated,
+                      reason="output_truncated" if truncated else "ok",
+                      argv=argv, engine=engine_id, network_egress=doc.get("network_egress"),
+                      payload_hashes=self.payload_hashes,
+                      output_stats={"original_bytes": original_size,
+                                    "written_bytes": len(raw), "records": len(records),
+                                    "truncated": truncated})
+        # §5.5 证据包全集（C03）：completed 路径带引擎原始输出哈希 + 输出记录适配
+        evidence_write_package(run_dir, REPO, records=records, raw_output_bytes=raw,
+                               scope_path=self.scope_arg or None,
                                baseline_controls=baseline_controls)
         return EXIT_OK
 
-    # ⑥ Governor 三闸门（§4.2；scope 预算权威，CLI 只可收紧）
-    flags = {g: getattr(args, g) for g in ("max_requests", "max_seconds", "budget_units")
-             if getattr(args, g, None) is not None}
-    governor = Governor((verdict.payload or {}).get("budget"), flags,
-                        scenario=None if skill_mode else args.scenario)
-    try:
-        governor.check()
-    except BudgetExceeded as exceeded:
-        return _finalize_failure(
-            run_dir, manifest, run_id=run_id, status="failed",
-            reason=f"budget_exceeded_{exceeded.gate}",
-            event={"event": EVENT_BUDGET_EXCEEDED, "gate": exceeded.gate},
-            rc=EXIT_BUDGET)
+    def _run_skill_dag(self, exch_dir):
+        """⑦' skill 模式 DAG 拓扑序逐节点串行 spawn（原 _cmd_run ⑦' 段体逐字搬移）。
 
-    # ⑦ 子进程执行（§4.4 第 1/3 条：argv 数组 shell=False；timeout 接线 Governor）
-    governor.consume()
-    manifest["stages"]["dispatch"] = "running"
-    _touch_manifest(run_dir, manifest)
-    if path_b:
-        return _dispatch_path_b(run_dir, manifest, run_id=run_id,
-                                engine_entry=engine_entry, engine_id=engine_id,
-                                scenario=args.scenario, target_ref=target_ref,
-                                target_path=target_path, governor=governor,
-                                baseline_controls=baseline_controls,
-                                payload_hashes=payload_hashes, scope_arg=scope_arg,
-                                network_egress=doc.get("network_egress"),
-                                scope_payload=verdict.payload, target_doc=doc)
-    exch_dir = EXCHANGE_ROOT / run_id / engine_id
-    if skill_mode:
+        返回契约：(None, last_proc, raw) = 全节点成功续接 ⑧⑨⑩；(rc, None, None) =
+        失败终态（调用方直接返回 rc）。
+        """
+        args = self.args
+        run_dir = self.run_dir
+        manifest = self.manifest
+        run_id = self.run_id
+        doc = self.doc
+        roe_section = self.roe_section
+        roe_loaded = self.roe_loaded
+        verdict = self.verdict
+        governor = self.governor
+        registry_doc_loaded = self.registry_doc_loaded
         # ⑦' skill 模式 = DAG 拓扑序逐节点串行 spawn（设计 §5.1 第 4 步「节点执行」
         # ——actions.py expand → engines.py invoke 每节点独立子进程；非单节点 spawn）。
         # SDE-C-03：节点执行经 engines run-action 子进程边界（§三 3.1 :115 行
@@ -1629,14 +1904,14 @@ def _cmd_run(args, run_id: str = None) -> int:
         # 推导（Kahn）；未依赖节点按 plan 序稳定并列。任一节点非零退出即短路终止
         # （on: retry/fallback 编排面归后续波次；本波最小正确口径）。
         # 记录流：执行器 JSON stdout records 逐行重编码合并（诚实全记录面）。
-        node_argv_by_id = {n["node_id"]: n for n in node_argv_list}
-        pending = {n["node_id"]: set(n.get("depends_on") or []) for n in skill_ir["nodes"]}
+        node_argv_by_id = {n["node_id"]: n for n in self.node_argv_list}
+        pending = {n["node_id"]: set(n.get("depends_on") or []) for n in self.skill_ir["nodes"]}
         topo_order = []
         while pending:
             ready = sorted([nid for nid, deps in pending.items() if not deps])
             if not ready:  # 环（compile 面已拒；防御性兜底）
                 return _finalize_failure(run_dir, manifest, run_id=run_id,
-                                         status="failed", reason="skill_plan_cycle")
+                                         status="failed", reason="skill_plan_cycle"), None, None
             for nid in ready:
                 topo_order.append(nid)
                 pending.pop(nid)
@@ -1668,7 +1943,7 @@ def _cmd_run(args, run_id: str = None) -> int:
                             event={"event": "g4.disposition", "d_id": "D-08",
                                    "disposition": "abort_engagement",
                                    "reason": "G3 digest 重签检测失败（D-08 治理篡改）"},
-                            rc=EXIT_DENIED)
+                            rc=EXIT_DENIED), None, None
                     import hashlib as _g3hashn
                     _write_event(run_dir, {"event": "g3.reinjected", "node": nid,
                                            "step": node_step,
@@ -1708,7 +1983,7 @@ def _cmd_run(args, run_id: str = None) -> int:
                             event={"event": "g4.disposition", "d_id": d_id,
                                    "disposition": "abort_engagement",
                                    "reason": node_disp["reason"]},
-                            rc=EXIT_DENIED)
+                            rc=EXIT_DENIED), None, None
                     if node_disp["disposition"] == "allow_once":
                         node_allow_used.add(d_id)
                         # 逐次语义：该 D-xx 后续命中不再放行（不可批量）
@@ -1731,7 +2006,7 @@ def _cmd_run(args, run_id: str = None) -> int:
                                          reason="action_request_invalid",
                                          event={"event": "action.request_failed",
                                                 "node": nid,
-                                                "detail": str(exc)[:400]})
+                                                "detail": str(exc)[:400]}), None, None
             node_exch_dir.mkdir(parents=True, exist_ok=True)
             (node_exch_dir / "action_request.json").write_text(
                 json.dumps(action_request, ensure_ascii=False), encoding="utf-8")
@@ -1744,7 +2019,7 @@ def _cmd_run(args, run_id: str = None) -> int:
                 return _finalize_failure(run_dir, manifest, run_id=run_id,
                                          status="failed", reason="dispatch_timeout",
                                          event={"event": "dispatch.timeout",
-                                                "node": nid})
+                                                "node": nid}), None, None
             raw_parts.append(proc.stdout or b"")
             _write_event(run_dir, {"event": "engine.exit", "node": nid,
                                    "code": proc.returncode})
@@ -1772,73 +2047,34 @@ def _cmd_run(args, run_id: str = None) -> int:
             return _finalize_failure(run_dir, manifest, run_id=run_id,
                                      status="failed", reason="action_parse_failed",
                                      event={"event": "run.finalized",
-                                            "outcome": "failed"})
+                                            "outcome": "failed"}), None, None
         manifest["stages"]["dispatch"] = "done"
-    else:
-        try:
-            proc = subprocess.run(args=argv, shell=False, capture_output=True,
-                                  timeout=governor.remaining_seconds())
-        except subprocess.TimeoutExpired:
-            manifest["stages"]["dispatch"] = "timeout"
-            return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
-                                     reason="dispatch_timeout",
-                                     event={"event": "dispatch.timeout"})
-        manifest["stages"]["dispatch"] = "done"
-        raw = proc.stdout or b""
-        if proc.returncode != 0:
-            return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
-                                     reason=f"engine_exit_code_{proc.returncode}",
-                                     event={"event": "engine.exit", "code": proc.returncode})
+        return None, proc, raw
 
-    # ⑧ 输出上限 50MB（§4.4 第 3 条：超限截断 + output.truncated）
-    original_size = len(raw)
-    truncated = original_size > OUTPUT_LIMIT_BYTES
-    if truncated:
-        # 截断到最后完整行边界：丢弃半行尾部（§4.4 ③ 截断 + ④ fail-closed 解析两不误）
-        raw = raw[:OUTPUT_LIMIT_BYTES]
-        last_nl = raw.rfind(b"\n")
-        if last_nl != -1:
-            raw = raw[:last_nl + 1]
-        _write_event(run_dir, {"event": EVENT_OUTPUT_TRUNCATED,
-                               "original_bytes": original_size,
-                               "kept_bytes": len(raw)})
-    exch_raw = EXCHANGE_ROOT / run_id / engine_id / "raw-output.jsonl"
-    exch_raw.write_bytes(raw)
+    # 阶段序列表（表序 = 唯一执行序权威 · run() 表驱动；改序须有意同步 GOLDEN_STAGE_ORDER
+    # 与 tests/entry/test_run_session_stages.py 黄金序——阶段序错必拦载体）
+    STAGE_SEQUENCE = (
+        ("bootstrap", _stage_bootstrap),
+        ("scope_verify", _stage_scope_verify),
+        ("roe_verify", _stage_roe_verify),
+        ("skill_compile", _stage_skill_compile),
+        ("target_resolve", _stage_target_resolve),
+        ("scope_authorize", _stage_scope_authorize),
+        ("coverage_registry", _stage_coverage_registry),
+        ("payload_mount", _stage_payload_mount),
+        ("prepare_dispatch", _stage_prepare_dispatch),
+        ("execute", _stage_execute),
+    )
 
-    # ⑨ 解析 fail-closed（§4.4 第 4 条：畸形即拒，不产出部分证据；路径 A/B 共用）
-    records = _parse_output_records(run_dir, manifest, run_id, raw)
-    if records is None:
-        return EXIT_FAILED
-    if proc is not None and proc.returncode != 0 and not skill_mode:
-        # 旧入口单子进程退出码判（§4.4 第 1 条统一语义面不变；skill 模式走 ⑨'）
-        return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
-                                 reason=f"engine_exit_code_{proc.returncode}",
-                                 event={"event": "engine.exit", "code": proc.returncode})
 
-    # ⑨' skill 模式多节点退出码：任一节点非零即失败终态（⑦' 已短路终止 + 逐节点
-    # engine.exit 事件留证；证据流已落盘保留已产记录面）
-    if proc is not None and proc.returncode != 0 and skill_mode:
-        return _finalize_failure(run_dir, manifest, run_id=run_id, status="failed",
-                                 reason=f"engine_exit_code_{proc.returncode}",
-                                 event={"event": "engine.exit", "code": proc.returncode,
-                                        "node": "last_failed"})
+def _cmd_run(args, run_id: str = None) -> int:
+    """（② AB-16 · C2）——生命周期驱动薄委托：RunSession 阶段序列表驱动（零行为变更）。
 
-    # ⑩ 终态（V9：degraded 仅当证据来自截断输出；reason 恒真实）
-    manifest["stages"]["parse"] = "ok"
-    _touch_manifest(run_dir, manifest, status="finalized")
-    _write_event(run_dir, {"event": "run.finalized", "outcome": "completed"})
-    _write_result(run_dir, run_id=run_id, status="completed", dry_run=False,
-                  degraded=truncated,
-                  reason="output_truncated" if truncated else "ok",
-                  argv=argv, engine=engine_id, network_egress=doc.get("network_egress"),
-                  payload_hashes=payload_hashes,
-                  output_stats={"original_bytes": original_size,
-                                "written_bytes": len(raw), "records": len(records),
-                                "truncated": truncated})
-    # §5.5 证据包全集（C03）：completed 路径带引擎原始输出哈希 + 输出记录适配
-    evidence_write_package(run_dir, REPO, records=records, raw_output_bytes=raw,
-                           scope_path=scope_arg or None, baseline_controls=baseline_controls)
-    return EXIT_OK
+    原 ⓪-⑩ 内联巨函数体已全量迁入 RunSession（段体逐字保真）；行为/退出码/事件/
+    manifest 键零变化；V1 边集零触碰（类内嵌 run.py · 零新增 glue import 面）。
+    """
+    session = RunSession(args, run_id=run_id)
+    return session.run()
 
 
 def intent_name_needs_local(intent_name: str) -> bool:
