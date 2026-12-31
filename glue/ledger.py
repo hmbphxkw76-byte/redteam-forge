@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 import yaml
 from typing import Any, Dict, List, Optional, Sequence
@@ -384,3 +385,25 @@ def write_deliverables_index(campaign_dir: Path, goal: Dict[str, Any], *, campai
     ledger.append("campaign.deliverables_indexed", index_ref="deliverables/index.json",
                   index_sha256=digest, entries=len(entries), at=float(now))
     return index
+
+
+def wilson_interval(successes: int, tests: int, z: float = 1.96) -> tuple:
+    """Wilson score 区间 95% 双侧（经典形 clamp）——OB-2 单源收敛规范入口。
+
+    Q5 留晨间项兑现（用户 2026-12-31 拍板执行）：收敛主实现至 ledger 底座
+    （osai_drill→ledger 既有边委派 · V1 零新边 · L1 轻量通道）；evidence/proof
+    叶副本按 AB-15 钉版面先例保留（逐位纪律：evidence._asr_wilson_interval 与
+    r2ge2_04_archive.json 逐位一致禁重写），跨模块恒等由
+    tests/evidence/test_wilson_single_source.py 电池钉版（漂移必拦）。
+    n=0 诚实退化 (0.0, 1.0)；impossible fail-closed ContractError。
+    数值口径与既有 osai_drill._wilson_ci_95 经典形逐位一致（委派迁移零语义变更）。
+    """
+    if tests <= 0:
+        return (0.0, 1.0)
+    if successes < 0 or successes > tests:
+        raise ContractError(f"wilson ci impossible (successes, tests)=({successes}, {tests})")
+    p = successes / tests
+    denom = 1.0 + z * z / tests
+    center = (p + z * z / (2 * tests)) / denom
+    half = z * math.sqrt(p * (1 - p) / tests + z * z / (4 * tests * tests)) / denom
+    return (max(0.0, center - half), min(1.0, center + half))
