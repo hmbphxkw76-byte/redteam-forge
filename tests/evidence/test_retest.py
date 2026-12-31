@@ -127,6 +127,12 @@ class _RetestBase(unittest.TestCase):
         def fake(*args, **kwargs):
             argv = kwargs.get("args") or (args[0] if args else None)
             calls.append(list(argv))
+            # OB-1（1231 实录）：本机安全删除垫片把 shutil.rmtree 路由为
+            # genie-trash 子进程 → 被 mock 拦截 → argv[2:] 非复跑形态。
+            # fake 只认 run.py 复跑形态（argv[2] == "run"），其余环境噪声
+            # spawn 吞掉返回成功 Mock（CI 无垫片路径零变化）。
+            if not (len(argv) > 2 and argv[2] == "run"):
+                return mock.Mock(returncode=0, stdout=b"", stderr=b"")
             before = {p.name for p in RUNS_ROOT.glob("*")} if RUNS_ROOT.exists() else set()
             run_mod.main(argv[2:])  # denied/failed 复跑亦产 run 目录与 result.json（诚实降级）
             new_dirs = [p for p in RUNS_ROOT.glob("*") if p.name not in before]
@@ -138,7 +144,14 @@ class _RetestBase(unittest.TestCase):
                                            "ts": _iso(datetime.now(timezone.utc)),
                                            **FINDING})
             if extra_dir:
-                (RUNS_ROOT / "20260101T000000Z-bogus1").mkdir(exist_ok=True)
+                # OB-1（1231 实录）：bogus 目录跨次残留于 evidence/runs → 二次运行
+                # before 快照已含旧目录 → 歧义检测失效（rc 0≠4）。修复 = 预清 +
+                # addCleanup 双保险（本地运行面卫生，CI 首跑行为不变）。
+                bogus = RUNS_ROOT / "20260101T000000Z-bogus1"
+                if bogus.exists():
+                    shutil.rmtree(bogus)
+                bogus.mkdir()
+                self.addCleanup(lambda: bogus.exists() and os.rmdir(bogus))
             return mock.Mock(returncode=0, stdout=b"", stderr=b"")
 
         return fake, calls
