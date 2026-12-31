@@ -326,7 +326,7 @@ class TestNightSkillV15Contract(unittest.TestCase):
         with io.open(SKILL_MD, "r", encoding="utf-8") as f:
             text = f.read()
         self.assertIn("## 记录", text, "缺「记录」节（缺口①）")
-        self.assertIn('version: "1.7"', text, "frontmatter 版本须为 1.7（随 bump 同步演进）")
+        self.assertIn('version: "1.8"', text, "frontmatter 版本须为 1.8（随 bump 同步演进）")
         fm = text.split("---")[1]
         self.assertIn("记录节", fm, "description 须声明记录节")
 
@@ -649,7 +649,7 @@ class TestNightSkillV17Contract(unittest.TestCase):
     def test_skill_md_version_and_v17_row(self):
         with io.open(SKILL_MD, "r", encoding="utf-8") as f:
             text = f.read()
-        self.assertIn('version: "1.7"', text, "frontmatter 版本须为 1.7")
+        self.assertIn('version: "1.8"', text, "frontmatter 版本须为 1.8（随 bump 同步演进）")
         self.assertIn("注册表核查", text, "决策表缺 v1.7 注册表核查行")
 
     def test_manual_v29_cleanup_section(self):
@@ -711,7 +711,7 @@ class TestNightSkillV17Contract(unittest.TestCase):
                           "night-relay-ops.md")
         with io.open(ww, "r", encoding="utf-8") as f:
             text = f.read()
-        self.assertIn('skill_version: "1.7"', text)
+        self.assertIn('skill_version: "1.8"', text)
 
 
 class TestNightSkillV18HeartbeatlessContract(unittest.TestCase):

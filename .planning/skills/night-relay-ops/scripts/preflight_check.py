@@ -418,7 +418,7 @@ def main() -> int:
     if hard_fail:
         print("判定: 拦截部署（S4 门槛：任一项 FAIL = 不部署）—— 排障后复跑")
         return 1
-    print("判定: 八项全过 —— 可部署（建议心跳追加 preflight-8-8-pass 留痕）")
+    print("判定: 八项全过 —— 可部署（建议追踪器快照追加 preflight-8-8-pass 留痕，无心跳）")
     return 0
 
 
