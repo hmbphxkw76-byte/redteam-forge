@@ -185,6 +185,19 @@ jobs:
             python "$v"
           done
 
+      - name: P6 porcelain 净前移（工作树净 = PR 门末端兜底；基线 4.6 节建议 6 · AB-19）
+        run: |
+          # 基线 4.6 节建议 6（P6 工作树/仓库根产物残留）：porcelain 净检查前移
+          # 到 PR 门末端——生成类步骤全部完成后，工作树必须零残留：生成块未
+          # 提交、垃圾文件入库、步骤意外产物一律 exit 1。契约载体 =
+          # tests/governance/test_p5_failure_carriers.py（步骤在位性 + 位次钉住）。
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "P6 FAIL: PR 门工作树非净（产物残留/生成块未提交/步骤意外产物）："
+            git status --porcelain
+            exit 1
+          fi
+          echo "P6 OK: porcelain 净（工作树零残留）"
+
   # ── 架构文档一致性 job（v7.0 新增，ARCH-SSOT-001）─────────────────────────────────
   # docs/architecture/chapters/08 §8.3 第 4 类 job：dist 重组装 diff 校验 + § 引用可解析/
   # 版本三处一致/锚点唯一/注册表一致/归档指针纪律。两脚本仅 stdlib，无需 venv/PyYAML。

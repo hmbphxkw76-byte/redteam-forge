@@ -1,0 +1,25 @@
+# config/orchestration/version_ripples.yaml — SSOT 升版涟漪清单（声明式单源）
+# AB-19 · P2（基线 4.6 节建议 4：升版涟漪清单机械化）：SSOT plan 版本升版时
+# 照单执行；lint 检查 12（check_version_ripples）机械校验全部条目随 SSOT 当前
+# 版本升版——漏改任一条目 = 升版涟漪缺口必拦（报错点名条目与路径）。
+# 削减条目 = 门禁弱化必拦（tests/governance/test_p5_failure_carriers.py 钉住集）；
+# 增项走变更控制（同步钉住集与消费端解析器；schema_version 递增纪律）。
+# 版本行模式以 {version} 为机械替换占位符（运行时以 SSOT 当前 plan 版本实替，含 v 前缀——gen.agents_version() 口径，pattern 内禁再写字面 v）。
+schema_version: 1
+ripples:
+  - id: agents_header
+    path: AGENTS.md
+    pattern: 'plan: {version}'
+    description: AGENTS.md 头部版本行（版本 SSOT）
+  - id: index_header
+    path: docs/architecture/INDEX.md
+    pattern: 'plan: {version}'
+    description: 架构 SSOT INDEX 版本行
+  - id: dist_header
+    path: docs/architecture/dist/merged_full.md
+    pattern: 'plan: {version}'
+    description: dist 生成物头部版本行（禁手改，随重组装再生）
+  - id: changelog_latest
+    path: .planning/governance/architecture_changelog.md
+    pattern: '| {version} |'
+    description: 架构 changelog 最新升版登记行

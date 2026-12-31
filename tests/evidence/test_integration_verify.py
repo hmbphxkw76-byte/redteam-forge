@@ -267,6 +267,50 @@ class TestV14SyntaxDiff(_IntegrationBase):
                                  f"{path.name} 语法行计数漂移（期望 {expected}）")
 
 
+# V1 精确边集（登记面单一出处；与 SSOT 登记面对账由 TestV1ImportGraph 断言承载）。
+# AB-19 P3：从断言内联字面量提取为模块常量 + 漂移点名报告函数（基线 4.6 节
+# 建议 8「V1 报错文案点名应登记边」）——零行为变更（边集与判据逐字保真），
+# 供 tests/governance/test_p5_failure_carriers.py 载体矩阵复放消费。
+EXPECTED_V1_EDGES = {("run", "scope"), ("run", "payloads"), ("run", "evidence"),
+                     ("run", "roe"),
+                     ("roe", "scope"),
+                     ("run", "actions"), ("run", "skillbook"), ("run", "skillspec"),
+                     ("retest", "evidence"), ("orchestrate", "opsec"),
+                     ("operator", "ledger"), ("context", "ledger"),
+                     ("planner", "context"), ("orchestrate", "planner"),
+                     ("orchestrate", "ledger"), ("orchestrate", "budget_governance"),
+                     ("orchestrate", "approval"),
+                     ("budget_governance", "ledger"), ("budget_governance", "opsec"),
+                     ("approval", "ledger"), ("orchestrate", "osai_drill"),
+                     ("osai_drill", "ledger"), ("osai_drill", "orchestrate"),
+                     ("skillbook", "skillspec"), ("skillspec", "payloads"),
+                     ("scope", "ledger"), ("opsec", "ledger"),
+                     ("verifiers", "ledger"), ("skillbook", "ledger"),
+                     ("payloads", "ledger"), ("planner", "ledger"),
+                     ("roe", "ledger")}
+
+
+def v1_edge_drift_report(edges, expected_edges=None):
+    """P3 点名报告（基线 4.6 节建议 8 · AB-19）：V1 精确边集漂移时报错文案点名
+    ——未登记新边（必须先走变更控制登记 V1 边集再落码）/ 已登记边缺失（登记面
+    与实跑面不符）。零漂移返回空串；供 TestV1ImportGraph 断言消息与
+    tests/governance/test_p5_failure_carriers.py 载体矩阵复放消费。"""
+    if expected_edges is None:
+        expected_edges = EXPECTED_V1_EDGES
+    extra = sorted(set(edges) - set(expected_edges))
+    missing = sorted(set(expected_edges) - set(edges))
+    if not extra and not missing:
+        return ""
+    parts = ["P3 点名："]
+    if extra:
+        parts.append("未登记新边（必须先走变更控制登记 V1 边集，禁先落码后补登记）："
+                     + "、".join("%s→%s" % e for e in extra))
+    if missing:
+        parts.append("已登记边缺失（登记面与实跑面不符——回滚实跑面或走变更控制补登记）："
+                     + "、".join("%s→%s" % e for e in missing))
+    return "；".join(parts)
+
+
 class TestV1ImportGraph(_IntegrationBase):
     """V1（部分）：glue 已建文件单向 import 静态扫描（AST 级）。"""
 
@@ -297,23 +341,7 @@ class TestV1ImportGraph(_IntegrationBase):
                             edges.add((path.stem, alias.name.split(".")[1]))
                             imported.add(alias.name.split(".")[1])
             glue_imports[path.stem] = imported
-        self.assertEqual(edges, {("run", "scope"), ("run", "payloads"), ("run", "evidence"),
-                                 ("run", "roe"),
-                                 ("roe", "scope"),
-                                 ("run", "actions"), ("run", "skillbook"), ("run", "skillspec"),
-                                 ("retest", "evidence"), ("orchestrate", "opsec"),
-                                 ("operator", "ledger"), ("context", "ledger"),
-                                 ("planner", "context"), ("orchestrate", "planner"),
-                                 ("orchestrate", "ledger"), ("orchestrate", "budget_governance"),
-                                 ("orchestrate", "approval"),
-                                 ("budget_governance", "ledger"), ("budget_governance", "opsec"),
-                                 ("approval", "ledger"), ("orchestrate", "osai_drill"),
-                                 ("osai_drill", "ledger"), ("osai_drill", "orchestrate"),
-                                 ("skillbook", "skillspec"), ("skillspec", "payloads"),
-                                 ("scope", "ledger"), ("opsec", "ledger"),
-                                 ("verifiers", "ledger"), ("skillbook", "ledger"),
-                                 ("payloads", "ledger"), ("planner", "ledger"),
-                                 ("roe", "ledger")},
+        self.assertEqual(edges, EXPECTED_V1_EDGES,
                          f"V1：glue import 面必须为单向无反向（run→scope/payloads/evidence"
                          f" + run→actions + run→skillbook + run→skillspec"
                          f"〔SDE-B-04 白名单：--skill 增量入口——设计 §六 :332 行"
@@ -414,7 +442,8 @@ class TestV1ImportGraph(_IntegrationBase):
                          f" recon 自含预留）→ 保留本地实现零契约变更，口径由一致性电池"
                          f" 钉版（漂移必拦）；ledger 零 glue import 底座无环，单向无"
                          f" 反向边〕）；"
-                         f"实际 {sorted(edges)}")
+                         f"实际 {sorted(edges)}"
+                         + v1_edge_drift_report(edges, EXPECTED_V1_EDGES))
         self.assertEqual(glue_imports.get("engines"), set(),
                          "E01/QC-E-06：engines.py 自含实现——零 glue import（子进程边界，"
                          "V1 精确边集不破的前提）")
