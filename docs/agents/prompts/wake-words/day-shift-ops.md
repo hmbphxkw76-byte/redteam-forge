@@ -2,7 +2,7 @@
 wake_word: 白班
 aliases: ["白天开发", "交接夜跑"]
 skill_source: .planning/skills/day-shift-ops/SKILL.md
-skill_version: "1.3"
+skill_version: "1.4"
 ---
 
 # 白班（day-shift-ops）唤醒词入口

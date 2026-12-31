@@ -2,7 +2,7 @@
 wake_word: 夜验
 aliases: ["跑夜跑验收自测", "夜跑自测"]
 skill_source: .planning/skills/night-relay-ops/SKILL.md
-skill_version: "1.7"
+skill_version: "1.8"
 ---
 
 # 夜验（night-relay-ops）唤醒词入口

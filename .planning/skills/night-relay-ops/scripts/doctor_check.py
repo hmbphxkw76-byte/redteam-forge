@@ -1,21 +1,25 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""night-relay-ops 排障辅助检 doctor（决策表高频行机械化载体 · v1.5）。
+"""night-relay-ops 排障辅助检 doctor（决策表高频行机械化载体 · v1.8）。
 
-定位（SKILL.md 六：与手册分工边界）：preflight 七项之外的排障辅助检，
-三检查独立开关（--check f1,f2,f3）；F1 = 交互项辅助（SKIP 语义）、
-F2 = advisory（无实弹先例禁门禁）、F3 = 门禁（旧错必失败实证）。
+定位（SKILL.md 六：与手册分工边界）：preflight 八项之外的排障辅助检，
+四检查独立开关（--check f1,f2,f3,f4）；F1 = 交互项辅助（SKIP 语义）、
+F2 = advisory（无实弹先例禁门禁）、F3 = 门禁（旧错必失败实证）、
+F4 = 无心跳三重现势判据（手册 v3.0 2.1.A/2.1.B④/2.2.C，fail-closed）。
 
-三检查与决策表行对应（先例见 SKILL.md 四）：
+四检查与决策表行对应（先例见 SKILL.md 四）：
 - F1 doctor_next_run_at_slots  → 决策表行「nextRunAt 与队列槽位行不一致」
   （决策 158 锚点滑动实录；注册面 automation 清单产出，比对由会话执行）
 - F2 doctor_superseded_scan    → 决策表行「ledger 追加时发现该单已被他方
   标终态」（手册 2.1.G 写序列化对象；真实账本零实弹先例 → advisory）
 - F3 doctor_worktree_hygiene   → 决策表行「收口后远端目录残留」
   （12-25 nru 实录；手册 2.1.B v2.5 防线对象；旧错必失败门禁）
+- F4 doctor_inflight_disposition → 决策表行「执行体挂起占锁与遗弃接管」
+  （AB-13 173min / AB-14 ~205min 实录；取消强制心跳行，判据全落锁 mtime
+  + append-only 账本 + open PR / 远端 auto/* 分支三重现势）
 
 退出码：0 = 无拦截项；1 = 门禁 FAIL（fail-closed）。零 glue import。
-用法：python .planning/skills/night-relay-ops/scripts/doctor_check.py [--repo R] [--check f1,f2,f3]
+用法：python .planning/skills/night-relay-ops/scripts/doctor_check.py [--repo R] [--check f1,f2,f3,f4]
 """
 from __future__ import annotations
 
@@ -24,10 +28,18 @@ import io
 import json
 import os
 import re
+import subprocess
 import sys
+from datetime import datetime, timedelta
 
 LEDGER_REL = os.path.join(".planning", "execution_log.jsonl")
 HEARTBEAT_REL = os.path.join(".workbuddy", "night-relay-heartbeat.log")
+LOCK_REL = os.path.join(".workbuddy", "night-relay.lock")
+
+# 手册 v3.0 无心跳判据常量（75/120 联动，差值 45min 防锁与工单抖动）
+STALE_LOCK_MIN = 75
+INFLIGHT_ABANDON_MIN = 120
+TERMINAL_EVENTS = ("workorder_done", "workorder_blocked", "workorder_takeover", "ticket_done")
 
 
 # ---------------------------------------------------------------- F1
@@ -129,17 +141,126 @@ def doctor_worktree_hygiene(repo: str) -> tuple[bool, str]:
     return True, "F3 PASS: worktree 全部健康（无残留）"
 
 
+# ---------------------------------------------------------------- F4
+def classify_inflight_disposition(lock_age_min: float, start_age_min: float,
+                                  has_open_pr: bool = False,
+                                  has_remote_branch: bool = False) -> str:
+    """无心跳三重现势判据（手册 v3.0 2.1.A / 2.1.B④）。
+
+    优先级：遗弃终判 > 在飞续收 > 锁陈旧接管 > 工单让行 > 锁让行。
+    旧 90/150min 阈值与心跳行不参与判定（旧错必失败见 tests/governance/
+    test_night_relay_skill.py TestNightSkillV18HeartbeatlessContract）。
+    """
+    if start_age_min > INFLIGHT_ABANDON_MIN and not has_open_pr and not has_remote_branch:
+        return "abandoned"
+    if has_open_pr or has_remote_branch:
+        return "in_progress_continue"
+    if lock_age_min > STALE_LOCK_MIN:
+        return "takeover-stale-lock"
+    if start_age_min > 0:
+        return "yield-inflight"
+    return "yield-mutex"
+
+
+def stall_five_conditions(ledger_quiet: bool, no_auto_branch: bool,
+                          no_open_pr: bool, stale_or_missing_lock: bool,
+                          status_unchanged: bool) -> bool:
+    """手册 v3.0 2.2.C 五条件停滞判定（取消心跳零新增行条件）。
+
+    连续两轮全满足才报警；单轮无变化不报，防误杀在飞。
+    """
+    return bool(ledger_quiet and no_auto_branch and no_open_pr
+                and stale_or_missing_lock and status_unchanged)
+
+
+def _parse_event_ts(ts: str) -> datetime | None:
+    try:
+        dt = datetime.fromisoformat(str(ts).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    if dt.tzinfo is None:
+        dt = dt.astimezone()
+    return dt
+
+
+def doctor_inflight_disposition(repo: str) -> tuple[bool, str]:
+    """F4 无心跳在飞判据载体（fail-closed 账本；锁 mtime + 账本 + 分支三重现势）。
+
+    open PR 注册面不可脚本直读 → 默认 False 并输出会话核验指令；若会话核出
+    open PR 则按 classify_inflight_disposition 覆盖判 in_progress_continue
+    （禁判遗弃，防误杀在飞）。心跳文件存在与否不影响本判定。
+    """
+    ledger = os.path.join(repo, LEDGER_REL)
+    if not os.path.isfile(ledger):
+        return False, "F4 FAIL: 账本缺失（fail-closed）"
+    last_start = None
+    last_start_idx = -1
+    try:
+        with io.open(ledger, "r", encoding="utf-8") as f:
+            for idx, line in enumerate(f):
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    rec = json.loads(line)
+                except Exception as e:
+                    return False, f"F4 FAIL: 账本第 {idx + 1} 行损坏（fail-closed）: {e}"
+                if rec.get("event") == "workorder_start":
+                    last_start = rec
+                    last_start_idx = idx
+                elif rec.get("event") in TERMINAL_EVENTS:
+                    if last_start is not None and (
+                            not rec.get("workorder")
+                            or rec.get("workorder") == last_start.get("workorder")):
+                        last_start = None
+    except OSError as e:
+        return False, f"F4 FAIL: 账本读取失败（fail-closed）: {e}"
+
+    lock = os.path.join(repo, LOCK_REL)
+    now = datetime.now().astimezone()
+    if os.path.isfile(lock):
+        lock_age_min = (now - datetime.fromtimestamp(
+            os.path.getmtime(lock), tz=now.tzinfo)).total_seconds() / 60.0
+    else:
+        lock_age_min = STALE_LOCK_MIN + 1
+
+    if last_start is None:
+        return True, ("F4 PASS: 账本无未终态 workorder_start（锁龄 "
+                      f"{lock_age_min:.1f}min 阈值 {STALE_LOCK_MIN}min · 无心跳判据）")
+
+    dt = _parse_event_ts(last_start.get("ts", ""))
+    if dt is None:
+        return False, "F4 FAIL: 末 workorder_start 时间戳不可解析（fail-closed）"
+    start_age_min = max(0.0, (now - dt).total_seconds() / 60.0)
+
+    out = subprocess.run(
+        ["git", "-C", repo, "branch", "-r", "--list", "origin/auto/*"],
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
+    )
+    has_remote_branch = bool(out.stdout.strip())
+    disp = classify_inflight_disposition(
+        lock_age_min, start_age_min, False, has_remote_branch)
+    return True, (
+        f"F4 PASS: {disp}（锁龄 {lock_age_min:.1f}min/{STALE_LOCK_MIN}min · "
+        f"start 龄 {start_age_min:.1f}min/{INFLIGHT_ABANDON_MIN}min · "
+        f"远端 auto/* 分支={has_remote_branch} · 无心跳判据）"
+        " · 会话核验指令: gh pr list --state open 若该单存在 open PR，"
+        "覆盖判 in_progress_continue（禁判遗弃）"
+    )
+
+
 CHECKS = {
     "f1": doctor_next_run_at_slots,
     "f2": doctor_superseded_scan,
     "f3": doctor_worktree_hygiene,
+    "f4": doctor_inflight_disposition,
 }
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="night-relay-ops doctor 排障辅助检")
     ap.add_argument("--repo", default=os.getcwd())
-    ap.add_argument("--check", default="f1,f2,f3",
+    ap.add_argument("--check", default="f1,f2,f3,f4",
                     help="逗号分隔检查项（默认全跑）")
     args = ap.parse_args(argv)
     repo = os.path.abspath(args.repo)

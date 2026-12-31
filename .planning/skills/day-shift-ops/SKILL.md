@@ -1,6 +1,6 @@
 ---
 name: day-shift-ops
-version: "1.3"
+version: "1.4"
 description: redteam-forge 白天开发流程技能——高攻击成功率居首的自主择优、L1 过程/L2 靶场双域数据分析反哺、日→夜自动交接七检（G1–G7）与预确认桥接；v1.1 增 apply 在飞检测防双派发 + append 分支 B 机械载体（最小写窗/禁触 status 列）；v1.2 增分层判据规范出处薄指针（chapters/00 0.4 节）、夜间 L1 信号口径（night_metrics 双源并入 day_metrics 单一出处）与排障先例薄指针（夜验决策表，不复制行）；v1.3 增 G7 后台任务清算自检（交接前会话后台任务逐项处置留痕，禁静默滞留，手册 v2.9 2.8 节 A 判据对偶载体）。白天开发、收工交接或显式「交接夜跑」时使用。
 ---
 
@@ -35,7 +35,7 @@ description: redteam-forge 白天开发流程技能——高攻击成功率居�
 4. **L3 吞吐与效率**：并发度、槽位利用率、交接覆盖率、分析时效（次级目标）。
 5. 冲突处理：L0 > L1 > L2 > L3；L1 与 SSOT/架构规则冲突时**禁私改方案或绕过确认点**，走 dev-workflow P4 变更控制。分层判据规范出处 = SSOT `docs/architecture/chapters/00` 0.4 节（薄指针，禁复制原文）。
 6. **未决事项统一格式**（禁无建议开放式提问）：待决事项 + 首选推荐（置顶，注理由与依据路径）+ 备选项 + revert 路径；用户确认后逐字入队列头部「预确认记录」，未确认项标「留晨间」禁入 pending。
-7. **排障先例查阅**：调度/收口/worktree 类故障先查 night-relay-ops（夜验）故障模式决策表（15 行实测先例，单向引用不复制行）；白班侧复用的恒量化先例以手册 2.1.B/2.1.F 防线为准。
+7. **排障先例查阅**：调度/收口/worktree 类故障先查 night-relay-ops（夜验）故障模式决策表（16 行实测先例，单向引用不复制行）；白班侧复用的恒量化先例以手册 2.1.B/2.1.F 防线为准；无心跳三重现势判据出处 = 手册 v3.0 2.1.A/2.1.B④ 与 night-relay-ops doctor_check.py F4（本技能只薄指针引用，不复制判据原文）。
 
 ## 四、白天主循环（D0–D5）
 
@@ -51,7 +51,7 @@ description: redteam-forge 白天开发流程技能——高攻击成功率居�
 ### 5.1 三触发与残单分类
 
 - **T1 收工自动**（用户收工指令/日间窗口结束/frontier 空）；**T2 受阻即时**（夜间链路可解除的 blocked；根因未知留晨间）；**T3 显式指令**（「交接夜跑」）。
-- 分类口径：`pending`/`blocked`/`deferred` → 交接；`in_progress` 有开放 PR → 白天续收（收工未并交接为续收单）；无 PR 且 start 超 150min → 遗弃接管口径交接；新鲜孤儿 → 白天续收。
+- 分类口径：`pending`/`blocked`/`deferred` → 交接；`in_progress` 有开放 PR → 白天续收（收工未并交接为续收单）；无 PR 且 start 超 120min → 遗弃接管口径交接；新鲜孤儿 → 白天续收。
 - 载体：`handoff_gate.py classify_residual`（机械判定，禁临场自行分类）。
 
 ### 5.2 交接七检（G1–G7，任一不过 fail-closed）
@@ -59,7 +59,7 @@ description: redteam-forge 白天开发流程技能——高攻击成功率居�
 | 检 | 判据 | 载体函数 |
 |---|---|---|
 | G1 现势核查 | fetch OK · HEAD==origin/main · 主树净 · 队列目录在位 | `g1_current_state` |
-| G2 锁仲裁 | 新鲜锁（≤90min）让行记心跳 yield-handoff；陈旧锁（>90min）takeover-stale-lock；apply 模式本方原子建锁 | `g2_lock_arbitration` |
+| G2 锁仲裁 | 新鲜锁（≤75min）让行记运行面事件 yield-handoff；陈旧锁（>75min）takeover-stale-lock；apply 模式本方原子建锁 | `g2_lock_arbitration` |
 | G3 树与写面净 | porcelain 空 + worktree 唯一（非空禁 force，手册 2.1.B 防线） | `g3_tree_clean` |
 | G4 队列与预确认 | 残单确认点全兑现 + 既有队列预确认完备（未确认项禁入 pending，手册 2.3.D） | `g4_queue_and_prefire` |
 | G5 机制验收八项 | night-relay-ops preflight EXIT 0（八项全过） | `g5_preflight_seven` |
@@ -76,7 +76,7 @@ description: redteam-forge 白天开发流程技能——高攻击成功率居�
 ## 六、数据分析模块（L1/L2）
 
 - **L1 过程数据（必选）**：账本事件计数（start/done/blocked/auto_decision/escalation/day_handoff）+ 单均收口时长；载体 `day_metrics.py l1_metrics`（损坏行 fail-closed）。
-- **夜间 L1 信号口径（v1.2 增补）**：夜间专属信号量化并入本技能 `day_metrics.py night_metrics`（单一出处纪律，禁第三个指标脚本）——账本面（relay_created/trigger_check/blocked 等，fail-closed）+ 心跳运行面（yield-mutex/takeover-stale-lock/unconfirmed-blocked/看门狗补派/superseded 等，容错计数）；`--night` 开关输出；夜间信号只入心跳不入账本（12-25/12-26 实录），心跳行格式跨代不齐用子串匹配。
+- **夜间 L1 信号口径（v1.2 增补）**：夜间专属信号量化并入本技能 `day_metrics.py night_metrics`（单一出处纪律，禁第三个指标脚本）——账本面（relay_created/trigger_check/blocked 等，fail-closed）+ 心跳运行面（yield-mutex/takeover-stale-lock/unconfirmed-blocked/看门狗补派/superseded 等，容错计数）；`--night` 开关输出；夜间信号只入心跳不入账本（12-25/12-26 实录），心跳行格式跨代不齐用子串匹配。v1.4 口径注记：夜跑执行层手册 v3.0 起取消强制心跳行，历史心跳行仅作兼容统计；白班交接事件型运行面留痕（day-handoff）与夜跑存活心跳不同源，不构成无心跳模式回退。
 - **L2 靶场口径（按授权启用）**：attempts = success + attack_failure；`transport_error`/`timeout`/`scope_denied` 不计入攻击失败；Wilson 95% 上界 = `day_metrics.wilson`（与 glue/proof 代数恒等，测试逐点断言；本模块零 glue import）。
 - **反哺规则**：高成功率增益 + 依赖就绪 + 低工时排前；同类 blocked 连续 ≥2 次 → 降拆解粒度；transport_error 高发 → 优先稳定性工单；全量耗时上升 → 控制同夜全量允许单数。
 - 产物：`.planning/stages/day-shift/<date>_analysis.md` + 账本 `day_analysis` 事件；分析只产推荐，不自动改 SSOT/已标终态行。
@@ -99,6 +99,7 @@ python .planning/skills/day-shift-ops/scripts/validate_skill.py
 
 ## 记录
 
+- 2026-12-31 v1.4：白班定标准 + 夜验薄指针衍生（用户方案确认）——5.1/5.2 残单分类与 G2 锁仲裁阈值随手册 v3.0 同步 150→120min / 90→75min（handoff_gate.py ORPHAN_STALE_MIN/STALE_LOCK_MIN 联动）；第三节第 7 条薄指针引用手册 v3.0 2.1.A/2.1.B④ 与 night-relay-ops doctor F4 三重现势判据（不复制判据原文）；第六节增口径注记（夜跑无强制心跳 vs 白班交接事件型留痕）；wake-words 入口版本联动 1.4。并发互斥与数据完整性底座（锁原子性/最小写窗/禁触 status 列/账本单写者）零变化。
 - 2026-12-29 v1.3：会话与后台任务清算自检（用户问询「交接时另外的会话为何不能正常结束」驱动 · 决策 188 对偶沉淀）——交接六检 → 七检（G7 `g7_background_cleanup`：会话后台任务逐项 stopped / keep_with_reason 带理由，未申报 fail-closed，禁静默滞留）；run_handoff 增 session_ctx 参数 + CLI --session-ctx-json；手册 v2.9 2.8 节 A 判据为夜侧对偶出处；测试 V13 契约类（TDD 红→绿）；wake-words 入口版本 1.3 联动。12-29 实录 = watcher ut5f0J PR 轮询滞留无处置留痕。提交锚见本 PR。
 - 2026-12-27 v1.2：夜验 ← 白班对齐白班侧（ops-improvement-loop 闭环 · 用户确认执行）——第三节 +7 排障先例薄指针（夜验决策表单向引用）+ 分层判据出处薄指针（chapters/00 0.4 节）；第六节增夜间 L1 信号口径（night_metrics 双源并入 day_metrics.py 单一出处，--night 开关）；测试 +8 用例（契约 7 + 心跳信号 1）。
 - 2026-12-27 v1.1b：队列识别兼容（用户拍板目标「对接后续夜跑 skill 创建的任务队列」· 真实夜跑暂不执行）——_resolve_queue 多队列共存改在飞优先（禁字典序盲取，12-27 实录 CDE 在飞 + F 批全 done 历史队列并存会误选）+ 多队列均含未完态 ValueError 歧义 fail-closed + 会话显式裁决载体（in_flight_queue_pending / g4 / run_handoff / CLI --queue-path）+ 台账代际格式兼容（v2.5 代 3 列 | # | 工单 | status | 与 v2.7 代 4 列通用：status 恒取末列）+ done（注记）形态按终态前缀判定；测试 37 用例；P4 真实仓回归 6/6（spike/p4_regression_check.py）。

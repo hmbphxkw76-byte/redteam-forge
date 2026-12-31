@@ -1,6 +1,6 @@
 # 夜跑与定时自动化实例化手册（night-relay-ops）
 
-> 版本：v2.9 | 2026-12-29 | 泛化改版：适配任意开发需求的夜跑与周期性自动任务 campaign，不绑定特定队列或日期；v2.1 增决策自主权原则（§一）；v2.2 增首触发规则与 nextRunAt 核验（§四/§五）；v2.3 增机制验收自测恒量（2.4 节，S4/§五 联动）；v2.4 增无人值守特别规则（§一 + 2.3.D 预确认清单 + 2.1.E unconfirmed-blocked + 2.4 节 G 项）；v2.5 增闭环治理（2.1.F 收口路径恒定化 + 2.1.B worktree 清理防线 + 2.5 节写面所有权 + S4 版本对齐 + §五 晋升管线）。 v2.6 增 CI 失败处置分叉（2.1.F：噪声归因最低证据 = 本地全量同口径 EXIT 0；Admin merge 前置 = 根因闭环证据链）。v2.7 增日→夜交接接口（2.6 节，与 day-shift-ops 技能对接——夜跑执行层/监控层/部署层恒量零变化）。v2.8 增夜→日反交接口（2.7 节，覆盖判定三态机械判定 + 桥接载体明文化 + 严格派单窗窗口唯一载体 validFrom/validUntil——用户 2026-12-29 问询「交接为何困难」驱动，决策 187）。v2.9 增会话与后台任务清算（2.8 节，执行层物理清算 + 监控层滞留观察 + 部署层注册表卫生 + 2.4 节七项→八项——用户 2026-12-29 问询「交接时另外的会话为何不能正常结束」驱动，决策 188）。
+> 版本：v3.0 | 2026-12-31 | 泛化改版：适配任意开发需求的夜跑与周期性自动任务 campaign，不绑定特定队列或日期；v2.1 增决策自主权原则（§一）；v2.2 增首触发规则与 nextRunAt 核验（§四/§五）；v2.3 增机制验收自测恒量（2.4 节，S4/§五 联动）；v2.4 增无人值守特别规则（§一 + 2.3.D 预确认清单 + 2.1.E unconfirmed-blocked + 2.4 节 G 项）；v2.5 增闭环治理（2.1.F 收口路径恒定化 + 2.1.B worktree 清理防线 + 2.5 节写面所有权 + S4 版本对齐 + §五 晋升管线）。 v2.6 增 CI 失败处置分叉（2.1.F：噪声归因最低证据 = 本地全量同口径 EXIT 0；Admin merge 前置 = 根因闭环证据链）。v2.7 增日→夜交接接口（2.6 节，与 day-shift-ops 技能对接——夜跑执行层/监控层/部署层恒量零变化）。v2.8 增夜→日反交接口（2.7 节，覆盖判定三态机械判定 + 桥接载体明文化 + 严格派单窗窗口唯一载体 validFrom/validUntil——用户 2026-12-29 问询「交接为何困难」驱动，决策 187）。v2.9 增会话与后台任务清算（2.8 节，执行层物理清算 + 监控层滞留观察 + 部署层注册表卫生 + 2.4 节七项→八项——用户 2026-12-29 问询「交接时另外的会话为何不能正常结束」驱动，决策 188）。v3.0 增无心跳执行效率优化（2.1.A 取消强制心跳行 + 锁陈旧 90→75min、2.1.B④ 遗弃 150→120min 且无 open PR/无远端 auto/* 分支、2.2.A f 旁证改快照+注册表、2.2.C 六条件→五条件、2.8.A 清算改挂账本终态事件摘要/快照——用户 2026-12-31 方案确认；AB-13 173min / AB-14 ~205min 遗弃实测，5 个执行体复用同型变通按 ops-improvement-loop 晋升恒量）。
 > 定位：仓库级运维手册，入 git、不入发布面。两层事实源：**协议恒量**（§二，跨实例禁改）→ **每夜实例**（automation prompt 原文 + 队列台账，运行时唯一依据）。本文 = 实例化的生成源；实例与本文冲突时，先核 prompt 原文再修本文。
 > 边界：dev-workflow 管开发状态机 A→F+P5；必清（repo-sync-clean.md）管仓库同步清理；本文只管定时自动化 campaign（夜跑 = 默认形态；周期性扫描类任务同构适配）。三者互不触发、互不代行。
 
@@ -8,28 +8,28 @@
 
 | 层 | 载体 | 权责 | 节奏（参数见 §三） |
 |---|---|---|---|
-| 执行层 | 派发机 automation（recurring） | 锁互斥+心跳 → 开工四闸 → 幂等闸门 → 单工单派发 → 并发安全收口 → 链式接力 | validFrom 锚 {{dispatch_anchor}} + HOURLY |
-| 监控层 | 追踪器 automation（recurring） | 七项旁证只读采集 → 交叉判定 → 停滞判定 → 有界看门狗 → 快照落盘 | validFrom 锚 {{patrol_anchor}} + HOURLY |
+| 执行层 | 派发机 automation（recurring） | 锁互斥（无心跳）→ 开工四闸 → 幂等闸门 → 单工单派发 → 并发安全收口 → 链式接力 | validFrom 锚 {{dispatch_anchor}} + HOURLY |
+| 监控层 | 追踪器 automation（recurring） | 七项旁证只读采集（无心跳）→ 交叉判定 → 五条件停滞判定 → 有界看门狗 → 快照落盘 | validFrom 锚 {{patrol_anchor}} + HOURLY |
 | 部署层 | 部署单 automation（once） | 晨间按台账终态产晨报 + 部署次夜队列（残单排前） | {{deploy_time}} 一次性 |
 
 - 夜窗有界：recurring 全部设 validUntil={{window_end}}，此后由部署层接管。
 - **观察权与处置权分离**：监控默认零干预（只记录不处置），处置权归部署单与用户；唯一例外 = 看门狗有界补派（§2.2.E）。
 - **决策自主权（最小人工干预 · 用户 2026-12-25 拍板）**：工单拆解与技术路线由执行体自主择优定稿并执行，择优判据 = **高攻击成功率居首**（AI red team offender 实战口径）+ 最佳实践对齐 + 体系一致性；**人工确认仅限涉及架构调整的重大事项**（SSOT 升版、V1 边集/glue 运行时逻辑变更、目录结构重构、ADR 级阈值变更）；架构无关决策一律自主执行，事后经晨报审计留痕（revert 指引可回退）。
-- **无人值守特别规则（用户 2026-12-25 拍板）**：夜跑全程零人工介入为目标。确认点**前移**——部署会话（用户在场时刻）产出预确认清单（每项 = 待确认事项 + 推荐选项 + 理由 + revert 路径），用户夜跑前一次性确认，确认记录逐字入队列头部授权依据；夜间执行体照记录执行，**禁再问**。夜间遇未预确认的确认点 → 该单 fail-closed 标 blocked（心跳记 unconfirmed-blocked），不阻塞链上其他单，晨间按预确认或用户补确认后重派。确认点分类：架构调整类（§一 列举）必预确认；高影响不可逆操作（数据删除/凭据变更/对外发布）必预确认；其余一律自主择优执行 + 晨报事后审计。
+- **无人值守特别规则（用户 2026-12-25 拍板）**：夜跑全程零人工介入为目标。确认点**前移**——部署会话（用户在场时刻）产出预确认清单（每项 = 待确认事项 + 推荐选项 + 理由 + revert 路径），用户夜跑前一次性确认，确认记录逐字入队列头部授权依据；夜间执行体照记录执行，**禁再问**。夜间遇未预确认的确认点 → 该单 fail-closed 标 blocked（账本 workorder_blocked + 追踪器快照记 unconfirmed-blocked），不阻塞链上其他单，晨间按预确认或用户补确认后重派。确认点分类：架构调整类（§一 列举）必预确认；高影响不可逆操作（数据删除/凭据变更/对外发布）必预确认；其余一律自主择优执行 + 晨报事后审计。
 
 ## 二、协议恒量（跨实例禁改，实例化时逐字复制进 prompt）
 
 ### 2.1 执行层恒量（派发机）
 
-A. **锁互斥与心跳（第一动作；仅动 .workbuddy/ 下 gitignored 文件）**：原子建锁 `set -C; echo relay-<HHMMSS> > .workbuddy/night-relay.lock`；锁在且 mtime≤90min → 心跳记 yield-mutex 退出（本轮零仓内动作）；>90min → 覆盖接管记 takeover-stale-lock。每次触发无论结果必向 .workbuddy/night-relay-heartbeat.log 追加一行（ISO 时间 + 本轮结果 + 首个 pending 单号）。退出前仅当锁属本方才 rm。
+A. **锁互斥（第一动作；无心跳；仅动 .workbuddy/ 下 gitignored 文件）**：原子建锁 `set -C; echo relay-<HHMMSS> > .workbuddy/night-relay.lock`；锁在且 mtime≤75min → yield-mutex 退出（本轮零仓内动作；处置入追踪器快照，禁写心跳行）；>75min → 覆盖接管记 takeover-stale-lock。**无心跳模式（v3.0）**：取消「每次触发必向 .workbuddy/night-relay-heartbeat.log 追加一行」的强制要求；互斥与并发安全只依赖锁原子性 + 账本 append-only + 2.1.G 写序列化，运行面观测由追踪器快照与部署层注册表卫生承担。退出前仅当锁属本方才 rm。
 
-B. **开工四闸（任一不过 → 心跳记 abort+原因终止，零仓内改动）**：① git fetch origin；② 主树净检查（脏 → `git worktree add ../<repo>-wd -b auto/<prefix>-<单号> origin/main` 隔离操作；**worktree 清理防线（v2.5）**：remove 前必须 `git status --porcelain` 为空——非空 = 有未提交工作，中止清理、心跳记 worktree-dirty-suspended 并留待处置，**禁 force**，防丢失工作；空则常规 remove，Windows 下 Permission denied 时 git 已注销引用、物理目录可二次删除）；③ 新鲜让行（ledger 尾事件 <5min 且非本方所写 → yield-fresh 退出，防双发）；④ 长时在飞让行（首个 pending 单有 workorder_start 无终态且 <150min → yield-inflight 退出；超 150min 视为遗弃，接管重派）。
+B. **开工四闸（任一不过 → 本轮 abort+原因终止，零仓内改动；处置入追踪器快照，禁写心跳行）**：① git fetch origin；② 主树净检查（脏 → `git worktree add ../<repo>-wd -b auto/<prefix>-<单号> origin/main` 隔离操作；**worktree 清理防线（v2.5）**：remove 前必须 `git status --porcelain` 为空——非空 = 有未提交工作，中止清理、快照记 worktree-dirty-suspended 并留待处置，**禁 force**，防丢失工作；空则常规 remove，Windows 下 Permission denied 时 git 已注销引用、物理目录可二次删除）；③ 新鲜让行（ledger 尾事件 <5min 且非本方所写 → yield-fresh 退出，防双发）；④ 长时在飞让行（首个 pending 单有 workorder_start 无终态且 <120min → yield-inflight 退出；**超 120min 且无 open PR、无远端 auto/* 分支** → 视为遗弃 abandoned，接管重派；存在 open PR 或远端 auto/* 分支 → 判 in_progress_continue 续收，禁判遗弃，防误杀在飞；机械载体 = night-relay-ops skill doctor_check.py F4，账本损坏行 fail-closed）。
 
 C. **幂等闸门**：台账全 done → all-done 退出；当前单 in_progress（PR 已建未并）→ 续收（CI 绿 + base 核验 → rebase merge）→ collect 退出；blocked → blocked-standby 退出。
 
 D. **单会话单工单纪律**：一次运行至多一个工单，完成或受阻即退，禁开下一单；测试只在持锁且经四闸确认无他方在飞时执行；全量仅队列明文允许的单可跑，且必须 scripts/run_full_suite.py 串行单发禁并行。
 
-E. **停链协议**：任一判据不满足/命令非零/CI 红 → 该单标 blocked + ledger 追加 workorder_blocked（含失败摘要与已完成子步骤）→ 同批把台账下游全部标 deferred → 退出不重试。**含无人值守确认点判定**：工单执行中遇未预确认的确认点（架构调整类/高影响不可逆，且队列头部无对应确认记录）→ 心跳记 unconfirmed-blocked → 按本协议停链（夜间禁等待人工、禁再问；链上其他单不受阻，后续由调度/接力照常派发）。
+E. **停链协议**：任一判据不满足/命令非零/CI 红 → 该单标 blocked + ledger 追加 workorder_blocked（含失败摘要与已完成子步骤）→ 同批把台账下游全部标 deferred → 退出不重试。**含无人值守确认点判定**：工单执行中遇未预确认的确认点（架构调整类/高影响不可逆，且队列头部无对应确认记录）→ 账本 workorder_blocked + 追踪器快照记 unconfirmed-blocked → 按本协议停链（夜间禁等待人工、禁再问；链上其他单不受阻，后续由调度/接力照常派发）。
 
 F. **收口协议（并发安全 · v2.5 路径恒定化）**：commit（信息含工单号）→ push（ssh 失败轮询 gh → git，各至多一次，同任务内禁重试已失败方式）→ **gh pr create 收口（恒定路径——main 已启用保护分支钩子，bookkeeping 直推 main 恒拒，禁再尝试直推；12-25 实测 4+ 执行体各空转一轮后晋升为恒量）** → CI 全绿 → merge 前核 checks 存在且 main==PR base（陈旧 → 等 ≤10min 复检一次，仍陈旧 gh pr update-branch 非 force → CI 复验 → 再核后 merge）→ **merge 策略：rebase merge 优先；被 GitHub 拒收（非 mergeable）时，`git diff origin/main <pr-branch> --stat` 树等价核验（空 = 内容已全在 main）后改 `--squash`（同树 squash 树不变，12-25 PR #207 实测）；树不等价 → update-branch 复验后再试** → 他方先并（MERGED）→ collect-done-by-other 幂等退出按成功口径 → merge 后 ledger merge 事件 + bookkeeping 分支建 PR 收口（同恒定路径）→ 树净 → 清锁。
 
@@ -43,15 +43,15 @@ I. **防堆积四因子免疫**：单会话单工单（防上下文耗尽）/ �
 
 ### 2.2 监控层恒量（追踪器）
 
-A. **七项旁证（纯只读，禁 fetch/pull/checkout/commit/push/建删任何文件）**：a 读队列台账 status 列 / b tail execution_log 提取上轮快照后新事件（workorder_start/done/blocked、decision、merge 等）/ c 当前分支 + auto/* 分支 + worktree list / d git status --porcelain（main 且脏 = 异常；auto/* 或 worktree 脏 = 在飞正常）/ e gh pr list --state open（网络失败重试一次，仍失败记 gh_unavailable 不算异常）/ f 心跳日志 tail（调度层存活确定性证据）/ g 锁 + mtime（在且 ≤90min = 在飞正常；缺失或陈旧 >90min 记录之）。
+A. **七项旁证（纯只读，禁 fetch/pull/checkout/commit/push/建删任何文件；无心跳）**：a 读队列台账 status 列 / b tail execution_log 提取上轮快照后新事件（workorder_start/done/blocked、decision、merge 等）/ c 当前分支 + auto/* 分支 + worktree list / d git status --porcelain（main 且脏 = 异常；auto/* 或 worktree 脏 = 在飞正常）/ e gh pr list --state open（网络失败重试一次，仍失败记 gh_unavailable 不算异常）/ f **追踪器快照 + 部署层注册表卫生核对**（替代原心跳 tail：调度层存活证据由 2.8 节 C 注册表核对与上轮快照增量共同承担）/ g 锁 + mtime（在且 ≤75min = 在飞正常；缺失或陈旧 >75min 记录之）。
 
 B. **交叉判定（写进快照）**：台账-证据一致性（如标 done 但无对应 workorder_done 事件/PR → 不一致）；在飞证据链 = ledger 新事件 ∨ auto/* 分支 ∨ open PR ∨ 新鲜锁 ∨ 首个 pending 单存在无终态 start，任一存在即非停滞；全 done → ✅ 夜链全部完成；存在 blocked/deferred → 列残单号与失败摘要，注明晨间部署单按残单排前规则处置。
 
-C. **停滞判定（确定性口径）**：连续两轮满足六条件（ledger 零新事件 + 心跳零新增行 + 无 auto/* 分支 + 无 open PR + 锁缺失或陈旧>90min + 台账零变化）且队列未全 done 且无 blocked/deferred → ⚠️ 报警；**单轮无变化不报**；只读生产单前半程零 ledger 痕迹但锁在/心跳在/存在无终态 start = 在飞正常。
+C. **停滞判定（确定性口径 · 五条件）**：连续两轮满足五条件（ledger 零新事件 + 无 auto/* 分支 + 无 open PR + 锁缺失或陈旧>75min + 台账零变化；机械载体 = night-relay-ops skill doctor_check.py `stall_five_conditions`）且队列未全 done 且无 blocked/deferred → ⚠️ 报警；**单轮无变化不报**；只读生产单前半程零 ledger 痕迹但锁在/存在无终态 start = 在飞正常。
 
 D. **快照落盘**：追加 3–8 行至 .workbuddy/night_relay_monitor_{{date}}.md（`== HH:MM 巡检 ==` 格式：台账状态一行 + 新事件一行 + 判定一行 + 补派动作一行如有）；写入前 git check-ignore 复验，未忽略则跳过落盘只输出报告（严禁弄脏工作树）。
 
-E. **看门狗有界补派（零干预唯一例外）**：仅停滞判定成立时触发——automation_update 建 once 补派单（scheduledAt = 当前+3min），prompt = §2.1 执行层恒量全文 + 队列文件原文（第一动作心跳记 watchdog-fired；name 注 watchdog）；有界纪律：同一停滞期至多 1 次（自首次报警至出现新进展痕迹止）、全晚累计 ≤2 次、补派后下一轮仍零痕迹 → 记深度停滞停止补派留晨间处置；每次补派必记入快照。
+E. **看门狗有界补派（零干预唯一例外）**：仅停滞判定成立时触发——automation_update 建 once 补派单（scheduledAt = 当前+3min），prompt = §2.1 执行层恒量全文 + 队列文件原文（第一动作快照记 watchdog-fired；name 注 watchdog）；有界纪律：同一停滞期至多 1 次（自首次报警至出现新进展痕迹止）、全晚累计 ≤2 次、补派后下一轮仍零痕迹 → 记深度停滞停止补派留晨间处置；每次补派必记入快照。
 
 ### 2.3 部署层恒量（晨间部署单 · once）
 
@@ -95,13 +95,13 @@ H. **注册表卫生实测（v2.9 · 2.8 节 C 判据联动）**：automation �
 
 A. **三触发**：T1 收工自动（用户收工指令/日间窗口结束/frontier 空）；T2 受阻即时（blocked 且根因属夜间链路可解除；根因未知留晨间，禁强交接）；T3 显式指令（「交接夜跑」）。三触发统一过同一交接闸门。
 
-B. **残单分类（机械判定禁临场自行分类）**：`pending`/`blocked`/`deferred` → 交接；`in_progress` 有开放 PR → 白天续收（收工未并交接为续收单，夜跑 2.1.C 幂等闸门接续）；无 PR 且 start 超 150min → 遗弃接管口径（2.1.B ④）交接；新鲜孤儿 → 白天续收。
+B. **残单分类（机械判定禁临场自行分类）**：`pending`/`blocked`/`deferred` → 交接；`in_progress` 有开放 PR → 白天续收（收工未并交接为续收单，夜跑 2.1.C 幂等闸门接续）；无 PR 且 start 超 120min → 遗弃接管口径（2.1.B ④）交接；新鲜孤儿 → 白天续收。
 
-C. **交接六检（G1–G6，任一不过 fail-closed，不重试不等待人工，残单留晨间）**：G1 现势核查（fetch + HEAD==origin/main + 主树净）/ G2 锁仲裁（新鲜锁 ≤90min 让行记心跳 yield-handoff；陈旧锁 >90min takeover-stale-lock；本方原子建锁仅限交接临界区）/ G3 树与写面净（porcelain 空 + worktree 唯一，2.1.B 防线适用）/ G4 队列与预确认（残单确认点全兑现 + 既有队列预确认完备；未确认项禁入 pending，2.3.D 口径）/ G5 机制验收七项（本手册 2.4 节 = preflight_check.py EXIT 0 方过）/ G6 锚点与版本（注册后 nextRunAt == 目标首发，首触发 = validFrom+1h；在飞 prompt 代差显式声明，禁静默代差）。
+C. **交接六检（G1–G6，任一不过 fail-closed，不重试不等待人工，残单留晨间）**：G1 现势核查（fetch + HEAD==origin/main + 主树净）/ G2 锁仲裁（新鲜锁 ≤75min 让行、快照记 yield-handoff；陈旧锁 >75min takeover-stale-lock；本方原子建锁仅限交接临界区）/ G3 树与写面净（porcelain 空 + worktree 唯一，2.1.B 防线适用）/ G4 队列与预确认（残单确认点全兑现 + 既有队列预确认完备；未确认项禁入 pending，2.3.D 口径）/ G5 机制验收八项（本手册 2.4 节 = preflight_check.py EXIT 0 方过）/ G6 锚点与版本（注册后 nextRunAt == 目标首发，首触发 = validFrom+1h；在飞 prompt 代差显式声明，禁静默代差）。
 
 D. **两种落盘分支（防双发）**：分支 A（无在飞队列或全 done）→ 写新队列（五节结构 = S2；同日多次交接后缀防覆盖）→ 注册四件套（S3；接力单由派发机自建）→ 核验 nextRunAt → 账本 `day_handoff` 事件。分支 B（在飞队列未全 done）→ **不新建四件套**；按写序列化（2.1.G：fetch + 重读最新副本 + 同 commit 最小写窗）追加残单行与预确认记录；他方已标终态 → superseded 退出不覆盖。
 
-E. **幂等与失败语义**：同一 handoff_id 重入只校验不重复写；dry_run 模式零写面（不写队列不碰锁不注册 automation）；六检失败 → 账本 `day_handoff` 失败事件（含 blocked_gate）+ 心跳留痕。
+E. **幂等与失败语义**：同一 handoff_id 重入只校验不重复写；dry_run 模式零写面（不写队列不碰锁不注册 automation）；六检失败 → 账本 `day_handoff` 失败事件（含 blocked_gate）+ 追踪器快照留痕（无心跳）。
 
 F. **预确认桥接**：白天确认结论（含推荐选项与理由 + revert 路径）逐字写入队列头部「预确认记录」段；夜间照记录执行禁再问（2.1.E unconfirmed-blocked 兜底不因交接豁免）。
 
@@ -124,9 +124,9 @@ D. **日班确认与执行层确认点边界**：夜验「用户下指令即授�
 
 12-29 实录归因：交接的**数据契约**（队列/晨报/六检）运转正常，但会话生命周期无清算契约——执行层收口协议只有逻辑退出（yield/all-done/collect/superseded），无物理清算步；会话内后台任务（watcher ut5f0J PR 轮询 ≤2h 实录）挂靠拖长会话寿命且无自检闸；once 注册表无卫生职责（已消费 5320dd9b 残留 ACTIVE + 次夜 6cd91713 缺失双实证）。本节按层补齐清算职责，**执行层收口/监控层只读/部署层职责的既有恒量语义零变化**——只增清算步，不改既有步骤。
 
-A. **执行层物理清算（2.1.F 收口协议末步增补）**：merge 收口或本轮退出（yield/collect/blocked-standby/all-done）后，执行体**在心跳终态行之前**完成物理清算三步——①枚举本会话在册后台任务（PR 轮询 watcher/CI 轮询/全量子进程等待器）；②逐项处置：可停即停（TaskStop/终止等待），须留观者须携带理由声明「只读零写面 + 留观终点」入心跳行；③清算结果并入心跳终态行（如 `CLOSED · bg-cleanup: 1 stopped, 1 keep(reason)`）。**禁静默滞留**——终态行已写而后台任务未处置 = 协议违规（晨报审计项）。白班对偶载体 = day-shift-ops 交接七检 G7（`g7_background_cleanup`）。
+A. **执行层物理清算（2.1.F 收口协议末步增补 · v3.0 无心跳改挂）**：merge 收口或本轮退出（yield/collect/blocked-standby/all-done）后，执行体**在账本终态事件写入之前**完成物理清算三步——①枚举本会话在册后台任务（PR 轮询 watcher/CI 轮询/全量子进程等待器）；②逐项处置：可停即停（TaskStop/终止等待），须留观者须携带理由声明「只读零写面 + 留观终点」；③清算结果并入**账本终态事件摘要字段**（实施时核对 ledger schema，禁新增事件类型、禁改 canonical SHA-256 签名语义）或追踪器快照（如 `bg-cleanup: 1 stopped, 1 keep(reason)`）。**禁静默滞留**——账本终态事件已写而后台任务未处置 = 协议违规（晨报审计项）。白班对偶载体 = day-shift-ops 交接七检 G7（`g7_background_cleanup`）。
 
-B. **监控层滞留观察项（2.2.A 七项旁证增补 g 项）**：追踪器巡检时观察会话任务注册表面——发现「非本方创建 + 存续 ≥2h + 零写面」的后台任务记**滞留嫌疑**（快照留痕 + 标注任务标识与 kind），**只记录不处置**（观察权/处置权分离不变）；处置建议归晨报，由部署层或用户执行。滞留嫌疑连续 ≥2 轮同任务在册 → 快照升级为「建议清算」并点名责任层。
+B. **监控层滞留观察项（v2.9 旁证增补 · v3.0 无心跳归快照）**：追踪器巡检时观察会话任务注册表面——发现「非本方创建 + 存续 ≥2h + 零写面」的后台任务记**滞留嫌疑**（快照留痕 + 标注任务标识与 kind），**只记录不处置**（观察权/处置权分离不变）；处置建议归晨报，由部署层或用户执行。滞留嫌疑连续 ≥2 轮同任务在册 → 快照升级为「建议清算」并点名责任层。
 
 C. **部署层注册表卫生（2.3 节职责增补 + 2.4 节 H 项）**：晨间部署单在产晨报与部署次夜队列之外，增补**注册表卫生步**——①`automation_update(mode=list)` 全量比对：上一日已消费的 once（部署单/接力单/首发单）必须显式 delete（平台不自动回收，12-29 实测 1d9d3784 靠显式删除清理、5320dd9b 消费后残留 ACTIVE）；②次夜部署单 once 在位核验：缺失即补建（12-29 实录 6cd91713 于决策 187 会话操作后消失，属环境断点，补建依据 = 队列头部部署时刻参数）；③recurring 四件套锚点按 2.7.C 重锚口径核验。注册表卫生三步结果逐项写入晨报「待晨间动作」节留痕。机械化载体 = preflight H 项（`check_registry_hygiene`，注册面缺失 SKIP 语义 + PROMPT 交互核验）。
 
@@ -178,7 +178,7 @@ D. **平台能力边界（如实声明，禁臆造）**：宿主平台对 agent 
 - **once 生命周期 = 显式回收（v2.9）**：平台不自动注销已消费 once——已消费部署单/接力单/首发单由下一轮部署单按 2.8 节 C 显式 delete；次夜部署单缺失即补建（12-29 双实证：1d9d3784 靠显式删除清理 vs 5320dd9b 消费后残留 ACTIVE + 6cd91713 会话操作后消失属断点）。机械化载体 = preflight H 项。
 - 错峰靠 validFrom 锚点非 BYMINUTE（调度器不支持分钟级）；错峰只是近似整点错位，隔离的真保障 = 锁互斥 + 让行闸，不是时刻。
 - **调度器首触发 = validFrom + 1h**（12-25/12-26 两次实测：00:20→01:21、22:01→23:01）；实例化时 validFrom = 目标首发 − 1h，注册后必须核验 nextRunAt == 目标首发（12-26 决策 158 实录：validFrom 22:01 首发滑至 23:01，锚点前移 21:01 修正）。
-- 停滞判定禁用「盘上零活动时长」模糊口径（12-24 版已废弃），用六条件 + 连续两轮确定性口径。
+- 停滞判定禁用「盘上零活动时长」模糊口径（12-24 版已废弃），v3.0 起用五条件 + 连续两轮确定性口径（取消心跳零新增行条件；机械载体 = night-relay-ops skill doctor_check.py `stall_five_conditions`）。
 - CI 轮询判定必须显式复核完整 statusCheckRollup，禁依赖简化计数脚本（12-25 实测简化 jq 误报全绿，merge 前复核拦住）。
 - **机制有效性靠实测不靠声称**：恒量写入 prompt ≠ 机制生效，S4 必须跑 2.4 节自测留痕（12-25 实录：锁双建 EEXIST / ledger 全量解析 0 损坏 / check-ignore 全命中，三项实测通过后方准首发）。
 - **错峰锚点的滑动语义**：recurring 修改 validFrom 后 nextRunAt = 更新时刻 +1h（非新锚点整点）；日间提前启动场景推荐 once 首发单（prompt = 派发机全文逐字）+ recurring 转后备触发，三源并发（首发单/接力链/recurring）由锁互斥 + 四闸让行兜底，属设计内冗余而非缺陷。
@@ -196,6 +196,8 @@ D. **平台能力边界（如实声明，禁臆造）**：宿主平台对 agent 
 - 2026-12-25（日间）：用户指令提前首发 11:30（once 首发单 = 派发机全文逐字 · recurring 转后备触发）· 首发前机制验收自测六项全过（锁双建 EEXIST / check-ignore 全命中 / ledger 253 行 0 损坏 / CI 基线绿 / 兜底链在位 / nextRunAt=11:30 实测）· 11:33:20 心跳 dispatch M1 成功 · 验收方法泛化入册（v2.3）。
 
 ## 记录
+
+- 2026-12-31 v3.0：无心跳执行效率优化（用户 2026-12-31 方案确认 · 白班定标准 + 夜验薄指针衍生）——2.1.A 取消强制心跳行、锁陈旧 90→75min；2.1.B④ 遗弃 150→120min 且须无 open PR、无远端 auto/* 分支（防误杀在飞），三重现势判据机械载体 = doctor_check.py F4（classify_inflight_disposition / doctor_inflight_disposition）；2.2.A f 心跳旁证改追踪器快照 + 注册表卫生、g 锁阈值 75min；2.2.C 停滞判定六→五条件（stall_five_conditions）；2.8.A 后台任务清算结果改挂账本终态事件摘要/快照（禁新增事件类型、禁改 canonical SHA-256）；2.6.B/C/E 白班对偶阈值同步 120/75min；day-shift-ops v1.4 + night-relay-ops v1.8 + wake-words 入口联动。实测先例 = AB-13 遗弃 173min（relay-222007→relay-012129）、AB-14 遗弃 ~205min（relay-021823→relay-052043），5 个执行体复用同型变通按 ops-improvement-loop 晋升恒量；正常单 AB-11 41min / AB-12 60min 为误判裕度基线。并发互斥与数据完整性底座（锁原子性/开工四闸/幂等闸门/写序列化/PR 收口/账本 append-only）零变化；F/H 项交互核验、S4 八项门槛与白班 G5 依赖不变。
 
 - 2026-12-29 v2.9：会话与后台任务清算（用户问询「交接时另外的会话为何不能正常结束」驱动 · 决策 188）——增 2.8 节三判据（A 执行层收口末步物理清算：后台任务逐项处置+心跳终态行留痕，禁静默滞留；B 监控层七项旁证增 g 项滞留观察：≥2h 零写面非本方任务快照留痕只记录不处置；C 部署层注册表卫生：已消费 once 显式 delete + 次夜 once 在位核验 + 缺失补建）+ D 平台能力边界如实声明（协议层约束非进程 kill）；2.4 节七项→八项（H 注册表卫生实测，交互核验语义）；§五 增 once 生命周期坑位行；day-shift-ops v1.3 交接六检→七检（G7 后台任务清算自检 g7_background_cleanup）+ night-relay-ops v1.7 决策表 +1 行（注册表核查）+ preflight H 项。12-29 双实证 = watcher ut5f0J 滞留 + 5320dd9b 残留 ACTIVE + 6cd91713 消失；执行层/监控层/部署层既有恒量语义零变化。
 
