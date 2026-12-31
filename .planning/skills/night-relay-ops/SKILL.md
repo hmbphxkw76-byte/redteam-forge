@@ -1,7 +1,7 @@
 ---
 name: night-relay-ops
 version: "1.8"
-description: redteam-forge 夜跑/定时自动化 campaign 技能——夜跑部署、实例化验收、调度排障或机制修订时使用：机制验收自测八项机械执行（锁原子性/隔离面/账本完整性/收口路径/兜底链/调度锚点/预确认完备性/注册表卫生），故障模式决策表（锚点滑动/保护分支钩子/锚点 lint/账本序列化/rebase 拒收 squash 回退/worktree 生命周期/中断恢复协议/夜间未预确认确认点 fail-closed），排障辅助检 doctor_check.py 三检查（F1 调度锚点清单/F2 superseded advisory/F3 worktree 残留门禁），预确认清单操作流（无人值守特别规则），记录节（版本演进实测锚点），收口即验证；v1.6 增夜→日反交接覆盖判定与 validFrom/validUntil 窗口唯一载体行；v1.7 增注册表核查行（已消费 once 显式 delete + 次夜 once 在位核验，手册 v2.9 2.8 节 C 判据联动）；v1.8 增无心跳三重现势判据（手册 v3.0 2.1.A/2.1.B④：锁 75min / 遗弃 120min 且无 open PR 无远端 auto/* 分支 / 2.2.C 五条件 / doctor F4 载体），AB-13 173min 与 AB-14 ~205min 实测先例行。
+description: redteam-forge 夜跑/定时自动化 campaign 技能——夜跑部署、实例化验收、调度排障或机制修订时使用：机制验收自测八项机械执行（锁原子性/隔离面/账本完整性/收口路径/兜底链/调度锚点/预确认完备性/注册表卫生），故障模式决策表（锚点滑动/保护分支钩子/锚点 lint/账本序列化/rebase 拒收 squash 回退/worktree 生命周期/中断恢复协议/夜间未预确认确认点 fail-closed），排障辅助检 doctor_check.py 四检查（F1 调度锚点清单/F2 superseded advisory/F3 worktree 残留门禁/F4 无心跳三重现势判据），预确认清单操作流（无人值守特别规则），记录节（版本演进实测锚点），收口即验证；v1.6 增夜→日反交接覆盖判定与 validFrom/validUntil 窗口唯一载体行；v1.7 增注册表核查行（已消费 once 显式 delete + 次夜 once 在位核验，手册 v2.9 2.8 节 C 判据联动）；v1.8 增无心跳三重现势判据（手册 v3.0 2.1.A/2.1.B④：锁 75min / 遗弃 120min 且无 open PR 无远端 auto/* 分支 / 2.2.C 五条件 / doctor F4 载体），AB-13 173min 与 AB-14 ~205min 实测先例行。
 ---
 
 # night-relay-ops 夜跑运维技能
@@ -27,11 +27,11 @@ description: redteam-forge 夜跑/定时自动化 campaign 技能——夜跑部
 | 运行时证据 | `night-relay.lock` + `night_relay_monitor_<date>.md` + `execution_log.jsonl` | 锁/巡检快照/账本（无心跳，gitignored 运行面 + append-only 账本） |
 | 账本 | `.planning/execution_log.jsonl` | append-only 事件账本（写序列化协议对象） |
 
-## 三、机制验收自测（S4 门槛 · 七项机械执行）
+## 三、机制验收自测（S4 门槛 · 八项机械执行）
 
 > 载体 = `scripts/preflight_check.py`（一键执行；`.venvs/pyrit/Scripts/python.exe` 运行，退出码 0 = 全过，非零 = 拦截部署）。判定细节以脚本实现为准（可机械复算，不依赖 LLM 复述）。
 
-### 3.1 七项实测（脚本化）
+### 3.1 八项实测（脚本化）
 
 | # | 项 | 判据（机械口径） | 脚本函数 |
 |---|---|---|---|
@@ -42,10 +42,11 @@ description: redteam-forge 夜跑/定时自动化 campaign 技能——夜跑部
 | E | 兜底链在位 | 派发机/追踪器/部署单 automation prompt 含恒量关键词（锁互斥/写序列化/停滞判定/看门狗有界/晨报五节）；stale-lock 接管 + 让行四闸口径在位 | `check_fallback_chain` |
 | F | 调度锚点 | （交互项）automation 注册后 nextRunAt 实测 == 目标首发（首触发 = validFrom+1h）；recurring validUntil 与部署单 once 衔接无间隙 | `check_schedule_anchor`（打印核验指令，人工/会话执行比对） |
 | G | 预确认完备性 | 队列文件逐条「确认点:」标注兑现——每条带「预确认: <记录>」或「留晨间」；未确认的预确认项不得出现在 pending 工单；无标注队列 PASS(有保留)（向后兼容） | `check_prefire_completeness` |
+| H | 注册表卫生 | automation 注册表三核对——已消费 once 无残留（消费即显式 delete）；次夜部署单 once 在位（scheduledAt == 部署时刻）；recurring validUntil 与部署单衔接无间隙；注册面不可脚本直读 → 交互核验（打印核验指令，会话执行比对）；注册面缺失 SKIP(有保留) | `check_registry_hygiene` |
 
 ### 3.2 验收门
 
-- **任一项 FAIL = 不部署**（手册 v2.5 S4 门槛原文），排障后复跑直至七项 PASS。
+- **任一项 FAIL = 不部署**（手册 v2.5 S4 门槛原文），排障后复跑直至八项 PASS。
 - 全过 → 追踪器快照追加 `<ISO时间> preflight-8-8-pass` 留痕（运行面，不脏树，无心跳）。
 
 ### 3.3 预确认清单操作流（v2.4 无人值守规则 · 部署会话职责）
@@ -58,7 +59,7 @@ description: redteam-forge 夜跑/定时自动化 campaign 技能——夜跑部
 
 ## 四、故障模式决策表（每条 = 2026-12-25 实测在案）
 
-> 排障入口：按「症状」定位行 → 按「处置」执行 →「根因」栏供复盘归因。**处置后必须跑 3.1 七项自测复验。**
+> 排障入口：按「症状」定位行 → 按「处置」执行 →「根因」栏供复盘归因。**处置后必须跑 3.1 八项自测复验。**
 
 | 症状 | 根因 | 处置 | 实测先例 |
 |---|---|---|---|
@@ -89,17 +90,18 @@ description: redteam-forge 夜跑/定时自动化 campaign 技能——夜跑部
 .venvs/pyrit/Scripts/python.exe .planning/skills/night-relay-ops/scripts/validate_skill.py
 ```
 
-退出码 0 = 通过。自校验含：落位（.planning/skills/ 非发布面）、结构（SKILL.md 五节 + 记录节 + 决策表 ≥9 行 + 3.3 预确认操作流）、preflight 七项函数在位、doctor 三检查函数在位、决策表实测先例列非空、禁发布面复制（.agents/skills/ 无本技能）。
+退出码 0 = 通过。自校验含：落位（.planning/skills/ 非发布面）、结构（SKILL.md 五节 + 记录节 + 决策表 ≥9 行 + 3.3 预确认操作流）、preflight 八项函数在位、doctor 四检查函数在位、决策表实测先例列非空、禁发布面复制（.agents/skills/ 无本技能）。
 
-排障辅助检（v1.5 增补 · 决策表高频行机械化载体，不替代 preflight 七项）：
+排障辅助检（v1.5 增补 · 决策表高频行机械化载体，不替代 preflight 八项）：
 
 ```bash
-.venvs/pyrit/Scripts/python.exe .planning/skills/night-relay-ops/scripts/doctor_check.py [--repo R] [--check f1,f2,f3]
+.venvs/pyrit/Scripts/python.exe .planning/skills/night-relay-ops/scripts/doctor_check.py [--repo R] [--check f1,f2,f3,f4]
 ```
 
 - F1 调度锚点比对清单（决策 158 实录复检辅助 · SKIP 语义，比对由会话执行）
 - F2 superseded 风险扫描（手册 2.1.G 写序列化对象 · advisory——真实账本零实弹先例，按旧错必失败硬判据不得门禁；账本损坏行 fail-closed）
 - F3 worktree 残留门禁（12-25 nru 实录 · 手册 2.1.B 防线 · 旧错必失败，残留即 exit 1）
+- F4 无心跳三重现势判据（手册 v3.0 2.1.A/2.1.B④ · 锁 75min + 账本 workorder_start 120min 无终态 + 无 open PR/无远端 auto/* 分支 · 账本损坏行 fail-closed · open PR 由会话核验后覆盖判 in_progress_continue）
 
 ## 六、与手册分工边界
 
