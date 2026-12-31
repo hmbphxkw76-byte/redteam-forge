@@ -257,6 +257,27 @@ class P6PorcelainGate(unittest.TestCase):
         self.assertGreater(idx_por, idx_gen,
                            "porcelain 步骤必须位于生成类步骤之后（净前移 = 门末端兜底）")
 
+    def test_pinned_manifest_not_rewritten_at_runtime(self):
+        """P6 首战实录复放（CI run 52922545280）：golden 冷启动 generate_fixtures
+        运行时改写入库钉版清单 MANIFEST.sha256（tracked）→ 工作树残留 → PR 门
+        拦截。修复契约 = 钉版清单在位时禁改写（gitignored attempt 产物照常生成，
+        清单漂移由 test_01 逐哈希复核 fail-closed 承担）。"""
+        m = _import_mod(
+            "test_mechanism_golden_baseline",
+            _ROOT / "tests" / "framework" / "test_mechanism_golden_baseline.py")
+        with tempfile.TemporaryDirectory() as td:
+            gdir = pathlib.Path(td) / "mechanisms"
+            gdir.mkdir()
+            man = gdir / "MANIFEST.sha256"
+            man.write_text("pinned-pinned\n", encoding="utf-8")
+            with mock.patch.object(m, "GOLDEN_DIR", gdir), \
+                 mock.patch.object(m, "MANIFEST_PATH", man):
+                m.generate_fixtures()
+            self.assertEqual("pinned-pinned\n", man.read_text(encoding="utf-8"),
+                             "钉版清单在位时运行时禁改写（tracked 残留 = P6 必拦）")
+            self.assertTrue(list(gdir.glob("*/attempt_*.json")),
+                            "gitignored 运行产物照常生成（冷启动可用性不变）")
+
 
 class P7TreeEquivCarrier(unittest.TestCase):
     """P7（AB-13 载体在位核对 + 复放）：树等价登记载体。"""
