@@ -255,9 +255,15 @@ def _is_number(value: Any) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
+def canonical_bytes(obj: Any) -> bytes:
+    """canonical JSON 字节单点（AB-15 C3 · Q3 预确认：全 glue 序列化口径唯一出处——
+    sorted keys + 紧凑分隔符 + ensure_ascii=False + UTF-8；证据链哈希可复现根基）。"""
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+
+
 def canonical_sha256(obj: Any) -> str:
-    data = json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-    return hashlib.sha256(data).hexdigest()
+    """canonical SHA-256 摘要单点（序列化口径 = canonical_bytes，单一出处）。"""
+    return hashlib.sha256(canonical_bytes(obj)).hexdigest()
 
 
 @dataclass

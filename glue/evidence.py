@@ -70,7 +70,12 @@ class MemoryOpsError(EvidenceInputError):
 # ---------------------------------------------------------------------------
 
 def canonical_bytes(obj) -> bytes:
-    """canonical JSON：sorted keys、紧凑分隔符、UTF-8（黄金样例 hash_scope 口径）。"""
+    """canonical JSON：sorted keys、紧凑分隔符、UTF-8（黄金样例 hash_scope 口径）。
+
+    D9/QC-09 纪律：本模块纯 stdlib 零 glue import（叶模块零依赖不变量，载体
+    TestModuleDiscipline），故保留本地实现；口径与 glue/ledger.canonical_bytes
+    单点逐字节一致（AB-15 C3 一致性电池钉版，漂移必拦）。
+    """
     return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
 
 

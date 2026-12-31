@@ -1,5 +1,5 @@
-> version: 0.2.0 | 2026-12-25 | plan: v8.3
-> 架构 SSOT: docs/architecture/INDEX.md (plan: v8.3)
+> version: 0.2.0 | 2026-12-25 | plan: v8.4
+> 架构 SSOT: docs/architecture/INDEX.md (plan: v8.4)
 
 # AI Red Team Offensive
 
@@ -42,7 +42,7 @@ offender 实战口径）、对齐最佳实践与体系一致性；人工确认�
 晨报事后审计留痕、可回退。变更分层门与 ASR 判据规范出处 = chapters/00 §0.4；
 技能编排契约 = .planning/governance/skill-combination-contract.md。）
 
-## Skill Wake-Word Entry Points（技能唤醒词入口 · v8.3）
+## Skill Wake-Word Entry Points（技能唤醒词入口 · v8.4）
 
 Whitelist wake words: `必清` (repo clean) + `白班`/`夜验`/`必核`/`必优`/`必开`/`必保`
 (six skill entries). Full entry texts live in

@@ -1,6 +1,6 @@
 # redteam-forge 架构方案（合并全文）
 
-> plan: v8.3 | 2026-12-30 | SSOT: docs/architecture/INDEX.md | 本文件为生成物（scripts/generate_arch_docs.py 产出），禁手改；重组装 diff 校验由 CI arch-docs-consistency job 强制
+> plan: v8.4 | 2026-12-31 | SSOT: docs/architecture/INDEX.md | 本文件为生成物（scripts/generate_arch_docs.py 产出），禁手改；重组装 diff 校验由 CI arch-docs-consistency job 强制
 
 ## 0. 唯一真实事实源总纲（先读本节）
 
@@ -345,6 +345,8 @@ glue 层（最小自研，§3.3）：run.py 唯一入口（scope 校验→载荷
 > 【v7.7 实施状态注记（2026-12-25 · skill-driven-engagement-platform 阶段 A · 决策 160① 用户确认 R-03《联动更新清单》后写入 · §0.4 变更控制事务）】上表新增 6 行（skillspec/skillbook/actions/engagement/proof/report_export，标注「v7.7 登记」）为 skill 驱动作战平台需求级设计 v0.2.1 §三 3.1 的模块落位登记（设计文档落位于活跃需求级 `.planning/` 目录，经 `active_requirement_slug` 动态定位），**现势 = 设计已确认、代码零落盘**（glue/ 实测 14 文件，零漂移）；本注记登记设计层落位与治理口径改判（决策 102「零新增 glue 模块」→ 新 6 模块，§11.2 v7.7 行含改判登记与前向互引），冻结原文（含 v7.1 注记）零改动，§ 号零重编；V1 边集登记面在阶段 A SDE-A-05 随代码落盘同步（本事务零触碰 tests/test_integration_verify.py）。
 
 > 【L3 拆分实施注记（2026-12-26 · glue-tests-refactor 工单 1227-L3 · P1 §三 C1/C3/C4/C5 · 队列 2026-12-27CDE 预确认记录①授权）】上表新增 4 行拆分落位（下表「L3 拆分登记」，glue-tests-refactor 需求级 P1 §三 簇定义为规格出处）：`glue/ledger.py` / `glue/budget_governance.py` / `glue/approval.py` / `glue/osai_drill.py` 自 `glue/orchestrate.py`（上帝模块 6624 行）纯结构搬移，零运行时行为变更（全量单测守卫）；`glue/__init__.py` 包标记零 import 落位。V1 边集同步升版（tests/evidence/test_integration_verify.py 精确边集）：operator→ledger、context→ledger（改向）+ orchestrate→ledger / orchestrate→budget_governance / orchestrate→approval / orchestrate→osai_drill / budget_governance→ledger / budget_governance→opsec / approval→ledger / osai_drill→ledger / osai_drill→orchestrate（run_osai_drill 函数体惰性 import C2 核 run_static_playbook/_spawn_argv，防模块初始化环）。orchestrate 保留 C2 静态执行核 + C6 CLI 门面并对四簇符号 re-export（门面兼容，既有 import 面零变化）。
+
+> 【v8.4 实施状态注记（2026-12-31 · audit-baseline-optimization 工单 AB-15 C3 · Q3 预确认〔2026-12-28 用户拍板批准开 V1 边〕· §0.4 L0 六步）】canonical codec 单源化落位：单点 = `glue/ledger.py` `canonical_bytes`/`canonical_sha256`（ledger 零 glue import 底座无环）；**合并面 8 模块** import 委派（scope/opsec/verifiers/skillbook/payloads/planner/roe 新边 + approval 复用既有边——基线 9 模块 11 处 + 影响面 grep 新证 payloads._canonical/planner._canon/roe.canonical_roe_digest 同口径联动收敛）；**钉版面 3 叶模块**保留本地实现零契约变更（evidence = D9/QC-09 stdlib-only 字符串禁入载体 · engagement = 零 glue import AST 载体 · recon = 自含实现纪律），口径由黄金锚 + 跨模块等价电池钉版（漂移必拦）；V1 精确边集同步升版 +7 条 X→ledger（`tests/evidence/test_integration_verify.py`）；验收载体 = `tests/evidence/test_canonical_codec_single_source.py`（口径漂移样本哈希不一致必拦）；scope.py 增脚本态 REPO 引导（operator.py/run.py 同型先例，orchestrate verify 子进程脚本态兼容不变）。
 
 | 文件（L3 拆分登记） | 职责 | 拆分依据 |
 |---|---|---|

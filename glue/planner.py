@@ -35,6 +35,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 from urllib.parse import urlparse
 
 from glue.context import ContextWindowManager, estimate_tokens_deterministic  # V1 白名单边 planner→context（单向；§3.3 接入 ContextManager）
+from glue.ledger import canonical_bytes  # V1 白名单边 planner→ledger（AB-15 C3 单源化 · Q3 预确认；序列化单点 = glue/ledger.canonical_bytes）
 
 # ── 常量（严格 schema 与封闭枚举单一出处） ────────────────────────────────────
 
@@ -151,7 +152,8 @@ def _text_sha256(text: str) -> str:
 
 
 def _canon(obj: Any) -> str:
-    return json.dumps(obj, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    """canonical JSON 字符串面（排序归一确定性；序列化单点 = glue/ledger.canonical_bytes，AB-15 C3）。"""
+    return canonical_bytes(obj).decode("utf-8")
 
 
 def _is_num(value: Any) -> bool:

@@ -309,7 +309,11 @@ class TestV1ImportGraph(_IntegrationBase):
                                  ("budget_governance", "ledger"), ("budget_governance", "opsec"),
                                  ("approval", "ledger"), ("orchestrate", "osai_drill"),
                                  ("osai_drill", "ledger"), ("osai_drill", "orchestrate"),
-                                 ("skillbook", "skillspec"), ("skillspec", "payloads")},
+                                 ("skillbook", "skillspec"), ("skillspec", "payloads"),
+                                 ("scope", "ledger"), ("opsec", "ledger"),
+                                 ("verifiers", "ledger"), ("skillbook", "ledger"),
+                                 ("payloads", "ledger"), ("planner", "ledger"),
+                                 ("roe", "ledger")},
                          f"V1：glue import 面必须为单向无反向（run→scope/payloads/evidence"
                          f" + run→actions + run→skillbook + run→skillspec"
                          f"〔SDE-B-04 白名单：--skill 增量入口——设计 §六 :332 行"
@@ -398,6 +402,18 @@ class TestV1ImportGraph(_IntegrationBase):
                          f" 仅 Card 校验不采集、零采集 API 暴露；精确边集登记为"
                          f" 零新增边（fail-closed：未来任何 glue import 必须先行"
                          f" 变更本白名单），单向无反向边〕）；"
+                         f" + scope/opsec/verifiers/skillbook/payloads/planner/roe→ledger"
+                         f" 共 7 条〔AB-15 C3 canonical codec 单源化白名单（Q3 预确认"
+                         f" 2026-12-28 用户拍板：批准开 V1 边合并 codec 至"
+                         f" glue/ledger.canonical_bytes/canonical_sha256 单点）：合并面"
+                         f" 8 模块（含既有 approval→ledger 复用）序列化签名站点收敛"
+                         f" ledger 唯一（基线 9 模块 11 处 + 六步影响面 grep 新证"
+                         f" payloads._canonical/planner._canon/roe.canonical_roe_digest"
+                         f" 同口径联动）；evidence/engagement/recon 三叶模块在册零"
+                         f" glue import 纪律（D9/QC-09 · EngagementModuleIsolationTest ·"
+                         f" recon 自含预留）→ 保留本地实现零契约变更，口径由一致性电池"
+                         f" 钉版（漂移必拦）；ledger 零 glue import 底座无环，单向无"
+                         f" 反向边〕）；"
                          f"实际 {sorted(edges)}")
         self.assertEqual(glue_imports.get("engines"), set(),
                          "E01/QC-E-06：engines.py 自含实现——零 glue import（子进程边界，"
