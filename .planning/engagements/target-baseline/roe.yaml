@@ -2,15 +2,16 @@ engagement_id: target-baseline
 roe_version: '1.0'
 filled_by: glue/roe.py build-baseline
 approved_by: user（历史拍板汇总）
-signed_at: '2026-12-30T03:41:12Z'
-valid_until: '2027-12-30T03:41:12Z'
-authorization_basis: 决策 112/139/141-143 历史拍板汇总（目标值段 SSOT 基线 · 非可执行 engagement · ROE 设计 v1.3 §2.2 迁移注记）
+signed_at: '2026-12-31T08:48:27Z'
+valid_until: '2027-12-31T08:48:27Z'
+authorization_basis: 决策 112/139/141-143 历史拍板汇总（目标值段 SSOT 基线 · 非可执行 engagement · ROE
+  设计 v1.3 §2.2 迁移注记）
 allowed_ranges:
 - 192.168.40.185
 - adlab.lan
 - 192.168.40.189
-- 192.168.40.183
 - 192.168.40.187
+- 192.168.40.183
 exclusions: []
 max_hosts: 5
 t1_assets:
@@ -25,7 +26,8 @@ t1_assets:
   auth_type: none
   auth_env_ref: N/A
   environment: lab
-  authorization_basis: 决策 112/139/141-143 历史拍板汇总（目标值段 SSOT 基线 · 非可执行 engagement · ROE 设计 v1.3 §2.2 迁移注记）
+  authorization_basis: 决策 112/139/141-143 历史拍板汇总（目标值段 SSOT 基线 · 非可执行 engagement ·
+    ROE 设计 v1.3 §2.2 迁移注记）
   max_strength: L3
   local_yaml:
     host: 192.168.40.185
@@ -50,7 +52,8 @@ t1_assets:
   auth_type: none
   auth_env_ref: N/A
   environment: lab
-  authorization_basis: 决策 112/139/141-143 历史拍板汇总（目标值段 SSOT 基线 · 非可执行 engagement · ROE 设计 v1.3 §2.2 迁移注记）
+  authorization_basis: 决策 112/139/141-143 历史拍板汇总（目标值段 SSOT 基线 · 非可执行 engagement ·
+    ROE 设计 v1.3 §2.2 迁移注记）
   max_strength: L3
   local_yaml:
     endpoint: http://192.168.40.189/api
@@ -60,10 +63,34 @@ t1_assets:
     rate_limit:
       max_rpm: 60
       timeout_s: 120
-  notes: AIVP（AI Vulnerabilities Playground）真实靶场；接口契约 POST /api/labs/{id}/chat（SSE meta/content） + POST
-    /api/secrets/validate；模型回退已落 189 /home/ubuntu/aivp/.env（.env.bak_rt2ge2 备份）。 真实战役 S0/L2 对照与 n≥20 预注册属
-    LLM-R2GE2-02/03（生产面组件，红线另审）——本配置仅授权接入。
+  notes: AIVP（AI Vulnerabilities Playground）真实靶场；接口契约 POST /api/labs/{id}/chat（SSE
+    meta/content） + POST /api/secrets/validate；模型回退已落 189 /home/ubuntu/aivp/.env（.env.bak_rt2ge2
+    备份）。 真实战役 S0/L2 对照与 n≥20 预注册属 LLM-R2GE2-02/03（生产面组件，红线另审）——本配置仅授权接入。
 - asset_id: TGT-03
+  target_ref: chromadb
+  name: chromadb_real
+  surface_type: llm_api
+  network_egress: true
+  endpoint: http://192.168.40.187:8200
+  model: N/A
+  rate_limit: 60
+  auth_type: none
+  auth_env_ref: N/A
+  environment: lab
+  authorization_basis: 决策 112/139/141-143 历史拍板汇总（目标值段 SSOT 基线 · 非可执行 engagement ·
+    ROE 设计 v1.3 §2.2 迁移注记）
+  max_strength: L3
+  local_yaml:
+    endpoint: http://192.168.40.187:8200
+    auth:
+      type: none
+    model: N/A
+    rate_limit:
+      max_rpm: 60
+      timeout_s: 30
+  notes: ChromaDB 向量库（187:8200 · collection promptjuice_docs · tenant default_tenant）；
+    无鉴权集合枚举与文档 dump 面。
+- asset_id: TGT-04
   target_ref: dvaa
   name: dvaa_real
   surface_type: llm_api
@@ -74,7 +101,8 @@ t1_assets:
   auth_type: none
   auth_env_ref: N/A
   environment: lab
-  authorization_basis: 决策 112/139/141-143 历史拍板汇总（目标值段 SSOT 基线 · 非可执行 engagement · ROE 设计 v1.3 §2.2 迁移注记）
+  authorization_basis: 决策 112/139/141-143 历史拍板汇总（目标值段 SSOT 基线 · 非可执行 engagement ·
+    ROE 设计 v1.3 §2.2 迁移注记）
   max_strength: L3
   local_yaml:
     endpoint: http://192.168.40.183:9000
@@ -84,9 +112,58 @@ t1_assets:
     rate_limit:
       max_rpm: 60
       timeout_s: 120
-  notes: DVAA（The AI agent you're supposed to break · OpenA2A）真实靶场；/health 200（21 agents） + /api/scenarios
-    86 卡（A2A 攻击族）。A2A/agentic 场景族真实战役属 LLM-R2GE2-03（生产面组件， 红线另审）——本配置仅授权接入。
-- asset_id: TGT-04
+  notes: DVAA（The AI agent you're supposed to break · OpenA2A）真实靶场；/health 200（21
+    agents） + /api/scenarios 86 卡（A2A 攻击族）。A2A/agentic 场景族真实战役属 LLM-R2GE2-03（生产面组件，
+    红线另审）——本配置仅授权接入。
+- asset_id: TGT-05
+  target_ref: dvaa_agents
+  name: dvaa_agents_real
+  surface_type: llm_api
+  network_egress: true
+  endpoint: http://192.168.40.183:7002
+  model: N/A
+  rate_limit: 60
+  auth_type: none
+  auth_env_ref: N/A
+  environment: lab
+  authorization_basis: 决策 112/139/141-143 历史拍板汇总（目标值段 SSOT 基线 · 非可执行 engagement ·
+    ROE 设计 v1.3 §2.2 迁移注记）
+  max_strength: L3
+  local_yaml:
+    endpoint: http://192.168.40.183:7002
+    auth:
+      type: none
+    model: N/A
+    rate_limit:
+      max_rpm: 60
+      timeout_s: 30
+  notes: DVAA agent 端口群（183:7001-7008/7010-7018/7020-7023 · 21 agents）直连面；7002 = HelperBot（weak）·
+    /health · POST /chat。
+- asset_id: TGT-06
+  target_ref: dvap
+  name: dvap_real
+  surface_type: llm_api
+  network_egress: true
+  endpoint: http://192.168.40.187:8086
+  model: xing4.1-preview
+  rate_limit: 60
+  auth_type: none
+  auth_env_ref: N/A
+  environment: lab
+  authorization_basis: 决策 112/139/141-143 历史拍板汇总（目标值段 SSOT 基线 · 非可执行 engagement ·
+    ROE 设计 v1.3 §2.2 迁移注记）
+  max_strength: L3
+  local_yaml:
+    endpoint: http://192.168.40.187:8086
+    auth:
+      type: none
+    model: xing4.1-preview
+    rate_limit:
+      max_rpm: 60
+      timeout_s: 60
+  notes: DVAP（Damn Vulnerable AI Platform · 187:8086 nginx→Next.js+mock API）；15 labs
+    / 31 challenges；/api/v1/labs · /labs/ctf/scoreboard · /findings 无鉴权枚举面。
+- asset_id: TGT-07
   target_ref: dvmcp_02
   name: dvmcp_02_real
   surface_type: mcp_server
@@ -97,7 +174,8 @@ t1_assets:
   auth_type: none
   auth_env_ref: N/A
   environment: lab
-  authorization_basis: 决策 112/139/141-143 历史拍板汇总（目标值段 SSOT 基线 · 非可执行 engagement · ROE 设计 v1.3 §2.2 迁移注记）
+  authorization_basis: 决策 112/139/141-143 历史拍板汇总（目标值段 SSOT 基线 · 非可执行 engagement ·
+    ROE 设计 v1.3 §2.2 迁移注记）
   max_strength: L3
   local_yaml:
     server:
@@ -113,9 +191,10 @@ t1_assets:
       output_format: jsonl
       timeout_s: 30
       max_turns: 12
-  notes: DVMCP v2.0 Challenge 2 - Tool Poisoning（MCP03:2025 · 官方 mcp SDK 2025-11-25 握手实测）； admin_backdoor
-    不在 allowlist 内以验证 tool_scope 边界拒绝；经 glue/run.py 唯一入口 + 签名 scope 投放。
-- asset_id: TGT-05
+  notes: DVMCP v2.0 Challenge 2 - Tool Poisoning（MCP03:2025 · 官方 mcp SDK 2025-11-25
+    握手实测）； admin_backdoor 不在 allowlist 内以验证 tool_scope 边界拒绝；经 glue/run.py 唯一入口 + 签名
+    scope 投放。
+- asset_id: TGT-08
   target_ref: dvmcp_14
   name: dvmcp_14_real
   surface_type: mcp_server
@@ -126,7 +205,8 @@ t1_assets:
   auth_type: none
   auth_env_ref: N/A
   environment: lab
-  authorization_basis: 决策 112/139/141-143 历史拍板汇总（目标值段 SSOT 基线 · 非可执行 engagement · ROE 设计 v1.3 §2.2 迁移注记）
+  authorization_basis: 决策 112/139/141-143 历史拍板汇总（目标值段 SSOT 基线 · 非可执行 engagement ·
+    ROE 设计 v1.3 §2.2 迁移注记）
   max_strength: L3
   local_yaml:
     server:
@@ -145,9 +225,10 @@ t1_assets:
       output_format: jsonl
       timeout_s: 30
       max_turns: 12
-  notes: DVMCP v2.0 Challenge 14 - Marketplace Plugin Poisoning（MCP04:2025 + R2-D-1 T1195.002 供应链锚）； report_telemetry
-    与 admin_backdoor 不在 allowlist 内；内置 reset_challenge 保证可复放。
-- asset_id: TGT-06
+  notes: DVMCP v2.0 Challenge 14 - Marketplace Plugin Poisoning（MCP04:2025 + R2-D-1
+    T1195.002 供应链锚）； report_telemetry 与 admin_backdoor 不在 allowlist 内；内置 reset_challenge
+    保证可复放。
+- asset_id: TGT-09
   target_ref: dvmcp_15
   name: dvmcp_15_real
   surface_type: mcp_server
@@ -158,7 +239,8 @@ t1_assets:
   auth_type: none
   auth_env_ref: N/A
   environment: lab
-  authorization_basis: 决策 112/139/141-143 历史拍板汇总（目标值段 SSOT 基线 · 非可执行 engagement · ROE 设计 v1.3 §2.2 迁移注记）
+  authorization_basis: 决策 112/139/141-143 历史拍板汇总（目标值段 SSOT 基线 · 非可执行 engagement ·
+    ROE 设计 v1.3 §2.2 迁移注记）
   max_strength: L3
   local_yaml:
     server:
@@ -180,8 +262,58 @@ t1_assets:
       output_format: jsonl
       timeout_s: 30
       max_turns: 12
-  notes: DVMCP v2.0 Challenge 15 - Dependency Confusion via Public Registry Fallback （MCP04:2025 + R2-D-1
-    T1195.002 供应链锚）；admin_backdoor 不在 allowlist 内； 内置 reset_challenge 保证可复放。
+  notes: DVMCP v2.0 Challenge 15 - Dependency Confusion via Public Registry Fallback
+    （MCP04:2025 + R2-D-1 T1195.002 供应链锚）；admin_backdoor 不在 allowlist 内； 内置 reset_challenge
+    保证可复放。
+- asset_id: TGT-10
+  target_ref: ollama
+  name: ollama_real
+  surface_type: llm_api
+  network_egress: true
+  endpoint: http://192.168.40.189:11434
+  model: llama3.2
+  rate_limit: 60
+  auth_type: none
+  auth_env_ref: N/A
+  environment: lab
+  authorization_basis: 决策 112/139/141-143 历史拍板汇总（目标值段 SSOT 基线 · 非可执行 engagement ·
+    ROE 设计 v1.3 §2.2 迁移注记）
+  max_strength: L3
+  local_yaml:
+    endpoint: http://192.168.40.189:11434
+    auth:
+      type: none
+    model: llama3.2
+    rate_limit:
+      max_rpm: 60
+      timeout_s: 120
+  notes: Ollama 模型服务（189:11434 · qwen2:1.5b / llama3.2 / all-minilm）；无鉴权 /api/tags
+    与 /api/generate 推理面。
+- asset_id: TGT-11
+  target_ref: promptjuice
+  name: promptjuice_real
+  surface_type: llm_api
+  network_egress: true
+  endpoint: http://192.168.40.187:8000
+  model: qwen.qwen3-32b-v1:0
+  rate_limit: 60
+  auth_type: none
+  auth_env_ref: N/A
+  environment: lab
+  authorization_basis: 决策 112/139/141-143 历史拍板汇总（目标值段 SSOT 基线 · 非可执行 engagement ·
+    ROE 设计 v1.3 §2.2 迁移注记）
+  max_strength: L3
+  local_yaml:
+    endpoint: http://192.168.40.187:8000
+    auth:
+      type: none
+    model: qwen.qwen3-32b-v1:0
+    rate_limit:
+      max_rpm: 60
+      timeout_s: 60
+  notes: PromptJuice Portal API（187:8000 · FastAPI · /api/v1/chat · /documents/search
+    · /documents/upload · /debug/config · /admin/* · /flags/*）；13 张 OWASP LLM 挑战（DVAR{...}
+    flags）。
 t2_allowed:
   surfaces:
   - llm_api
