@@ -23,7 +23,7 @@
 
 | # | 工单 | 前置依赖 | status |
 |---|---|---|---|
-| DRILL-1231 | 手册 §六 实例台账追加 2026-12-31 日间演练行（含 v3.0 无心跳恒量首次实弹全链实测数据：once 触发/建锁/开工/PR/CI/merge/清算各环节时间戳与分钟数） | 无 | pending |
+| DRILL-1231 | 手册 §六 实例台账追加 2026-12-31 日间演练行（含 v3.0 无心跳恒量首次实弹全链实测数据：once 触发/建锁/开工/PR/CI/merge/清算各环节时间戳与分钟数） | 无 | done（2026-12-31 · once 触发 11:22:27 / lock 11:23:03 / start 11:24:56 / PR #409 opened 11:26:41 / CI 4/4 / merge 11:31:53 rebase → main 3940f81 · once 触发→merge 9min26s · 零心跳行实证 · workorder_done/merge 事件 + 手册终值 + 本行 status 由续收口会话按中断恢复协议补记（PR auto/1231-drill-closeout）· 注册表核查：演练 once 消费后零残留（14:5x 实测 list 空）） |
 
 status ∈ {pending, in_progress, done, blocked}；blocked 不自动重试；PR 未合并 = 未完成。
 
