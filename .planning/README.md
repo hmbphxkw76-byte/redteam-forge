@@ -91,7 +91,7 @@
 
 | 技能 | 版本 | 职责一句话 | 触发方式 | 唤醒词（入口全文见 `docs/agents/prompts/wake-words/`） |
 |---|---|---|---|---|
-| dev-workflow | v1.13 | 唯一流程编排入口（P1–P5 状态机 + 自主决策 + 多 Agent 并发 + 双机协议 + 绿笔 commit 前置门 = 受影响面定向回归） | 「按 dev-workflow 执行」/ 续跑入口 | `必开` |
+| dev-workflow | v1.14 | 唯一流程编排入口（P1–P5 状态机 + 自主决策 + 多 Agent 并发 + 双机协议 + 绿笔 commit 前置门 + 切分支新鲜度门 = 受影响面定向回归） | 「按 dev-workflow 执行」/ 续跑入口 | `必开` |
 | framework-review | v1.2 | 框架映射季度复核（版本/快照/ATLAS release 核对） | 维护期节律 / 显式输入 | — |
 | arch-ssot-governance | v2.2 | 架构文档治理（三层自动门 + R-03 写入后验证 + 反思三问 + 预算门 R-GOV-10 + 升版涟漪排查） | 修改 docs/** 时 / dev-workflow 联动 | `必核` |
 | night-relay-ops | v1.8 | 夜跑验收自测八项（含 H 注册表卫生） + 排障决策表 + 预确认清单操作流 + 无心跳三重现势判据（doctor F4，手册 v3.0） | 夜跑部署前 / 调度排障 | `夜验` |
