@@ -1,6 +1,6 @@
 # 架构 SSOT 索引（INDEX · 元数据唯一真源）
 
-> plan: v8.3 | 2026-12-30 | 变更记录：`.planning/governance/architecture_changelog.md`（v8.3 行 ROE 契约登记：ch04 §4.1 scope roe 段 + G0–G5 护栏管线语义 + ch03 §3.3 glue/roe.py 注册行；v8.2 行，docs-slim W2 预算治理：lint 检查 8 预算门 + INDEX 预算登记 + ch00 §0.4 预算规则 + ch06 季度瘦身钩子；同时含 v8.1 行 W1 D+ 语义压缩 2350→2090；v8.0 行 docs-slim 治理收口）
+> plan: v8.4 | 2026-12-31 | 变更记录：`.planning/governance/architecture_changelog.md`（v8.4 行 AB-15 C3 canonical codec 单源化登记：ledger codec 单点 + V1 边集 +7 + 钉版面 3 叶模块零契约变更；v8.3 行 ROE 契约登记：ch04 §4.1 scope roe 段 + G0–G5 护栏管线语义 + ch03 §3.3 glue/roe.py 注册行；v8.2 行，docs-slim W2 预算治理：lint 检查 8 预算门 + INDEX 预算登记 + ch00 §0.4 预算规则 + ch06 季度瘦身钩子；同时含 v8.1 行 W1 D+ 语义压缩 2350→2090；v8.0 行 docs-slim 治理收口）
 >
 > **地位声明**：本文件 + `chapters/` 为 redteam-forge 架构**唯一真实事实源（SSOT）**。此前权威文档《最终定稿方案-唯一真实事实源.md》（v6.8）已全量吸收并删除（追溯快照：`.planning/archive/`，非权威）；《最终LLM安全优化方案》（v0.10.0）的架构语义已吸收进各章「LLM 优化增补区」，其需求级内容（§2/§9/§13）与执行产物留 `.planning/` 需求级（活跃需求经 `.planning/execution_status.md` 头部 `active_requirement_slug` 定位）。
 > **单一编辑点纪律**：版本号唯一出处 = 本文件版本行；章节内容唯一编辑点 = `chapters/`；`dist/merged_full.md` 为生成物禁手改（`scripts/generate_arch_docs.py` 产出）。AGENTS.md 头部版本行为同步镜像，三处一致（INDEX.md = AGENTS.md 头部 = dist 头部）由 CI `arch-docs-consistency` job 校验。

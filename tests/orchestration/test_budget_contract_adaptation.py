@@ -270,12 +270,12 @@ class GuardrailsTest(BudgetAdaptationBase):
         self.assertEqual(schema["definitions"]["goal"]["properties"]["budget_units"]["minimum"], 1)
 
     def test_ssot_version_unchanged_after_implementation_alignment(self):
-        """SSOT 版本锚（随 v8.3 ROE 契约升版同步，test_budget_contract_adaptation
-        升版先例：v7.4 冻结注记 → v8.2 docs-slim 同步 → v8.3）。"""
+        """SSOT 版本锚（随 v8.4 AB-15 canonical codec 单源化升版同步，test_budget_contract_adaptation
+        升版先例：v7.4 冻结注记 → v8.2 docs-slim 同步 → v8.3 ROE 契约 → v8.4）。"""
         index = (REPO / "docs" / "architecture" / "INDEX.md").read_text(encoding="utf-8")
-        self.assertIn("plan: v8.3", index)
+        self.assertIn("plan: v8.4", index)
         agents = (REPO / "AGENTS.md").read_text(encoding="utf-8")
-        self.assertIn("plan: v8.3", agents)
+        self.assertIn("plan: v8.4", agents)
 
 
 if __name__ == "__main__":
