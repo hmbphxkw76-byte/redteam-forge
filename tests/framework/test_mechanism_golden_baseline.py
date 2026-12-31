@@ -64,6 +64,12 @@ def _generate_attempt(mech: str, i: int) -> dict:
 
 def generate_fixtures() -> None:
     """清空后确定性重生成全部机制 fixtures + 逐文件 SHA-256 清单。"""
+    # P6（AB-19 · CI run 52922545280 实录）：钉版清单 = 入库 tracked 资产且位于
+    # GOLDEN_DIR 内——rmtree 清空会连带删除 tracked 清单，重生成改写（行尾漂移）
+    # = 工作树残留 → porcelain PR 门拦截。修复 = 清空前抢救原字节、重生成后
+    # 原样恢复；仅真空缺时冷启动引导写盘。清单漂移由 test_01 逐哈希复核
+    # fail-closed 承担（regenerate 不触碰钉版面语义）。
+    pinned_bytes = MANIFEST_PATH.read_bytes() if MANIFEST_PATH.exists() else None
     if GOLDEN_DIR.exists():
         shutil.rmtree(GOLDEN_DIR)
     GOLDEN_DIR.mkdir(parents=True)
@@ -77,7 +83,10 @@ def generate_fixtures() -> None:
             p = d / f"attempt_{i:02d}.json"
             p.write_bytes(payload)
             lines.append(f"{hashlib.sha256(payload).hexdigest()}  {mech}/{p.name}")
-    MANIFEST_PATH.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    if pinned_bytes is not None:
+        MANIFEST_PATH.write_bytes(pinned_bytes)
+    else:
+        MANIFEST_PATH.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def _manifest_in_repo() -> dict:
