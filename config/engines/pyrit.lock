@@ -1,6 +1,6 @@
 # config/engines/pyrit.lock — pyrit 引擎依赖快照（方案 §7.1 T9 树行；engines.yaml install_spec 指向本文件）
 # generated: 2026-12-18 | interpreter: CPython 3.13.13（.venvs/pyrit，Windows 布局 Scripts/） | source: pip freeze
-# 重建口径: python -m venv .venvs/pyrit && .venvs/pyrit/Scripts/python -m pip install -r config/constraints.txt && pip freeze 与本文件逐行比对（QA-B-05）
+# 重建口径: python -m venv .venvs/pyrit && .venvs/pyrit/Scripts/python -m pip install -r config/constraints.txt && pip freeze 与本文件逐行比对（QA-B-05）；Linux 变体: Scripts/python → bin/python（bin/python3 备选）逐字替换，其余同构（CI ubuntu 实证 · docs/migration_rebuild_runbook.md §二）
 # 隔离约束: ADR-004 仅装仓内 venv；garak 禁同环境（§3.5 依赖冲突事实，实测 count=0）
 aiofiles==25.1.0
 aiohappyeyeballs==2.7.1

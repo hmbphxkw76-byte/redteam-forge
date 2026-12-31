@@ -1,6 +1,6 @@
 # config/engines/mcp_harness.lock — mcp_harness 引擎依赖快照（方案 §7.1 T9 树行 ⟨engine_id⟩.lock 语义；engines.yaml install_spec 指向本文件）
 # generated: 2026-12-19 | interpreter: CPython 3.13.13（.venvs/mcp_harness，Windows 布局 Scripts/） | source: pip freeze
-# 重建口径: .venvs/pyrit/Scripts/python -m venv .venvs/mcp_harness && .venvs/mcp_harness/Scripts/python -m pip install mcp==2.3.0 && pip freeze 与本文件逐行比对（pyrit.lock 先例 QA-B-05）
+# 重建口径: .venvs/pyrit/Scripts/python -m venv .venvs/mcp_harness && .venvs/mcp_harness/Scripts/python -m pip install mcp==2.3.0 && pip freeze 与本文件逐行比对（pyrit.lock 先例 QA-B-05）；Linux 变体: Scripts/python → bin/python（bin/python3 备选）逐字替换，其余同构（2026-12-31 迁移审计 · docs/migration_rebuild_runbook.md §二）
 # 锁定依据: mcp==2.3.0 = 官方 mcp SDK，pyrit 1.2.1 基础依赖实测版本（D01 留档 .planning/spike/d01_verdict.md §二）；升级走变更控制（ADR-004 流程类比，工单 E02/QC-E-01）
 # 隔离约束: 独立 venv（QC-E-01/V15① 三 venv 之一）；协议层复用本 SDK（MIT）承载 MCP 协议，禁自研协议实现（D01 §二 E 阶段强约束）
 annotated-types==0.8.0

@@ -27,9 +27,15 @@ if str(_ROOT) not in sys.path:
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 SCRIPT = REPO_ROOT / "scripts" / "cleanup_planning_archive.py"
-PY = REPO_ROOT / ".venvs" / "pyrit" / "Scripts" / "python.exe"
-if not PY.exists():  # 非 Windows 宿主回退
-    PY = pathlib.Path(sys.executable)
+# 解释器三候选 + sys.executable 兜底（与 glue/engines.py _venv_python 同构；
+# Windows Scripts/ → POSIX bin/python → bin/python3 → 宿主解释器——跨平台守卫
+# tests/governance/test_venv_path_portability_guard.py 的规范形态）。
+_PY_CANDIDATES = (
+    REPO_ROOT / ".venvs" / "pyrit" / "Scripts" / "python.exe",
+    REPO_ROOT / ".venvs" / "pyrit" / "bin" / "python",
+    REPO_ROOT / ".venvs" / "pyrit" / "bin" / "python3",
+)
+PY = next((c for c in _PY_CANDIDATES if c.exists()), pathlib.Path(sys.executable))
 
 
 def slug_join(*parts):
