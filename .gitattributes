@@ -1,0 +1,25 @@
+# .gitattributes — EOL/二进制钉版基线（迁移就绪 · 2026-12-31 · 规范出处 docs/migration_rebuild_runbook.md §四）
+# 基线判定（2026-12-31 实测）：存量 blob 以 CRLF 为主（802 跟踪件中 787 含 CR；
+# 冻结载荷 cores 与唯一跟踪 .sh jailbreak-tester.sh 已 LF）。全量 renormalize =
+# 787 文件级 EOL churn，违背数据完整红线——故采 `-text` 基线：禁一切自动转换，
+# 所有平台 checkout = blob 原样字节（Windows/Kali/CI 三面确定性一致，摆脱对
+# 各机 core.autocrlf 设置的依赖；存量文件零字节扰动）。
+* -text
+# 未来新增脚本类型显式钉 EOL（后行覆盖前行；当前零 .bat/.cmd/.ps1 跟踪件，
+# 唯一 .sh 已 LF——本组规则纯预防未来新增件被各机编辑器 EOL 拉扯）
+*.sh text eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+# 常见二进制防误判（binary = -text -diff -merge）
+*.7z binary
+*.exe binary
+*.dll binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.zip binary
+*.whl binary
