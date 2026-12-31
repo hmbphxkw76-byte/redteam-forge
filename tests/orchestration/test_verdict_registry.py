@@ -43,14 +43,14 @@ SOURCE_VOCAB = {
     "run_exit_code": {"OK": 0, "DENIED": 2, "BUDGET": 3, "FAILED": 4},
 }
 
-# 注释在案的既有等价对（零语义变更 = 仅登记既有关系；来源见各模块注释）
+# 注释在案的既有等价对（零语义变更 = 仅登记既有关系，禁发明映射）。
+# 唯一在案对：retest "Verified" ≡ 节点结局 "verified"（同字面同义「验证成功」；
+# 依据 = evidence.py §6.4「Verified 自动满足验证成功」+ 687 行 verification == _VERIFICATION_PASS）。
+# Unstable/Needs review 与 finding_admission 无在案等价（V6 准入明文「一律排除」→ 不登记）。
 KNOWN_EQUIVALENCES = [
     {"from_domain": "retest_three_state", "value": "Verified",
-     "to_domain": "finding_admission", "target": "effective",
-     "source": "evidence.py §6.4 行 2：k/n 达标 → Verified 发现（复验态为准）"},
-    {"from_domain": "retest_three_state", "value": "Unstable",
-     "to_domain": "finding_admission", "target": "partial",
-     "source": "retest.py partial 复现 → Unstable（同源判定）"},
+     "to_domain": "node_outcome", "target": "verified",
+     "source": "evidence.py §6.4/687：Verified 自动满足验证成功（同字面同义）"},
 ]
 
 
@@ -117,8 +117,11 @@ class TestVerdictRegistryContract(unittest.TestCase):
             sys.path.insert(0, str(_ROOT))
         ev = importlib.import_module("glue.evidence")
         self.assertEqual(
-            ev.translate_verdict("Verified", "retest_three_state", "finding_admission"),
-            "effective")
+            ev.translate_verdict("Verified", "retest_three_state", "node_outcome"),
+            "verified")
+        # 同域规范化：值在词表内即原样返回
+        self.assertEqual(
+            ev.translate_verdict("PASS", "verifier_aggregate", "verifier_aggregate"), "PASS")
         with self.assertRaises(Exception):
             ev.translate_verdict("Needs review", "retest_three_state", "node_outcome")
 
