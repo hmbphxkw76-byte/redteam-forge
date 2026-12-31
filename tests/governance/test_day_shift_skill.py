@@ -90,7 +90,7 @@ class TestResidualClassification(unittest.TestCase):
 
     def test_in_progress_orphan_without_pr_stale_hands_off(self):
         t = self._ticket("in_progress")
-        t["start_age_min"] = 180  # >150min 遗弃口径
+        t["start_age_min"] = 180  # >120min 遗弃口径（手册 v3.0 2.1.B④）
         self.assertEqual(self.mod.classify_residual(t), "handoff")
 
     def test_in_progress_orphan_fresh_continues(self):

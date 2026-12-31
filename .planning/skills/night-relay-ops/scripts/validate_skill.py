@@ -6,7 +6,7 @@
 1. 落位：SKILL.md 位于 .planning/skills/night-relay-ops/（bookkeeping 层，非发布面）
 2. 结构：SKILL.md 五节齐（何时用/权威输入/验收自测/故障决策表/记录）+ frontmatter name/version
 3. 决策表：≥9 数据行，每行 4 列（症状/根因/处置/实测先例），先例列非空
-4. preflight：scripts/preflight_check.py 存在且含七项 check_ 函数 + fail-closed 兜底
+4. preflight：scripts/preflight_check.py 存在且含八项 check_ 函数 + fail-closed 兜底
 5. doctor：scripts/doctor_check.py 存在且含三检查函数（v1.5 排障辅助检载体）
 6. 发布面零复制：.agents/skills/ 下无本技能（禁复制红线）
 7. SSOT 分工：SKILL.md 声明手册为恒量唯一出处（不复制恒量原文的边界声明在位）
