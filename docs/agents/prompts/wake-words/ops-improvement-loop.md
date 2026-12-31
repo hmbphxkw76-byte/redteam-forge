@@ -2,7 +2,7 @@
 wake_word: 必优
 aliases: ["治理闭环", "闭环处置此问题"]
 skill_source: .planning/skills/ops-improvement-loop/SKILL.md
-skill_version: "1.1"
+skill_version: "1.2"
 ---
 
 # 必优（ops-improvement-loop）唤醒词入口

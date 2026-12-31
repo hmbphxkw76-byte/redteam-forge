@@ -1,6 +1,6 @@
 ---
 name: dev-workflow
-version: "1.12"
+version: "1.13"
 description: redteam-forge 开发流程总入口——续跑（继续执行 LLM 安全优化总控/继续开发）、启动阶段、领单实施、阶段验收、偏差处理或终验时使用：按 SSOT→模板→总控→执行状态 的状态机与自动门推进（含架构文档联动门），产出归档到 .planning 子目录约定位置（含多需求 slug 归属）。
 ---
 
@@ -35,7 +35,7 @@ description: redteam-forge 开发流程总入口——续跑（继续执行 LLM 
 1. **定位**：读 `.planning/execution_status.md` 全文 → 校验上次门状态 → 读 `.planning/execution_log.jsonl` 末尾 → 定位当前阶段与 frontier 工单。完成判据：能报出当前阶段、当前工单（或空）、下一个可领工单。
 2. **选环节**：按总控 §一 状态机 `A→B→C→D→E→F→P5` 判断当前该跑 P1/P2/P3/P4/P5 哪一块，整块按模板对应块执行（引用模板原文，不凭记忆复述）。完成判据：只选定当前一个环节。
 3. **领单**（仅 P2）：`git pull --rebase` 核对"当前工单"字段未被占用 → 共享文件锁登记 → 分支 `auto/<阶段>-<工单号>` 自最新 main 拉出（总控 §九 9.4）。完成判据：分支已建、锁已登记。
-4. **实施**（P2）：按工单三要素实施 → 关联 V 项先写 `tests/` 载体（红→绿）→ 门-T 判据按总控 §二，机械面以 CI 四 job 为准（不逐工单本地重跑全量）；扩展类工单（新 skill/引擎/载荷/映射）按 AGENTS.md 扩展规则 + SSOT §3.2/§3.4/§3.6/§7.3，跨面走 P4。完成判据：门-T 全过（机械面 CI 四 job 绿）。
+4. **实施**（P2）：按工单三要素实施 → 关联 V 项先写 `tests/` 载体（红→绿）→ 门-T 判据按总控 §二，机械面以 CI 四 job 为准（不逐工单本地重跑全量）；扩展类工单（新 skill/引擎/载荷/映射）按 AGENTS.md 扩展规则 + SSOT §3.2/§3.4/§3.6/§7.3，跨面走 P4。完成判据：门-T 全过（机械面 CI 四 job 绿）。**绿笔 commit 前置门（AB-17 沉淀 · 决策 192）**：提取/重构类工单在绿笔 commit 之前必须先过受影响面定向回归 （被改模块的消费方测试目录 discover EXIT 0），禁仅凭新契约测试绿即提交；提取重构须 AST 自由变量比对守卫（载体 tests/orchestration/test_orchestrate_extraction_integrity.py 可复用）。旧错必失败先例 = AB-17 _rsc_autonomy_gate 漏 capability 由编排回归后置暴露（PR #410）。
 5. **验收与回写**：P3 按模板执行双轴评审（Standards + Spec）与覆盖率核对；矩阵三列回写模板 §三；门-P3 判据按总控 §二 + 真实证据包审计（仅真实 run，CI 已覆盖 fixture 机制面）；决策追加execution_status.md 决策日志。完成判据：门-P3 全过（含真实证据包审计），或已按 P4 升级。
 6. **交付**：工单粒度 commit（信息含方案章节号）→ push → PR → CI 四 job 全绿 auto-merge（总控 §九 9.3）；推送轮询 `ssh→gh→git`（总控 §七）。完成判据：PR 已并入 main 且execution_status.md 已回写。
 7. **收尾**：按模板 P2-5 调 handoff → 摘要写回execution_status.md → 追加execution_log.jsonl（按 `execution_policy.yaml` 字段）；**SSOT 登记核对（反向联动必答项 · 决策 196）**：需求是否引入新 glue 模块 / 新 scope-target-config schema 段 / 新门或管线语义 / 新顶层目录？是 → §0.4 升版事务**并入本需求收口 PR**（禁止事后补登记；机械对账 = `lint_arch_refs` 检查 9 glue 模块双向核对），否 → 在收尾摘要显式写「无」+ 判定理由；P5 终验闭环后提示执行 `scripts/cleanup_planning_archive.py --archive <slug>` 归档闭环需求（七步护栏由该脚本承载）。完成判据：handoff 摘要与日志行落盘 + SSOT 登记核对必答项有结论（登记并入或有记录的「无」）。
