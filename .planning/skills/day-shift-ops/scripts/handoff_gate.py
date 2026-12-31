@@ -40,9 +40,9 @@ LEDGER_REL = os.path.join(".planning", "execution_log.jsonl")
 QUEUE_DIR_REL = os.path.join(".planning", "stages", "night-relay")
 PREFLIGHT_DEFAULT = os.path.join(".planning", "skills", "night-relay-ops",
                                  "scripts", "preflight_check.py")
-# 遗弃接管口径（手册 2.1.B ④：超 150min 视为遗弃）
-ORPHAN_STALE_MIN = 150
-STALE_LOCK_MIN = 90
+# 遗弃接管口径（手册 v3.0 2.1.A/2.1.B④：锁 75min / 遗弃 120min）
+ORPHAN_STALE_MIN = 120
+STALE_LOCK_MIN = 75
 
 GATE_ORDER = ["G1", "G2", "G3", "G4", "G5", "G6", "G7"]
 
@@ -96,7 +96,7 @@ def g1_current_state(repo: str, allow_feature_branch: bool = False) -> tuple[boo
 
 
 def g2_lock_arbitration(repo: str, hold_lock: bool = False) -> tuple[bool, str, bool]:
-    """G2 锁仲裁：新鲜锁让行 / 陈旧锁接管（>90min）；hold_lock=True 时本方持锁进临界区。
+    """G2 锁仲裁：新鲜锁让行 / 陈旧锁接管（>75min）；hold_lock=True 时本方持锁进临界区。
 
     返回 (ok, msg, we_hold_lock)。仅本方持锁时退出前才可 rm（调用方负责）。
     """
@@ -105,9 +105,9 @@ def g2_lock_arbitration(repo: str, hold_lock: bool = False) -> tuple[bool, str, 
     if os.path.exists(lock):
         age = _mtime_age_min(lock)
         if age <= STALE_LOCK_MIN:
-            return False, (f"G2 YIELD: 在飞锁新鲜（mtime {age:.0f}min ≤ 90min）——"
-                           "记心跳 yield-handoff 顺延交接，禁抢锁"), False
-        return True, f"G2 PASS(接管): 陈旧锁（{age:.0f}min > 90min）——takeover-stale-lock 口径接管", True
+            return False, (f"G2 YIELD: 在飞锁新鲜（mtime {age:.0f}min ≤ 75min）——"
+                           "记运行面事件 yield-handoff 顺延交接，禁抢锁"), False
+        return True, f"G2 PASS(接管): 陈旧锁（{age:.0f}min > 75min）——takeover-stale-lock 口径接管", True
     if hold_lock:
         try:
             fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
@@ -345,7 +345,7 @@ def classify_residual(t: dict) -> str:
 
     pending / blocked / deferred → handoff；
     in_progress 有开放 PR → continue_by_day（白天续收，收工未并则交接续收单）；
-    in_progress 无开放 PR 且 start_age_min > 150 → handoff（遗弃接管口径）；
+    in_progress 无开放 PR 且 start_age_min > 120 → handoff（遗弃接管口径）；
     in_progress 无开放 PR 且新鲜 → continue_by_day。
     """
     status = (t.get("status") or "").lower()

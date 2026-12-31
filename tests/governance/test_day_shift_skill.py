@@ -90,7 +90,7 @@ class TestResidualClassification(unittest.TestCase):
 
     def test_in_progress_orphan_without_pr_stale_hands_off(self):
         t = self._ticket("in_progress")
-        t["start_age_min"] = 180  # >150min 遗弃口径
+        t["start_age_min"] = 180  # >120min 遗弃口径（手册 v3.0 2.1.B④）
         self.assertEqual(self.mod.classify_residual(t), "handoff")
 
     def test_in_progress_orphan_fresh_continues(self):
@@ -752,7 +752,7 @@ class TestDaySkillV12Contract(unittest.TestCase):
     def test_version_bump_12(self):
         with io.open(SKILL_MD, "r", encoding="utf-8") as f:
             text = f.read()
-        self.assertIn('version: "1.3"', text)  # 版本断言随 bump 同步演进（V16 先例）
+        self.assertIn('version: "1.4"', text)  # 版本断言随 bump 同步演进（V16 先例）
 
     def test_validate_exit_zero_with_v12(self):
         out = subprocess.run(
@@ -800,7 +800,7 @@ class TestDaySkillV13Contract(unittest.TestCase):
     def test_skill_md_version_13_and_g7_row(self):
         with io.open(SKILL_MD, "r", encoding="utf-8") as f:
             text = f.read()
-        self.assertIn('version: "1.3"', text, "frontmatter 版本须为 1.3")
+        self.assertIn('version: "1.4"', text, "frontmatter 版本须为 1.3")
         self.assertIn("G7", text, "SKILL.md 缺 G7 后台任务清算自检行")
         self.assertIn("后台任务", text)
 
@@ -880,7 +880,7 @@ class TestDaySkillV13Contract(unittest.TestCase):
         self.assertTrue(os.path.isfile(ww))
         with io.open(ww, "r", encoding="utf-8") as f:
             text = f.read()
-        self.assertIn('skill_version: "1.3"', text)
+        self.assertIn('skill_version: "1.4"', text)
 
     def test_manual_v29_has_session_cleanup_section(self):
         """手册 v2.9 2.8 节（夜侧恒量）在位——白班 G7 的对偶出处。"""
