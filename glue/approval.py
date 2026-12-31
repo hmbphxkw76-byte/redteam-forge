@@ -11,7 +11,7 @@ import json
 import math
 import os
 from typing import Any, Dict, List, Optional, Sequence, Tuple
-from glue.ledger import CampaignLedger, ContractError, OrchestrationContracts, _is_number, canonical_sha256  # V1 白名单边 approval→ledger（L3 拆分单一出处改向）
+from glue.ledger import CampaignLedger, ContractError, OrchestrationContracts, _is_number, canonical_bytes, canonical_sha256  # V1 白名单边 approval→ledger（L3 拆分单一出处改向 + AB-15 C3 codec 单源化 · Q3 预确认）
 
 
 APPROVAL_DECISIONS = ("auto_approved", "awaiting_approval", "denied")
@@ -67,9 +67,9 @@ _BRANCH_REPORT_KEYS = frozenset({"branch_id", "steps"})
 
 
 def _approval_canonical_bytes(obj: Any) -> bytes:
-    """canonical JSON 字节（与 glue/scope.canonical_json 同式；本地实现保持 V1 零 import 边），
-    作为审批令牌 HMAC 输入（与 scope/执行令牌同族模式 · 预裁决 3）。"""
-    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    """canonical JSON 字节（序列化单点 = glue/ledger.canonical_bytes，AB-15 C3 · Q3 预确认；
+    审批令牌 HMAC 输入——与 scope/执行令牌同族模式 · 预裁决 3）。"""
+    return canonical_bytes(obj)
 
 
 def classify_envelope_request(request: Dict[str, Any], *, envelope: Dict[str, Any],

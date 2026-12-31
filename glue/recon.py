@@ -102,6 +102,9 @@ def validate_observation(observation: Any) -> Dict[str, Any]:
 
 
 def _canonical_json(obj: Any) -> str:
+    """canonical JSON 字符串面（recon 自含实现纪律——零 glue import，为
+    orchestrate→recon 未来单向消费预留；口径与 glue/ledger.canonical_bytes 单点
+    逐字节一致，AB-15 C3 一致性电池钉版，漂移必拦）。"""
     return json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
 

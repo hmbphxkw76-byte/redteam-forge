@@ -22,6 +22,8 @@ from typing import Any, Dict, List, Optional, Sequence
 
 import yaml
 
+from glue.ledger import canonical_bytes, canonical_sha256  # V1 白名单边 opsec→ledger（AB-15 C3 单源化 · Q3 预确认；序列化单点 = glue/ledger.canonical_bytes）
+
 REPO = Path(__file__).resolve().parents[1]
 DEFAULT_OPSEC = REPO / "config" / "orchestration" / "opsec.yaml"
 GENESIS_HASH = "0" * 64
@@ -46,11 +48,9 @@ class ProofLockError(Exception):
 
 
 def canonical_json(obj: Any) -> str:
-    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
-
-
-def canonical_sha256(obj: Any) -> str:
-    return hashlib.sha256(canonical_json(obj).encode("utf-8")).hexdigest()
+    """canonical JSON 字符串面（序列化单点 = glue/ledger.canonical_bytes；UTF-8 解码）。"""
+    return canonical_bytes(obj).decode("utf-8")
+# canonical_sha256 单点 re-export 自 glue/ledger（AB-15 C3），本地实现已移除。
 
 
 def load_opsec(path: Optional[Path] = None) -> Dict[str, Any]:

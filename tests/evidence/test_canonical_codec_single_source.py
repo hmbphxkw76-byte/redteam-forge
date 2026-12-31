@@ -47,13 +47,25 @@ GOLDEN = [
     "46fed4bccdd90edd43a1087219e0f60d3cf2ce8dfd3fab6ecb8b847182c3b70d",
 ]
 
-# 单点与 consumer 面（roe = 审计后新增模块；payloads/planner = 六步影响面 grep 新证的
-# 同口径私有副本——三者联动收敛，登记见 changelog v8.4 行；approval 复用既有边）
+# 两层契约（AB-15 · Q3 预确认）：
+# - MERGED：codec 合并至 ledger 单点（import 委派；scope/opsec/verifiers/skillbook/
+#   payloads/planner 为基线 9 模块与影响面 grep 新证，approval/roe 复用既有边）。
+# - PINNED：零 glue import 叶模块（evidence = D9/QC-09 字符串禁入载体；
+#   engagement = EngagementModuleIsolationTest AST 载体；recon = 自含实现纪律 ·
+#   orchestrate→recon 预留）——保留本地实现零契约变更，口径由黄金锚 + 跨模块
+#   等价电池钉版（漂移必拦）。
 LEDGER_MODULE = "ledger"
-CONSUMER_MODULES = [
-    "scope", "opsec", "verifiers", "recon", "engagement",
-    "approval", "skillbook", "evidence", "payloads", "planner", "roe",
+MERGED_MODULES = [
+    "scope", "opsec", "verifiers", "approval", "skillbook",
+    "payloads", "planner", "roe",
 ]
+PINNED_MODULES = ["evidence", "engagement", "recon"]
+PINNED_DISCIPLINE = {
+    "evidence": "D9/QC-09 stdlib-only 叶模块（TestModuleDiscipline 字符串禁入载体）",
+    "engagement": "V1 纪律零 glue import（EngagementModuleIsolationTest AST 载体）",
+    "recon": "自含实现纪律（零 glue import · orchestrate→recon 未来单向消费预留）",
+}
+CONSUMER_MODULES = MERGED_MODULES + PINNED_MODULES
 
 
 def _module_faces(mod):
@@ -168,8 +180,8 @@ class TestSinglePointStructure(unittest.TestCase):
                     sites.append(node.lineno)
         return sites
 
-    def test_consumers_delegate_to_ledger(self):
-        for stem in CONSUMER_MODULES:
+    def test_merged_modules_delegate_to_ledger(self):
+        for stem in MERGED_MODULES:
             tree = self._tree(stem)
             self.assertTrue(self._has_ledger_edge(tree),
                             f"单点违例：glue/{stem}.py 缺 glue.ledger import 边（AB-15 Q3 登记）")
@@ -178,17 +190,33 @@ class TestSinglePointStructure(unittest.TestCase):
                              f"单点违例：glue/{stem}.py 残留本地 canonical 序列化 "
                              f"(json.dumps sort_keys=True @lines {sites})——口径单点收敛不完整")
 
+    def test_pinned_modules_keep_zero_glue_import(self):
+        """钉版叶模块纪律镜像：evidence/engagement/recon 保持零 glue import
+        （各自在册载体/纪律不改；口径等价性由 TestCrossModuleHashEquivalence 钉版）。"""
+        for stem in PINNED_MODULES:
+            tree = self._tree(stem)
+            for node in ast.walk(tree):
+                if isinstance(node, ast.ImportFrom) and node.module:
+                    self.assertFalse(node.module.startswith("glue"),
+                                     f"{PINNED_DISCIPLINE[stem]}：glue/{stem}.py 出现 glue import")
+                elif isinstance(node, ast.Import):
+                    for alias in node.names:
+                        self.assertFalse(alias.name.startswith("glue."),
+                                         f"{PINNED_DISCIPLINE[stem]}：glue/{stem}.py 出现 glue import")
+
     def test_ledger_is_the_only_sort_keys_site(self):
-        """canonical 口径签名（sort_keys=True + 紧凑分隔符）站点全 glue 唯一 = ledger.py
-        （含 canonical_bytes + canonical_sha256 单点定义）；非口径站点（display/pretty
-        等 sort_keys 无紧凑分隔符形态）不在本断言范围。"""
+        """canonical 口径签名（sort_keys=True + 紧凑分隔符）站点全 glue 收敛 =
+        ledger 单点 + 三个钉版叶模块（各自在册零 import 纪律，等价电池钉口径）；
+        非口径站点（display/pretty 等 sort_keys 无紧凑分隔符形态）不在本断言范围。"""
         offenders = {}
         for path in sorted((REPO / "glue").glob("*.py")):
             sites = self._sort_keys_dumps_sites(ast.parse(path.read_text(encoding="utf-8")))
             if sites:
                 offenders[path.stem] = sites
-        self.assertEqual(set(offenders), {LEDGER_MODULE},
-                         f"json.dumps(sort_keys=True) 站点必须唯一落在 glue/ledger.py，实测: {offenders}")
+        self.assertEqual(set(offenders),
+                         {LEDGER_MODULE} | set(PINNED_MODULES),
+                         f"canonical 口径签名站点必须收敛 ledger 单点 + 钉版叶模块 "
+                         f"{sorted(PINNED_MODULES)}（{PINNED_DISCIPLINE}），实测: {offenders}")
         src = (REPO / "glue" / "ledger.py").read_text(encoding="utf-8")
         self.assertIn("def canonical_bytes(", src, "ledger 缺 canonical_bytes 字节面单点定义")
         self.assertIn("def canonical_sha256(", src, "ledger 缺 canonical_sha256 摘要面单点定义")

@@ -16,6 +16,7 @@ import math
 import pathlib
 from typing import Any, Optional
 
+from glue.ledger import canonical_bytes  # V1 白名单边 skillbook→ledger（AB-15 C3 单源化 · Q3 预确认；序列化单点 = glue/ledger.canonical_bytes）
 from glue.skillspec import (SkillSpecError, _WHOLE_PLACEHOLDER_RE,  # noqa: E402
                             _err, load_known_verifiers, validate_payload_refs,
                             validate_skill_spec)
@@ -26,10 +27,8 @@ _REPO_CONFIG_VERIFIERS = (pathlib.Path(__file__).resolve().parents[1]
                           / "config" / "orchestration" / "verifiers.yaml")
 
 
-def canonical_bytes(obj: Any) -> bytes:
-    """确定性序列化（plan_hash 字节确定口径：sorted keys / 紧凑分隔符 / UTF-8）。"""
-    return json.dumps(obj, sort_keys=True, ensure_ascii=False,
-                      separators=(",", ":")).encode("utf-8")
+# canonical_bytes 单点 re-export 自 glue/ledger（AB-15 C3 · plan_hash 字节确定口径：
+# sorted keys / 紧凑分隔符 / UTF-8），本地实现已移除。
 
 
 def _bind_value(value: Any, bound: dict, errors: list, ctx: str) -> Any:
