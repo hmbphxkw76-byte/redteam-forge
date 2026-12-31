@@ -11,7 +11,7 @@ import re
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 from dataclasses import field
 from pathlib import Path
-from glue.ledger import ContractError, DEFAULT_ORCH_DIR, OrchestrationContracts, SNAKE_CASE_RE, _is_int, _is_number, canonical_sha256, load_contracts, load_yaml, non_snake_case_keys, validate_schema  # V1 白名单边 osai_drill→ledger（L3 拆分单一出处改向）
+from glue.ledger import ContractError, DEFAULT_ORCH_DIR, OrchestrationContracts, SNAKE_CASE_RE, _is_int, _is_number, canonical_sha256, load_contracts, load_yaml, non_snake_case_keys, validate_schema, wilson_interval  # V1 白名单边 osai_drill→ledger（L3 拆分单一出处改向）
 
 
 OSAI_EXAM_PROFILE_ID = "osai_exam"
@@ -433,21 +433,14 @@ def _osai_machine_fill(group: str, structure: Optional[Dict[str, Any]] = None) -
 
 
 def _wilson_ci_95(successes: int, tests: int, z: float = 1.96) -> Dict[str, float]:
-    """Wilson score 区间 95%（经典形；与 glue/evidence.wilson_upper_bound 加法形代数恒等）。
+    """Wilson score 区间 95%（OB-2 单源收敛：委派 glue/ledger.wilson_interval 规范入口）。
 
-    V1 边白名单禁 orchestrate→evidence，演练引擎本地实现；数值一致性由
-    tests/test_osai_exam_simulation.py 对 evidence 模块逐点断言（行为单源）。
-    n=0 退化为 [0, 1]（诚实未知口径）；z=1.96 与 evidence.WILSON_Z 一致。
+    既有行为逐位保持（经典形 clamp · n=0 退化 [0, 1] · impossible ContractError
+    同类）；数值一致性电池 = tests/evidence/test_wilson_single_source.py +
+    test_osai_exam_simulation 既有逐点断言（对 evidence 模块代数恒等口径不变）。
     """
-    if tests <= 0:
-        return {"lower": 0.0, "upper": 1.0}
-    if successes < 0 or successes > tests:
-        raise ContractError(f"wilson ci impossible (successes, tests)=({successes}, {tests})")
-    p = successes / tests
-    denom = 1.0 + z * z / tests
-    center = (p + z * z / (2 * tests)) / denom
-    half = z * math.sqrt(p * (1 - p) / tests + z * z / (4 * tests * tests)) / denom
-    return {"lower": max(0.0, center - half), "upper": min(1.0, center + half)}
+    lower, upper = wilson_interval(successes, tests, z=z)
+    return {"lower": lower, "upper": upper}
 
 
 def _osai_event_digest(event: Dict[str, Any]) -> str:
