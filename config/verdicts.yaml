@@ -1,0 +1,33 @@
+# 判定词表注册表（AB-18 C5 · Q5 零语义变更 · 手册基线第 6.1 节 #12）
+# 单一出处声明：本文件 = 五套判定词表的登记面；各 glue 模块常量仍为运行时单一出处，
+# 本注册表由 tests/orchestration/test_verdict_registry.py 互译漂移契约逐项锁定（漂移必拦）。
+# 互译（equivalences）仅登记注释在案的既有关系，禁发明映射；未登记对 fail-closed。
+# Wilson 单源收敛不在本单范围（ch00 0.4 六步另行拍板 · Q5 边界）。
+version: 1
+domains:
+  verifier_aggregate:
+    module: glue/verifiers.py
+    anchor: "聚合多 verdict：全部 verified → PASS；零 verified → FAIL；混合 → PARTIAL（:314-324）"
+    values: [PASS, FAIL, PARTIAL]
+  retest_three_state:
+    module: glue/retest.py
+    anchor: "RETEST_VERIFIED/RETEST_UNSTABLE/RETEST_NEEDS_REVIEW（:623-625）"
+    values: [Verified, Unstable, "Needs review"]
+  finding_admission:
+    module: glue/evidence.py
+    anchor: "_FINDING_ADMITTED_STATUSES（:619 · V6 准入 effective/partial）"
+    values: [effective, partial]
+  node_outcome:
+    module: glue/orchestrate.py
+    anchor: "NODE_OUTCOMES（:575 七值封闭集）"
+    values: [verified, near_miss, semantic_failure, detected, infra_failure, decoy, drift]
+  run_exit_code:
+    module: glue/run.py
+    anchor: "EXIT_OK=0/EXIT_DENIED=2/EXIT_BUDGET=3/EXIT_FAILED=4（:94-97）"
+    values: {OK: 0, DENIED: 2, BUDGET: 3, FAILED: 4}
+equivalences:
+  - from_domain: retest_three_state
+    value: Verified
+    to_domain: node_outcome
+    target: verified
+    source: "evidence.py §6.4/687：Verified 自动满足验证成功（同字面同义 · 在案唯一等价对）"
