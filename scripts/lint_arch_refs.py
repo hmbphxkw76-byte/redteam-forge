@@ -668,6 +668,57 @@ def check_version_ripples(problems):
                             % (rid, rel, version, VERSION_RIPPLES_YAML))
 
 
+# ---- 检查 13：口径字面留档纪律（AB-20 · 基线 7.1 C.2 + 7.2 N5/N7/N8/N9） ----
+# 旧错形态：「n=21<20」算术错误字面（21 不小于 20）散布历史留档（5 处文件）；
+# AB-20 走 execution_log 追加更正事件收口后，该字面仅允许存在于钉住文件集
+# （append-only 历史不可改写），钉住集外新增落点 = 口径混用回潮必拦。
+CALIBER_FORBIDDEN_LITERAL = "n=21<20"
+# fixture 免疫（同检查 12 先例）：解析基面在 import 期捕获 live .planning 根，
+# 测试对 PLANNING 的 patch 不影响本检查语义（fixture 仓库无留档集不入扫描面）。
+_CALIBER_PLANNING_BASE = PLANNING
+# 留档钉住集（archive/spike append-only 历史原文）：字面禁清除；增删走变更控制。
+CALIBER_PINNED_PRESENCE = (
+    "archive/topics/llm-security-optimization/stages/F/gates/gate-F-2026-12-24.md",
+    "archive/topics/llm-security-optimization/stages/R2-GE2/gates/gate-P3-R2GE2-2026-12-23.md",
+    "spike/f_metrics_dashboard_2026-12-23.md",
+    "spike/r2_ge2/r2ge2_05_o12_verdict_and_sampling.md",
+)
+# 允许保留字面的完整文件集（历史引用面：账本状态行 / 权威基线引用 / 工单行 /
+# 旧队列工单行）；集外任何 .md 出现该字面即回潮必拦。
+CALIBER_PINNED_ALLOWED = CALIBER_PINNED_PRESENCE + (
+    "execution_status.md",
+    "governance/audit_verification_baseline_2026-12-28.md",
+    "stages/audit-baseline-optimization-2026-12-28/closed_loop_plan.md",
+    "stages/night-relay/2026-12-27CDE_queue.md",
+    "stages/night-relay/2026-12-30_queue.md",
+)
+
+
+def check_caliber_literals(problems):
+    for rel in CALIBER_PINNED_PRESENCE:
+        path = os.path.join(_CALIBER_PLANNING_BASE, rel.replace("/", os.sep))
+        if not os.path.isfile(path):
+            problems.append("口径留档钉住集文件缺失（检查 13 · AB-20）：%s" % rel)
+            continue
+        if CALIBER_FORBIDDEN_LITERAL not in read_text(path):
+            problems.append("口径留档历史原文被清除（检查 13 · AB-20 append-only "
+                            "留档禁改写）：%s" % rel)
+    for dirpath, dirnames, filenames in os.walk(_CALIBER_PLANNING_BASE):
+        dirnames[:] = [d for d in dirnames
+                       if d not in (".venvs", "__pycache__", "node_modules", ".git")]
+        for fn in filenames:
+            if not fn.endswith(".md"):
+                continue
+            full = os.path.join(dirpath, fn)
+            rel = os.path.relpath(full, _CALIBER_PLANNING_BASE).replace("\\", "/")
+            if rel in CALIBER_PINNED_ALLOWED:
+                continue
+            if CALIBER_FORBIDDEN_LITERAL in read_text(full):
+                problems.append("口径混用回潮（检查 13 · AB-20）：禁止字面 "
+                                "'n=21<20' 出现于留档允许集之外：%s（更正走 "
+                                "execution_log 追加事件，禁在活文档新落此字面）" % rel)
+
+
 def check_budget(problems):
     # 行数口径 = len(splitlines())，与批准基线对账口径一致（2089/2350；
     # 等价于 wc -l 对尾换行文件的语义；禁用 count('\n')+1，其多计尾换行 1 行/文件）
@@ -712,6 +763,7 @@ def main(argv=None):
     check_gate_parity(problems)
     check_tree_equiv_carriers(problems)
     check_version_ripples(problems)
+    check_caliber_literals(problems)
     check_budget(problems)
     if problems:
         sys.stderr.write("lint_arch_refs: %d 项漂移\n" % len(problems))
@@ -720,7 +772,7 @@ def main(argv=None):
         return 1
     sys.stdout.write("lint_arch_refs: OK（引用可解析/版本三处一致/锚点唯一/注册表一致/"
                      "重组装一致/归档纪律/frontmatter 仅 section/过程内容探测/glue 登记对账/"
-                     "G8 豁免声明式 parity/树等价登记载体/升版涟漪清单/预算门全过）\n")
+                     "G8 豁免声明式 parity/树等价登记载体/升版涟漪清单/口径字面留档纪律/预算门全过）\n")
     return 0
 
 
