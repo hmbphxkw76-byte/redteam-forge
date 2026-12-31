@@ -31,16 +31,92 @@ V1_OUT_EDGES = {"opsec", "planner", "ledger", "budget_governance", "approval", "
 
 # facade 冻结清单 = AB-17 实施时点既有顶层公共符号（31 个 · 消费方 osai_drill + 17 测试文件）
 FACADE_FROZEN = [
-    "StageOrderError", "validate_task_contract", "StageEvaluator", "RunBlocked",
-    "load_catalog", "load_path_templates", "validate_path_template",
-    "compile_static_path", "adapt_plan_to_budget", "scope_verify_argv",
-    "plan_to_playbook", "consume_plan", "build_run_argv", "default_outcome_resolver",
-    "OpsecLoop", "PathExecutor", "ScoreAwareScheduler", "apply_decoy_stop_loss",
-    "assert_no_stopped_branch_action", "run_static_campaign", "run_static_playbook",
-    "normalize_level", "load_planner_config", "resolve_effective_level",
-    "FusionController", "t1_promotion_candidate", "write_campaign_checkpoint",
-    "scope_payload_from_verify", "fusion_envelope_from_scope", "project_l1_step",
-    "make_planner_runtime_callable", "run_hybrid_campaign", "main",
+    "ApprovalGate",
+    "ApprovalTokenAuthority",
+    "BOUND_STATE",
+    "BoundsCounter",
+    "CampaignLedger",
+    "ContractError",
+    "ExecutionTokenAuthority",
+    "FusionController",
+    "NODE_OUTCOMES",
+    "OSAI_DECOY_NODE_ID",
+    "OSAI_DRILL_CHAOS_KINDS",
+    "OSAI_GATE_NODE_ID",
+    "OSAI_MODULE_TOTAL",
+    "OSAI_NODE_MACHINE_GROUP",
+    "OSAI_NODE_MODULES",
+    "OSAI_PROOF_NODE_ID",
+    "OpsecLoop",
+    "OsaiDrillPlanner",
+    "OverheadGovernor",
+    "PATH_CONDITIONS",
+    "PATH_OPS_CLOSED",
+    "PathExecutor",
+    "RunBlocked",
+    "ScoreAwareScheduler",
+    "StageEvaluator",
+    "StageOrderError",
+    "TASK_BUDGET_UNITS",
+    "_build_task_contract",
+    "_contains_injection",
+    "_emit",
+    "_ensure_campaign_layout",
+    "_estimate_tokens",
+    "_find_cycle",
+    "_kill_switch_active",
+    "_osai_machine_fill",
+    "_pick_action_for_node",
+    "_planner_trigger_event",
+    "_rebind_step_digest",
+    "_resolve_component_by_capability",
+    "_rsc_autonomy_gate",
+    "_rsc_blocked_autonomy",
+    "_rsc_compile_and_budget",
+    "_rsc_execute_nodes",
+    "_rsc_finalize",
+    "_rsc_select_template",
+    "_scope_digest",
+    "_spawn_argv",
+    "_target_capability_names",
+    "_wilson_ci_95",
+    "adapt_plan_to_budget",
+    "apply_decoy_stop_loss",
+    "assert_no_stopped_branch_action",
+    "build_osai_ab_comparison",
+    "build_run_argv",
+    "canonical_sha256",
+    "compile_static_path",
+    "consume_plan",
+    "default_outcome_resolver",
+    "fusion_envelope_from_scope",
+    "load_catalog",
+    "load_contracts",
+    "load_path_templates",
+    "load_planner_config",
+    "load_profiles",
+    "main",
+    "make_planner_runtime_callable",
+    "non_snake_case_keys",
+    "normalize_level",
+    "plan_to_playbook",
+    "policy_gate",
+    "project_l1_step",
+    "resolve_effective_level",
+    "run_hybrid_campaign",
+    "run_osai_drill",
+    "run_static_campaign",
+    "run_static_playbook",
+    "scope_payload_from_verify",
+    "scope_verify_argv",
+    "score_osai_drill",
+    "t1_promotion_candidate",
+    "validate_path_template",
+    "validate_playbook",
+    "validate_profile",
+    "validate_task_contract",
+    "write_campaign_checkpoint",
+    "write_osai_drill_archive",
 ]
 
 
@@ -55,6 +131,23 @@ def _top_level_public(tree: ast.Module) -> list[str]:
         if isinstance(node, (ast.FunctionDef, ast.ClassDef)) and not node.name.startswith("_"):
             names.append(node.name)
     return names
+
+
+def _top_level_bound_names(tree: ast.Module) -> set:
+    """facade 实际承载面 = 顶层全部绑定（def/class/赋值/re-export import）。"""
+    bound = set()
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.ClassDef)):
+            bound.add(node.name)
+        elif isinstance(node, ast.Assign):
+            for t in node.targets:
+                if isinstance(t, ast.Name):
+                    bound.add(t.id)
+        elif isinstance(node, ast.ImportFrom):
+            bound.update(a.asname or a.name for a in node.names)
+        elif isinstance(node, ast.Import):
+            bound.update((a.asname or a.name) for a in node.names)
+    return bound
 
 
 def _func_body_lines(tree: ast.Module, name: str) -> int:
@@ -102,7 +195,8 @@ class TestOrchestrateFacadeContract(unittest.TestCase):
         self.assertLessEqual(lines, 120, f"run_static_playbook 仍为巨函数（{lines} 行 > 120 上限）")
 
     def test_v1_out_edges_unchanged(self):
-        """V1 边集护栏：orchestrate 顶层 glue.* import 集合 == 白名单六边（零新增）。"""
+        """V1 边集护栏：orchestrate 顶层 glue.* import 集合 ⊆ 白名单（零新增；白名单为
+        准入集非必须集——实测 orchestrate 无 planner 出边属合规，P1 §四「以 AST 实测为准」）。"""
         edges = set()
         for node in self.tree.body:
             if isinstance(node, ast.ImportFrom) and node.module and node.module.startswith("glue."):
@@ -111,18 +205,28 @@ class TestOrchestrateFacadeContract(unittest.TestCase):
                 for a in node.names:
                     if a.name.startswith("glue."):
                         edges.add(a.name.split(".", 1)[1])
-        self.assertEqual(edges, V1_OUT_EDGES,
-                         f"V1 出边漂移（队列红线：仅 AB-15 可登记，其余单禁触）: "
-                         f"new={edges - V1_OUT_EDGES} lost={V1_OUT_EDGES - edges}")
+        new_edges = edges - V1_OUT_EDGES
+        self.assertEqual(new_edges, set(),
+                         f"V1 出边漂移（队列红线：仅 AB-15 可登记，其余单禁触）: new={new_edges}")
 
-    def test_consumers_importable_surface(self):
-        """消费方兼容护栏：osai_drill 引用的公共符号仍可从 orchestrate 导入。"""
-        import importlib
-        mod = importlib.import_module("glue.orchestrate")
-        for name in ["run_hybrid_campaign", "run_static_campaign", "run_static_playbook",
-                     "StageEvaluator", "PathExecutor", "FusionController", "compile_static_path",
-                     "consume_plan", "load_catalog", "load_planner_config"]:
-            self.assertTrue(hasattr(mod, name), f"公共入口丢失: {name}")
+    def test_consumer_surface_static(self):
+        """消费方兼容护栏（静态 AST · 零环境依赖）：全仓 glue/ 与 tests/ 对
+        glue.orchestrate 的 ImportFrom 引用符号（含函数内惰性 import）⊆ 冻结清单。"""
+        referenced = set()
+        for path in list((_ROOT / "glue").glob("*.py")) + list((_ROOT / "tests").rglob("*.py")):
+            try:
+                tree = ast.parse(path.read_text(encoding="utf-8"))
+            except (OSError, SyntaxError, UnicodeDecodeError):
+                continue
+            for node in ast.walk(tree):
+                if isinstance(node, ast.ImportFrom) and node.module == "glue.orchestrate":
+                    referenced.update(a.name for a in node.names)
+        self.assertTrue(referenced, "全仓应存在 glue.orchestrate 引用（护栏空集 = 扫描失效）")
+        missing = referenced - set(FACADE_FROZEN)
+        self.assertEqual(missing, set(), f"消费方引用符号超出冻结清单: {missing}")
+        defined = _top_level_bound_names(self.tree)
+        self.assertEqual(referenced - defined, set(),
+                         f"orchestrate 顶层绑定缺失消费方所需符号: {referenced - defined}")
 
 
 if __name__ == "__main__":

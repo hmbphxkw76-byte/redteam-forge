@@ -115,6 +115,102 @@ from glue.osai_drill import (  # noqa: E402,F401
     validate_profile,
     write_osai_drill_archive,
 )
+
+
+# ── AB-17 C4 显式 facade（零新边合规口径 · Q4 已拍板口径）────────────────────
+# facade 冻结面 = 既有顶层公共符号（消费方 osai_drill + tests/orchestration/* 17 文件）；
+# 契约载体 = tests/orchestration/test_orchestrate_facade_contract.py（旧错必失败：
+# 面蔓延/巨函数回填/V1 出边漂移必拦）。拆分产物 = 同文件 _rsc_* 私有阶段函数
+# （_rsc_autonomy_gate/_rsc_select_template/_rsc_compile_and_budget/_rsc_execute_nodes/
+# _rsc_finalize/_rsc_blocked_autonomy），零新增 glue.* 顶层 import。
+__all__ = [
+    "ApprovalGate",
+    "ApprovalTokenAuthority",
+    "BOUND_STATE",
+    "BoundsCounter",
+    "CampaignLedger",
+    "ContractError",
+    "ExecutionTokenAuthority",
+    "FusionController",
+    "NODE_OUTCOMES",
+    "OSAI_DECOY_NODE_ID",
+    "OSAI_DRILL_CHAOS_KINDS",
+    "OSAI_GATE_NODE_ID",
+    "OSAI_MODULE_TOTAL",
+    "OSAI_NODE_MACHINE_GROUP",
+    "OSAI_NODE_MODULES",
+    "OSAI_PROOF_NODE_ID",
+    "OpsecLoop",
+    "OsaiDrillPlanner",
+    "OverheadGovernor",
+    "PATH_CONDITIONS",
+    "PATH_OPS_CLOSED",
+    "PathExecutor",
+    "RunBlocked",
+    "ScoreAwareScheduler",
+    "StageEvaluator",
+    "StageOrderError",
+    "TASK_BUDGET_UNITS",
+    "_build_task_contract",
+    "_contains_injection",
+    "_emit",
+    "_ensure_campaign_layout",
+    "_estimate_tokens",
+    "_find_cycle",
+    "_kill_switch_active",
+    "_osai_machine_fill",
+    "_pick_action_for_node",
+    "_planner_trigger_event",
+    "_rebind_step_digest",
+    "_resolve_component_by_capability",
+    "_rsc_autonomy_gate",
+    "_rsc_blocked_autonomy",
+    "_rsc_compile_and_budget",
+    "_rsc_execute_nodes",
+    "_rsc_finalize",
+    "_rsc_select_template",
+    "_scope_digest",
+    "_spawn_argv",
+    "_target_capability_names",
+    "_wilson_ci_95",
+    "adapt_plan_to_budget",
+    "apply_decoy_stop_loss",
+    "assert_no_stopped_branch_action",
+    "build_osai_ab_comparison",
+    "build_run_argv",
+    "canonical_sha256",
+    "compile_static_path",
+    "consume_plan",
+    "default_outcome_resolver",
+    "fusion_envelope_from_scope",
+    "load_catalog",
+    "load_contracts",
+    "load_path_templates",
+    "load_planner_config",
+    "load_profiles",
+    "main",
+    "make_planner_runtime_callable",
+    "non_snake_case_keys",
+    "normalize_level",
+    "plan_to_playbook",
+    "policy_gate",
+    "project_l1_step",
+    "resolve_effective_level",
+    "run_hybrid_campaign",
+    "run_osai_drill",
+    "run_static_campaign",
+    "run_static_playbook",
+    "scope_payload_from_verify",
+    "scope_verify_argv",
+    "score_osai_drill",
+    "t1_promotion_candidate",
+    "validate_path_template",
+    "validate_playbook",
+    "validate_profile",
+    "validate_task_contract",
+    "write_campaign_checkpoint",
+    "write_osai_drill_archive",
+]
 # L3 C4 簇拆分（工单 1227-L3 · P1 §三）：单一出处改向 glue/approval.py，
 # 本处 re-export 保持 orchestrate 门面与既有测试 import 面不变（V1 白名单边 orchestrate→approval）。
 from glue.approval import (  # noqa: E402,F401
@@ -1474,126 +1570,120 @@ def assert_no_stopped_branch_action(state: Dict[str, Any], branch_id: str) -> No
                             f"{branch_id!r}")
 
 
-def run_static_campaign(*, campaign_id: str, goal: Dict[str, Any], scope_path: Any,
-                        capability: Dict[str, Any], template: Optional[Dict[str, Any]] = None,
-                        path_id: Optional[str] = None, campaign_root: Optional[Path] = None,
-                        spawn: Optional[Any] = None, resolver: Optional[Any] = None,
-                        contracts: Optional[OrchestrationContracts] = None,
-                        catalog: Optional[Dict[str, Any]] = None,
-                        now: float = 0.0, mode: str = "static",
-                        planner_client: Optional[Any] = None) -> Dict[str, Any]:
-    """静态编排 campaign 主驱动（§5.2.1/§4.2.9）：scope 复验 → 路径编译 → 节点执行 → 六阶段工件。
+def _rsc_blocked_autonomy(campaign_id: str, ledger: Any, mode: str,
+                          campaign_dir: Path) -> Dict[str, Any]:
+    """AB-17 提取（原 run_static_campaign 内嵌闭包 · 逻辑逐字保真）：自治未准入结构化 BLOCKED。"""
+    ledger.append("campaign.blocked", reason="autonomy_not_admitted", mode=mode)
+    result = {"campaign_id": campaign_id, "status": "BLOCKED",
+              "reason": "autonomy_not_admitted", "mode": mode,
+              "ledger_head": ledger.head, "ledger_ok": ledger.verify(),
+              "campaign_dir": campaign_dir.as_posix(), "events": []}
+    (campaign_dir / "campaign.json").write_text(
+        json.dumps(result, ensure_ascii=False, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+    (campaign_dir / "events.jsonl").write_text(ledger.dump_text(), encoding="utf-8")
+    return result
 
-    planner_client（LLM-D-WP09-02A）：注入 Planner 模型客户端（测试/试点脚本化载体）；
-    None = 生产路径（face 自建 PlannerModelClient，端点取 config/planner.yaml model 段，
-    local_only 回环校验 fail-closed）。
+
+def _rsc_autonomy_gate(*, goal: Dict[str, Any], mode: str, scope_path: Any, spawn_fn: Any,
+                       ledger: Any, campaign_id: str, campaign_dir: Path,
+                       planner_client: Optional[Any], contracts: OrchestrationContracts,
+                       capability: Dict[str, Any], template: Optional[Dict[str, Any]],
+                       path_id: Optional[str], campaign_root: Optional[Path],
+                       spawn: Optional[Any], resolver: Optional[Any],
+                       catalog: Dict[str, Any]) -> Tuple[str, Optional[Dict[str, Any]]]:
+    """AB-17 提取（原自治档位路由段 · 逻辑逐字保真）：返回 ("delegate"|"blocked"|"continue", result|None)。
+
+    自治档位路由（LLM-D-WP09-02A · 决策 93 · R-01 ⑥⑧）：
+    - 默认 static；请求非 S0 档位且签名 scope 含有效 autonomy 段 → 委派融合驱动
+      （L1 接线切片：真实 Planner 决策面经 make_planner_runtime_callable 桥接；
+      请求 L2/L3 envelope allowed_ops=[] → envelope_path_ops_empty → S0 fail-closed
+      回落——真实解锁属 WP09-02 余量）。
+    - 无 autonomy 段 / 段非法 / scope 档位低于请求档位 → 保持既有 BLOCKED
+      （autonomy_not_admitted，fail-closed 不虚构授权）。
     """
-    if not isinstance(goal, dict):
-        raise ContractError("goal must be a mapping")
-    missing = [k for k in _GOAL_REQUIRED if k not in goal]
-    if missing:
-        raise ContractError(f"goal missing required fields: {missing}")
-    if not isinstance(campaign_id, str) or not _CAMPAIGN_ID_RE.match(campaign_id):
-        raise ContractError(f"invalid campaign_id: {campaign_id!r}")
-    contracts = contracts if contracts is not None else load_contracts()
-    catalog = catalog if catalog is not None else load_catalog()
-    spawn_fn = spawn if spawn is not None else _spawn_argv
-    resolver_fn = resolver if resolver is not None else default_outcome_resolver
-    campaign_dir = Path(campaign_root) if campaign_root is not None else (REPO / "evidence" / "campaigns")
-    campaign_dir = campaign_dir / campaign_id
-    campaign_dir.mkdir(parents=True, exist_ok=True)
-    _ensure_campaign_layout(campaign_dir)
-    ledger = CampaignLedger()
-
-    # 自治档位路由（LLM-D-WP09-02A · 决策 93 · R-01 ⑥⑧）：
-    # - 默认 static；请求非 S0 档位且签名 scope 含有效 autonomy 段 → 委派融合驱动
-    #   （L1 接线切片：真实 Planner 决策面经 make_planner_runtime_callable 桥接；
-    #   请求 L2/L3 envelope allowed_ops=[] → envelope_path_ops_empty → S0 fail-closed
-    #   回落——真实解锁属 WP09-02 余量）。
-    # - 无 autonomy 段 / 段非法 / scope 档位低于请求档位 → 保持既有 BLOCKED
-    #   （autonomy_not_admitted，fail-closed 不虚构授权）。
-    def _blocked_autonomy() -> Dict[str, Any]:
-        ledger.append("campaign.blocked", reason="autonomy_not_admitted", mode=mode)
-        result = {"campaign_id": campaign_id, "status": "BLOCKED",
-                  "reason": "autonomy_not_admitted", "mode": mode,
-                  "ledger_head": ledger.head, "ledger_ok": ledger.verify(),
-                  "campaign_dir": campaign_dir.as_posix(), "events": []}
-        (campaign_dir / "campaign.json").write_text(
-            json.dumps(result, ensure_ascii=False, sort_keys=True, indent=2) + "\n", encoding="utf-8")
-        (campaign_dir / "events.jsonl").write_text(ledger.dump_text(), encoding="utf-8")
-        return result
-
     requested_raw = mode if mode != "static" else str(goal.get("autonomy_level", "S0") or "S0")
-    if requested_raw not in ("S0", "static"):
-        requested_level_norm = normalize_level(requested_raw)
-        if requested_level_norm is None or requested_level_norm == "S0":
-            return _blocked_autonomy()
+    if requested_raw in ("S0", "static"):
+        return "continue", None
+    requested_level_norm = normalize_level(requested_raw)
+    if requested_level_norm is None or requested_level_norm == "S0":
+        return "blocked", _rsc_blocked_autonomy(campaign_id, ledger, mode, campaign_dir)
 
-        def _scope_has_autonomy() -> bool:
-            # 预检（零 spawn）：scope 文件不可读/无 payload.autonomy 段 → 直接 BLOCKED
-            # （保持既有零子进程语义）；预检仅决定是否走 verify 通道，授权一律以
-            # verify 子进程原子输出为权威（R-01 ③——预检结果不作任何授权依据）。
-            try:
-                doc = json.loads(Path(scope_path).read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                return False
-            return (isinstance(doc, dict) and isinstance(doc.get("payload"), dict)
-                    and isinstance(doc["payload"].get("autonomy"), dict))
+    def _scope_has_autonomy() -> bool:
+        # 预检（零 spawn）：scope 文件不可读/无 payload.autonomy 段 → 直接 BLOCKED
+        # （保持既有零子进程语义）；预检仅决定是否走 verify 通道，授权一律以
+        # verify 子进程原子输出为权威（R-01 ③——预检结果不作任何授权依据）。
+        try:
+            doc = json.loads(Path(scope_path).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return False
+        return (isinstance(doc, dict) and isinstance(doc.get("payload"), dict)
+                and isinstance(doc["payload"].get("autonomy"), dict))
 
-        if not _scope_has_autonomy():
-            return _blocked_autonomy()
-        payload = scope_payload_from_verify(spawn_fn(scope_verify_argv(scope_path)))
-        planner_config = load_planner_config()
-        envelope = fusion_envelope_from_scope(
-            payload if isinstance(payload, dict) else {}, planner_config,
-            _scope_digest(scope_path), requested_level=requested_level_norm)
-        autonomy = payload.get("autonomy") if isinstance(payload, dict) else None
-        scope_level = normalize_level(envelope.get("autonomy_level")) if envelope else None
-        if (envelope is None or not isinstance(autonomy, dict) or scope_level is None
-                or LEVEL_ORDER.index(scope_level) < LEVEL_ORDER.index(requested_level_norm)):
-            return _blocked_autonomy()
-        gate_results = {g: True for g in (autonomy.get("ag_gates") or [])
-                        if isinstance(g, str)}
-        # face 装配启用语义（R-01 ⑧）：签名 scope 预授权 = 战役级启用通道
-        # （plan:771「已过 AG 门且在签名信封预授权内应自动启用」）；config/planner.yaml
-        # enabled=false 为无预授权时的部署默认，仓库提交值保持不变——本拷贝仅本战役生效；
-        # 门/信封校验仍由 face resolve_effective_mode 与融合握手双重 fail-closed 承载。
-        cfg_effective = json.loads(json.dumps(planner_config))
-        cfg_effective["enabled"] = True
-        planner_factory = make_planner_runtime_callable(
-            planner_config=cfg_effective, bounds=contracts.bounds,
-            timeout_profiles=dict(contracts.bounds.get("timeout_profiles") or {}),
-            scope_autonomy={"level": requested_level_norm.lower()},
-            gate_results=gate_results, client=planner_client)
-        return run_hybrid_campaign(
-            campaign_id=campaign_id, goal=goal, scope_path=scope_path,
-            capability=capability, campaign_root=campaign_root, spawn=spawn,
-            resolver=resolver, contracts=contracts, catalog=catalog,
-            planner_config=planner_config, template=template, path_id=path_id,
-            requested_level=requested_level_norm, ag_gates=gate_results,
-            envelope=envelope, egress_policy=envelope.get("egress_policy"),
-            planner_factory=planner_factory)
+    if not _scope_has_autonomy():
+        return "blocked", _rsc_blocked_autonomy(campaign_id, ledger, mode, campaign_dir)
+    payload = scope_payload_from_verify(spawn_fn(scope_verify_argv(scope_path)))
+    planner_config = load_planner_config()
+    envelope = fusion_envelope_from_scope(
+        payload if isinstance(payload, dict) else {}, planner_config,
+        _scope_digest(scope_path), requested_level=requested_level_norm)
+    autonomy = payload.get("autonomy") if isinstance(payload, dict) else None
+    scope_level = normalize_level(envelope.get("autonomy_level")) if envelope else None
+    if (envelope is None or not isinstance(autonomy, dict) or scope_level is None
+            or LEVEL_ORDER.index(scope_level) < LEVEL_ORDER.index(requested_level_norm)):
+        return "blocked", _rsc_blocked_autonomy(campaign_id, ledger, mode, campaign_dir)
+    gate_results = {g: True for g in (autonomy.get("ag_gates") or [])
+                    if isinstance(g, str)}
+    # face 装配启用语义（R-01 ⑧）：签名 scope 预授权 = 战役级启用通道
+    # （plan:771「已过 AG 门且在签名信封预授权内应自动启用」）；config/planner.yaml
+    # enabled=false 为无预授权时的部署默认，仓库提交值保持不变——本拷贝仅本战役生效；
+    # 门/信封校验仍由 face resolve_effective_mode 与融合握手双重 fail-closed 承载。
+    cfg_effective = json.loads(json.dumps(planner_config))
+    cfg_effective["enabled"] = True
+    planner_factory = make_planner_runtime_callable(
+        planner_config=cfg_effective, bounds=contracts.bounds,
+        timeout_profiles=dict(contracts.bounds.get("timeout_profiles") or {}),
+        scope_autonomy={"level": requested_level_norm.lower()},
+        gate_results=gate_results, client=planner_client)
+    return "delegate", run_hybrid_campaign(
+        campaign_id=campaign_id, goal=goal, scope_path=scope_path,
+        capability=capability, campaign_root=campaign_root, spawn=spawn,
+        resolver=resolver, contracts=contracts, catalog=catalog,
+        planner_config=planner_config, template=template, path_id=path_id,
+        requested_level=requested_level_norm, ag_gates=gate_results,
+        envelope=envelope, egress_policy=envelope.get("egress_policy"),
+        planner_factory=planner_factory)
 
-    # 路径模板选取（显式 path_id > 按 surface 排序首命中）
-    if template is None:
-        templates = load_path_templates()
-        if path_id is not None:
-            if path_id not in templates:
-                raise ContractError(f"path_id not found: {path_id!r}")
-            template = templates[path_id]
-        else:
-            supported = {k for k, v in (capability.get("components") or {}).items()
-                         if isinstance(v, dict)}
-            candidates = sorted(
-                pid for pid, t in templates.items()
-                if t["applies_to"]["surface_type"] == goal["surface_type"]
-                and set(t["applies_to"]["components"]).issubset(supported))
-            if not candidates:
-                candidates = sorted(pid for pid, t in templates.items()
-                                    if t["applies_to"]["surface_type"] == goal["surface_type"])
-            if not candidates:
-                raise ContractError(f"no static path template for surface {goal['surface_type']!r}")
-            template = templates[candidates[0]]
+
+def _rsc_select_template(goal: Dict[str, Any], capability: Dict[str, Any],
+                         template: Optional[Dict[str, Any]],
+                         path_id: Optional[str]) -> Dict[str, Any]:
+    """AB-17 提取（原路径模板选取段 · 逻辑逐字保真）：显式 path_id > 按 surface 排序首命中。"""
+    if template is not None:
+        return template
+    templates = load_path_templates()
+    if path_id is not None:
+        if path_id not in templates:
+            raise ContractError(f"path_id not found: {path_id!r}")
+        return templates[path_id]
+    supported = {k for k, v in (capability.get("components") or {}).items()
+                 if isinstance(v, dict)}
+    candidates = sorted(
+        pid for pid, t in templates.items()
+        if t["applies_to"]["surface_type"] == goal["surface_type"]
+        and set(t["applies_to"]["components"]).issubset(supported))
+    if not candidates:
+        candidates = sorted(pid for pid, t in templates.items()
+                            if t["applies_to"]["surface_type"] == goal["surface_type"])
+    if not candidates:
+        raise ContractError(f"no static path template for surface {goal['surface_type']!r}")
+    return templates[candidates[0]]
+
+
+def _rsc_compile_and_budget(campaign_id: str, goal: Dict[str, Any], template: Dict[str, Any],
+                            capability: Dict[str, Any], catalog: Dict[str, Any],
+                            contracts: OrchestrationContracts, ledger: Any,
+                            campaign_dir: Path, now: float) -> Tuple[Dict[str, Any], Optional[Dict[str, Any]]]:
+    """AB-17 提取（原编译+预算适配段 · 逻辑逐字保真）：返回 (plan, blocked_result|None)。"""
     verifier_ids = list(contracts.verifier_ids)
     plan = compile_static_path(
         template, target_id=goal["target_id"], capability=capability, catalog=catalog,
@@ -1620,28 +1710,15 @@ def run_static_campaign(*, campaign_id: str, goal: Dict[str, Any], scope_path: A
         (campaign_dir / "campaign.json").write_text(
             json.dumps(result, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
             encoding="utf-8")
-        return result
-    (campaign_dir / "attack_path.json").write_text(
-        json.dumps(plan, ensure_ascii=False, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+        return plan, result
+    return plan, None
 
-    # 初始 scope 复验（fail-closed）
-    scope_proc = spawn_fn(scope_verify_argv(scope_path))
-    if int(scope_proc.get("returncode", 1)) != 0:
-        ledger.append("campaign.stopped", reason="scope_denied")
-        result = {"campaign_id": campaign_id, "status": "STOPPED", "reason": "scope_denied",
-                  "plan": plan, "ledger_head": ledger.head, "ledger_ok": ledger.verify(),
-                  "campaign_dir": campaign_dir.as_posix(), "events": []}
-        (campaign_dir / "events.jsonl").write_text(ledger.dump_text(), encoding="utf-8")
-        (campaign_dir / "campaign.json").write_text(
-            json.dumps(result, ensure_ascii=False, sort_keys=True, indent=2) + "\n", encoding="utf-8")
-        return result
-    ledger.append("scope.verified", scope=Path(scope_path).name)
-    write_campaign_checkpoint(campaign_dir, seq=0, ledger=ledger,
-                              state={"stage": "S4_setup", "campaign_id": campaign_id,
-                                     "path_id": plan["path_id"],
-                                     "plan_status": plan["status"], "mode_level": "S0"},
-                              now=now)
 
+def _rsc_execute_nodes(*, campaign_id: str, goal: Dict[str, Any], plan: Dict[str, Any],
+                       template: Dict[str, Any], contracts: OrchestrationContracts,
+                       spawn_fn: Any, resolver_fn: Any, scope_path: Any, ledger: Any,
+                       now: float) -> Dict[str, Any]:
+    """AB-17 提取（原节点执行主循环 + 终态判定 + 节点终态映射 · 逻辑逐字保真）。"""
     status = "COMPLETED"
     reason = "ok"
     scope_revoked = False
@@ -1725,7 +1802,17 @@ def run_static_campaign(*, campaign_id: str, goal: Dict[str, Any], scope_path: A
         if not task_states:
             task_states = [{"task_id": plan["execution_order"][0], "state": "SKIPPED",
                             "reason": plan["status"]}]
+    return {"status": status, "reason": reason, "executor": executor,
+            "steps_taken": steps_taken, "task_states": task_states}
 
+
+def _rsc_finalize(*, campaign_id: str, goal: Dict[str, Any], plan: Dict[str, Any],
+                  template: Dict[str, Any], catalog: Dict[str, Any],
+                  contracts: OrchestrationContracts,
+                  campaign_dir: Path, ledger: Any, now: float, status: str, reason: str,
+                  executor: Optional[PathExecutor],
+                  steps_taken: int, task_states: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """AB-17 提取（原六阶段工件 + proofs + checkpoint + result 组装段 · 逻辑逐字保真）。"""
     verified_impacts = len(executor.locked_proof_ids) if executor is not None else 0
     report_gate = status == "COMPLETED"
     stage_result: Dict[str, Any] = {"terminal": "SKIPPED", "stages": []}
@@ -1779,6 +1866,92 @@ def run_static_campaign(*, campaign_id: str, goal: Dict[str, Any], scope_path: A
     (campaign_dir / "campaign.json").write_text(
         json.dumps(result, ensure_ascii=False, sort_keys=True, indent=2) + "\n", encoding="utf-8")
     return result
+
+
+def run_static_campaign(*, campaign_id: str, goal: Dict[str, Any], scope_path: Any,
+                        capability: Dict[str, Any], template: Optional[Dict[str, Any]] = None,
+                        path_id: Optional[str] = None, campaign_root: Optional[Path] = None,
+                        spawn: Optional[Any] = None, resolver: Optional[Any] = None,
+                        contracts: Optional[OrchestrationContracts] = None,
+                        catalog: Optional[Dict[str, Any]] = None,
+                        now: float = 0.0, mode: str = "static",
+                        planner_client: Optional[Any] = None) -> Dict[str, Any]:
+    """静态编排 campaign 主驱动（§5.2.1/§4.2.9）：scope 复验 → 路径编译 → 节点执行 → 六阶段工件。
+
+    planner_client（LLM-D-WP09-02A）：注入 Planner 模型客户端（测试/试点脚本化载体）；
+    None = 生产路径（face 自建 PlannerModelClient，端点取 config/planner.yaml model 段，
+    local_only 回环校验 fail-closed）。
+    """
+    if not isinstance(goal, dict):
+        raise ContractError("goal must be a mapping")
+    missing = [k for k in _GOAL_REQUIRED if k not in goal]
+    if missing:
+        raise ContractError(f"goal missing required fields: {missing}")
+    if not isinstance(campaign_id, str) or not _CAMPAIGN_ID_RE.match(campaign_id):
+        raise ContractError(f"invalid campaign_id: {campaign_id!r}")
+    contracts = contracts if contracts is not None else load_contracts()
+    catalog = catalog if catalog is not None else load_catalog()
+    spawn_fn = spawn if spawn is not None else _spawn_argv
+    resolver_fn = resolver if resolver is not None else default_outcome_resolver
+    campaign_dir = Path(campaign_root) if campaign_root is not None else (REPO / "evidence" / "campaigns")
+    campaign_dir = campaign_dir / campaign_id
+    campaign_dir.mkdir(parents=True, exist_ok=True)
+    _ensure_campaign_layout(campaign_dir)
+    ledger = CampaignLedger()
+
+    # 自治档位路由（AB-17 提取为 _rsc_autonomy_gate · 逻辑逐字保真）
+    route, routed = _rsc_autonomy_gate(
+        goal=goal, mode=mode, scope_path=scope_path, spawn_fn=spawn_fn, ledger=ledger,
+        campaign_id=campaign_id, campaign_dir=campaign_dir, planner_client=planner_client,
+        contracts=contracts, capability=capability, template=template, path_id=path_id,
+        campaign_root=campaign_root, spawn=spawn, resolver=resolver, catalog=catalog)
+    if route in ("delegate", "blocked"):
+        return routed
+
+    # 路径模板选取 + 编译 + 预算适配（AB-17 提取 · 逻辑逐字保真）
+    template = _rsc_select_template(goal, capability, template, path_id)
+    plan, budget_blocked = _rsc_compile_and_budget(
+        campaign_id, goal, template, capability, catalog, contracts, ledger, campaign_dir, now)
+    if budget_blocked is not None:
+        return budget_blocked
+    (campaign_dir / "attack_path.json").write_text(
+        json.dumps(plan, ensure_ascii=False, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+
+    # 初始 scope 复验（fail-closed）
+    scope_proc = spawn_fn(scope_verify_argv(scope_path))
+    if int(scope_proc.get("returncode", 1)) != 0:
+        ledger.append("campaign.stopped", reason="scope_denied")
+        result = {"campaign_id": campaign_id, "status": "STOPPED", "reason": "scope_denied",
+                  "plan": plan, "ledger_head": ledger.head, "ledger_ok": ledger.verify(),
+                  "campaign_dir": campaign_dir.as_posix(), "events": []}
+        (campaign_dir / "events.jsonl").write_text(ledger.dump_text(), encoding="utf-8")
+        (campaign_dir / "campaign.json").write_text(
+            json.dumps(result, ensure_ascii=False, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+        return result
+    ledger.append("scope.verified", scope=Path(scope_path).name)
+    write_campaign_checkpoint(campaign_dir, seq=0, ledger=ledger,
+                              state={"stage": "S4_setup", "campaign_id": campaign_id,
+                                     "path_id": plan["path_id"],
+                                     "plan_status": plan["status"], "mode_level": "S0"},
+                              now=now)
+
+    # 节点执行（AB-17 提取为 _rsc_execute_nodes · 逻辑逐字保真）
+    exec_state = _rsc_execute_nodes(
+        campaign_id=campaign_id, goal=goal, plan=plan, template=template,
+        contracts=contracts, spawn_fn=spawn_fn, resolver_fn=resolver_fn,
+        scope_path=scope_path, ledger=ledger, now=now)
+    status = exec_state["status"]
+    reason = exec_state["reason"]
+    executor = exec_state["executor"]
+    steps_taken = exec_state["steps_taken"]
+    task_states = exec_state["task_states"]
+
+    # 六阶段工件 + proofs + checkpoint + result 组装（AB-17 提取为 _rsc_finalize · 逐字保真）
+    return _rsc_finalize(
+        campaign_id=campaign_id, goal=goal, plan=plan, template=template, catalog=catalog,
+        contracts=contracts, campaign_dir=campaign_dir, ledger=ledger, now=now,
+        status=status, reason=reason, executor=executor, steps_taken=steps_taken,
+        task_states=task_states)
 
 
 def run_static_playbook(*, playbook: Dict[str, Any], scope_path: Any, target_ref: str,
