@@ -330,8 +330,8 @@ class TestOperatorExportCommand(OperatorIntegrationTestBase):
         ])
         self.assertEqual(rc, 0, f"operator-export must exit 0: {payload}")
         self.assertTrue(payload["ok"])
-        self.assertEqual(payload["pdf_name"], "OSAI-OS-OS-12345-Exam-Report.pdf")
-        self.assertEqual(payload["archive_name"], "OSAI-OS-OS-12345-Exam-Report.7z")
+        self.assertEqual(payload["pdf_name"], "OSAI-OS-12345-Exam-Report.pdf")
+        self.assertEqual(payload["archive_name"], "OSAI-OS-12345-Exam-Report.7z")
         d_dir = self.campaign / "deliverables"
         pdf_out = d_dir / payload["pdf_name"]
         archive_out = d_dir / payload["archive_name"]
