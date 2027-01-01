@@ -95,7 +95,7 @@
 | framework-review | v1.2 | 框架映射季度复核（版本/快照/ATLAS release 核对） | 维护期节律 / 显式输入 | — |
 | arch-ssot-governance | v2.2 | 架构文档治理（三层自动门 + R-03 写入后验证 + 反思三问 + 预算门 R-GOV-10 + 升版涟漪排查） | 修改 docs/** 时 / dev-workflow 联动 | `必核` |
 | night-relay-ops | v1.8 | 夜跑验收自测八项（含 H 注册表卫生） + 排障决策表 + 预确认清单操作流 + 无心跳三重现势判据（doctor F4，手册 v3.0） | 夜跑部署前 / 调度排障 | `夜验` |
-| skill-onboarding | v1.0 | 扩展资产落位检查单（S-EX-3 分级 / 命名预检 / 三件登记 / 载荷三件套 / 索引回填） | dev-workflow P2 扩展类工单 / 显式输入 | — |
+| skill-onboarding | v1.1 | 扩展资产落位检查单（S-EX-3 分级 / 命名预检 / 三件登记 / 载荷三件套 / 索引回填 / 批量语料上游判定与波次队列） | dev-workflow P2 扩展类工单 / 显式输入 | — |
 | requirement-bootstrap | v1.0 | 需求实例化（三配套对齐先例 / slug 置位与 CI 联动核对 / 闭环归档） | dev-workflow P1 新需求立项 / 显式输入 | — |
 | ops-improvement-loop | v1.2 | 运维治理闭环（七相 P0–P6 + 载体五级分级晋升 + terminal_state_check 终态机械化核验 + 决策表 9 行含提取重构 AST 自由变量守卫） | 「治理闭环」/ 显式输入 | `必优` |
 | day-shift-ops | v1.4 | 白天开发流程（高攻击成功率择优 + L1/L2 数据分析反哺 + 日→夜交接七检 G1–G7 fail-closed · G7 后台任务清算自检 + 预确认桥接；v1.1 增 apply 在飞检测防双派发 + append 分支 B 机械载体 + 多队列识别/代际格式兼容/显式队列裁决；手册 v3.0 接口 2.6/2.8 节） | 「白天开发」/「交接夜跑」/ 收工自动触发 | `白班` |
