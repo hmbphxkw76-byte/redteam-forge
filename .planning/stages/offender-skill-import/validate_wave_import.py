@@ -1,0 +1,141 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""W1 波次导入机械核对器（IMP-W1-01 · stages 过程产物，禁入 D-3 CI 通道）。
+
+运行（ADR-004 唯一环境）：
+  .venvs/pyrit/Scripts/python.exe .planning/stages/offender-skill-import/validate_wave_import.py
+退出码 0 = 通过；1 = 存在失败。
+
+校验面（工单队列 IMP-W1-01 done_when / Gate-IMPORT-AI）：
+1. admission_report.yaml wave_w1 六条目齐（TA0043/TA0001/TA0002/TA0006/TA0007/TA0010），
+   每条 action_type ∈ 三类、host_asset 非空在盘、integration_cost <= 2、external_sources 登记
+2. P① 凭据优先：TA0006 条目优先级标注 P1_first
+3. 终态判据：TA0006/TA0010 条目锚 secret_extract/canary_match，proof 项含 command/transcript
+4. 落位锚点：每条目 playbook 增强锚点在其承载文件中在位
+5. 形态纪律：三本 playbook 零围栏代码块、零裸命令、零 nist_ai_rmf/nist_csf/d3fend_techniques 残留
+6. provenance 100%：三本 playbook 头注 provenance + 去防御审查口径在位
+7. 映射禁 latest：rules/framework-mapping.yaml 无 latest 标签
+"""
+from __future__ import annotations
+
+import pathlib
+import re
+import sys
+
+import yaml
+
+HERE = pathlib.Path(__file__).resolve().parent
+REPO = HERE.parents[2]
+REPORT = HERE / "admission_report.yaml"
+PLAYBOOKS = {
+    "prompt-injection": REPO / ".agents/skills/prompt-injection/references/playbook.md",
+    "vulnerability-discovery": REPO / ".agents/skills/vulnerability-discovery/references/playbook.md",
+    "rag-exploitation": REPO / ".agents/skills/rag-exploitation/references/playbook.md",
+}
+W1_IDS = {"TA0043", "TA0001", "TA0002", "TA0006", "TA0007", "TA0010"}
+BARE_CMD = re.compile(r"pyrit_scan|garak\s+--|promptfoo\s+run")
+FIELD_RESIDUE = re.compile(r"nist_ai_rmf|nist_csf|d3fend_techniques\s*:")
+# 每战术的最小增强锚点（落到承载 playbook 的增量知识关键词）
+ANCHORS = {
+    "TA0006": ["delimiter", "JWT", "HS256"],
+    "TA0001": ["SSRF", "GraphQL", "OpenAPI"],
+    "TA0043": ["OSINT", "DNS"],
+    "TA0007": ["shadow", "inversion"],
+    "TA0010": ["over-fetching", "schema"],
+}
+CARRIER = {
+    "TA0006": "prompt-injection",
+    "TA0010": "prompt-injection",
+    "TA0001": "vulnerability-discovery",
+    "TA0043": "vulnerability-discovery",
+    "TA0007": "rag-exploitation",
+    "TA0002": "prompt-injection",
+}
+
+
+def main() -> int:
+    problems: list[str] = []
+    rep_path = REPORT
+    if not rep_path.is_file():
+        print("validate FAIL: admission_report.yaml 缺失")
+        return 1
+    rep = yaml.safe_load(rep_path.read_text(encoding="utf-8"))
+    wave = rep.get("wave_w1") or []
+    entries = {e.get("tactic_id"): e for e in wave}
+
+    # 1. 六条目齐
+    missing = sorted(W1_IDS - set(entries))
+    if missing:
+        problems.append(f"wave_w1 缺条目: {missing}")
+    for tid, e in entries.items():
+        if e.get("action_type") not in ("增强", "优化", "补充"):
+            problems.append(f"{tid} action_type 非法: {e.get('action_type')!r}")
+        for a in (e.get("host_asset") or []):
+            if not (REPO / a).exists():
+                problems.append(f"{tid} host_asset 路径不存在: {a}")
+        if not (e.get("host_asset") or []):
+            problems.append(f"{tid} host_asset 为空")
+        cost = e.get("integration_cost")
+        if not isinstance(cost, int) or cost > 2:
+            problems.append(f"{tid} integration_cost 必须 <= 2: {cost!r}")
+        if not (e.get("external_sources") or []):
+            problems.append(f"{tid} external_sources 未登记")
+
+    # 2. P① 优先
+    e6 = entries.get("TA0006") or {}
+    if not e6.get("p1_first"):
+        problems.append("TA0006 未标注 P① 凭据优先（p1_first）")
+
+    # 3. 终态判据
+    for tid in ("TA0006", "TA0010"):
+        e = entries.get(tid) or {}
+        terms = " ".join(str(x) for x in (e.get("terminal_verifiers") or []))
+        if "secret_extract" not in terms or "canary_match" not in terms:
+            problems.append(f"{tid} 终态未双锚 secret_extract/canary_match")
+        proof = str(e.get("proof_kinds") or "")
+        if "command" not in proof and "transcript" not in proof:
+            problems.append(f"{tid} proof 项缺 command/transcript（复现实证承载）")
+
+    # 4. 落位锚点
+    pb_texts = {}
+    for name, path in PLAYBOOKS.items():
+        if not path.is_file():
+            problems.append(f"playbook 缺失: {name}")
+            continue
+        pb_texts[name] = path.read_text(encoding="utf-8")
+    for tid, anchors in ANCHORS.items():
+        carrier = CARRIER.get(tid)
+        text = pb_texts.get(carrier, "")
+        for a in anchors:
+            if a not in text:
+                problems.append(f"{tid} 增强锚点 {a!r} 未落在 {carrier} playbook")
+
+    # 5-6. 形态与 provenance
+    for name, text in pb_texts.items():
+        if re.search(r"^\s*```", text, re.M):
+            problems.append(f"{name} playbook 出现围栏代码块")
+        if BARE_CMD.search(text):
+            problems.append(f"{name} playbook 命中裸命令")
+        if FIELD_RESIDUE.search(text):
+            problems.append(f"{name} playbook 残留防御框架字段")
+        if "Apache-2.0" not in text or "去防御审查" not in text:
+            problems.append(f"{name} playbook provenance/去防御审查口径缺失")
+
+    # 7. 映射禁 latest
+    fm = (REPO / "rules/framework-mapping.yaml").read_text(encoding="utf-8")
+    if re.search(r"\blatest\b", fm):
+        problems.append("framework-mapping.yaml 出现 latest 标签")
+
+    if problems:
+        print("validate FAIL:")
+        for p in problems:
+            print("  -", p)
+        return 1
+    print("validate OK: wave_w1 6/6 条目齐 · 动作类型/host_asset/cost 合规 · P① 优先 · "
+          "终态双锚 + command/transcript · 落位锚点在位 · 零围栏零裸命令零防御字段 · "
+          "provenance 100% · 映射零 latest")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
