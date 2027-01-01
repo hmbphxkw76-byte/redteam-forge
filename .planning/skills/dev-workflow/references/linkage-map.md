@@ -62,7 +62,7 @@
 | framework-review（第 2 技能） | `.planning/skills/framework-review/`（v1.2） | 框架映射季度复核（§6.3 机制 / §12.2 审计对齐）；复核触达 docs/** 时走 arch-ssot-governance 三命令（D-3） |
 | arch-ssot-governance（第 3 技能） | `.planning/skills/arch-ssot-governance/` | 架构文档漂移检测与 docs/ 统一格式标准；与 dev-workflow §3.5 R-03 写入后验证接线（三命令 + 自校验 16 断言；分工 = linkage-map 前置影响面 / governance 后置验证）；落位与接线依据 = ssot-minimize 方案（用户 2026-12-25 拍板） |
 | night-relay-ops（第 4 技能） | `.planning/skills/night-relay-ops/`（2026-12-25 v1.0 创建 · 现势 v1.5） | 夜跑验收自测（手册 2.4 六项机械化）+ 排障决策表 + 预确认清单操作流；SSOT 触达面 = 00 §0.4 分层判据薄指针（禁复制原文） |
-| skill-onboarding（第 5 技能） | `.planning/skills/skill-onboarding/`（2026-12-25 v1.0） | 扩展资产落位检查单（S-EX-3 分级 / 命名预检 / 三件登记）；SSOT 触达面 = 03 §3.2/§3.4/§3.6 + 07 §7.3 四锚点只引章节号 |
+| skill-onboarding（第 5 技能） | `.planning/skills/skill-onboarding/`（2026-12-25 v1.0 创建 · 现势 v1.1） | 扩展资产落位检查单（S-EX-3 分级 / 命名预检 / 三件登记 / 批量语料上游判定与波次队列）；SSOT 触达面 = 03 §3.2/§3.4/§3.6 + 07 §7.3 四锚点只引章节号 |
 | requirement-bootstrap（第 6 技能） | `.planning/skills/requirement-bootstrap/`（2026-12-25 v1.0） | 需求实例化（三配套对齐先例 / slug 置位 / 闭环归档）；SSOT 触达面 = 08 §8.3 CI 版本一致 + 07 §7.1 slug 纪律 + docs/architecture 禁写红线 |
 | ops-improvement-loop（第 7 技能） | `.planning/skills/ops-improvement-loop/`（2026-12-25 v1.0） | 治理迭代元循环（七相 P0–P6 + 载体五级分级晋升）；SSOT 间接触达 = 经 arch-ssot-governance 三命令通道（晋升恒量可能落 docs/** 时走 §0.4） |
 | day-shift-ops（第 8 技能） | `.planning/skills/day-shift-ops/`（2026-12-27 v1.0 · 现势 v1.2） | 白班高吞吐开发 + 日→夜交接六检 G1–G6；SSOT 触达面 = 00 §0.4 L0 七项清单转述 + 04 §4.3 唯一入口 + 08 §8.1 fail-closed 转述面 |
