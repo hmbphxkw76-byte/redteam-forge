@@ -62,13 +62,19 @@ class TestCheckModeIntegration(unittest.TestCase):
 
     def test_check_or_write_readme_drift_exit_1(self):
         readme_path = REPO_ROOT / "README.md"
-        original = readme_path.read_text(encoding="utf-8")
+        # 字节保真读写（newline=""）：README 索引态为 CRLF（attr -text），
+        # 文本模式 universal-newlines 回写会在 Linux CI 上把 CRLF 抹成 LF，
+        # 造成 P6 porcelain 净门假红（真实事故 2027-01-01 run 53086117497）。
+        with open(readme_path, "r", encoding="utf-8", newline="") as fh:
+            original = fh.read()
         drifted = original.replace("(20 skills)", "(99 skills)")
         try:
-            readme_path.write_text(drifted, encoding="utf-8")
+            with open(readme_path, "w", encoding="utf-8", newline="") as fh:
+                fh.write(drifted)
             rc = gi.check_or_write("--check")
         finally:
-            readme_path.write_text(original, encoding="utf-8")
+            with open(readme_path, "w", encoding="utf-8", newline="") as fh:
+                fh.write(original)
         self.assertEqual(rc, 1)
 
 
