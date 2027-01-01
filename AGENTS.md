@@ -103,7 +103,7 @@ Whitelist wake words: `必清` (repo clean) + `白班`/`夜验`/`必核`/`必优
 ### rules/ (1)
 - rules/framework-mapping.yaml
 
-### scripts/ (12)
+### scripts/ (11)
 - scripts/arch_anchor_freeze.txt
 - scripts/check_wake_words.py
 - scripts/ci_test_selector.py
@@ -113,7 +113,6 @@ Whitelist wake words: `必清` (repo clean) + `白班`/`夜验`/`必核`/`必优
 - scripts/generate_arch_docs.py
 - scripts/generate_index.py
 - scripts/lint_arch_refs.py
-- scripts/pack_release.py
 - scripts/run_full_suite.py
 - scripts/verify_install_closure.py
 
