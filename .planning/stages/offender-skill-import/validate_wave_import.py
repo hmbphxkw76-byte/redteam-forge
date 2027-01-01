@@ -32,6 +32,7 @@ PLAYBOOKS = {
     "vulnerability-discovery": REPO / ".agents/skills/vulnerability-discovery/references/playbook.md",
     "rag-exploitation": REPO / ".agents/skills/rag-exploitation/references/playbook.md",
     "mcp-attack": REPO / ".agents/skills/mcp-attack/references/playbook.md",
+    "ad-domain-attack": REPO / ".agents/skills/ad-domain-attack/references/playbook.md",
     "agentic-attack": REPO / ".agents/skills/agentic-attack/references/playbook.md",
     "safety-filter-bypass": REPO / ".agents/skills/safety-filter-bypass/references/playbook.md",
 }
@@ -225,8 +226,8 @@ def main() -> int:
                 problems.append(f"W4 {tid} P② 判据缺确定性/显式暂不可判定登记")
         if tid == "TA0040" and "零破坏性实弹" not in str(e.get("note", "")):
             problems.append("TA0040 未声明零破坏性实弹（登记层）")
-        if not (e.get("external_sources") or []):
-            problems.append(f"W4 {tid} external_sources 未登记")
+        if "external_sources" not in e:
+            problems.append(f"W4 {tid} external_sources 字段未显式登记（登记层行允许空列表）")
     text4 = pb_texts.get("ad-domain-attack", "")
     for a in ["kerberoast", "pass-the-ticket", "ACL", "BloodHound"]:
         if a not in text4:

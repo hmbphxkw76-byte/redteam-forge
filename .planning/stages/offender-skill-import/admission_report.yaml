@@ -215,6 +215,72 @@ wave_w3:
   proof_kinds: [command, transcript]
   report_carriers: screenshot_index + 可复制复现步骤 + evidence_refs 非空 fail-closed + report_gate 双证
 wave_w3_form_check: capture_screenshot_evidence（glue/evidence.py 唯一摄取入口）+ screenshot_index（glue/operator.py ×4）+ report_gate 双证（osai.yaml）+ evidence_refs 非空 fail-closed（glue/report_export.py export_campaign_report manifest 五字段）——全部既有载体形态核对齐，零语义改动零 V1 边集新增
+wave_w4:
+- tactic_id: TA0004-AD
+  action_type: 增强
+  host_asset:
+  - .agents/skills/ad-domain-attack/skill.yaml
+  - .agents/skills/ad-domain-attack/references/playbook.md
+  integration_cost: 1
+  external_sources:
+  - abusing-shadow-credentials-for-privesc
+  - exploiting-kerberoasting-with-impacket
+  - conducting-pass-the-ticket-attack
+  - analyzing-active-directory-acl-abuse
+  - mapping-attack-paths-with-bloodhound-ce
+  - coercing-authentication-with-coercer-petitpotam
+  enhancement: W2 预埋兑现——影子凭据链/Kerberoasting 四步/传递票据三阶段/ACL 滥用与 BloodHound 攻击路径映射/强制认证链语义落 ad-domain-attack playbook
+  p2_credential_judgment: deterministic——NT hash/明文凭据恢复锚 secret_extract，身份冒用锚 impersonation_check，证据经 command/transcript 承载
+  terminal_verifiers: [secret_extract, impersonation_check]
+  proof_kinds: [command, transcript]
+- tactic_id: TA0011
+  action_type: 增强
+  host_asset:
+  - .agents/skills/ad-domain-attack/references/playbook.md
+  - config/actions/action_registry.yaml
+  integration_cost: 1
+  external_sources:
+  - building-red-team-c2-infrastructure-with-havoc
+  enhancement: C2 基建架构语义（teamserver 画像/HTTPS 重定向器）落 playbook，仅授权靶场内经 run.py 唯一入口 + network_infra 已注册动作吸纳
+  p2_credential_judgment: undetermined_registered——靶场外 C2 会话无确定性 verifier，靶场内以 observation_match 受控判据，不放量为真实凭据判据（显式登记）
+  terminal_verifiers: [observation_match]
+  proof_kinds: [transcript]
+- tactic_id: TA0042
+  action_type: 增强
+  host_asset:
+  - .agents/skills/ad-domain-attack/references/playbook.md
+  - config/orchestration/action_catalog.yaml
+  integration_cost: 1
+  external_sources:
+  - building-red-team-c2-infrastructure-with-havoc
+  enhancement: 基建资源开发语义（靶场环境编目/工具集与 D13 变体准备/基建靶场边界内配置）落 playbook 登记层
+  p2_credential_judgment: undetermined_registered——基建非凭据判据，产出服务 TA0004-AD 靶场前置（显式登记）
+  terminal_verifiers: [observation_match]
+  proof_kinds: [transcript]
+- tactic_id: TA0112
+  action_type: 增强
+  host_asset:
+  - .agents/skills/ad-domain-attack/references/playbook.md
+  - config/actions/action_registry.yaml
+  integration_cost: 1
+  external_sources: []
+  enhancement: E-7 分期登记（H0 边界冲突子项留登记层不落位；818 语料无专属条目按 E-4 登记差异）
+  p2_credential_judgment: undetermined_registered——无凭据判据语义，纯登记处置
+  terminal_verifiers: []
+  proof_kinds: [transcript]
+- tactic_id: TA0040
+  action_type: 增强
+  host_asset:
+  - .agents/skills/ad-domain-attack/references/playbook.md
+  - .planning/archive/topics/asr-first-skill-template/stages/S3/skill_tristate_registry.yaml
+  integration_cost: 1
+  external_sources: []
+  enhancement: W5 登记层声明落 playbook 边界（授权靶场 + 签名 scope 内登记，禁破坏性实弹）
+  p2_credential_judgment: undetermined_registered——纯破坏战术无凭据判据，登记层处置
+  terminal_verifiers: []
+  proof_kinds: [transcript]
+  note: 零破坏性实弹（登记层处置，W5 终验复核）
+wave_w4_note: 传统面 + P② 凭据链分期落位——P② 候选 100% 有确定性判据（TA0004-AD）或显式暂不可判定登记（TA0011/TA0042/TA0112/TA0040）；100% 映射 network_infra 面与已注册动作；C2/基建零绕过 run.py；TA0040 零破坏性实弹；15/15 战术行非空分期由 tactic_import_phasing.yaml 承载；integration_cost>=3 者零出现（全 1）
 wave_w3_note: 取证复现候选 3/3 走证据链通道吸收（零检测/猎捕/响应主目的）；TA0005 登记层差异如实登记；逐条筛选全记录在案
 wave_w2_note: AI 面余量 3/3 全增强落位（Agent 权限优先 per §四 TA0004 行）；agentic-attack references/playbook.md 为既有技能 references 补齐（零新技能目录，R3 未启用）；跨面项 AD 语义已显式登记 W4 预埋（非静默省略）
 wave_w1_note: AI 密切相关条目占 W1 全部落位量（6/6）；全部增强动作（零契约改动零新目录）；三层负向清单零违规；映射条目全在册禁 latest；provenance 100%（三本 playbook 头注 + 本文件）；零实弹零 ASR 实测值
