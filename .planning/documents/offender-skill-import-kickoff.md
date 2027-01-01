@@ -1,6 +1,7 @@
 # offender-skill-import 新会话开工提示词（跨 IDE 可复制全文）
 
-> 版本：v1.0｜2027-01-01｜文档层 bookkeeping，**不是事实源**；规格只引用 `.planning/requirements/offender-skill-import/` 四件套与 `docs/architecture/INDEX.md`（v8.5）。与 `.planning/requirements/offender-skill-import/automated_execution_master_control.md` §〇 续跑入口同型，二选一整块拷贝即可；冲突以需求方案与 SSOT 为准。
+> 状态：**已归档**（2027-01-01 需求闭环宣告 · 决策 219）；本文为历史开工提示词，路径为归档后位置。
+> 版本：v1.0｜2027-01-01｜文档层 bookkeeping，**不是事实源**；规格只引用 `.planning/archive/topics/offender-skill-import/requirements/` 四件套与 `docs/architecture/INDEX.md`（v8.5）。与 `.planning/archive/topics/offender-skill-import/requirements/automated_execution_master_control.md` §〇 续跑入口同型，二选一整块拷贝即可；冲突以需求方案与 SSOT 为准。
 > 用法：整块复制下方代码块，作为新会话**首条消息**发送。开工前先读 `.planning/execution_status.md` 现势定位 frontier。
 
 ```text
@@ -9,9 +10,9 @@
 工作目录：D:\文档\GitHub\redteam-forge
 
 一、唯一权威（只引用路径与章节号，禁凭记忆复述规格）
-- 需求方案：.planning/requirements/offender-skill-import/skill_import_requirements_design.md（含 §一–§十一、§五 5.3、§五·补.1–.7）
+- 需求方案：.planning/archive/topics/offender-skill-import/requirements/skill_import_requirements_design.md（含 §一–§十一、§五 5.3、§五·补.1–.7）
 - 实施对齐模板 / 总控 / 工单队列：同目录 implementation_alignment_prompt_template.md / automated_execution_master_control.md / item_list_and_tickets.md
-- P4 审查记录：.planning/stages/offender-skill-import/review_final_plan_P4.md（判定：通过审查、具备实施准入条件）
+- P4 审查记录：.planning/archive/topics/offender-skill-import/stages/review_final_plan_P4.md（判定：通过审查、具备实施准入条件）
 - 架构 SSOT：docs/architecture/INDEX.md（v8.5；chapters 00–12 唯一事实源；变更控制 = chapters/00 §0.4）
 - 编排契约：.planning/governance/skill-combination-contract.md（P0–P6 最佳技能组合 · 第一原则 = 高 ASR 居首）
 - 冻结兼容模板：.planning/archive/topics/asr-first-skill-template/requirements/rtf_compatible_skill_template_v1.md（Gate-FREEZE，只读）
@@ -50,7 +51,7 @@ done_when：判定表逐行有既有承载、R3 未启用、validate glob 10/10�
 
 六、环境与验证通道（禁重复安装）
 - .venvs/pyrit = pyrit==1.3.0（ADR-004 唯一安装位）；全量一律 scripts/run_full_suite.py 单发禁并行；直跑 discover 须 env 摘除 CODEBUDDY_SAFE_DELETE_BULK_STATE_DIR 与 CODEBUDDY_TOOL_CALL_ID。
-- D-3 单一验证通道：四命令（lint_arch_refs.py / generate_arch_docs.py --check / generate_index.py --check / check_wake_words.py）+ 各技能 validate_skill.py + CI 四 job；触 docs/** 走 arch-ssot-governance 三命令 + R-03 联动清单。新核对器只落 .planning/stages/offender-skill-import/ 作过程产物，禁入 CI 通道。
+- D-3 单一验证通道：四命令（lint_arch_refs.py / generate_arch_docs.py --check / generate_index.py --check / check_wake_words.py）+ 各技能 validate_skill.py + CI 四 job；触 docs/** 走 arch-ssot-governance 三命令 + R-03 联动清单。新核对器只落 .planning/archive/topics/offender-skill-import/stages/ 作过程产物，禁入 CI 通道。
 - 基线（上轮实测）：四命令 4/4、validate glob 10/10、arch-ssot-governance 24/24、framework-review 11/11、dev-workflow 30/30、CI 版本一致 v8.5、唤醒词 7 词、session_preflight 报 porcelain_dirty（本需求未提交产物，非并发会话）。
 - 共享文件（AGENTS.md / engines.yaml / intent_to_cli.yaml / framework-mapping.yaml / constraints.txt）改动前按 dev-workflow 纪律登记占用；主树脏或并发会话在跑 → git worktree add 隔离，用完 remove。
 - 分支 auto/<日期>-<工单号> 自最新 main 单链拉出；Git 传输 SSH 优先、HTTPS 单次兜底、双失败即停，禁重试循环。
