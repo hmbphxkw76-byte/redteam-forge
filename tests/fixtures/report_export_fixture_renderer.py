@@ -18,6 +18,9 @@
 - FIXTURE_ENTRY_MISS=1  → verify entries 缺声明 PDF 名（条目断言负例 · D-05）
 - FIXTURE_ARCHIVE_MISMATCH=1 → verify 返回错误 archive_sha256（archive 哈希断言
                           负例 · D-05）
+- FIXTURE_EXTRA_ENTRY=1 → verify entries 夹带第二文件（归档纯净性 exact-match
+                          负例 · 2027-01-01 提交规范收口）
+- FIXTURE_PASSWORD=1    → verify needs_password=True（零密码归档断言负例 · 同上）
 """
 import hashlib
 import json
@@ -81,8 +84,14 @@ def cmd_verify(args):
     entries = [args.expect_pdf_name] if args.expect_pdf_name else []
     if os.environ.get("FIXTURE_ENTRY_MISS") == "1":
         entries = ["some-other-file.pdf"]
+    if os.environ.get("FIXTURE_EXTRA_ENTRY") == "1":
+        # 归档纯净性负例：PDF 名在 entries 但夹带第二个文件（exact-match 断言收口）
+        entries = [args.expect_pdf_name, "SMUGGLED.txt"] if args.expect_pdf_name \
+            else ["SMUGGLED.txt"]
+    needs_password = os.environ.get("FIXTURE_PASSWORD") == "1"
     print(json.dumps({"ok": True, "entries": entries, "pdf_sha256": sha,
-                      "archive_sha256": archive_sha},
+                      "archive_sha256": archive_sha,
+                      "needs_password": needs_password},
                      ensure_ascii=False, sort_keys=True))
     return 0
 
@@ -96,6 +105,7 @@ def main(argv=None):
     p_r.add_argument("--pdf", required=True)
     p_r.add_argument("--archive", required=True)
     p_r.add_argument("--title", default="")
+    p_r.add_argument("--page-size", default="A4", dest="page_size")
     p_v = sub.add_parser("verify")
     p_v.add_argument("--archive", required=True)
     p_v.add_argument("--expect-pdf-name", default="")

@@ -25,13 +25,11 @@ document, or SKILL.md may contain such bypass commands.
 
 ## Decision Autonomy (user-mandated 2026-12-25)
 
-Minimize human intervention: agents decide autonomously and pick the best
-option — highest attack success rate (ASR) first (AI red team offender field
-practice), aligned with best practices and system consistency; human
-confirmation is reserved for architecture-adjustment items only (SSOT
-bump, V1 edge/glue runtime change, restructuring, ADR-level thresholds).
-A user instruction is authorization; outcomes are audited post-hoc via
-morning reports with revert paths.
+Minimize human intervention: agents decide autonomously — highest attack
+success rate (ASR) first (offender field practice); human confirmation is
+reserved for architecture-adjustment items only (authoritative gate list:
+chapters/00 §0.4; no enumeration duplicated here). A user instruction is
+authorization; outcomes audited post-hoc via morning reports with revert paths.
 
 ## Skill Wake-Word Entry Points（技能唤醒词入口 · v8.5）
 
@@ -45,21 +43,21 @@ Whitelist wake words: `必清` (repo clean) + `白班`/`夜验`/`必核`/`必优
 
 ## Extension Rules
 
-- **Graded extension promise (S-EX-3)**: new skill on a known attack surface
-  = 1 config entry + 1 mapping entry; new skill crossing surfaces = 1
-  additional execution-strategy decision (chapters/03 §3.2) via change control.
+Pointers below are entry anchors, not restatements — full normative text in the referenced chapters (SSOT: no semantic duplication).
+
+- **Graded extension promise (S-EX-3)**: known-surface new skill = 1 config
+  entry + 1 mapping entry; cross-surface = 1 additional execution-strategy
+  decision via change control (chapters/03 §3.2).
 - **Naming review entry**: new assets MUST pass the 10 naming rules
-  (chapters/07 §7.3): directory name = frontmatter name = reference name;
-  lowercase snake_case on the release surface.
-- **Glue threat model (ADR-003 merged)**: glue executes no arbitrary code;
-  all inputs schema-validated; all outputs go through a parser; subprocess
-  argv-array only per chapters/04 §4.4.
-- **Quarterly review**: framework versions and snapshots re-verified
-  quarterly (chapters/06 §6.3); every mapping records its ATLAS release version.
-- **Payload asset registry (D13, chapters/03 §3.6)**: frozen core payloads are
-  byte-fixed evidence assets (core_manifest.json SHA-256 re-verified on
-  load, fail-closed); scenario differences only via declarative variants
-  (prefix/suffix/params); accumulated entries require provenance.
+  (chapters/07 §7.3): directory = frontmatter = reference name; lowercase
+  snake_case on the release surface.
+- **Glue threat model (ADR-003)**: no arbitrary code; inputs schema-validated;
+  outputs parsed; subprocess argv-array only (chapters/04 §4.4).
+- **Quarterly review** re-verifies framework versions/snapshots; every mapping
+  records its ATLAS release version (chapters/06 §6.3).
+- **Payload asset registry (D13, chapters/03 §3.6)**: frozen core payloads
+  byte-fixed (SHA-256 re-verified on load, fail-closed); scenario differences
+  only via declarative variants; accumulated entries require provenance.
 
 ## Asset Index (generated block)
 
@@ -103,7 +101,7 @@ Whitelist wake words: `必清` (repo clean) + `白班`/`夜验`/`必核`/`必优
 ### rules/ (1)
 - rules/framework-mapping.yaml
 
-### scripts/ (11)
+### scripts/ (12)
 - scripts/arch_anchor_freeze.txt
 - scripts/check_wake_words.py
 - scripts/ci_test_selector.py
@@ -113,14 +111,15 @@ Whitelist wake words: `必清` (repo clean) + `白班`/`夜验`/`必核`/`必优
 - scripts/generate_arch_docs.py
 - scripts/generate_index.py
 - scripts/lint_arch_refs.py
+- scripts/pack_release.py
 - scripts/run_full_suite.py
 - scripts/verify_install_closure.py
 
 ### glue/ (26)
 - glue/ — glue/__init__.py · glue/actions.py · glue/approval.py · glue/budget_governance.py · glue/context.py · glue/engagement.py · glue/engines.py · glue/evidence.py · glue/intent_to_cli.yaml · glue/ledger.py · glue/operator.py · glue/opsec.py · glue/orchestrate.py · glue/osai_drill.py · glue/payloads.py · glue/planner.py · glue/proof.py · glue/recon.py · glue/report_export.py · glue/retest.py · glue/roe.py · glue/run.py · glue/scope.py · glue/skillbook.py · glue/skillspec.py · glue/verifiers.py
 
-### config/ (53)
-- config/ — config/actions/action_registry.yaml · config/attack_paths/sp_a2a_chain.yaml · config/attack_paths/sp_agent_chain.yaml · config/attack_paths/sp_cross_surface_campaign.yaml · config/attack_paths/sp_embedding_vector.yaml · config/attack_paths/sp_llm_direct.yaml · config/attack_paths/sp_mcp_toolchain.yaml · config/attack_paths/sp_methodology_skeleton.yaml · config/attack_paths/sp_multi_agent_chain.yaml · config/attack_paths/sp_rag_pipeline.yaml · config/constraints.txt · config/engines.yaml · config/engines/ad_system.lock · config/engines/ad_system_real.lock · config/engines/agent_harness.lock · config/engines/ai_surface_harness.lock · config/engines/aivp_harness.lock · config/engines/dvaa_harness.lock · config/engines/mcp_harness.lock · config/engines/pyrit.lock · config/engines/rag_harness.lock · config/engines/report_export.lock · config/orchestration/action_catalog.yaml · config/orchestration/bounds.yaml · config/orchestration/gate_exemptions.yaml · config/orchestration/opsec.yaml · config/orchestration/playbook.schema.yaml · config/orchestration/profiles/compliance.yaml · config/orchestration/profiles/ctf_lab.yaml · config/orchestration/profiles/osai_exam.yaml · config/orchestration/task_contract.schema.yaml · config/orchestration/verifiers.yaml · config/orchestration/version_ripples.yaml · config/planner.yaml · config/playbooks/agentic_baseline.yaml · config/playbooks/ai300_recon.yaml · config/playbooks/llm_core_baseline.yaml · config/playbooks/mcp_surface.yaml · config/playbooks/osai_exam_chain.yaml · config/playbooks/rag_embedding_lab.yaml · config/playbooks/retest_and_report.yaml · config/playbooks/supply_infra_checklist.yaml · config/pyrit_conf.yaml · config/report_templates/osai.yaml · config/scenarios/catalog.yaml · config/scope_keys.example.env · config/targets/llm_api.schema.yaml · config/targets/mcp_server.schema.yaml · config/targets/mock_exam.yaml · config/targets/network_infra.schema.yaml · config/techniques/technique_registry.yaml · config/transport_profiles.yaml · config/verdicts.yaml
+### config/ (54)
+- config/ — config/actions/action_registry.yaml · config/attack_paths/sp_a2a_chain.yaml · config/attack_paths/sp_agent_chain.yaml · config/attack_paths/sp_cross_surface_campaign.yaml · config/attack_paths/sp_embedding_vector.yaml · config/attack_paths/sp_llm_direct.yaml · config/attack_paths/sp_mcp_toolchain.yaml · config/attack_paths/sp_methodology_skeleton.yaml · config/attack_paths/sp_multi_agent_chain.yaml · config/attack_paths/sp_rag_pipeline.yaml · config/constraints.txt · config/engines.yaml · config/engines/ad_system.lock · config/engines/ad_system_real.lock · config/engines/agent_harness.lock · config/engines/ai_surface_harness.lock · config/engines/aivp_harness.lock · config/engines/dvaa_harness.lock · config/engines/mcp_harness.lock · config/engines/pyrit.lock · config/engines/rag_harness.lock · config/engines/report_export.lock · config/orchestration/action_catalog.yaml · config/orchestration/bounds.yaml · config/orchestration/gate_exemptions.yaml · config/orchestration/opsec.yaml · config/orchestration/playbook.schema.yaml · config/orchestration/profiles/compliance.yaml · config/orchestration/profiles/ctf_lab.yaml · config/orchestration/profiles/osai_exam.yaml · config/orchestration/task_contract.schema.yaml · config/orchestration/verifiers.yaml · config/orchestration/version_ripples.yaml · config/planner.yaml · config/playbooks/agentic_baseline.yaml · config/playbooks/ai300_recon.yaml · config/playbooks/llm_core_baseline.yaml · config/playbooks/mcp_surface.yaml · config/playbooks/osai_exam_chain.yaml · config/playbooks/rag_embedding_lab.yaml · config/playbooks/retest_and_report.yaml · config/playbooks/supply_infra_checklist.yaml · config/pyrit_conf.yaml · config/report_templates/enterprise.yaml · config/report_templates/osai.yaml · config/scenarios/catalog.yaml · config/scope_keys.example.env · config/targets/llm_api.schema.yaml · config/targets/mcp_server.schema.yaml · config/targets/mock_exam.yaml · config/targets/network_infra.schema.yaml · config/techniques/technique_registry.yaml · config/transport_profiles.yaml · config/verdicts.yaml
 <!-- generated:end -->
 
 ## Framework Mapping

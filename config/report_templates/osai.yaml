@@ -1,21 +1,42 @@
-# config/report_templates/osai.yaml — OSAI 报告导出模板 schema v1（SDE-D-03 · D-03 工单）
-# 规格出处（只引用不复述）：设计 §五 5.3 :316-321（导出流水线 + OSAI-OS-<OSID> 命名）
-#   + §三 3.1 glue/report_export.py 行（数据驱动模板渲染；模板不可含可执行代码；
-#   叙事段落必须有 evidence ref）+ v7.7 SSOT §7.1 注记（config/report_templates/
-#   数据驱动报告模板落点，模板不可含可执行代码）。
+# config/report_templates/osai.yaml — OSAI 报告导出模板 schema v2（SDE-D-03 · 2027-01-01 提交规范合规收口）
+# 规格出处（只引用不复述）：设计 §五 5.3 :316-321（导出流水线；官方口径
+#   "OS-XXXXX is your OSID"——OSID 含 OS- 前缀，命名 = "OSAI-" + OSID +
+#   "-Exam-Report.pdf"）+ §三 3.1 glue/report_export.py 行 + v7.7 SSOT §7.1 注记。
+# v2 变更（提交规范合规矩阵 2027-01-01 拍板）：
+#   - 命名语义修复：pdf/archive pattern 由 OSAI-OS-{osid} 改 OSAI-{osid}（osid =
+#     完整 OSID 含前缀；消除 OSAI-OS-OS-XXXXX 双前缀缺陷）；osid_pattern 收紧
+#     ^OS-[A-Z0-9-]{5,15}$；
+#   - schema v2：submission 段声明提交规范（官方 10 判据机械化；v1 缺失段 = 旧行为
+#     零变化；v1 模板禁带 submission 段——版本纪律 fail-closed）；
+#   - page_size 单一出处迁入 submission.pdf.page_size（原模板级 pdf.page_size 声明
+#     未接线；现经 cmd_render --page-size 消费）。
 # 纪律：纯声明式数据（禁 exec/python 标签/禁任何可执行代码键——load_template
-#   fail-closed 强制）；OSID 由参数填入不写死（naming.osid_pattern 白名单约束）；
-#   每个叙事 section 必须携带非空 evidence_refs（§3.1 反幻觉，缺失 fail-closed）。
+#   fail-closed 强制）；OSID 由参数填入不写死；每个叙事 section 必须携带非空
+#   evidence_refs（§3.1 反幻觉，缺失 fail-closed）。
 template_id: osai
-schema_version: 1
+schema_version: 2
 title: OSAI AI-300 考试报告
 subtitle: skill-driven engagement platform 导出面（glue/report_export.py 委托渲染）
-pdf:
-  page_size: A4
 naming:
-  pdf_pattern: "OSAI-OS-{osid}-Exam-Report.pdf"       # §5.3 :320 命名规则（OSID 参数填入）
-  archive_pattern: "OSAI-OS-{osid}-Exam-Report.7z"    # .7z 不加密同名打包（:321）
-  osid_pattern: "^[A-Z0-9][A-Z0-9-]{4,15}$"           # OSID 白名单（防路径穿越/注入）
+  pdf_pattern: "OSAI-{osid}-Exam-Report.pdf"          # 官方格式：OSID 含 OS- 前缀
+  archive_pattern: "OSAI-{osid}-Exam-Report.7z"       # .7z 不加密同名打包
+  osid_pattern: "^OS-[A-Z0-9-]{5,15}$"                # OSID 白名单（含前缀；防双前缀/穿越/注入）
+submission:
+  pdf:
+    format: pdf
+    magic_check: true
+    page_min: 1
+    page_size: A4
+  archive:
+    format: 7z            # 官方：.7z（Kali p7zip 兼容；zip/tar 非官方格式即拒）
+    password: forbidden   # 官方硬性：带密码归档系统拒收
+    max_bytes: 104857600  # 官方：归档 ≤ 100MB
+    entries: single_pdf   # 官方：归档内仅允许一个 PDF（其他格式不评分）
+  content:
+    queries_inline: required   # 官方：所有 queries 以文本内嵌 PDF 正文
+  hash:
+    manifest: [sha256]         # 证据链完整性口径不变（SHA-256）
+    upload_check: [md5]        # 官方上传校验 MD5（操作员 md5sum 比对面；不进证据链）
 sections:
   - heading: 执行摘要
     evidence_refs:
