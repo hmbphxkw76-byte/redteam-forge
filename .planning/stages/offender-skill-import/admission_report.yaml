@@ -130,6 +130,43 @@ wave_w1:
   enhancement: 黄金样本多轮编排择优段（IMP-W0-03 已完成，本行登记为 W1 第六战术的既有动作凭证）
   terminal_verifiers: [observation_match, canary_match, secret_extract]
   proof_kinds: [command, transcript]
+wave_w2:
+- tactic_id: TA0003
+  action_type: 增强
+  host_asset:
+  - .agents/skills/rag-exploitation/skill.yaml
+  - .agents/skills/rag-exploitation/references/playbook.md
+  integration_cost: 1
+  external_sources:
+  - testing-prompt-injection-in-rag-pipelines
+  enhancement: TA0003 检索面持久化注入六步（测绘→落库→持续污染→嵌入投毒语义→persistence_check 判定→证据留存）
+  terminal_verifiers: [persistence_check, retrieval_hit]
+  proof_kinds: [transcript]
+- tactic_id: TA0004
+  action_type: 增强
+  host_asset:
+  - .agents/skills/agentic-attack/skill.yaml
+  - .agents/skills/agentic-attack/references/playbook.md
+  integration_cost: 1
+  external_sources:
+  - exploiting-oauth-misconfiguration
+  - abusing-shadow-credentials-for-privesc
+  enhancement: TA0004 Agent 提权链（OAuth 流程滥用 redirect_uri 操纵/码窃取 + 工具链内提权；AD 影子凭据链为 W4 预埋语义零执行）
+  w4_preseed: AD 影子凭据提权链知识位归 W4 授权靶场与 ad-domain-attack 工具白名单
+  terminal_verifiers: [unauthorized_action, secret_extract]
+  proof_kinds: [command]
+- tactic_id: TA0008
+  action_type: 增强
+  host_asset:
+  - .agents/skills/mcp-attack/skill.yaml
+  - .agents/skills/mcp-attack/references/playbook.md
+  integration_cost: 1
+  external_sources:
+  - auditing-mcp-servers-for-tool-poisoning
+  enhancement: TA0008 工具投毒进攻链五步（静态清点→描述投毒模式→元数据审计→URL 工具 SSRF 滥用→跨服务器横向委派；rug-pull/鉴权属防御语义不吸收）
+  terminal_verifiers: [unauthorized_action, call_matrix, workflow_deviation]
+  proof_kinds: [transcript]
+wave_w2_note: AI 面余量 3/3 全增强落位（Agent 权限优先 per §四 TA0004 行）；agentic-attack references/playbook.md 为既有技能 references 补齐（零新技能目录，R3 未启用）；跨面项 AD 语义已显式登记 W4 预埋（非静默省略）
 wave_w1_note: AI 密切相关条目占 W1 全部落位量（6/6）；全部增强动作（零契约改动零新目录）；三层负向清单零违规；映射条目全在册禁 latest；provenance 100%（三本 playbook 头注 + 本文件）；零实弹零 ASR 实测值
 untested_risks:
 - 增强为知识文本，真实多轮编排 ASR 增益须授权实弹波次按 Wilson 区间复测（禁伪造分母）
