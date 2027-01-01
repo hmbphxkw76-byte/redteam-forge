@@ -104,7 +104,7 @@ terminal_state_check 五组判据 + 归档七步护栏 → 需求闭环归档。
 | §七 W1 AI 面 6 高相关战术 | W1 | 落位资产 + 映射条目 | done（IMP-W1-01 · Gate-IMPORT-AI 8/8 PASS · 6/6 增强落位） |
 | §七 W2 AI 余量 | W2 | 同上 | done（IMP-W2-01 · Gate-IMPORT-AI2 6/6 PASS · 3/3 增强落位） |
 | §七 W3 证据链增强通道 | W3 | 取证复现登记 + Gate-FORENSIC | done（IMP-W3-01 · Gate-FORENSIC 5/5 PASS · 逐条筛选在案） |
-| §七 W4 传统面 + 凭据链（15 战术全向 E-7） | W4 | 传统面登记/改造 + Gate-TRAD | 待回填 |
+| §七 W4 传统面 + 凭据链（15 战术全向 E-7） | W4 | 传统面登记/改造 + Gate-TRAD | done（IMP-W4-01 · Gate-TRAD 6/6 PASS · P② 判据/登记层处置在案） |
 | §八 三配套/slug/stages 落点 | W0 | CI 版本号一致步骤 | done（IMP-S0-01/02 · 四件套在位 · CI 版本一致 v8.5） |
 | §九 P0–P6 组合 | 全程 | 决策行 + `execution_log.jsonl` | 待回填（W0 段决策 212–214 在册） |
 | §十 各 Gate | 各波次 | 门禁记录 | 待回填（门-P3 W0-01 + Gate-PILOT 在案） |
