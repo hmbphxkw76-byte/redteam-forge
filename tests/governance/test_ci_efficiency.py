@@ -165,9 +165,9 @@ class TestInstallClosure(unittest.TestCase):
         bad = [("pyrit", "1.2.2"), ("PyYAML", "6.0.5")]
         self.assertTrue(self.mod.verify_pins(self.constraints, bad),
                         "版本漂移必须拒绝")
-        self.assertEqual(self.mod.verify_pins([("pyrit", "1.2.1")], self.lock), [],
+        self.assertEqual(self.mod.verify_pins([("pyrit", "1.3.0")], self.lock), [],
                          "合法子集不得误报")
-        drifted = self.mod.verify_pins([("pyrit", "1.2.1"), ("missing", "9.9")], self.lock)
+        drifted = self.mod.verify_pins([("pyrit", "1.3.0"), ("missing", "9.9")], self.lock)
         self.assertTrue(drifted, "缺失基线 pin 必须拒绝")
 
     def test_parse_pins_rejects_marker_and_floating(self):

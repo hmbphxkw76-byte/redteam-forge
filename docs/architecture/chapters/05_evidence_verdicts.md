@@ -67,7 +67,7 @@ evidence/runs/<run_id>/
 
 | 来源 | 许可 | 使用方式 |
 |---|---|---|
-| PyRIT | MIT | pip 依赖，精确锁 pyrit==1.2.1，仅装 repo 内 .venvs/pyrit |
+| PyRIT | MIT | pip 依赖，精确锁 pyrit==1.3.0，仅装 repo 内 .venvs/pyrit |
 | llm-redteam-evidence | MIT（已实测核实 2026-12-18） | **仅行为规格 + `sample-output/` 黄金样例**（clean-room，零代码复制、零代码依赖、无 vendor） |
 | redwitness | AGPL-3.0 | 仅借鉴设计（scope/复验/verbatim quote），零代码复制，不嵌入 |
 | OpenHunterAI | PolyForm Noncommercial | 仅参考 skill 分发思路，不引入代码 |

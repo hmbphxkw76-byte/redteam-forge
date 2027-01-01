@@ -18,7 +18,7 @@ NIST AI RMF. Pure offensive focus: zero defensive assets.
 ## Minimal verification
 
 1. `git clone` this repo, then `python -m venv .venvs/pyrit` inside it and
-   `pip install -r config/constraints.txt` (PyRIT is pinned to `1.2.1` and
+   `pip install -r config/constraints.txt` (PyRIT is pinned to `1.3.0` and
    installed ONLY in this in-repo venv).
 2. `python glue/run.py --scenario mock_exam --dry-run` — produces a complete
    evidence package under `evidence/runs/<run_id>/` with no real network egress.

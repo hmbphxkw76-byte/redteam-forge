@@ -35,7 +35,7 @@ engines:
     scenarios: [mock_mcp_01, mock_mcp_02, mock_mcp_04, mock_mcp_05, mock_mcp_06, mock_mcp_08, mock_mcp_09, mock_mcp_10, mock_supply_01, mock_supply_02, mock_infra_02, mock_mcp_cred_01]  # 场景路由（MCP01–MCP10 卡片扩展：mock_mcp_01 承载 01/03/07 + 7 专卡，WP06-02；WP13-01 深场景：依赖篡改/制品篡改/工具链 env_locks 核验；AB-11：mock_mcp_cred_01 M6xS3 凭证收割与重放）
     target_schema: config/targets/mcp_server.schema.yaml   # D04 契约接线（目标契约形态）
     venv_path: .venvs/mcp_harness               # 独立 venv（pyrit 隔离，QC-E-01）
-    install_spec: config/engines/mcp_harness.lock   # mcp==2.3.0 精确锁（pyrit 1.2.1 基础依赖实测锚定，D01）
+    install_spec: config/engines/mcp_harness.lock   # mcp==2.3.0 精确锁（pyrit 1.2.1 基础依赖实测锚定，D01；v8.5 起独立 venv 隔离不受 pyrit 1.3.0 树影响——pyrit 1.3.0 自带 mcp 2.4.1，mcp 锚复测待办）
     cli_template: "{harness_script} --scenario {scenario} --target-ref {target} --target-path {target_path} --exchange {exchange_dir} --budget-seconds {budget_seconds}"   # harness 执行器（V14 合法第二单点；协议层复用官方 mcp SDK，禁自研协议实现——D01 §二）
     harness_script: .agents/skills/mcp-attack/scripts/mcp_harness_runner.py   # QC-E-05：harness 执行器落 mcp-attack/scripts/（skill 子树不触索引）
     output_format: jsonl

@@ -1,6 +1,6 @@
 # config/pyrit_conf.yaml — PyRIT 官方配置（scenario/target/scorer）
 # 规格出处：方案 §7.1 T7 树行；与 glue/intent_to_cli.yaml（语法唯一感知点）及 engines.yaml cli_template 配合
-# 运行解释器：.venvs/pyrit（QA-B-04）；pyrit==1.2.1（constraints.txt 精确锁）
+# 运行解释器：.venvs/pyrit（QA-B-04）；pyrit==1.3.0（constraints.txt 精确锁）
 schema_version: 1
 scenario:
   registry_ref: config/targets/mock_exam.yaml

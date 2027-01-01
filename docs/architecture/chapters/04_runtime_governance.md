@@ -62,7 +62,7 @@ AGENTS.md 核心规则（英文 + 中文对照）表述为：**所有执行经 `
 - 新增 `config/scenarios/catalog.yaml`（schema_version 1），每个场景条目字段：
   `scenario_id`、`component`、`capability`、`surface_type`、`skill`、`engine_id`、`target_schema`、`framework_items[]`（LLM/ASI/MCP/ATLAS 跨引用 ID + AI-300 模块号）、`verifier_id`/`verifier_ids[]`、`expected_signal`、`evidence_requirements[]`、`entry_probe`、`prerequisites`、`success_signals[]`、`near_miss_signals[]`、`fallback_scenario_ids[]`、`chain_from_components[]`、`detection_triggers[]`、`opsec_profile`、`session_requirement`、`known_failure_signatures[]`、`proof_type`、`objective_hint`、`cost_profile`、`risk_tier`、`payload_registry?`、`provenance`。
 - **场景卡即作战卡**：必须写清入口探测、主向量、备选回退场景、检测触发信号、成功/近失判据、证明类型与复验要求；无 `fallback_scenario_ids` 或无 verifier 的场景不得进入 `automated` 目录。
-- 约束：`scenario_id` 必须真实存在于锁定引擎（PyRIT 1.2.1 场景目录 / MCP harness / 路径 B 引擎）或可执行 fixture 靶场，禁止虚构；经冒烟锁定后写入。
+- 约束：`scenario_id` 必须真实存在于锁定引擎（PyRIT v1.3.0 场景目录 / MCP harness / 路径 B 引擎）或可执行 fixture 靶场，禁止虚构；经冒烟锁定后写入。
 - 与现有表关系：`engines.yaml` 管引擎与路由；`intent_to_cli.yaml` 管 PyRIT 语法；`framework-mapping.yaml` 管框架快照与覆盖注册；catalog 是**编排与报告侧的能力真源**，不替代三者。
 
 #### 【原优化方案 §4.2.2】覆盖注册逐项化（v1→v2）
