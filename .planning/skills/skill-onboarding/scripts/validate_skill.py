@@ -13,6 +13,8 @@
 4. 红线：禁绕过命令零命中 + run.py 红线在位 + 禁 latest 在位
 5. 发布面零复制：.agents/skills/ 下无本技能（禁复制红线）
 6. 防通胀指针：README 技能族登记节在位（新增技能必过不建清单）
+7. 批量落位节（R2 增节 · offender-skill-import W0-01）：批量语料上游判定与
+   波次队列语义在位（批量去重/三态路由/整合代价/波次放量四判据锚点）
 """
 from __future__ import annotations
 
@@ -92,12 +94,17 @@ def main() -> int:
     if not readme_ok:
         problems.append("README 技能族登记/防通胀不建清单缺失（新增技能必过闸）")
 
+    # 7. 批量落位节（R2 增节 · 方案 §五 5.1 判定表末行缺口机械举证后启用）
+    for batch_anchor in ["批量语料上游判定", "波次队列", "三态路由", "整合代价"]:
+        if batch_anchor not in text:
+            problems.append("批量落位节锚点缺失: %s（R2 增节 3.7）" % batch_anchor)
+
     if problems:
         print("validate FAIL:")
         for p in problems:
             print("  -", p)
         return 1
-    print("validate OK: 落位/结构/SSOT 指针/红线/发布面零复制/防通胀指针 全过")
+    print("validate OK: 落位/结构/SSOT 指针/红线/发布面零复制/防通胀指针/批量落位节 全过")
     return 0
 
 
