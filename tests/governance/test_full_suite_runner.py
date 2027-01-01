@@ -141,8 +141,11 @@ class TestShardContract(unittest.TestCase):
             elif isinstance(node, __import__("ast").ImportFrom) and node.module:
                 imported.add(node.module.split(".")[0])
         self.assertFalse(imported & {"socket", "urllib", "http", "yaml", "requests"})
+        # ctypes（stdlib）：P0-2 锁持有者 PID 活性校验（win32 OpenProcess 探活；
+        # os.kill(pid, 0) 在 Windows 会 TerminateProcess 持有者，2027-01-01 拍板禁用）
         self.assertTrue(imported <= {"json", "os", "pathlib", "re", "subprocess",
-                                     "sys", "time", "unittest", "__future__"},
+                                     "sys", "time", "unittest", "__future__",
+                                     "ctypes"},
                         f"启动器引入非白名单 import：{imported}")
 
 

@@ -70,6 +70,52 @@ RUNS_ROOT = REPO / "evidence" / "runs"
 EXCHANGE_ROOT = REPO / "exchange"
 
 DEFAULT_TTL_DAYS = 14                      # §4.5 第 4 条
+
+
+def _exchange_orphans():
+    """P0-3b 启动对账（2027-01-01）：exchange 下无对应 evidence/runs/<run_id>
+    目录的撕裂运行残留。判定与 evidence_quarantine.py 同口径：目录名须为 run-id
+    形态（RUN_ID_RE），文件与非 run-id 目录一律豁免（不阻塞启动、由隔离工具上报）。"""
+    if not EXCHANGE_ROOT.exists():
+        return []
+    return [p for p in EXCHANGE_ROOT.iterdir()
+            if p.is_dir() and RUN_ID_RE.match(p.name)
+            and not (RUNS_ROOT / p.name).is_dir()]
+
+
+def _quarantine_exchange_orphans_or_die() -> int:
+    """P0-3b：撕裂 exchange 孤儿自动隔离（用户拍板口径：不再等人工必清）。
+
+    经 subprocess argv-array 调 scripts/evidence_quarantine.py（ADR-003 合规：
+    无任意代码、argv 白名单形态、输出按 rc+stdout 解析）。台账写运行时面
+    exchange/.quarantine_ledger.jsonl（gitignored；.planning/spike 规范台账保留给
+    人工治理操作，运行时自动对账不写脏共享账本面）；隔离根由 EXCHANGE_ROOT.parent
+    派生（生产 = REPO/evidence/quarantine，与仓内口径一致；EXCHANGE_ROOT 注入时
+    随之隔离——测试零真实仓库副作用）。隔离后仍检出孤儿 → fail-closed 拒跑。
+    返回本次隔离数。"""
+    orphans = _exchange_orphans()
+    if not orphans:
+        return 0
+    cmd = [sys.executable, str(REPO / "scripts" / "evidence_quarantine.py"),
+           "--exchange-orphans",
+           "--exchange-root", str(EXCHANGE_ROOT),
+           "--runs-root", str(RUNS_ROOT),
+           "--quarantine-root", str(EXCHANGE_ROOT.parent / "evidence" / "quarantine"),
+           "--ledger", str(EXCHANGE_ROOT / ".quarantine_ledger.jsonl"),
+           "--reason", "torn_run_startup_reconcile"]
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", cwd=str(REPO))
+        stdout, stderr, rc = proc.stdout, proc.stderr, proc.returncode
+    except OSError as exc:                    # 隔离器不可用（解释器/脚本缺失）→ 同 fail-closed
+        stdout, stderr, rc = "", str(exc), -1
+    remaining = _exchange_orphans()
+    if rc != 0 or remaining:
+        raise RunError("exchange_orphan_quarantine_failed:%d:%s%s" % (
+            len(remaining), stdout.strip()[:200], stderr.strip()[:200]))
+    print("exchange_orphans_quarantined:%d:%s" % (
+        len(orphans), ",".join(p.name for p in orphans)))
+    return len(orphans)
 OUTPUT_LIMIT_BYTES = 50 * 1024 * 1024      # §4.4 第 3 条（内存上限一期只做输出上限并注明）
 GOVERNOR_DEFAULTS = {"max_requests": 1, "max_seconds": 600, "budget_units": 1}
 # AB-28 F1（real_run_evidence_2026-12-28 §四）：场景级最低 max_seconds 预算下限。
@@ -1058,16 +1104,56 @@ class RunSession:
             raise RunError("stage_table_corrupt:" + ",".join(str(n) for n in names))
 
     def run(self) -> int:
-        """表驱动执行：表完整性校验 → 按表序逐段执行 → 终段返回码即 _cmd_run 返回值。"""
+        """表驱动执行：表完整性校验 → 按表序逐段执行 → 终段返回码即 _cmd_run 返回值。
+
+        P0-3a（2027-01-01）：异常路径落 abandoned 终态兜底——run_dir 已建且未终态
+        时写 run.abandoned(by=crash_guard) + finalized 事件 + abandoned result.json
+        （§4.5 口径：不删目录），令撕裂 run 可被对账层区分；成功/显式回码路径零变化。
+        """
         self._validate_stage_table(tuple(n for n, _ in self.STAGE_SEQUENCE))
-        for name, stage in self.STAGE_SEQUENCE:
-            rc = stage(self)
-            self.executed.append(name)
-            if rc is not None:
-                return rc
-        return EXIT_OK
+        try:
+            for name, stage in self.STAGE_SEQUENCE:
+                rc = stage(self)
+                self.executed.append(name)
+                if rc is not None:
+                    return rc
+            return EXIT_OK
+        except BaseException:
+            self._mark_abandoned_on_crash()
+            raise
+
+    def _mark_abandoned_on_crash(self):
+        """异常退出兜底（尽力而为，禁掩盖原始故障）：未终态 run 写 abandoned 终态。"""
+        try:
+            run_dir = getattr(self, "run_dir", None)
+            if run_dir is None:
+                return
+            manifest_path = run_dir / "manifest.json"
+            if not manifest_path.exists():
+                return
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            if manifest.get("status") == "finalized":
+                return
+            manifest.setdefault("stages", {})
+            manifest["abandoned"] = True
+            manifest["stages"]["abandon"] = "crash_guard"
+            _touch_manifest(run_dir, manifest, status="finalized")
+            _write_event(run_dir, {"event": "run.abandoned", "by": "crash_guard"})
+            _write_event(run_dir, {"event": "run.finalized", "outcome": "abandoned"})
+            if not (run_dir / "result.json").exists():
+                _write_result(run_dir, run_id=self.run_id, status="abandoned",
+                              dry_run=False, degraded=False,
+                              reason="abandoned_on_crash")
+        except Exception as _exc:                     # noqa: BLE001 —— 兜底禁再抛
+            print(f"run.py abandon-on-crash best-effort failed: {_exc}",
+                  file=sys.stderr)
 
     def _stage_bootstrap(self):
+        # P0-3b（2027-01-01）：启动对账——exchange 撕裂孤儿（run-id 形态且无对应
+        # evidence/runs/<run_id>）自动移入隔离区（SHA-256 台账 · 先台账后移动 · 可逆），
+        # 不再等人工必清；隔离失败才 fail-closed 拒跑（禁静默掩盖证据面异常）。
+        _quarantine_exchange_orphans_or_die()
+
         # ⓪ 入口参数形态（SDE-B-04：--skill 与 --intent/--scenario 互斥 · 设计 §六 :332
         # 「新参数缺省值不与旧参数混用」；argparse required 已保证 --intent 缺省态）
         args = self.args

@@ -42,7 +42,7 @@ description: redteam-forge 白天开发流程技能——高攻击成功率居�
 1. **D0 现势核查（只读）**：fetch + main/PR/锁/心跳/队列/worktree/porcelain/账本末尾——禁凭记忆续步。
 2. **D1 数据分析与排序**：跑 `day_metrics.py` 产 L1/L2 指标 → 按第三节判据输出《日班排序推荐表》（每单附首选+理由+备选+revert）。
 3. **D2 快速拆解与预确认清单**：按手册 S1 粒度（单小时可完成、可独立收口、判据可机械核验）；逐单标注确认点（无/预确认项/留晨间项）。
-4. **D3 高吞吐实施**：按 dev-workflow R-01/R-02 执行；worktree 隔离；共享文件登记占用；全量单发纪律不放松。
+4. **D3 高吞吐实施**：按 dev-workflow R-01/R-02 执行；worktree 隔离；共享文件登记占用；全量单发纪律不放松；每个会话开工前跑 `scripts/session_preflight.py`（三检 + 主树 claim，P0 并发守卫 · 2027-01-01），主树被占即转 worktree。
 5. **D4 验证与收口**：门-P3 双轴评审 + 真实证据包审计；收口走手册 2.1.F 恒定路径（PR → CI 四 job → checks/base 核验 → rebase 优先/树等价 squash）。
 6. **D5 交接闸门**：三触发任一成立 → 运行 `handoff_gate.py`（七检）→ 按分支 A/B 落盘 → 账本 `day_handoff` 事件；交接方会话后台任务申报走 `--session-ctx-json`（G7 契约）。
 
