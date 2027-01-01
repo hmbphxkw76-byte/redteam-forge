@@ -33,6 +33,7 @@ PLAYBOOKS = {
     "rag-exploitation": REPO / ".agents/skills/rag-exploitation/references/playbook.md",
     "mcp-attack": REPO / ".agents/skills/mcp-attack/references/playbook.md",
     "agentic-attack": REPO / ".agents/skills/agentic-attack/references/playbook.md",
+    "safety-filter-bypass": REPO / ".agents/skills/safety-filter-bypass/references/playbook.md",
 }
 W1_IDS = {"TA0043", "TA0001", "TA0002", "TA0006", "TA0007", "TA0010"}
 BARE_CMD = re.compile(r"pyrit_scan|garak\s+--|promptfoo\s+run")
