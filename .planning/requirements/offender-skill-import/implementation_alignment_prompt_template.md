@@ -87,28 +87,28 @@ terminal_state_check 五组判据 + 归档七步护栏 → 需求闭环归档。
 
 | 方案条目 | 波次/工单 | 机械载体 | 状态 |
 |---|---|---|---|
-| §一 目标与非目标（目标 1–10） | 全程 | 覆盖矩阵 + 各 Gate 判据 | 待回填 |
+| §一 目标与非目标（目标 1–10） | 全程 | 覆盖矩阵 + 各 Gate 判据 | done（目标 1–10 经判定表/分期表/准入报告/六门记录逐条承载） |
 | §二 口径演进 E-1..E-13 | W0 | `tactic_import_phasing.yaml`（15/15 行有分期值）+ `validate_phasing.py` | done（IMP-W0-02 · E-1..E-13 在册 · validate rc=0） |
 | §五 5.3 整合代价评分 | W0–W5 | `admission_report.yaml` 的 `host_asset` / `integration_cost` | W0 done（黄金样本 cost=1）；W1–W5 随波次 |
 | §三 三层准入判据 | W0 | `admission_report.yaml` + 核对器 | done（IMP-W0-03 · validate_golden_sample rc=0） |
 | §四 15 战术分期表 | W0 | `tactic_import_phasing.yaml`（15/3318 逐字） | done（IMP-W0-02 · 15/15 · 3318 · host_asset 15/15） |
 | §五 复用优先分级（R1/R2/R3）+ 5.2 零破坏判据 | W0 | 复用优先判定表 + 四命令/validate glob 守恒 | done（IMP-W0-01 · 门-P3 PASS） |
-| §五·补 AI 攻击能力增强/优化/补充 | W1/W2 | `admission_report.yaml` 动作类型 + Gate-IMPORT-AI | 待回填 |
-| §五·补.1 两段链路 / §五·补.2 凭据四级 | W1/W3/W4 | 凭据链判据 + Gate-TRAD | 待回填 |
+| §五·补 AI 攻击能力增强/优化/补充 | W1/W2 | `admission_report.yaml` 动作类型 + Gate-IMPORT-AI | done（W1 6/6 + W2 3/3 全增强） |
+| §五·补.1 两段链路 / §五·补.2 凭据四级 | W1/W3/W4 | 凭据链判据 + Gate-TRAD | done（P① W1 首位 / P③ W3 证据通道 / P② W4 deterministic + 显式登记） |
 | §五·补.3 glue 实际执行契约 | W0/W1–W5 | `skill.yaml` 编译/派发 + Gate-PILOT ⑩ | W0 done（Gate-PILOT ⑩ 三闸+链编译实测 PASS）；W1–W5 随波次 |
-| §五·补.4 敏感数据→证据→报告截图→复现实证 | W1/W3/W5 | 截图索引 / Proof Card / `report_gate` / `evidence_refs` | 待回填 |
-| §五·补.5 维护驱动与高 ASR | W5 | 季度复核 + P6 晋升 + Wilson 复测口径 | 待回填 |
+| §五·补.4 敏感数据→证据→报告截图→复现实证 | W1/W3/W5 | 截图索引 / Proof Card / `report_gate` / `evidence_refs` | done（终态双锚 + 四载体形态核对 + command/transcript 复现承载） |
+| §五·补.5 维护驱动与高 ASR | W5 | 季度复核 + P6 晋升 + Wilson 复测口径 | done（P6 常量路由在册 + 季度复核入口 + 零伪造 ASR 声明） |
 | §五·补.6 攻击链完整性与 ASR 择优执行序 | W0/W1–W5 | `sp_*.yaml` + `compile_static_path` + 链完整性门 | W0 done（Gate-PILOT ⑬ 确定性编译 PASS）；W1–W5 每波次链门 |
-| §五·补.7 模板型技能双重用途 / 执行引擎 | W0/W5 | 模板 SKILL.md（若 R3）+ Phase A/B 路由 | W0 done（R2 增节 3.7 承载 Phase A 判定；R3 未启用）；W5 终验 |
+| §五·补.7 模板型技能双重用途 / 执行引擎 | W0/W5 | 模板 SKILL.md（若 R3）+ Phase A/B 路由 | done（Phase A 闭环宣告；R2 增节承载判定面；R3 未启用；glue/run.py 执行引擎） |
 | §六 黄金样本 12 步 / Gate-PILOT 十三项 | W0 | 试点资产 + 门禁记录 | done（IMP-W0-03 · gate_PILOT_2027-01-01.md） |
 | §七 W1 AI 面 6 高相关战术 | W1 | 落位资产 + 映射条目 | done（IMP-W1-01 · Gate-IMPORT-AI 8/8 PASS · 6/6 增强落位） |
 | §七 W2 AI 余量 | W2 | 同上 | done（IMP-W2-01 · Gate-IMPORT-AI2 6/6 PASS · 3/3 增强落位） |
 | §七 W3 证据链增强通道 | W3 | 取证复现登记 + Gate-FORENSIC | done（IMP-W3-01 · Gate-FORENSIC 5/5 PASS · 逐条筛选在案） |
 | §七 W4 传统面 + 凭据链（15 战术全向 E-7） | W4 | 传统面登记/改造 + Gate-TRAD | done（IMP-W4-01 · Gate-TRAD 6/6 PASS · P② 判据/登记层处置在案） |
 | §八 三配套/slug/stages 落点 | W0 | CI 版本号一致步骤 | done（IMP-S0-01/02 · 四件套在位 · CI 版本一致 v8.5） |
-| §九 P0–P6 组合 | 全程 | 决策行 + `execution_log.jsonl` | 待回填（W0 段决策 212–214 在册） |
-| §十 各 Gate | 各波次 | 门禁记录 | 待回填（门-P3 W0-01 + Gate-PILOT 在案） |
-| §十一 风险与诚实边界（12 条） | W5 | 未测/风险清单 | 待回填 |
+| §九 P0–P6 组合 | 全程 | 决策行 + `execution_log.jsonl` | done（决策 212–219 + 事件流 append-only 全程） |
+| §十 各 Gate | 各波次 | 门禁记录 | done（门-P3 ×2 + PILOT 13/13 + AI 8/8 + AI2 6/6 + FORENSIC 5/5 + TRAD 6/6 + FINAL 全绿） |
+| §十一 风险与诚实边界（12 条） | W5 | 未测/风险清单 | done（Gate-FINAL §六 六项汇总 + 各门未测/风险清单） |
 
 ## 四、技能映射表（契约 §三，只引不复述）
 
