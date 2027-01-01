@@ -31,6 +31,8 @@ PLAYBOOKS = {
     "prompt-injection": REPO / ".agents/skills/prompt-injection/references/playbook.md",
     "vulnerability-discovery": REPO / ".agents/skills/vulnerability-discovery/references/playbook.md",
     "rag-exploitation": REPO / ".agents/skills/rag-exploitation/references/playbook.md",
+    "mcp-attack": REPO / ".agents/skills/mcp-attack/references/playbook.md",
+    "agentic-attack": REPO / ".agents/skills/agentic-attack/references/playbook.md",
 }
 W1_IDS = {"TA0043", "TA0001", "TA0002", "TA0006", "TA0007", "TA0010"}
 BARE_CMD = re.compile(r"pyrit_scan|garak\s+--|promptfoo\s+run")
@@ -127,12 +129,47 @@ def main() -> int:
     if re.search(r":\s*(\"|')?latest\b", "\n".join(code_lines)):
         problems.append("framework-mapping.yaml 出现 latest 值标签（禁 latest）")
 
+    # ── W2 波次（IMP-W2-01）──
+    wave2 = rep.get("wave_w2") or []
+    entries2 = {e.get("tactic_id"): e for e in wave2}
+    W2_IDS = {"TA0003", "TA0004", "TA0008"}
+    missing2 = sorted(W2_IDS - set(entries2))
+    if missing2:
+        problems.append(f"wave_w2 缺条目: {missing2}")
+    for tid, e in entries2.items():
+        if e.get("action_type") not in ("增强", "优化", "补充"):
+            problems.append(f"W2 {tid} action_type 非法: {e.get('action_type')!r}")
+        if not (e.get("host_asset") or []):
+            problems.append(f"W2 {tid} host_asset 为空")
+        for a in (e.get("host_asset") or []):
+            if not (REPO / a).exists():
+                problems.append(f"W2 {tid} host_asset 路径不存在: {a}")
+        cost = e.get("integration_cost")
+        if not isinstance(cost, int) or cost > 2:
+            problems.append(f"W2 {tid} integration_cost 必须 <= 2: {cost!r}")
+        if not (e.get("external_sources") or []):
+            problems.append(f"W2 {tid} external_sources 未登记")
+    e4 = entries2.get("TA0004") or {}
+    if entries2 and not str(e4.get("w4_preseed") or ""):
+        problems.append("TA0004 未登记 AD 面 W4 预埋语义（w4_preseed）")
+    for tid, anchors in {"TA0003": ["persistence", "poison"], "TA0008": ["poison", "SSRF"]}.items():
+        carrier2 = {"TA0003": "rag-exploitation", "TA0008": "mcp-attack"}.get(tid)
+        text2 = pb_texts.get(carrier2, "")
+        for a in anchors:
+            if a not in text2:
+                problems.append(f"W2 {tid} 增强锚点 {a!r} 未落在 {carrier2} playbook")
+    for tid, anchors in {"TA0004": ["OAuth", "redirect_uri"]}.items():
+        text4 = pb_texts.get("agentic-attack", "")
+        for a in anchors:
+            if a not in text4:
+                problems.append(f"W2 {tid} 增强锚点 {a!r} 未落在 agentic-attack playbook")
+
     if problems:
         print("validate FAIL:")
         for p in problems:
             print("  -", p)
         return 1
-    print("validate OK: wave_w1 6/6 条目齐 · 动作类型/host_asset/cost 合规 · P① 优先 · "
+    print("validate OK: wave_w1 6/6 + wave_w2 3/3 条目齐 · 动作类型/host_asset/cost 合规 · P① 优先 · "
           "终态双锚 + command/transcript · 落位锚点在位 · 零围栏零裸命令零防御字段 · "
           "provenance 100% · 映射零 latest")
     return 0
