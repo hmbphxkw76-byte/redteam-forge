@@ -1,0 +1,33 @@
+schema_version: 1
+decision: 方案 §十一 第 1 项 · 15 战术表与本地三处计数的正式口径统一（用户 2027-01-01 授权全部确认）
+precedence:
+  - 用户给定 15 战术表（权威 · 覆盖目标口径）
+  - 外部语料自述计数（登记层 · 不参与本地覆盖判定）
+authoritative:
+  source: 用户 2027-01-01 给定 15 战术表（逐字保真）
+  artifact: S3/tactic_disposition_matrix.yaml
+  validator: S3/validate_tactics.py
+  tactics: 15
+  tactic_skill_associations: 3318
+  disposition_counts: {吸收: 4, 改造: 7, 延后: 2, 拒绝: 2}
+  high_relevance_tactics: 6
+  semantics: 3318 为战术-技能关联条数之和，非独立技能数；不得解释为技能总数
+non_authoritative_registry:
+- source: ATTACK_COVERAGE.md
+  observed: {skills: 817, techniques: 291, tactics: 14}
+  difference: TA0005 记为 Defense Evasion、无 TA0112；战术 14 条与用户表 15 条不同源
+  disposition: 仅作外部自述登记，不改写、不并入本地覆盖判定
+- source: index.json
+  observed: {total_skills: 818, version: 1.1.0}
+  difference: 与外部 ATTACK_COVERAGE.md 的 817 相差 1，属语料内部版本漂移
+  disposition: 仅作外部自述登记，不改写、不并入本地覆盖判定
+- source: mappings/mitre-attack/coverage-summary.md
+  observed: {skills: 805}
+  difference: 标题为 805，战术行使用近似计数（~ 前缀），与前两处均不同源
+  disposition: 仅作外部自述登记，不改写、不并入本地覆盖判定
+rules:
+- 口径差异不得静默抹平：三处外部计数按上表逐项在册，差异原因显式登记
+- 本地覆盖判定（吸收/改造/延后/拒绝、6 个高相关战术落点）只以权威表为准
+- 外部计数不得写入 AGENTS.md 生成区、docs/**、config/** 等事实源面
+- 6 个高相关战术 100% 有本地映射由 S3/validate_playbooks.py 机械锁定
+revert: 同收口 PR 整体 git revert（本登记册与核对器一并回滚，账本 append-only 不改写）
