@@ -29,14 +29,20 @@ import hashlib
 import json
 import os
 import pathlib
+import re
 import shutil
 import sys
 from datetime import datetime, timezone
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 RUNS_ROOT = REPO / "evidence" / "runs"
+EXCHANGE_ROOT = REPO / "exchange"
 DEFAULT_LEDGER = REPO / ".planning" / "spike" / "quarantine_ledger.jsonl"
 DEFAULT_QUARANTINE = REPO / "evidence" / "quarantine"
+
+# P0-3b（2027-01-01）：孤儿判定仅认 run-id 形态目录名（与 glue/run.py RUN_ID_RE
+# 同口径），非 run-id 形态目录一律跳过并显式上报，不静默移动。
+RUN_ID_RE = re.compile(r"\d{8}T\d{6}Z-[0-9a-z]{6}\Z")
 
 
 class QuarantineError(RuntimeError):
@@ -71,16 +77,25 @@ def quarantine_run_dir(pkg: pathlib.Path, *, runs_root: pathlib.Path = RUNS_ROOT
     返回台账条目 dict。拒绝条件（零副作用）：目标不存在 / 非 runs_root 直接子目录 /
     隔离区同名残留冲突。
     """
+    return _quarantine_dir(pkg, source_root=pathlib.Path(runs_root).resolve(),
+                           quarantine_root=quarantine_root,
+                           ledger_path=ledger_path, reason=reason,
+                           id_field="run_id")
+
+
+def _quarantine_dir(pkg, *, source_root, quarantine_root, ledger_path,
+                    reason: str, id_field: str) -> dict:
+    """隔离移动核心（先台账后移动，失败回滚留痕）；run 包与 exchange 孤儿共用。"""
     pkg = pathlib.Path(pkg)
-    runs_root = pathlib.Path(runs_root).resolve()
+    source_root = pathlib.Path(source_root).resolve()
     quarantine_root = pathlib.Path(quarantine_root)
     ledger_path = pathlib.Path(ledger_path)
     if not pkg.is_dir():
         raise QuarantineError(f"target_missing:{pkg}")
     resolved = pkg.resolve()
-    if resolved.parent != runs_root:
+    if resolved.parent != source_root:
         raise QuarantineError(
-            f"outside_runs_root:{resolved} (仅接受 {runs_root} 直接子目录)")
+            f"outside_source_root:{resolved} (仅接受 {source_root} 直接子目录)")
     rid = pkg.name
     if not shutil.move:
         raise QuarantineError("move_unavailable")   # 防御性（stdlib 恒有）；显式失败语义
@@ -88,7 +103,7 @@ def quarantine_run_dir(pkg: pathlib.Path, *, runs_root: pathlib.Path = RUNS_ROOT
     dest = quarantine_root / stamp / rid
     if dest.exists():
         raise QuarantineError(f"quarantine_conflict:{dest}")
-    entry = {"run_id": rid,
+    entry = {id_field: rid,
              "reason": reason,
              "quarantined_to": str(dest.relative_to(REPO)) if _under_repo(dest) else str(dest),
              "ts": datetime.now(timezone.utc).isoformat(),
@@ -104,13 +119,54 @@ def quarantine_run_dir(pkg: pathlib.Path, *, runs_root: pathlib.Path = RUNS_ROOT
         shutil.move(str(pkg), str(dest))
     except OSError as exc:
         with open(ledger_path, "a", encoding="utf-8") as handle:
-            handle.write(json.dumps({"run_id": rid, "reason": reason,
+            handle.write(json.dumps({id_field: rid, "reason": reason,
                                      "rolled_back": True, "error": str(exc),
                                      "ts": datetime.now(timezone.utc).isoformat(),
                                      "files": []},
                                     ensure_ascii=False, sort_keys=True) + "\n")
         raise QuarantineError(f"move_failed:{exc}") from exc
     return entry
+
+
+def find_exchange_orphans(*, exchange_root=None, runs_root=None) -> dict:
+    """P0-3b：exchange 下无对应 evidence/runs/<run_id> 的撕裂孤儿目录。
+
+    返回 {"orphans": [...], "skipped": [{"name", "why"}]}；skipped 收录非 run-id
+    形态目录（显式上报，不移动）与非目录项汇总计数。"""
+    exchange_root = pathlib.Path(exchange_root or EXCHANGE_ROOT)
+    runs_root = pathlib.Path(runs_root or RUNS_ROOT)
+    orphans, skipped, other = [], [], 0
+    if not exchange_root.exists():
+        return {"orphans": orphans, "skipped": skipped, "other_entries": other}
+    for path in sorted(exchange_root.iterdir()):
+        if not path.is_dir():
+            other += 1                    # .full_suite.lock / *.events.jsonl 等
+            continue
+        if not RUN_ID_RE.match(path.name):
+            skipped.append({"name": path.name, "why": "not_run_id_shaped"})
+            continue
+        if not (runs_root / path.name).is_dir():
+            orphans.append(path)
+    return {"orphans": orphans, "skipped": skipped, "other_entries": other}
+
+
+def quarantine_exchange_orphans(*, reason: str, exchange_root=None,
+                                runs_root=None,
+                                quarantine_root: pathlib.Path = DEFAULT_QUARANTINE,
+                                ledger_path: pathlib.Path = DEFAULT_LEDGER,
+                                dry_run: bool = False) -> dict:
+    """P0-3b：撕裂 exchange 孤儿 → 台账 + 隔离（与 run 包同一 append-only 口径）。
+    exchange 孤儿无 manifest/证据链可锚定，台账 reason 必填（fail-closed）。"""
+    scan = find_exchange_orphans(exchange_root=exchange_root, runs_root=runs_root)
+    source_root = pathlib.Path(exchange_root or EXCHANGE_ROOT).resolve()
+    entries = []
+    if not dry_run:
+        for pkg in scan["orphans"]:
+            entries.append(_quarantine_dir(pkg, source_root=source_root,
+                                           quarantine_root=quarantine_root,
+                                           ledger_path=ledger_path,
+                                           reason=reason, id_field="exchange_dir"))
+    return {"scanned": scan, "entries": entries, "dry_run": dry_run}
 
 
 def _under_repo(path: pathlib.Path) -> bool:
@@ -123,12 +179,48 @@ def _under_repo(path: pathlib.Path) -> bool:
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
-        description="隔离 evidence/runs 下的 run 包（先台账后隔离；禁直接 rmtree 证据根）")
-    parser.add_argument("run_ids", nargs="+", help="run_id（evidence/runs/ 直接子目录名）")
+        description="隔离 evidence/runs 下的 run 包与 exchange 撕裂孤儿（先台账后隔离；禁直接 rmtree 证据根）")
+    parser.add_argument("run_ids", nargs="*", help="run_id（evidence/runs/ 直接子目录名）")
+    parser.add_argument("--exchange-orphans", action="store_true",
+                        help="P0-3b：扫描 exchange 撕裂孤儿并整批隔离（替代逐 run_id 传参）")
+    parser.add_argument("--dry-run", action="store_true",
+                        help="仅扫描列出孤儿（零移动零台账；与 --exchange-orphans 连用）")
     parser.add_argument("--reason", required=True, help="隔离判定依据（入台账必填）")
+    parser.add_argument("--exchange-root", default=None,
+                        help="exchange 根覆盖（默认仓内 exchange；测试注入用）")
+    parser.add_argument("--runs-root", default=None,
+                        help="evidence/runs 根覆盖（默认仓内 evidence/runs；测试注入用）")
     parser.add_argument("--ledger", default=str(DEFAULT_LEDGER))
     parser.add_argument("--quarantine-root", default=str(DEFAULT_QUARANTINE))
     args = parser.parse_args(argv)
+
+    if args.exchange_orphans:
+        if args.run_ids:
+            parser.error("--exchange-orphans 与逐 run_id 传参互斥")
+        result = quarantine_exchange_orphans(
+            reason=args.reason,
+            exchange_root=pathlib.Path(args.exchange_root) if args.exchange_root else None,
+            runs_root=pathlib.Path(args.runs_root) if args.runs_root else None,
+            ledger_path=pathlib.Path(args.ledger),
+            quarantine_root=pathlib.Path(args.quarantine_root),
+            dry_run=args.dry_run)
+        scan = result["scanned"]
+        if args.dry_run:
+            print(json.dumps({"dry_run": True,
+                              "orphans": [p.name for p in scan["orphans"]],
+                              "skipped": scan["skipped"],
+                              "other_entries": scan["other_entries"]},
+                             ensure_ascii=False))
+            return 0
+        for entry in result["entries"]:
+            print(f"QUARANTINED {entry['exchange_dir']} -> {entry['quarantined_to']} "
+                  f"({len(entry['files'])} files ledgered)")
+        print(f"total: {len(result['entries'])}/{len(scan['orphans'])} "
+              f"(skipped: {json.dumps(scan['skipped'], ensure_ascii=False)})")
+        return 0
+
+    if not args.run_ids:
+        parser.error("需提供 run_id 或 --exchange-orphans")
     moved = 0
     for rid in args.run_ids:
         try:

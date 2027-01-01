@@ -102,6 +102,7 @@ description: redteam-forge 开发流程总入口——续跑（继续执行 LLM 
 ## 六、技能链（模板 §四，原文优先、一次一份）
 
 - P1：grill-with-docs → to-spec → to-tickets
+- P1 开工预检强制（P0 并发守卫 · 2027-01-01）：任何会话动手前先跑机械预检与主树 claim——`python scripts/session_preflight.py`（现势三检）或 `--claim`（主树占用）；主树被占即转独立 worktree，禁凭流程豁免
 - P2：implement-spec 或 implement → tdd → handoff
 - P3：code-review（Standards + Spec 双轴）
 - P4：domain-modeling（含 ADR-FORMAT）

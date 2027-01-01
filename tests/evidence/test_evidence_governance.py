@@ -15,6 +15,7 @@ import importlib.util
 import json
 import pathlib
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -42,6 +43,29 @@ class TestSuiteLockContract(unittest.TestCase):
     def setUpClass(cls):
         assert RUNNER.is_file(), "scripts/run_full_suite.py 必须存在"
         cls.mod = _load_module(RUNNER, "run_full_suite_b")
+
+    @staticmethod
+    def _reaped_dead_pid() -> int:
+        """产出必然已回收的死 PID（spawn 子进程并等待退出；跨平台稳定，
+        替代硬编码 pid:1 —— POSIX 上 init 存活，活性校验语义下不可作死样本）。"""
+        proc = subprocess.Popen([sys.executable, "-c", "pass"])
+        proc.wait()
+        return proc.pid
+
+    @staticmethod
+    def _write_stale_lock(lock_path: pathlib.Path, pid) -> None:
+        import os
+        import time
+        lock_path.write_text(json.dumps({"pid": pid, "ts": 0}), encoding="utf-8")
+        old = time.time() - 3600
+        os.utime(lock_path, (old, old))
+
+    def _read_events(self, lock_path: pathlib.Path) -> list:
+        events = lock_path.parent / (lock_path.name + ".events.jsonl")
+        if not events.is_file():
+            return []
+        return [json.loads(line) for line in
+                events.read_text(encoding="utf-8").splitlines() if line.strip()]
 
     def test_lock_path_constant_under_runs_root(self):
         """锁文件路径常量存在，位于证据根之外（exchange/ 或 .planning/ 侧，不污染包根）。"""
@@ -82,17 +106,74 @@ class TestSuiteLockContract(unittest.TestCase):
                 lock.release()
 
     def test_stale_lock_taken_over(self):
-        """陈旧锁（mtime 超阈值）可被接管（崩溃残留自愈；沿用 _FileLock 模式）。"""
+        """陈旧锁（mtime 超阈值 + 持有者已死）可被接管（崩溃残留自愈）。"""
+        with tempfile.TemporaryDirectory() as td:
+            lock_path = pathlib.Path(td) / "suite.lock"
+            self._write_stale_lock(lock_path, self._reaped_dead_pid())
+            lock = self.mod.SuiteLock(lock_path, stale_seconds=60)
+            lock.acquire(timeout=2.0)
+            lock.release()
+
+    def test_live_holder_not_taken_over_when_stale(self):
+        """P0-2 活性校验：存活持有者即使 mtime 超阈值也不接管（宁可超时不误夺），
+        且落 lock_hold_extended 事件留痕。"""
         import os
         import time
         with tempfile.TemporaryDirectory() as td:
             lock_path = pathlib.Path(td) / "suite.lock"
-            lock_path.write_text(json.dumps({"pid": 1}), encoding="utf-8")
+            self._write_stale_lock(lock_path, os.getpid())  # 本测试进程 = 存活持有者
+            lock2 = self.mod.SuiteLock(lock_path, stale_seconds=60)
+            with self.assertRaises(RuntimeError):
+                lock2.acquire(timeout=0.5)
+            self.assertTrue(lock_path.exists(), "存活持有者锁未被夺走")
+            self.assertTrue(any(e.get("event") == "lock_hold_extended"
+                                for e in self._read_events(lock_path)),
+                            "extended-hold 事件在场")
+
+    def test_dead_holder_taken_over_with_ledger_event(self):
+        """P0-2 验收：死 PID 陈旧锁 ≤2s 内接管 + lock_reclaim_dead_pid 台账事件
+        （含 dead_pid 审计锚）。"""
+        import os
+        dead = self._reaped_dead_pid()
+        with tempfile.TemporaryDirectory() as td:
+            lock_path = pathlib.Path(td) / "suite.lock"
+            self._write_stale_lock(lock_path, dead)
+            lock = self.mod.SuiteLock(lock_path, stale_seconds=60)
+            lock.acquire(timeout=2.0)
+            self.assertTrue(lock_path.is_file(), "接管后新锁在场")
+            body = json.loads(lock_path.read_text(encoding="utf-8"))
+            self.assertEqual(body["pid"], os.getpid(), "新锁持有者=接管进程")
+            lock.release()
+            self.assertTrue(any(e.get("event") == "lock_reclaim_dead_pid"
+                                and e.get("dead_pid") == dead
+                                for e in self._read_events(lock_path)),
+                            "dead-pid 回收事件在场")
+
+    def test_corrupt_lock_body_reclaimed_with_event(self):
+        """锁体损坏（非契约 JSON，无从验活）→ 按损坏回收 + lock_reclaim_corrupt 事件。"""
+        import os
+        import time
+        with tempfile.TemporaryDirectory() as td:
+            lock_path = pathlib.Path(td) / "suite.lock"
+            lock_path.write_text("not-json{", encoding="utf-8")
             old = time.time() - 3600
             os.utime(lock_path, (old, old))
             lock = self.mod.SuiteLock(lock_path, stale_seconds=60)
-            lock.acquire(timeout=1.0)
+            lock.acquire(timeout=2.0)
             lock.release()
+            self.assertTrue(any(e.get("event") == "lock_reclaim_corrupt"
+                                for e in self._read_events(lock_path)),
+                            "corrupt 回收事件在场")
+
+    def test_pid_alive_contract(self):
+        """_pid_alive 探活契约：自身存活=True；已回收死 PID=False；
+        0/负值/非整型=保守 False（守卫边界，绝不误夺）。"""
+        import os
+        self.assertTrue(self.mod._pid_alive(os.getpid()))
+        self.assertFalse(self.mod._pid_alive(self._reaped_dead_pid()))
+        self.assertFalse(self.mod._pid_alive(0))
+        self.assertFalse(self.mod._pid_alive(-5))
+        self.assertFalse(self.mod._pid_alive(None))
 
 
 class TestQuarantineLedgerContract(unittest.TestCase):

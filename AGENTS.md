@@ -101,7 +101,7 @@ Pointers below are entry anchors, not restatements — full normative text in th
 ### rules/ (1)
 - rules/framework-mapping.yaml
 
-### scripts/ (12)
+### scripts/ (13)
 - scripts/arch_anchor_freeze.txt
 - scripts/check_wake_words.py
 - scripts/ci_test_selector.py
@@ -113,6 +113,7 @@ Pointers below are entry anchors, not restatements — full normative text in th
 - scripts/lint_arch_refs.py
 - scripts/pack_release.py
 - scripts/run_full_suite.py
+- scripts/session_preflight.py
 - scripts/verify_install_closure.py
 
 ### glue/ (26)

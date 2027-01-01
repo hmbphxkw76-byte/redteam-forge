@@ -60,9 +60,47 @@ SHARD_ROOT = REPO / ".workbuddy" / "full_suite_shards"   # gitignore 运行面
 RAN_RE = re.compile(r"Ran (\d+) tests")
 
 
+def _pid_alive(pid) -> bool:
+    """进程活性探测。win32 禁用 os.kill(pid, 0)（Windows 上任何非 CTRL 信号值都会
+    经 TerminateProcess 无条件杀死目标进程，会误杀锁持有者）；改用 OpenProcess +
+    GetExitCodeProcess（STILL_ACTIVE）。不可判定（无权查询/查询失败）按保守口径
+    返回 True（视为存活 → 不接管，宁可超时不可误夺）。"""
+    if not isinstance(pid, int) or pid <= 0:
+        return False
+    if os.name == "nt":
+        import ctypes
+
+        PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+        STILL_ACTIVE = 259
+        ERROR_ACCESS_DENIED = 5
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        handle = kernel32.OpenProcess(
+            PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+        if not handle:
+            # 存在但无权查询（权限差异）→ 进程在场的最合理解释，保守视为存活
+            return ctypes.get_last_error() == ERROR_ACCESS_DENIED
+        try:
+            exit_code = ctypes.c_ulong()
+            if not kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code)):
+                return True
+            return exit_code.value == STILL_ACTIVE
+        finally:
+            kernel32.CloseHandle(handle)
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+
+
 class SuiteLock:
     """跨平台互斥锁（stdlib O_CREAT|O_EXCL + 陈旧接管；沿用 glue/engines.py
-    _FileLock 模式，但锁体 JSON 带 pid 且阈值按全量套件口径独立配置）。"""
+    _FileLock 模式，但锁体 JSON 带 pid 且阈值按全量套件口径独立配置）。
+    陈旧接管以 PID 活性校验为准（mtime 超阈值仅是候选条件）：持有者存活
+    （含 PID 复用误配）→ 不接管、按占用计直至超时；持有者死亡 → 回收并
+    落 lock_reclaim_dead_pid 事件至 <lock>.events.jsonl（append-only，尽力落盘）。"""
 
     def __init__(self, path, stale_seconds: int = SUITE_LOCK_STALE_SECONDS):
         self.path = pathlib.Path(path)
@@ -89,11 +127,48 @@ class SuiteLock:
                     raise RuntimeError(f"full_suite_lock_timeout:{self.path}")
                 time.sleep(0.1)
 
-    def _stale(self) -> bool:
+    def _events_path(self) -> pathlib.Path:
+        return self.path.parent / (self.path.name + ".events.jsonl")
+
+    def _log_event(self, **fields) -> None:
+        """锁生命周期事件（append-only JSONL；尽力落盘，失败不阻塞接管判断）。"""
         try:
-            return (time.time() - self.path.stat().st_mtime) > self.stale_seconds
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            with open(self._events_path(), "a", encoding="utf-8") as fh:
+                fh.write(json.dumps({"ts": time.time(), **fields},
+                                    ensure_ascii=False) + "\n")
+        except OSError:
+            pass
+
+    def _read_holder_pid(self):
+        try:
+            body = json.loads(self.path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        pid = body.get("pid") if isinstance(body, dict) else None
+        return pid if isinstance(pid, int) else None
+
+    def _stale(self) -> bool:
+        """陈旧判定：mtime 超阈值只是候选条件，接管以持有者 PID 活性为准。"""
+        try:
+            age = time.time() - self.path.stat().st_mtime
         except OSError:
             return False
+        if age <= self.stale_seconds:
+            return False
+        holder = self._read_holder_pid()
+        if holder is None:
+            # 锁体缺失/损坏（非本契约写入）→ 无从验活，按损坏回收并留痕
+            self._log_event(event="lock_reclaim_corrupt", path=str(self.path))
+            return True
+        if _pid_alive(holder):
+            # 存活持有者超期（长跑慢机/PID 复用误配）→ 不接管，按占用直至超时
+            self._log_event(event="lock_hold_extended",
+                            pid=holder, path=str(self.path))
+            return False
+        self._log_event(event="lock_reclaim_dead_pid",
+                        dead_pid=holder, path=str(self.path))
+        return True
 
     def release(self) -> None:
         if self._fd is not None:
