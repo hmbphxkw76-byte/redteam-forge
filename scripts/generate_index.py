@@ -72,7 +72,7 @@ def skill_strategy(fm: dict) -> str:
     exec_field = fm.get("execution")
     if exec_field:
         return {
-            "manual": "manual (人工执行、证据人工附证)",
+            "manual": "manual (manual execution, evidence manually attached)",
             "path-b-system": "Path B system engine (Stage E wiring)",
             "path-b-harness": "Path B harness (Stage E registration)",
             "spike-pending": "pending spike (D6)",

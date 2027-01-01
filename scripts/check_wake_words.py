@@ -124,30 +124,27 @@ def main() -> int:
     if "docs/agents/prompts/wake-words/" not in agents_text:
         problems.append("AGENTS.md: missing wake-words directory pointer")
 
-    # 协议载体混合形态断言（2026-12-27 用户拍板）：AGENTS.md 内核摘要 + 指针，
-    # 全文唯一出处 = PROTOCOL；三面守恒防漂移（agents_text/proto_text 已在上方读取）
+    # 协议载体断言（2027-01-01 用户拍板：AGENTS.md 纯英文化，协议内核摘要不再
+    # 落 AGENTS.md，原"① AGENTS.md 持针"断言撤除；全文唯一出处 = PROTOCOL，
+    # 守卫只护协议副本全文性与非退化，防副本漂移）
     if PROTOCOL.is_file():
-        # ① AGENTS.md 持针：唯一全文出处指针 + 内核四特征
-        for token in ("prompt-polishing-protocol.md", "唯一全文出处", "默认路径",
-                      "确认后执行", "固化位置"):
-            if token not in agents_text:
-                problems.append(f"AGENTS.md: protocol core missing token {token}")
-        # ② 副本全文性：四条编号条款 + 8 节契约正文特征字串（选正文独有、
+        # ① 副本全文性：四条编号条款 + 8 节契约正文特征字串（选正文独有、
         #    不与固化条款描述行重叠的子串，防断言假绿——实弹验证修正）
         for token in ("1. **默认路径**", "2. **例外", "3. **确认后执行**",
                       "4. **固化位置**", "①目标与意图（含隐含需求）",
                       "反例边界 / 负向约束", "唯一全文出处"):
             if token not in proto_text:
                 problems.append(f"protocol copy: missing token {token}")
-        # ③ 副本不得退化为指针壳（全文条款计数下限）
+        # ② 副本不得退化为指针壳（全文条款计数下限）
         proto_lines = len(proto_text.splitlines())
         if proto_lines < 15:
             problems.append(f"protocol copy: degenerated to pointer shell ({proto_lines} lines < 15)")
     else:
         problems.append("protocol copy missing: prompt-polishing-protocol.md")
 
-    # 本地优先 + 外部仅增强断言（2026-12-28 用户拍板）：AGENTS.md 持最小指针 + 契约细则在位
-    for token in ("本地优先", "外部技能只是用来增强的", "skill-combination-contract.md"):
+    # 本地优先 + 外部仅增强断言（2026-12-28 用户拍板；2027-01-01 AGENTS.md 英文化后
+    # 最小指针 = 本地优先标签 + 契约路径，原则原句由契约文件侧断言承载）
+    for token in ("本地优先", "skill-combination-contract.md"):
         if token not in agents_text:
             problems.append(f"AGENTS.md: local-first skill selection missing token {token}")
     contract_text = CONTRACT.read_text(encoding="utf-8") if CONTRACT.is_file() else ""
