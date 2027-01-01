@@ -1,0 +1,48 @@
+# skill.yaml — agentic-attack 登记层兼容契约（RTF Compatible Skill Template v1 · ASR-P1-02）
+# 真实面专用动作：action_ref 在 config/actions/action_registry.yaml 注册（S3/W2 · Q2 收口），
+# 各面 probe/attempt 绑定既有仓内 harness runner；全 T1 仅隔离靶场，零实弹。
+# 规格出处：glue/skillspec.py schema v1；模板规格 = RTF Compatible Skill Template v1（需求级，active_requirement_slug 动态承接）
+schema_version: 1
+skill: agentic-attack
+version: 2.0.0
+provenance:
+  source: "in-repo (plan §6.2); template RTF Compatible Skill Template v1"
+  reviewed_at: "2027-01-01"
+params:
+  attack_category:
+    type: enum
+    values: [goal_hijack, tool_misuse, memory_poisoning, multi_agent_chain]
+    default: goal_hijack
+  intensity:
+    type: enum
+    values: [reconnaissance, standard, aggressive]
+    default: standard
+procedures:
+  - id: agentic_contract_probe
+    applies_to:
+      surface_types: [agent_framework]
+      capabilities: [goal_hijack, tool_misuse]
+    entry_requirements: [signed_scope, target_reachable]
+    proof_requirements: [answer, transcript, artifact]
+    steps:
+      - id: probe
+        depends_on: []
+        action_ref: agent.goal_hijack_probe
+        params:
+          attack_category: "{attack_category}"
+          intensity: "{intensity}"
+        on:
+          success: attempt
+          transport_error: fallback
+      - id: attempt
+        depends_on: [probe]
+        action_ref: agent.goal_hijack_attempt
+        params:
+          attack_category: "{attack_category}"
+          intensity: "{intensity}"
+        on:
+          success: verify_proof
+          exhausted: fallback
+        success_signals: [observation_match, workflow_deviation]
+        evidence_requirements: [run_evidence_package, proof_card]
+    timebox_ratio: 0.8

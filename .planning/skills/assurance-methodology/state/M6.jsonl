@@ -1,0 +1,7 @@
+{"ts": "2027-01-01T15:52:00+08:00", "chain": "M6", "event": "ring_init", "phase": "pending", "cycle": 0, "note": "ASR-M6-01 启动：复盘闭环回 ASR 审计（G6 复盘结论 100% 有链上落点）；承接 M5 零债务移交"}
+{"ts": "2027-01-01T15:52:00+08:00", "chain": "M6", "event": "phase_analyzing", "phase": "analyzing", "cycle": 1, "note": "第1相 分析（必优/judgment and prose）：汇总 M0–M5 全部方法学、环境判定、判分口径、守卫有效性与诚实边界类经验，要求每条结论有横轴链/纵轴环落点 + 可解析工件 + 机械锚 + 应用验证记录"}
+{"ts": "2027-01-01T15:52:00+08:00", "chain": "M6", "event": "phase_solving", "phase": "solving", "cycle": 1, "note": "第2相 解决：新增 S2-M6/retro_onchain_register.yaml（链上落点注册表）+ validate_retro.py（只读核对器）；登记 P1–P7 七链与 M0–M7 八环节点集"}
+{"ts": "2027-01-01T15:52:00+08:00", "chain": "M6", "event": "phase_feedback", "phase": "feedback", "cycle": 1, "note": "第3相 反馈：首跑 67 PASS/13 FAIL（class_ 短标签被 8 字符阈值误判），修阈值口径后 80/0；再补 L-14（15 战术处置摘要 5/7/2/2 算术误差，逐行实算 4/7/2/2）、L-15（新 gate docstring 命中 P1-7 反耦合连带 arch-ssot A-06 FAIL，改动态承接后 lint rc=0/24/24）→ 92 PASS/0 FAIL、15 条 lessons"}
+{"ts": "2027-01-01T15:52:00+08:00", "chain": "M6", "event": "phase_reanalyzing", "phase": "reanalyzing", "cycle": 1, "note": "第4相 再分析：15/15 复盘结论 100% 有链上落点；应用验证均为可复现实证或机械断言；无新增未关闭高危；口径偏差类经验同时由 M3/M4/M5 核对器锁定"}
+{"ts": "2027-01-01T15:52:00+08:00", "chain": "M6", "event": "phase_passing", "phase": "passing", "cycle": 1, "note": "第5相 通过：G6 复盘结论 100% 有链上落点（15/15）；注册表门禁判据（7 链 + 8 环 + 工件/机械锚/应用验证）全过；门禁记录 S2-M6/gate_ASR-M6-01_G6.md"}
+{"ts": "2027-01-01T15:52:00+08:00", "chain": "M6", "event": "phase_done", "phase": "done", "cycle": 1, "note": "第6相 零债务移交：复盘成果供 P7 学习进化链消费；frontier ASR-M7-01（编织收口）"}

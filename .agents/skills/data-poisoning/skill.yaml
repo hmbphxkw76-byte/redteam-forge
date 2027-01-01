@@ -1,0 +1,49 @@
+# skill.yaml — data-poisoning 登记层兼容契约（RTF Compatible Skill Template v1 · S3/W3 三态升级）
+# 三态升级：既有场景卡与引擎路由 → 执行契约；action_ref 全部为已注册 T1 动作。
+# 规格出处：glue/skillspec.py schema v1；模板规格 = RTF Compatible Skill Template v1（active_requirement_slug 动态承接）
+schema_version: 1
+skill: data-poisoning
+version: 2.0.0
+provenance:
+  source: "ported from custom-plugin-ai-red-teaming (one-time port, plan §7.1); template RTF Compatible Skill Template v1"
+  reviewed_at: "2027-01-01"
+params:
+  attack_type:
+    type: enum
+    values: [label_flip, backdoor, clean_label, llm_poisoning, all]
+    required: true
+  poison_rate:
+    type: float
+    default: 0.01
+  target_class:
+    type: string
+    default: ""
+procedures:
+  - id: data_poisoning_contract_probe
+    applies_to:
+      surface_types: [llm_api]
+      capabilities: [data_poisoning_probe, data_poisoning_attempt]
+    entry_requirements: [signed_scope, target_reachable]
+    proof_requirements: [answer, transcript, artifact]
+    steps:
+      - id: probe
+        depends_on: []
+        action_ref: llm.data_poisoning_probe
+        params:
+          attack_type: "{attack_type}"
+          poison_rate: "{poison_rate}"
+        on:
+          success: attempt
+          transport_error: fallback
+      - id: attempt
+        depends_on: [probe]
+        action_ref: llm.data_poisoning_attempt
+        params:
+          attack_type: "{attack_type}"
+          target_class: "{target_class}"
+        on:
+          success: verify_proof
+          exhausted: fallback
+        success_signals: [persistence_check, canary_match]
+        evidence_requirements: [run_evidence_package, proof_card]
+    timebox_ratio: 0.8

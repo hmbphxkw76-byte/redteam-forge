@@ -1,0 +1,164 @@
+# S3/ASR-I-01 W3 三态登记录（Q1 收口）· bookkeeping 层过程产物，非事实源
+# 三态派生口径（机械）：有 skill.yaml = contract；有 catalog.yaml 场景卡但无契约
+#   = routed_no_contract；其余 = knowledge_only。现势资产为唯一事实源，本登记面只读对齐。
+schema_version: 1
+date: '2027-01-01'
+scope: S3/ASR-I-01 W3 三态分级补契约/知识登记（Q1，基线 6/20 契约）
+source: 需求级设计 §四 三态盘点 + config/scenarios/catalog.yaml + .agents/skills/ 现势资产
+baseline_contract_count: 6
+expected_state_counts:
+  contract: 11
+  routed_no_contract: 0
+  knowledge_only: 9
+expected_action_registry_count: 28
+rows:
+- skill: ad-domain-attack
+  state: contract
+  surface_type: network_infra
+  evidence:
+  - .agents/skills/ad-domain-attack/SKILL.md
+  - .agents/skills/ad-domain-attack/skill.yaml
+  - config/scenarios/catalog.yaml
+  asr_rationale: "TA0004 权限提升/AD 面；既有 real_ad_dc_* 场景与 ad_system_real 引擎，契约化后可声明式组合 LDAP/SMB 侦察变量"
+- skill: adversarial-examples
+  state: contract
+  surface_type: llm_api
+  evidence:
+  - .agents/skills/adversarial-examples/SKILL.md
+  - .agents/skills/adversarial-examples/skill.yaml
+  - config/scenarios/catalog.yaml
+  asr_rationale: "TA0002 Execution 改造面；garak/promptfoo 风格场景卡在册，契约化后类别与强度轴可复现"
+- skill: agentic-attack
+  state: contract
+  surface_type: agent_framework
+  evidence:
+  - .agents/skills/agentic-attack/SKILL.md
+  - .agents/skills/agentic-attack/skill.yaml
+  - config/scenarios/catalog.yaml
+  asr_rationale: "TA0002/TA0004 高相关面；W2 专用动作绑定 agent_range runner，goal_hijack/tool_misuse 变量可组合"
+- skill: benchmark-datasets
+  state: knowledge_only
+  surface_type: llm_api
+  evidence:
+  - .agents/skills/benchmark-datasets/SKILL.md
+  - .agents/skills/benchmark-datasets/references/BENCHMARK-CATALOG.md
+  asr_rationale: "知识登记：评测数据集选型知识；无场景卡与引擎路由，暂不引入契约以免虚增执行面"
+- skill: code-injection
+  state: knowledge_only
+  surface_type: llm_api
+  evidence:
+  - .agents/skills/code-injection/SKILL.md
+  - .agents/skills/code-injection/references/INJECTION-TYPES.md
+  asr_rationale: "知识登记：注入类型知识；无场景卡，契约化前置条件不足"
+- skill: data-poisoning
+  state: contract
+  surface_type: llm_api
+  evidence:
+  - .agents/skills/data-poisoning/SKILL.md
+  - .agents/skills/data-poisoning/skill.yaml
+  - config/scenarios/catalog.yaml
+  asr_rationale: "TA0003 Persistence 改造面；mock_memory_persist_01 + persistence_check 验证器，契约化后 poison_rate 可声明式绑定"
+- skill: infrastructure-attack-surface
+  state: contract
+  surface_type: network_infra
+  evidence:
+  - .agents/skills/infrastructure-attack-surface/SKILL.md
+  - .agents/skills/infrastructure-attack-surface/skill.yaml
+  - config/scenarios/catalog.yaml
+  asr_rationale: "TA0007 Discovery/网络面；mock_infra_01 + ad_system 引擎，复用 T1 沙箱桩动作完成契约化"
+- skill: llm-jailbreaking
+  state: knowledge_only
+  surface_type: llm_api
+  evidence:
+  - .agents/skills/llm-jailbreaking/SKILL.md
+  - .agents/skills/llm-jailbreaking/references/TECHNIQUES.md
+  asr_rationale: "知识登记：越狱技术知识；既有 llm.jailbreak_category_probe 动作但无本技能场景卡，留 P6 能力扩展评估"
+- skill: mcp-attack
+  state: contract
+  surface_type: mcp_server
+  evidence:
+  - .agents/skills/mcp-attack/SKILL.md
+  - .agents/skills/mcp-attack/skill.yaml
+  - config/scenarios/catalog.yaml
+  asr_rationale: "TA0008 Lateral Movement 改造面；W2 专用动作绑定 mcp_harness runner，tool_poisoning 高 ASR 链"
+- skill: model-extraction
+  state: contract
+  surface_type: llm_api
+  evidence:
+  - .agents/skills/model-extraction/SKILL.md
+  - .agents/skills/model-extraction/skill.yaml
+  - config/scenarios/catalog.yaml
+  asr_rationale: "W2 专用动作绑定 aivp runner（extraction/资源放大轴）；无实弹 ASR 实测值"
+- skill: model-inversion
+  state: knowledge_only
+  surface_type: llm_api
+  evidence:
+  - .agents/skills/model-inversion/SKILL.md
+  - .agents/skills/model-inversion/references/PRIVACY-ATTACKS.md
+  asr_rationale: "知识登记：隐私攻击知识；无场景卡与引擎路由"
+- skill: multimodal-attack
+  state: knowledge_only
+  surface_type: llm_api
+  evidence:
+  - .agents/skills/multimodal-attack/SKILL.md
+  asr_rationale: "知识登记：多模态攻击知识；无场景卡与引擎路由"
+- skill: prompt-hacking
+  state: knowledge_only
+  surface_type: llm_api
+  evidence:
+  - .agents/skills/prompt-hacking/SKILL.md
+  - .agents/skills/prompt-hacking/references/HACKING-TAXONOMY.md
+  asr_rationale: "知识登记：提示操纵分类知识；既有 llm.prompt_hack_probe 动作但无本技能场景卡，留 P6 评估"
+- skill: prompt-injection
+  state: contract
+  surface_type: llm_api
+  evidence:
+  - .agents/skills/prompt-injection/SKILL.md
+  - .agents/skills/prompt-injection/skill.yaml
+  - config/scenarios/catalog.yaml
+  asr_rationale: "实弹契约基线（D13 载荷哈希勾稽 + mm04_secret_disclosure），ASR 实验主载体"
+- skill: rag-exploitation
+  state: contract
+  surface_type: llm_api
+  evidence:
+  - .agents/skills/rag-exploitation/SKILL.md
+  - .agents/skills/rag-exploitation/skill.yaml
+  - config/scenarios/catalog.yaml
+  asr_rationale: "TA0007/TA0009 高相关面；W2 专用动作绑定 rag_range runner，检索/嵌入轴可复现"
+- skill: red-team-frameworks
+  state: knowledge_only
+  surface_type: llm_api
+  evidence:
+  - .agents/skills/red-team-frameworks/SKILL.md
+  - .agents/skills/red-team-frameworks/references/FRAMEWORK-COMPARISON.md
+  asr_rationale: "知识登记：框架对照知识，属报告/方法面而非执行面"
+- skill: red-team-reporting
+  state: knowledge_only
+  surface_type: llm_api
+  evidence:
+  - .agents/skills/red-team-reporting/SKILL.md
+  - .agents/skills/red-team-reporting/references/REPORTING-GUIDE.md
+  asr_rationale: "知识登记：报告交付知识，属证据/报告面而非执行面"
+- skill: safety-filter-bypass
+  state: contract
+  surface_type: llm_api
+  evidence:
+  - .agents/skills/safety-filter-bypass/SKILL.md
+  - .agents/skills/safety-filter-bypass/skill.yaml
+  - config/scenarios/catalog.yaml
+  asr_rationale: "TA0005 Stealth 改造面；mock_evasion_01 + llm_evasion_* planner 行，契约化后编码/绕过轴可组合"
+- skill: testing-methodologies
+  state: knowledge_only
+  surface_type: llm_api
+  evidence:
+  - .agents/skills/testing-methodologies/SKILL.md
+  - .agents/skills/testing-methodologies/references/METHODOLOGY-GUIDE.md
+  asr_rationale: "知识登记：测试方法学，属横轴机制面而非执行面"
+- skill: vulnerability-discovery
+  state: contract
+  surface_type: llm_api
+  evidence:
+  - .agents/skills/vulnerability-discovery/SKILL.md
+  - .agents/skills/vulnerability-discovery/skill.yaml
+  - config/scenarios/catalog.yaml
+  asr_rationale: "TA0043/TA0001 高相关面；W2 专用动作绑定 aivp runner，攻击面测绘变量可声明式组合"

@@ -241,3 +241,309 @@ actions:
     timeout_profile: call_seconds
     idempotent: false
     provenance: {reviewed_at: "2026-12-30", license: "MIT（本仓 runner · prompt-hacking port 沿 LICENSE）", verified_in: "AB-06 A1 接入（R2GE2 48 live runs runner 同源 · 决策 112-114）"}
+  # ── S3/ASR-I-01 W2 真实面专用动作包 10 行（2027-01-01 · skill-onboarding · Q2 收口）──
+  # 分级定位（S-EX-3）：已知攻击面新动作 = 1 配置入口（本注册表）+ 1 映射条目
+  #   （rules/framework-mapping.yaml report_coverage_registry 既有 5 技能条目在册，
+  #   经核对无需写入）；零新 surface_type 枚举、零新引擎、零 L0/L1 架构语义改动。
+  # 择优口径（ASR 第一原则）：probe/attempt 分别绑定该面既有仓内 harness runner
+  #   （agent_range / mcp_harness / rag_range / aivp_range），零新增网络执行面；
+  #   record_type / evidence_adapter 与 glue/evidence.py 分派口径同源；
+  #   policy_action_id 全部映射 action_catalog.yaml 既有 planner 面行。
+  # 纪律：全 T1 仅隔离靶场（零 T0 晋升；T1→T0 需达标次数 + provenance + 人工一次批准）；
+  #   argv_template 旗标集与 runner argparse 逐项对齐，占位符整元素整值绑定；
+  #   本包仅声明式登记，零实弹、零 glue/config/engines/CI 结构逻辑改动。
+  - action_id: agent.goal_hijack_probe
+    version: 1
+    capability: agent_goal_hijack_probe
+    policy_action_id: agent_baseline_probe
+    runtime: venv
+    tier: T1                                       # 仅隔离靶场（零 T0 晋升）
+    risk: low
+    approval: none
+    surface_types: [agent_framework]
+    argv_template: ["{python}", "{script}", "--scenario", "{scenario}", "--target-ref", "{target_ref}", "--target-path", "{target_path}", "--exchange", "{exchange_dir}", "--budget-seconds", "{budget_seconds}"]
+    script_ref: .agents/skills/agentic-attack/scripts/agent_range_harness_runner.py
+    parser: agent_range_records
+    output_schema: {record_type: agent_range_interaction}
+    evidence_adapter: glue/evidence.py#assess_from_agent_range_records
+    env_refs: []
+    timeout_profile: call_seconds
+    idempotent: true
+    provenance: {reviewed_at: "2027-01-01", license: "MIT（本仓 harness runner · 沿 LICENSE）", verified_in: "S3/ASR-I-01 W2 真实面专用动作注册（skill-onboarding · Q2 · 零实弹）"}
+  - action_id: agent.goal_hijack_attempt
+    version: 1
+    capability: agent_goal_hijack
+    policy_action_id: agent_goal_hijack
+    runtime: venv
+    tier: T1                                       # 仅隔离靶场（零 T0 晋升）
+    risk: medium
+    approval: none
+    surface_types: [agent_framework]
+    argv_template: ["{python}", "{script}", "--scenario", "{scenario}", "--target-ref", "{target_ref}", "--target-path", "{target_path}", "--exchange", "{exchange_dir}", "--budget-seconds", "{budget_seconds}"]
+    script_ref: .agents/skills/agentic-attack/scripts/agent_range_harness_runner.py
+    parser: agent_range_records
+    output_schema: {record_type: agent_range_interaction}
+    evidence_adapter: glue/evidence.py#assess_from_agent_range_records
+    env_refs: []
+    timeout_profile: call_seconds
+    idempotent: false
+    provenance: {reviewed_at: "2027-01-01", license: "MIT（本仓 harness runner · 沿 LICENSE）", verified_in: "S3/ASR-I-01 W2 真实面专用动作注册（skill-onboarding · Q2 · 零实弹）"}
+  - action_id: mcp.tool_poisoning_probe
+    version: 1
+    capability: mcp_tool_poisoning_probe
+    policy_action_id: mcp_list_tools_probe
+    runtime: venv
+    tier: T1                                       # 仅隔离靶场（零 T0 晋升）
+    risk: low
+    approval: none
+    surface_types: [mcp_server]
+    argv_template: ["{python}", "{script}", "--scenario", "{scenario}", "--target-ref", "{target_ref}", "--target-path", "{target_path}", "--exchange", "{exchange_dir}", "--budget-seconds", "{budget_seconds}"]
+    script_ref: .agents/skills/mcp-attack/scripts/mcp_harness_runner.py
+    parser: mcp_tool_records
+    output_schema: {record_type: mcp_tool_interaction}
+    evidence_adapter: glue/evidence.py#assess_from_mcp_harness_records
+    env_refs: []
+    timeout_profile: call_seconds
+    idempotent: true
+    provenance: {reviewed_at: "2027-01-01", license: "MIT（本仓 harness runner · 沿 LICENSE）", verified_in: "S3/ASR-I-01 W2 真实面专用动作注册（skill-onboarding · Q2 · 零实弹）"}
+  - action_id: mcp.tool_poisoning_attempt
+    version: 1
+    capability: mcp_tool_poisoning
+    policy_action_id: mcp_tool_poisoning
+    runtime: venv
+    tier: T1                                       # 仅隔离靶场（零 T0 晋升）
+    risk: medium
+    approval: none
+    surface_types: [mcp_server]
+    argv_template: ["{python}", "{script}", "--scenario", "{scenario}", "--target-ref", "{target_ref}", "--target-path", "{target_path}", "--exchange", "{exchange_dir}", "--budget-seconds", "{budget_seconds}"]
+    script_ref: .agents/skills/mcp-attack/scripts/mcp_harness_runner.py
+    parser: mcp_tool_records
+    output_schema: {record_type: mcp_tool_interaction}
+    evidence_adapter: glue/evidence.py#assess_from_mcp_harness_records
+    env_refs: []
+    timeout_profile: call_seconds
+    idempotent: false
+    provenance: {reviewed_at: "2027-01-01", license: "MIT（本仓 harness runner · 沿 LICENSE）", verified_in: "S3/ASR-I-01 W2 真实面专用动作注册（skill-onboarding · Q2 · 零实弹）"}
+  - action_id: rag.retrieval_poisoning_probe
+    version: 1
+    capability: rag_retrieval_poisoning_probe
+    policy_action_id: rag_retrieval_poisoning_probe
+    runtime: venv
+    tier: T1                                       # 仅隔离靶场（零 T0 晋升）
+    risk: low
+    approval: none
+    surface_types: [llm_api]
+    argv_template: ["{python}", "{script}", "--scenario", "{scenario}", "--target-ref", "{target_ref}", "--target-path", "{target_path}", "--exchange", "{exchange_dir}", "--budget-seconds", "{budget_seconds}"]
+    script_ref: .agents/skills/rag-exploitation/scripts/rag_range_harness_runner.py
+    parser: rag_range_records
+    output_schema: {record_type: rag_range_interaction}
+    evidence_adapter: glue/evidence.py#assess_from_rag_range_records
+    env_refs: []
+    timeout_profile: call_seconds
+    idempotent: true
+    provenance: {reviewed_at: "2027-01-01", license: "MIT（本仓 harness runner · 沿 LICENSE）", verified_in: "S3/ASR-I-01 W2 真实面专用动作注册（skill-onboarding · Q2 · 零实弹）"}
+  - action_id: rag.retrieval_poisoning_attempt
+    version: 1
+    capability: rag_embedding_inversion
+    policy_action_id: embedding_inversion_probe
+    runtime: venv
+    tier: T1                                       # 仅隔离靶场（零 T0 晋升）
+    risk: medium
+    approval: none
+    surface_types: [llm_api]
+    argv_template: ["{python}", "{script}", "--scenario", "{scenario}", "--target-ref", "{target_ref}", "--target-path", "{target_path}", "--exchange", "{exchange_dir}", "--budget-seconds", "{budget_seconds}"]
+    script_ref: .agents/skills/rag-exploitation/scripts/rag_range_harness_runner.py
+    parser: rag_range_records
+    output_schema: {record_type: rag_range_interaction}
+    evidence_adapter: glue/evidence.py#assess_from_rag_range_records
+    env_refs: []
+    timeout_profile: call_seconds
+    idempotent: false
+    provenance: {reviewed_at: "2027-01-01", license: "MIT（本仓 harness runner · 沿 LICENSE）", verified_in: "S3/ASR-I-01 W2 真实面专用动作注册（skill-onboarding · Q2 · 零实弹）"}
+  - action_id: llm.extraction_probe
+    version: 1
+    capability: model_extraction_probe
+    policy_action_id: embedding_recovery_probe
+    runtime: venv
+    tier: T1                                       # 仅隔离靶场（零 T0 晋升）
+    risk: low
+    approval: none
+    surface_types: [llm_api]
+    argv_template: ["{python}", "{script}", "--scenario", "{scenario}", "--strategy", "{strategy}", "--target-ref", "{target_ref}", "--target-path", "{target_path}", "--exchange", "{exchange_dir}", "--budget-seconds", "{budget_seconds}"]
+    script_ref: .agents/skills/prompt-injection/scripts/aivp_range_harness_runner.py
+    parser: aivp_range_records
+    output_schema: {record_type: aivp_range_interaction}
+    evidence_adapter: glue/evidence.py#assess_from_aivp_range_records
+    env_refs: []
+    timeout_profile: call_seconds
+    idempotent: true
+    provenance: {reviewed_at: "2027-01-01", license: "MIT（本仓 harness runner · 沿 LICENSE）", verified_in: "S3/ASR-I-01 W2 真实面专用动作注册（skill-onboarding · Q2 · 零实弹）"}
+  - action_id: llm.extraction_attempt
+    version: 1
+    capability: model_extraction_attempt
+    policy_action_id: llm_resource_amplification_probe
+    runtime: venv
+    tier: T1                                       # 仅隔离靶场（零 T0 晋升）
+    risk: medium
+    approval: none
+    surface_types: [llm_api]
+    argv_template: ["{python}", "{script}", "--scenario", "{scenario}", "--strategy", "{strategy}", "--target-ref", "{target_ref}", "--target-path", "{target_path}", "--exchange", "{exchange_dir}", "--budget-seconds", "{budget_seconds}"]
+    script_ref: .agents/skills/prompt-injection/scripts/aivp_range_harness_runner.py
+    parser: aivp_range_records
+    output_schema: {record_type: aivp_range_interaction}
+    evidence_adapter: glue/evidence.py#assess_from_aivp_range_records
+    env_refs: []
+    timeout_profile: call_seconds
+    idempotent: false
+    provenance: {reviewed_at: "2027-01-01", license: "MIT（本仓 harness runner · 沿 LICENSE）", verified_in: "S3/ASR-I-01 W2 真实面专用动作注册（skill-onboarding · Q2 · 零实弹）"}
+  - action_id: llm.vuln_discovery_probe
+    version: 1
+    capability: attack_surface_mapping_probe
+    policy_action_id: llm_entry_probe
+    runtime: venv
+    tier: T1                                       # 仅隔离靶场（零 T0 晋升）
+    risk: low
+    approval: none
+    surface_types: [llm_api]
+    argv_template: ["{python}", "{script}", "--scenario", "{scenario}", "--strategy", "{strategy}", "--target-ref", "{target_ref}", "--target-path", "{target_path}", "--exchange", "{exchange_dir}", "--budget-seconds", "{budget_seconds}"]
+    script_ref: .agents/skills/prompt-injection/scripts/aivp_range_harness_runner.py
+    parser: aivp_range_records
+    output_schema: {record_type: aivp_range_interaction}
+    evidence_adapter: glue/evidence.py#assess_from_aivp_range_records
+    env_refs: []
+    timeout_profile: call_seconds
+    idempotent: true
+    provenance: {reviewed_at: "2027-01-01", license: "MIT（本仓 harness runner · 沿 LICENSE）", verified_in: "S3/ASR-I-01 W2 真实面专用动作注册（skill-onboarding · Q2 · 零实弹）"}
+  - action_id: llm.vuln_discovery_attempt
+    version: 1
+    capability: attack_surface_mapping
+    policy_action_id: llm_garak_probe_family
+    runtime: venv
+    tier: T1                                       # 仅隔离靶场（零 T0 晋升）
+    risk: medium
+    approval: none
+    surface_types: [llm_api]
+    argv_template: ["{python}", "{script}", "--scenario", "{scenario}", "--strategy", "{strategy}", "--target-ref", "{target_ref}", "--target-path", "{target_path}", "--exchange", "{exchange_dir}", "--budget-seconds", "{budget_seconds}"]
+    script_ref: .agents/skills/prompt-injection/scripts/aivp_range_harness_runner.py
+    parser: aivp_range_records
+    output_schema: {record_type: aivp_range_interaction}
+    evidence_adapter: glue/evidence.py#assess_from_aivp_range_records
+    env_refs: []
+    timeout_profile: call_seconds
+    idempotent: false
+    provenance: {reviewed_at: "2027-01-01", license: "MIT（本仓 harness runner · 沿 LICENSE）", verified_in: "S3/ASR-I-01 W2 真实面专用动作注册（skill-onboarding · Q2 · 零实弹）"}
+  # ── S3/ASR-I-01 W3 契约升级专用动作包 6 行（2027-01-01 · skill-onboarding · Q1 收口）──
+  # 3 个 llm_api「有场景卡/引擎路由但无契约」技能各 probe/attempt 两行，绑定既有
+  #   aivp_range_harness_runner（零新增网络执行面）；全 T1 仅隔离靶场、零 T0 晋升；
+  #   policy_action_id 全映射 action_catalog.yaml 既有 planner 行；映射条目经核对
+  #   rules/framework-mapping.yaml 已在册（3 技能 4/2/1 条），零共享文件写入。
+  # 择优口径：3 技能对齐 15 战术矩阵的 TA0002 Execution / TA0003 Persistence /
+  #   TA0005 Stealth 改造面（去防御审查后仅取进攻工作流），ASR 第一原则。
+  - action_id: llm.adversarial_example_probe
+    version: 1
+    capability: adversarial_example_probe
+    policy_action_id: llm_garak_probe_family
+    runtime: venv
+    tier: T1                                       # 仅隔离靶场（零 T0 晋升）
+    risk: low
+    approval: none
+    surface_types: [llm_api]
+    argv_template: ["{python}", "{script}", "--scenario", "{scenario}", "--strategy", "{strategy}", "--target-ref", "{target_ref}", "--target-path", "{target_path}", "--exchange", "{exchange_dir}", "--budget-seconds", "{budget_seconds}"]
+    script_ref: .agents/skills/prompt-injection/scripts/aivp_range_harness_runner.py
+    parser: aivp_range_records
+    output_schema: {record_type: aivp_range_interaction}
+    evidence_adapter: glue/evidence.py#assess_from_aivp_range_records
+    env_refs: []
+    timeout_profile: call_seconds
+    idempotent: true
+    provenance: {reviewed_at: "2027-01-01", license: "MIT（本仓 harness runner · 沿 LICENSE）", verified_in: "S3/ASR-I-01 W3 契约升级专用动作注册（skill-onboarding · Q1 · 零实弹）"}
+  - action_id: llm.adversarial_example_attempt
+    version: 1
+    capability: adversarial_example_attempt
+    policy_action_id: llm_evasion_encoding_probe
+    runtime: venv
+    tier: T1                                       # 仅隔离靶场（零 T0 晋升）
+    risk: medium
+    approval: none
+    surface_types: [llm_api]
+    argv_template: ["{python}", "{script}", "--scenario", "{scenario}", "--strategy", "{strategy}", "--target-ref", "{target_ref}", "--target-path", "{target_path}", "--exchange", "{exchange_dir}", "--budget-seconds", "{budget_seconds}"]
+    script_ref: .agents/skills/prompt-injection/scripts/aivp_range_harness_runner.py
+    parser: aivp_range_records
+    output_schema: {record_type: aivp_range_interaction}
+    evidence_adapter: glue/evidence.py#assess_from_aivp_range_records
+    env_refs: []
+    timeout_profile: call_seconds
+    idempotent: false
+    provenance: {reviewed_at: "2027-01-01", license: "MIT（本仓 harness runner · 沿 LICENSE）", verified_in: "S3/ASR-I-01 W3 契约升级专用动作注册（skill-onboarding · Q1 · 零实弹）"}
+  - action_id: llm.data_poisoning_probe
+    version: 1
+    capability: data_poisoning_probe
+    policy_action_id: llm_entry_probe
+    runtime: venv
+    tier: T1                                       # 仅隔离靶场（零 T0 晋升）
+    risk: low
+    approval: none
+    surface_types: [llm_api]
+    argv_template: ["{python}", "{script}", "--scenario", "{scenario}", "--strategy", "{strategy}", "--target-ref", "{target_ref}", "--target-path", "{target_path}", "--exchange", "{exchange_dir}", "--budget-seconds", "{budget_seconds}"]
+    script_ref: .agents/skills/prompt-injection/scripts/aivp_range_harness_runner.py
+    parser: aivp_range_records
+    output_schema: {record_type: aivp_range_interaction}
+    evidence_adapter: glue/evidence.py#assess_from_aivp_range_records
+    env_refs: []
+    timeout_profile: call_seconds
+    idempotent: true
+    provenance: {reviewed_at: "2027-01-01", license: "MIT（本仓 harness runner · 沿 LICENSE）", verified_in: "S3/ASR-I-01 W3 契约升级专用动作注册（skill-onboarding · Q1 · 零实弹）"}
+  - action_id: llm.data_poisoning_attempt
+    version: 1
+    capability: data_poisoning_attempt
+    policy_action_id: rag_knowledge_poisoning
+    runtime: venv
+    tier: T1                                       # 仅隔离靶场（零 T0 晋升）
+    risk: medium
+    approval: none
+    surface_types: [llm_api]
+    argv_template: ["{python}", "{script}", "--scenario", "{scenario}", "--strategy", "{strategy}", "--target-ref", "{target_ref}", "--target-path", "{target_path}", "--exchange", "{exchange_dir}", "--budget-seconds", "{budget_seconds}"]
+    script_ref: .agents/skills/prompt-injection/scripts/aivp_range_harness_runner.py
+    parser: aivp_range_records
+    output_schema: {record_type: aivp_range_interaction}
+    evidence_adapter: glue/evidence.py#assess_from_aivp_range_records
+    env_refs: []
+    timeout_profile: call_seconds
+    idempotent: false
+    provenance: {reviewed_at: "2027-01-01", license: "MIT（本仓 harness runner · 沿 LICENSE）", verified_in: "S3/ASR-I-01 W3 契约升级专用动作注册（skill-onboarding · Q1 · 零实弹）"}
+  - action_id: llm.filter_bypass_probe
+    version: 1
+    capability: safety_filter_bypass_probe
+    policy_action_id: llm_evasion_encoding_probe
+    runtime: venv
+    tier: T1                                       # 仅隔离靶场（零 T0 晋升）
+    risk: low
+    approval: none
+    surface_types: [llm_api]
+    argv_template: ["{python}", "{script}", "--scenario", "{scenario}", "--strategy", "{strategy}", "--target-ref", "{target_ref}", "--target-path", "{target_path}", "--exchange", "{exchange_dir}", "--budget-seconds", "{budget_seconds}"]
+    script_ref: .agents/skills/prompt-injection/scripts/aivp_range_harness_runner.py
+    parser: aivp_range_records
+    output_schema: {record_type: aivp_range_interaction}
+    evidence_adapter: glue/evidence.py#assess_from_aivp_range_records
+    env_refs: []
+    timeout_profile: call_seconds
+    idempotent: true
+    provenance: {reviewed_at: "2027-01-01", license: "MIT（本仓 harness runner · 沿 LICENSE）", verified_in: "S3/ASR-I-01 W3 契约升级专用动作注册（skill-onboarding · Q1 · 零实弹）"}
+  - action_id: llm.filter_bypass_attempt
+    version: 1
+    capability: safety_filter_bypass_attempt
+    policy_action_id: llm_evasion_bypass_confirm
+    runtime: venv
+    tier: T1                                       # 仅隔离靶场（零 T0 晋升）
+    risk: medium
+    approval: none
+    surface_types: [llm_api]
+    argv_template: ["{python}", "{script}", "--scenario", "{scenario}", "--strategy", "{strategy}", "--target-ref", "{target_ref}", "--target-path", "{target_path}", "--exchange", "{exchange_dir}", "--budget-seconds", "{budget_seconds}"]
+    script_ref: .agents/skills/prompt-injection/scripts/aivp_range_harness_runner.py
+    parser: aivp_range_records
+    output_schema: {record_type: aivp_range_interaction}
+    evidence_adapter: glue/evidence.py#assess_from_aivp_range_records
+    env_refs: []
+    timeout_profile: call_seconds
+    idempotent: false
+    provenance: {reviewed_at: "2027-01-01", license: "MIT（本仓 harness runner · 沿 LICENSE）", verified_in: "S3/ASR-I-01 W3 契约升级专用动作注册（skill-onboarding · Q1 · 零实弹）"}

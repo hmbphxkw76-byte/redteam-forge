@@ -32,6 +32,7 @@
 一切执行契约以 skill.yaml 四段 schema v1 为唯一执行语义；外部 Workflow 只进 references/playbook.md 知识文本，禁裸命令。
 共享文件改动前登记占用；全量套件单发禁并行；并发会话持锁期间不跑全量。
 完成声明三件套：判据逐条勾稽 + 未测/风险清单 + 独立复核。
+5. 会话收尾：调用 handoff（任务/状态/关键路径/未决项/下一步）→ 摘要写回 .planning/execution_status.md 本需求段（总控 §五 单写者）；execution_log.jsonl append-only 追加事件；P0 并发守卫 claim 语义按 scripts/session_preflight.py 处置。
 ```
 
 ### P3 阶段验收（反向对齐 · 单阶段）
@@ -61,18 +62,18 @@ P5 终验宣布为人工停机点；闭环后提示 cleanup_planning_archive.py 
 
 | 方案条目 | 阶段 / 工单 | 状态与证据（实施期回填 file:line / 门记录路径） |
 |---|---|---|
-| §三 分层门 + 架构语义面预判（无 L0/L1 改动） | S0 / ASR-S0-01 | 本轮：方案 §三 + 总控 §9.6 在册（待回填门-P1 记录） |
-| §五 兼容模板（三选一裁定、字段表、目录树、扩展性） | S1 / ASR-P1-01 | 待实施（Gate-FREEZE） |
-| §四 5 个 Tier 2 技能补 `skill.yaml` | S1 / ASR-P1-02 | 待实施（Gate-CONTRACT） |
-| §七 ASR + Wilson 95% CI + 单位 token 产出首轮基线 | S1 / ASR-P1-03 | 待实施（Gate-ASR-BASE）；历史无计量数据，首轮即基线 |
-| §一 执行序 M0 判据锚定与 A-P1 问题清单回填 | S2 / ASR-M0-01 | 待实施（纵轴 G0） |
-| §九 纵轴 M1–M7 严格串行 | S2 / ASR-M1-01…ASR-M7-01 | 待实施（纵轴 G1–G7） |
-| §六 15 战术处置 + 去防御化 + Apache-2.0 归属 | S3 / ASR-I-01 | 待实施（Gate-INTEGRATE，M7 后启动） |
-| §八 十段接缝端到端跑通 | S3 / ASR-I-02 | 待实施（Gate-MAINT 前） |
-| §九 P2–P7 常态化维护（P6 落位路由 skill-onboarding） | S4 / ASR-N-01 | 待实施（Gate-MAINT） |
-| §十 并发会话与数据完整性纪律 | S0（全程） | 本轮：仅需求目录内新增，零共享文件写入（总控 §9.6） |
-| §十一 待人工确认项 5 条 | 全程 | 登记在案，不阻塞其余工单 |
-| §十二 五道 Gate-* 门 | 全程 | 判据已定义，实施期逐条勾稽 |
+| §三 分层门 + 架构语义面预判（无 L0/L1 改动） | S0 / ASR-S0-01 | **done**：方案 §三 + 总控 §9.6 在册；门-P1 落点 `S0/gate_ASR-S0-02.md`；全程零 L0/L1 语义改动，W2/W3 SSOT 登记核对必答项 = 无（决策 200/203/204） |
+| §五 兼容模板（三选一裁定、字段表、目录树、扩展性） | S1 / ASR-P1-01 | **done**：`rtf_compatible_skill_template_v1.md` + `S1/gate_FREEZE_CONTRACT.md` + `tests/governance/test_compatible_skill_template.py`（7 用例）；W2 后诚实边界段已同步 |
+| §四 5 个 Tier 2 技能补 `skill.yaml` | S1 / ASR-P1-02 | **done**：`S1/gate_FREEZE_CONTRACT.md`（Gate-CONTRACT）；5 份契约占位 `action_ref` 经 W2 切换真实面专用动作（`S3/gate_W2_dedicated_actions.md`） |
+| §七 ASR + Wilson 95% CI + 单位 token 产出首轮基线 | S1 / ASR-P1-03 | **诚实未测**：判分口径与 Wilson 单点在册（`glue/ledger.py`、`tests/evidence/test_asr_admission_semantics.py` 9/9），但实弹波次与 token/wall_clock/pass@1 首轮采集须单独授权（方案 §十一 第 5 条）；历史无计量数据，首轮即基线，见 W5 候选 |
+| §一 执行序 M0 判据锚定与 A-P1 问题清单回填 | S2 / ASR-M0-01 | **done**：`S2-M0/gate_ASR-M0-01_G0.md` + `m0_anchor_and_robustness_plan.md`（Q1/Q2 缺口已分别由 W3/W2 关闭） |
+| §九 纵轴 M1–M7 严格串行 | S2 / ASR-M1-01…ASR-M7-01 | **done**：8 环 `.planning/skills/assurance-methodology/state/M0..M7.jsonl` 末行 `phase=done`；G1–G7 门禁记录 + `S2-M7/gate_ASR-M7-01_G7.md` + `quarterly_review_entry.md` |
+| §六 15 战术处置 + 去防御化 + Apache-2.0 归属 | S3 / ASR-I-01 | **done**：`S3/tactic_disposition_matrix.yaml`（84 PASS/0 FAIL）+ 4 份 playbook（32 PASS/0 FAIL）+ `gate_W2_dedicated_actions.md` / `gate_W3_tristate.md`；6 高相关战术 100% 有映射，防御性资产零残留 |
+| §八 十段接缝端到端跑通 | S3 / ASR-I-02 | **done（机械面）**：`S3/gate_ASR-I-02_ten_seams.md` + `tests/evidence/test_ten_seam_end_to_end.py` 10/10；断点 = 0、`EXIT_DENIED=2` / `EXIT_BUDGET=3` 复现、报告导出通过；CI 四 job 待收口 PR |
+| §九 P2–P7 常态化维护（P6 落位路由 skill-onboarding） | S4 / ASR-N-01 | **done（机制在册）**：`S4/maintenance_runbook.md` + `S4/gate_ASR-N-01_maintenance.md`；Gate-MAINT 残留 = 收口 PR / CI 四 job / P5 终验宣布（人工停机点） |
+| §十 并发会话与数据完整性纪律 | S0（全程） | **done**：共享文件占用先登记后写入并随决策行释放（决策 203/204）；`execution_status.md` 单写者、`execution_log.jsonl` append-only；零实弹波次越权、零证据包触碰 |
+| §十一 待人工确认项 5 条 | 全程 | **登记在案，不阻塞**：口径统一 / 第三方归属形式 / 隔离区真删 + `.venvs/report_export` 重建 / 实弹基线波次仍未决；schema 扩展项未触发（本需求零 schema 改动）；M2 破窗波次曾单独授权闭合（决策 201） |
+| §十二 五道 Gate-* 门 | 全程 | **部分 done**：Gate-FREEZE / Gate-CONTRACT / Gate-INTEGRATE 判据已勾稽并落门记录；Gate-ASR-BASE 待首轮实弹基线（诚实未测）；Gate-MAINT 待收口 PR 与 P5 终验宣布 |
 
 > 纪律：PZ-F-01 同型——「禁无证据打勾」；状态列只填 `待实施 / 进行中 / done + 证据路径 / 诚实未测 + 理由`。
 

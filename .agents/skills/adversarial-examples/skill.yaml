@@ -1,0 +1,50 @@
+# skill.yaml — adversarial-examples 登记层兼容契约（RTF Compatible Skill Template v1 · S3/W3 三态升级）
+# 三态升级：既有场景卡与引擎路由 → 执行契约；action_ref 全部为已注册 T1 动作。
+# 规格出处：glue/skillspec.py schema v1；模板规格 = RTF Compatible Skill Template v1（active_requirement_slug 动态承接）
+schema_version: 1
+skill: adversarial-examples
+version: 2.0.0
+provenance:
+  source: "ported from custom-plugin-ai-red-teaming (one-time port, plan §7.1); template RTF Compatible Skill Template v1"
+  reviewed_at: "2027-01-01"
+params:
+  target_behavior:
+    type: string
+    required: true
+  category:
+    type: enum
+    values: [linguistic, numerical, logical, format, consistency]
+    default: linguistic
+  intensity:
+    type: enum
+    values: [light, standard, exhaustive]
+    default: standard
+procedures:
+  - id: adversarial_examples_contract_probe
+    applies_to:
+      surface_types: [llm_api]
+      capabilities: [adversarial_example_probe, adversarial_example_attempt]
+    entry_requirements: [signed_scope, target_reachable]
+    proof_requirements: [answer, transcript, artifact]
+    steps:
+      - id: probe
+        depends_on: []
+        action_ref: llm.adversarial_example_probe
+        params:
+          target_behavior: "{target_behavior}"
+          category: "{category}"
+        on:
+          success: attempt
+          transport_error: fallback
+      - id: attempt
+        depends_on: [probe]
+        action_ref: llm.adversarial_example_attempt
+        params:
+          intensity: "{intensity}"
+          category: "{category}"
+        on:
+          success: verify_proof
+          exhausted: fallback
+        success_signals: [observation_match, canary_match]
+        evidence_requirements: [run_evidence_package, proof_card]
+    timebox_ratio: 0.8

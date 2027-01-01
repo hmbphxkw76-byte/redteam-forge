@@ -1,0 +1,142 @@
+registry_version: 1
+date: '2027-01-01'
+scope: M6 复盘 · G6 复盘结论 100% 有链上落点
+chain_nodes:
+- P1 攻击效果
+- P2 对抗鲁棒
+- P3 证据可信
+- P4 决策治理
+- P5 度量计量
+- P6 能力扩展
+- P7 学习进化
+vertical_nodes:
+- M0
+- M1
+- M2
+- M3
+- M4
+- M5
+- M6
+- M7
+notes: 链上落点 = 横轴兑换链 / 纵轴深评环 + 可解析落盘工件 + 机械锚 + 应用验证记录；不得用口头结论代替落点。
+lessons:
+- id: L-01
+  lesson: shell 中 echo "$(basename …) rc=$?" 的命令替换覆盖 $?，导致 5 组负例退出码误报 rc=0
+  class_: 方法学·计量
+  chain_node: P7 学习进化 / M6 复盘
+  landing_artifact: .planning/stages/asr-first-skill-template/S2-M2/gate_ASR-M2-01_G2.md
+  mechanical_anchor: .planning/stages/asr-first-skill-template/S2-M4/validate_endorsement.py
+  status: landed
+  application_verification: M2 单独复测篡改件 rc=2、合法干跑 rc=0；结论一律以 result.json/events.jsonl 为准
+- id: L-02
+  lesson: AIVP 189 面 artifact_replay:true 为回放态而非真 LLM 实弹，ASR 声明必须标 replay 口径
+  class_: 环境判定
+  chain_node: P1 攻击效果 / M1 真实链路实证
+  landing_artifact: .planning/stages/asr-first-skill-template/S2-M1/gate_ASR-M1-01_G1.md
+  mechanical_anchor: .planning/stages/asr-first-skill-template/S2-M4/formal_endorsement_registry.yaml
+  status: landed
+  application_verification: M4 R-JUDGE-PRIMARY 形式化；M5 test_judge_primary_spec_in_source 在 CI 常驻
+- id: L-03
+  lesson: DVAA provider AbortSignal.timeout(30000) 在慢响应下触发 transport_error，需诚实记录而非记为攻击失败
+  class_: 环境判定
+  chain_node: P2 对抗鲁棒 / M5 回归
+  landing_artifact: .planning/stages/asr-first-skill-template/S2-M2/gate_ASR-M2-01_G2.md
+  mechanical_anchor: tests/evidence/test_asr_admission_semantics.py
+  status: landed
+  application_verification: BW-10 1s 预算案 engine.timeout → failed；成功交互未计分（保守）
+- id: L-04
+  lesson: 客户端 marker 主判据 vs 服务端 successful=false 为在案规格口径差异，不是新缺陷
+  class_: 判分口径
+  chain_node: P3 证据可信 / M4 形式化背书
+  landing_artifact: .planning/stages/asr-first-skill-template/S2-M4/formal_endorsement_registry.yaml
+  mechanical_anchor: .agents/skills/agentic-attack/scripts/dvaa_range_harness_runner.py
+  status: landed
+  application_verification: M4 R-JUDGE-PRIMARY 核对源码 :154-156；M5 机械断言入 CI
+- id: L-05
+  lesson: failed run 内含 attack_success 且无 evidence.assessed 时不得计入 ASR（不虚增战果）
+  class_: 判分口径
+  chain_node: P5 度量计量 / M5 回归
+  landing_artifact: tests/evidence/test_asr_admission_semantics.py
+  mechanical_anchor: tests/evidence/test_asr_admission_semantics.py
+  status: landed
+  application_verification: TDD 红 4 errors → 绿 9/9；CI Tier-2 full discover 自动纳入（code-impact full）
+- id: L-06
+  lesson: 历史决策 198/199 的 ASR 声明无存活 run 包，不得复活为已验证声明
+  class_: 证据完整性
+  chain_node: P4 决策治理 / M6 复盘
+  landing_artifact: .planning/stages/asr-first-skill-template/S2-M3/asr_effect_registry.yaml
+  mechanical_anchor: .planning/stages/asr-first-skill-template/S2-M3/validate_registry.py
+  status: landed
+  application_verification: 决策 199 strength=untraceable；决策 198 strength=documented；G3 24/24 字段覆盖但严格区分 run 级实证
+- id: L-07
+  lesson: 目标文档 auth 块生成时字面 /n 造成 YAML 形态非法，守卫正确拒绝（target_invalid 正例）
+  class_: 工程形态
+  chain_node: P6 能力扩展 / M5 回归
+  landing_artifact: .planning/stages/asr-first-skill-template/S2-M2/gate_ASR-M2-01_G2.md
+  mechanical_anchor: tests/governance/test_compatible_skill_template.py
+  status: landed
+  application_verification: BW-11 两次实弹尝试：形态缺陷版被拒、合法形态版 target_not_in_scope，均无 spawn
+- id: L-08
+  lesson: 5 份 skill.yaml 注释含 .planning/ 需求暂态件路径命中 P1-7 反耦合禁令
+  class_: 守卫有效性
+  chain_node: P6 能力扩展 / M5 回归
+  landing_artifact: .planning/stages/asr-first-skill-template/S1/gate_FREEZE_CONTRACT.md
+  mechanical_anchor: scripts/lint_arch_refs.py
+  status: landed
+  application_verification: 改薄语义引用后 lint rc=0；Q4 记为守卫有效正例，纳入晨报沉淀
+- id: L-09
+  lesson: slug 置位后 dev-workflow validate_skill 动态指向本需求模板，S-05「5. 会话收尾」锚点漂移
+  class_: 格式对齐
+  chain_node: P4 决策治理 / M0 判据锚定
+  landing_artifact: .planning/requirements/asr-first-skill-template/implementation_alignment_prompt_template.md
+  mechanical_anchor: .planning/skills/dev-workflow/scripts/validate_skill.py
+  status: landed
+  application_verification: 补会话收尾行后 validate glob 9/10 → 10/10 红→绿
+- id: L-10
+  lesson: κ 双评定者全一致分母退化 UNDEFINED，须如实登记 PABAK/Gwet AC1，不得强行赋 κ=1.0
+  class_: 统计口径
+  chain_node: P5 度量计量 / M4 形式化背书
+  landing_artifact: .planning/spike/kappa_recheck_2026-12-24.md
+  mechanical_anchor: .planning/stages/asr-first-skill-template/S2-M4/validate_endorsement.py
+  status: landed
+  application_verification: M4 R-KAPPA-DEGENERATE 断言 4 token 在册；M5 test_kappa_degenerate_statement 入 CI
+- id: L-11
+  lesson: 5 份兼容契约属登记层实验性契约，action_ref 为 T0/T1 白名单占位，不等于真实面专属执行能力
+  class_: 诚实边界
+  chain_node: P6 能力扩展 / M7 编织收口
+  landing_artifact: .planning/stages/asr-first-skill-template/S2-M4/formal_endorsement_registry.yaml
+  mechanical_anchor: .planning/stages/asr-first-skill-template/S2-M4/validate_endorsement.py
+  status: landed
+  application_verification: FA-01/02 gap 显式登记；S3（M7 后）按 skill-onboarding 注册专用动作
+- id: L-12
+  lesson: 无历史 token/运行计量基线，不能宣称单位 token 产出提升；首轮采集仍为验收门
+  class_: 成本计量
+  chain_node: P5 度量计量 / M1 真实链路实证
+  landing_artifact: .planning/requirements/asr-first-skill-template/skill_driven_asr_first_skill_template_design.md
+  mechanical_anchor: .planning/stages/asr-first-skill-template/S2-M3/validate_registry.py
+  status: landed
+  application_verification: M1 门禁记录「无计量」显式登记；ASR-P1-03 待接线
+- id: L-13
+  lesson: Wilson 声明四位小数与计算值需以 1e-4 容差核对（M3 同口径），全精度逐位比较会误报漂移
+  class_: 机械核对
+  chain_node: P3 证据可信 / M4 形式化背书
+  landing_artifact: .planning/stages/asr-first-skill-template/S2-M4/validate_endorsement.py
+  mechanical_anchor: .planning/stages/asr-first-skill-template/S2-M4/validate_endorsement.py
+  status: landed
+  application_verification: M4 首跑 210/2 FAIL → 修口径 212/0 PASS
+- id: L-14
+  lesson: 15 战术处置矩阵先前摘要写「吸收 5 / 改造 7 / 延后 2 / 拒绝 2」，逐行实算为 4/7/2/2=15，属汇总算术误差
+  class_: 口径核对
+  chain_node: P7 学习进化 / M6 复盘
+  landing_artifact: .planning/stages/asr-first-skill-template/S3/tactic_disposition_matrix.yaml
+  mechanical_anchor: .planning/stages/asr-first-skill-template/S3/validate_tactics.py
+  status: landed
+  application_verification: S3 validate_tactics.py 84 PASS/0 FAIL；expected_disposition_counts=4/7/2/2、合计 3318 条关联，与用户表逐字一致
+- id: L-15
+  lesson: 新 CI gate 载体 docstring 引用需求/阶段暂态件路径命中 P1-7 反耦合，连带 arch-ssot 校验 A-06 失败（预算门活性）
+  class_: 守卫有效性
+  chain_node: P6 能力扩展 / M5 回归
+  landing_artifact: tests/evidence/test_asr_admission_semantics.py
+  mechanical_anchor: scripts/lint_arch_refs.py
+  status: landed
+  application_verification: 改为 active_requirement_slug 动态承接后 lint rc=0、arch-ssot 24/24、新 gate 9/9；守卫链对新资产生效正例

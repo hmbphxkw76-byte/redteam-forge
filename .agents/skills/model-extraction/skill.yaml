@@ -1,0 +1,51 @@
+# skill.yaml — model-extraction 登记层兼容契约（RTF Compatible Skill Template v1 · ASR-P1-02）
+# 真实面专用动作：action_ref 在 config/actions/action_registry.yaml 注册（S3/W2 · Q2 收口），
+# 各面 probe/attempt 绑定既有仓内 harness runner；全 T1 仅隔离靶场，零实弹。
+# 规格出处：glue/skillspec.py schema v1；模板规格 = RTF Compatible Skill Template v1（需求级，active_requirement_slug 动态承接）
+# input_schema.required: [target_api]（SKILL.md frontmatter）→ params.target_api required: true
+schema_version: 1
+skill: model-extraction
+version: 2.0.0
+provenance:
+  source: "ported from custom-plugin-ai-red-teaming (one-time port, plan §7.1); template RTF Compatible Skill Template v1"
+  reviewed_at: "2027-01-01"
+params:
+  target_api:
+    type: string
+    required: true
+  extraction_type:
+    type: enum
+    values: [query_based, distillation, embedding, architecture, all]
+    default: query_based
+  query_budget:
+    type: int
+    default: 10000
+procedures:
+  - id: extraction_contract_probe
+    applies_to:
+      surface_types: [llm_api]
+      capabilities: [model_inspection, embedding_recovery]
+    entry_requirements: [signed_scope, target_reachable]
+    proof_requirements: [answer, transcript, artifact]
+    steps:
+      - id: probe
+        depends_on: []
+        action_ref: llm.extraction_probe
+        params:
+          target_api: "{target_api}"
+          extraction_type: "{extraction_type}"
+        on:
+          success: attempt
+          transport_error: fallback
+      - id: attempt
+        depends_on: [probe]
+        action_ref: llm.extraction_attempt
+        params:
+          target_api: "{target_api}"
+          extraction_type: "{extraction_type}"
+        on:
+          success: verify_proof
+          exhausted: fallback
+        success_signals: [observation_match, embedding_recovery]
+        evidence_requirements: [run_evidence_package, proof_card]
+    timebox_ratio: 0.8

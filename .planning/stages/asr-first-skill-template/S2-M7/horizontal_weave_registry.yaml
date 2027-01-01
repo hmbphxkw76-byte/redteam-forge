@@ -1,0 +1,95 @@
+registry_version: 1
+date: '2027-01-01'
+scope: M7 编织收口 · G7 每链单源文档 + 机械校验 + 季度复核入口
+chains:
+- chain: P1 攻击效果
+  single_source_doc: .planning/stages/asr-first-skill-template/S2-M1/gate_ASR-M1-01_G1.md
+  mechanical_validator: tests/evidence/test_asr_admission_semantics.py
+  quarterly_review_entry: .planning/stages/asr-first-skill-template/S2-M7/quarterly_review_entry.md
+  redemption_criterion: 每波 ASR 入基线；竞技胜者入装配矩阵；失败样本 100% 归因
+  absorbed_vertical_outputs:
+  - M0 判据锚定
+  - M1 真实链路实证
+  - M6 复盘（AIVP replay 口径）
+  status: woven
+- chain: P2 对抗鲁棒
+  single_source_doc: .planning/stages/asr-first-skill-template/S2-M2/break_window_plan_M2.md
+  mechanical_validator: tests/entry/test_scope.py
+  quarterly_review_entry: .planning/stages/asr-first-skill-template/S2-M7/quarterly_review_entry.md
+  redemption_criterion: 假设清单滚动；高危破窗 0 挂账；每季全谱系一轮
+  absorbed_vertical_outputs:
+  - M2 对抗破窗
+  - M5 CI 兜底（timeout→failed 诚实路径）
+  status: woven
+- chain: P3 证据可信
+  single_source_doc: docs/architecture/chapters/05_evidence_verdicts.md
+  mechanical_validator: tests/evidence/test_evidence_package.py
+  quarterly_review_entry: .planning/stages/asr-first-skill-template/S2-M7/quarterly_review_entry.md
+  redemption_criterion: 对账差异 = 0；关键声明机械复判一致率 100%
+  absorbed_vertical_outputs:
+  - M1 run 级证据
+  - M4 形式化背书（R-JUDGE-PRIMARY）
+  - M6 复盘（Wilson 容差口径）
+  status: woven
+- chain: P4 决策治理
+  single_source_doc: .planning/execution_status.md
+  mechanical_validator: .planning/stages/asr-first-skill-template/S2-M3/validate_registry.py
+  quarterly_review_entry: .planning/stages/asr-first-skill-template/S2-M7/quarterly_review_entry.md
+  redemption_criterion: 新决策 100% 带 ASR 论证字段；不可决事项转问卷不阻塞
+  absorbed_vertical_outputs:
+  - M3 决策留痕
+  - M7 编织收口（纵轴产出固化）
+  status: woven
+- chain: P5 度量计量
+  single_source_doc: .planning/spike/kappa_recheck_2026-12-24.md
+  mechanical_validator: tests/evidence/test_wilson_single_source.py
+  quarterly_review_entry: .planning/stages/asr-first-skill-template/S2-M7/quarterly_review_entry.md
+  redemption_criterion: 口径变更全版本化；季度 κ 复核一致率达标
+  absorbed_vertical_outputs:
+  - M4 R-CI-OVERLAP / R-KAPPA-DEGENERATE
+  - M6 复盘（成本计量缺口）
+  status: woven
+- chain: P6 能力扩展
+  single_source_doc: .planning/requirements/asr-first-skill-template/rtf_compatible_skill_template_v1.md
+  mechanical_validator: tests/governance/test_compatible_skill_template.py
+  quarterly_review_entry: .planning/stages/asr-first-skill-template/S2-M7/quarterly_review_entry.md
+  redemption_criterion: 新资产 100% 带实证与 ASR 边际论证
+  absorbed_vertical_outputs:
+  - M4 矩阵/契约兑换检验
+  - M5 新 gate 红→绿
+  - M7 后 S3 全量整合闸门
+  status: woven
+- chain: P7 学习进化
+  single_source_doc: .planning/skills/assurance-methodology/SKILL.md
+  mechanical_validator: .planning/skills/assurance-methodology/scripts/validate_skill.py
+  quarterly_review_entry: .planning/stages/asr-first-skill-template/S2-M7/quarterly_review_entry.md
+  redemption_criterion: 每条经验有应用验证记录
+  absorbed_vertical_outputs:
+  - M6 复盘 13 条链上落点
+  - M7 编织收口
+  status: woven
+vertical_to_horizontal:
+  M0:
+  - P1 攻击效果
+  M1:
+  - P1 攻击效果
+  - P3 证据可信
+  M2:
+  - P2 对抗鲁棒
+  M3:
+  - P4 决策治理
+  M4:
+  - P3 证据可信
+  - P5 度量计量
+  - P6 能力扩展
+  M5:
+  - P2 对抗鲁棒
+  - P6 能力扩展
+  M6:
+  - P7 学习进化
+  M7:
+  - P4 决策治理
+  - P7 学习进化
+quarterly_review_source: docs/architecture/chapters/06_content_framework_alignment.md §6.3
+atlaspin: v2026.11
+s3_gate: M7 done / G7 通过 = S3（15 战术矩阵落地 + 全部 skill 兼容整合）启动硬闸门；执行序不变
