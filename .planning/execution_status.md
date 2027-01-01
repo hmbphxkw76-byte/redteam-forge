@@ -1,4 +1,4 @@
-active_requirement_slug: offender-skill-import
+active_requirement_slug: 
 
 - 占用登记（2027-01-01 16:2x · W2/ASR-I-01 · 单写者）：本会话按 dev-workflow 纪律登记共享/受控文件占用 = `config/actions/action_registry.yaml`（动作注册面）+ 5 份 `.agents/skills/*/skill.yaml`（兼容契约面）+ `tests/engines/test_action_registry.py`（钉版断言面）；`rules/framework-mapping.yaml` / `config/engines.yaml` / `glue/intent_to_cli.yaml` 经核对无需写入（映射条目已在册、零新引擎、零新意图），故不占用。零并发会话在跑；完成即释放。
 
