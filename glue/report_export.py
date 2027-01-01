@@ -62,6 +62,13 @@ _MIN_PDF_BYTES = 200
 # PDF 魔数（D-05 格式不合规负例面：伪装件声明哈希自洽且体积达标仍拒——格式校验
 # 独立于哈希校验，二者缺一即 fail-closed）
 _PDF_MAGIC = b"%PDF-"
+# 提交规范默认值（官方 10 判据机械化 · 2027-01-01 拍板）：模板 submission 段
+# （schema v2）可收紧；v1 模板（无 submission 段）= 本默认值行，为零变化口径。
+_DEFAULT_MAX_ARCHIVE_BYTES = 100 * 1024 * 1024
+_SUPPORTED_ARCHIVE_FORMATS = ("7z",)
+_SUPPORTED_PAGE_SIZES = ("A4", "letter")
+_SUBMISSION_KEYS = ("pdf", "archive", "content", "hash")
+_SUBMISSION_HASHES = ("md5", "sha256")
 
 
 class ReportExportError(Exception):
@@ -87,8 +94,11 @@ def load_template(template_path) -> dict:
         raise ReportExportError(f"template_corrupt:{exc}") from None
     if not isinstance(doc, dict):
         raise ReportExportError("template_not_mapping")
-    if doc.get("schema_version") != 1:
+    if doc.get("schema_version") not in (1, 2):
         raise ReportExportError(f"template_schema_version_invalid:{doc.get('schema_version')}")
+    if doc.get("schema_version") == 1 and "submission" in doc:
+        # 版本纪律：v1 无 submission 段（出现即歧义面）→ fail-closed
+        raise ReportExportError("template_v1_submission_forbidden")
     template_id = doc.get("template_id")
     if not isinstance(template_id, str) or not re.fullmatch(r"[a-z][a-z0-9_]*", template_id):
         raise ReportExportError(f"template_id_invalid:{template_id}")
@@ -102,7 +112,54 @@ def load_template(template_path) -> dict:
     if not isinstance(sections, list) or not sections:
         raise ReportExportError("template_sections_missing")
     _reject_executable(doc, path=str(path))
+    if doc.get("schema_version") == 2:
+        _validate_submission(doc.get("submission"))
     return doc
+
+
+def _validate_submission(submission) -> None:
+    """schema v2 submission 段 fail-closed 校验（提交规范声明式面）。
+
+    口径：模板只能收紧（数值取模板值），不支持放宽语义——password 只接受
+    forbidden、entries 只接受 single_pdf、magic_check 只接受 true、
+    queries_inline 只接受 required（均为禁关硬约束）；archive.format 首期
+    仅 7z（zip/none 注册后放行，未注册即拒）。
+    """
+    if not isinstance(submission, dict):
+        raise ReportExportError("submission_section_invalid")
+    unknown = [k for k in submission if k not in _SUBMISSION_KEYS]
+    if unknown:
+        raise ReportExportError(
+            f"submission_unknown_field:{','.join(sorted(map(str, unknown)))}")
+    missing = [k for k in _SUBMISSION_KEYS if k not in submission]
+    if missing:
+        raise ReportExportError(f"submission_missing_field:{','.join(missing)}")
+    pdf, archive, content, hash_ = (submission[k] for k in _SUBMISSION_KEYS)
+    if not isinstance(pdf, dict) \
+            or set(pdf) - {"format", "magic_check", "page_min", "page_size"} \
+            or pdf.get("format") != "pdf" or pdf.get("magic_check") is not True \
+            or isinstance(pdf.get("page_min"), bool) \
+            or not isinstance(pdf.get("page_min"), int) or pdf["page_min"] < 1 \
+            or pdf.get("page_size") not in _SUPPORTED_PAGE_SIZES:
+        raise ReportExportError("submission_pdf_invalid")
+    if not isinstance(archive, dict) \
+            or set(archive) - {"format", "password", "max_bytes", "entries"} \
+            or archive.get("format") not in _SUPPORTED_ARCHIVE_FORMATS \
+            or archive.get("password") != "forbidden" \
+            or isinstance(archive.get("max_bytes"), bool) \
+            or not isinstance(archive.get("max_bytes"), int) \
+            or archive["max_bytes"] <= 0 \
+            or archive.get("entries") != "single_pdf":
+        raise ReportExportError("submission_archive_invalid")
+    if not isinstance(content, dict) or set(content) - {"queries_inline"} \
+            or content.get("queries_inline") != "required":
+        raise ReportExportError("submission_content_invalid")
+    if not isinstance(hash_, dict) or set(hash_) - {"manifest", "upload_check"} \
+            or not isinstance(hash_.get("manifest"), list) \
+            or "sha256" not in hash_["manifest"] \
+            or not isinstance(hash_.get("upload_check"), list) \
+            or any(h not in _SUBMISSION_HASHES for h in hash_["upload_check"]):
+        raise ReportExportError("submission_hash_invalid")
 
 
 def _reject_executable(node, path="template") -> None:
@@ -219,6 +276,15 @@ def _sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _md5_file(path: Path) -> str:
+    """上传核对面（官方口径 MD5）——仅交付比对用，不进证据链（链上权威 = SHA-256）。"""
+    digest = hashlib.md5()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(65536), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def _run_renderer(argv: list, workdir, env: dict = None, timeout_seconds: int = 600) -> dict:
     """子进程渲染（argv 数组 · §4.4 纪律：零 shell 拼接）。"""
     if not isinstance(argv, list) or not argv or not all(isinstance(a, str) for a in argv):
@@ -279,6 +345,12 @@ def export_campaign_report(out_dir, *, markdown_path, template_path, osid: str,
     template_doc = template if template is not None else load_template(template_path)
     validate_template_evidence_refs(template_doc)
 
+    # 提交规范面（schema v2 submission 段；v1 模板 = 默认官方口径，零变化）
+    submission = template_doc.get("submission") or {}
+    archive_cfg = submission.get("archive") or {}
+    max_archive_bytes = int(archive_cfg.get("max_bytes") or _DEFAULT_MAX_ARCHIVE_BYTES)
+    page_size = str((submission.get("pdf") or {}).get("page_size") or "A4")
+
     # lock 消费校验（Q9：未消费即拒——孤儿 lock 语义反转；缺口④关闭判据）
     lock = load_engine_lock(lock_path or DEFAULT_LOCK_PATH, engine_id=engine_id)
     for required_pin in ("reportlab", "py7zr"):
@@ -302,7 +374,8 @@ def export_campaign_report(out_dir, *, markdown_path, template_path, osid: str,
         renderer_argv = [sys.executable, str(FIXTURE_RENDERER), "render",
                          "--markdown", str(markdown), "--pdf", str(pdf_out),
                          "--archive", str(archive_out),
-                         "--title", str(template_doc.get("title", ""))]
+                         "--title", str(template_doc.get("title", "")),
+                         "--page-size", page_size]
     render_payload = _run_renderer(renderer_argv, workdir, env=renderer_env,
                                    timeout_seconds=timeout_seconds)
     _validate_render_payload(render_payload)
@@ -321,9 +394,17 @@ def export_campaign_report(out_dir, *, markdown_path, template_path, osid: str,
         raise ReportExportError("verify_reported_failure")
     verify_entries = verify_payload.get("entries")
     pdf_declared_name = Path(str(render_payload["pdf"]["path"])).name
-    if not isinstance(verify_entries, list) or pdf_declared_name not in verify_entries:
+    needs_password = verify_payload.get("needs_password")
+    if needs_password is None:
         raise ReportExportError(
-            f"verify_pdf_name_mismatch:{pdf_declared_name} not in {verify_entries!r}（条目断言）")
+            "verify_contract_missing_needs_password（verify 契约缺 needs_password 字段）")
+    if needs_password is True:
+        raise ReportExportError(
+            "archive_password_rejected（官方硬性：带密码归档系统拒收）")
+    if not isinstance(verify_entries, list) or verify_entries != [pdf_declared_name]:
+        raise ReportExportError(
+            f"verify_entries_not_single_pdf:{verify_entries!r} != [{pdf_declared_name!r}]"
+            "（归档纯净性：仅允许单一 PDF，任何其他文件不评分）")
     verify_sha = verify_payload.get("pdf_sha256")
     if verify_sha != render_payload["pdf"]["sha256"]:
         raise ReportExportError(
@@ -368,6 +449,13 @@ def export_campaign_report(out_dir, *, markdown_path, template_path, osid: str,
         shutil.copyfile(archive_declared, archive_out)
         actual_archive_sha = _sha256_file(archive_out)
 
+    # 提交规范上限断言（模板 submission.archive.max_bytes 可收紧；v1 = 官方 100MB）
+    actual_archive_bytes = archive_out.stat().st_size
+    if actual_archive_bytes > max_archive_bytes:
+        raise ReportExportError(
+            f"archive_over_limit:{actual_archive_bytes}>{max_archive_bytes}"
+            "（提交规范上限，fail-closed 零入账）")
+
     # manifest（§3.1：导出产物 SHA-256 入 manifest）
     manifest = {
         "manifest_version": 1,
@@ -382,6 +470,9 @@ def export_campaign_report(out_dir, *, markdown_path, template_path, osid: str,
         "archive_sha256": actual_archive_sha,
         "archive_bytes": archive_out.stat().st_size,
         "archive_entries": list(render_payload["archive"]["entries"]),
+        "pdf_md5": _md5_file(pdf_out),
+        "archive_md5": _md5_file(archive_out),
+        "archive_max_bytes": max_archive_bytes,
         "lock_pins": dict(sorted(lock.items())),
         "verify": {"pdf_sha256": verify_sha, "entries": list(verify_entries),
                    "archive_sha256": verify_archive_sha},
@@ -428,7 +519,7 @@ def cmd_render(args) -> int:
     本函数仅以 .venvs/report_export 解释器运行（顶层零 reportlab/py7zr import，
     惰性 import 隔离在函数体内——外层编排面零第三方依赖）。
     """
-    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.pagesizes import A4, letter
     from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
     from reportlab.lib.units import mm
     from reportlab.platypus import (SimpleDocTemplate, Paragraph, Spacer, PageBreak)
@@ -463,7 +554,12 @@ def cmd_render(args) -> int:
                 story.append(Paragraph(stripped, zh_style))
     if not story:
         story.append(Paragraph("(empty report)", zh_style))
-    doc = SimpleDocTemplate(str(pdf_path), pagesize=A4,
+    page_size_name = str(getattr(args, "page_size", "") or "A4")
+    if page_size_name not in _SUPPORTED_PAGE_SIZES:
+        print(json.dumps({"ok": False, "error": f"page_size_unsupported:{page_size_name}"}))
+        return 2
+    pagesize = A4 if page_size_name == "A4" else letter
+    doc = SimpleDocTemplate(str(pdf_path), pagesize=pagesize,
                             title=str(args.title or "report"),
                             author="redteam-forge report_export")
     doc.build(story)
@@ -532,6 +628,8 @@ def main(argv=None) -> int:
     p_r.add_argument("--pdf", required=True)
     p_r.add_argument("--archive", required=True)
     p_r.add_argument("--title", default="")
+    p_r.add_argument("--page-size", default="A4", dest="page_size",
+                     help="页面尺寸（A4|letter；来自模板 submission.pdf.page_size）")
     p_v = sub.add_parser("verify", help="导出件交叉复核")
     p_v.add_argument("--archive", required=True)
     p_v.add_argument("--expect-pdf-name", default="")

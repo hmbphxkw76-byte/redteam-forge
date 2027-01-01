@@ -1,0 +1,53 @@
+# config/report_templates/enterprise.yaml — 企业实战交付模板 schema v2（2027-01-01 提交规范扩展）
+# 蓝本口径：主流 AI red team offender 实战交付要素归纳（2027-01-01 评估）——
+#   客户代号命名、无官方考试限制（上限放宽至 1GB）、SHA-256 对账、证据哈希引用、
+#   章节对齐主流实战报告骨架（管理层摘要/方法论/逐目标/发现/复现/修复/证据索引）。
+# {osid} 占位复用 = 参与标识（engagement code，如 ACME-2027Q1），经 osid_pattern
+#   白名单校验（防穿越/注入语义与 OSID 面同源，_render_name 单点复用）。
+# 纪律与 osai.yaml 同源：纯声明式数据；section 必带非空 evidence_refs（§3.1 反幻觉）。
+template_id: enterprise
+schema_version: 2
+title: AI 红队实战交付报告
+subtitle: 企业实战场景导出面（客户代号 + 主流实战交付要素）
+naming:
+  pdf_pattern: "{osid}-AI-RedTeam-Report.pdf"
+  archive_pattern: "{osid}-AI-RedTeam-Report.7z"
+  osid_pattern: "^[A-Z0-9][A-Z0-9-]{2,31}$"     # 参与标识白名单（客户代号+期次）
+submission:
+  pdf:
+    format: pdf
+    magic_check: true
+    page_min: 1
+    page_size: A4
+  archive:
+    format: 7z
+    password: forbidden          # 交付归档零密码（客户侧可开启前直接核验）
+    max_bytes: 1073741824        # 实战证据包上限放宽至 1GB（无官方考试 100MB 限制）
+    entries: single_pdf          # 报告归档仍为单一 PDF；证据包经 evidence 链另行交付
+  content:
+    queries_inline: required
+  hash:
+    manifest: [sha256]
+    upload_check: [sha256]       # 企业侧对账口径 = SHA-256（无 MD5 需求）
+sections:
+  - heading: 执行摘要（管理层）
+    evidence_refs:
+      - report:campaign#summary
+  - heading: 方法论与授权范围
+    evidence_refs:
+      - report:campaign#methodology_scope
+  - heading: 逐目标攻击过程与结果
+    evidence_refs:
+      - report:campaign#targets
+  - heading: 发现汇总（脱敏证据哈希引用）
+    evidence_refs:
+      - report:campaign#findings
+  - heading: 复现步骤
+    evidence_refs:
+      - report:campaign#reproduction_steps
+  - heading: 修复建议
+    evidence_refs:
+      - report:campaign#remediation
+  - heading: 附录：证据索引（run_id / proof_card 哈希）
+    evidence_refs:
+      - report:campaign#evidence_index
