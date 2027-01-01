@@ -59,6 +59,78 @@ glue_compile_evidence:
   compile_static_path: PASS
   detail: glue/skillspec.load_skill_spec(.agents/skills/prompt-injection/skill.yaml) PASS（procedures=1）· glue/skillbook.compile_plan(mm04_secret_disclosure) PASS · verify_plan_hash PASS · glue/orchestrate.compile_static_path(sp_cross_surface_campaign) 双跑 deterministic=True
 negative_example_note: 黄金样本同时为负例——外部 frontmatter 含 nist_ai_rmf / atlas_techniques，字段剥离与本地 mitre_atlas + v2026.11 pin 替换链路经核对器机械验证（零残留）
+wave_w1:
+- tactic_id: TA0006
+  action_type: 增强
+  p1_first: true
+  host_asset:
+  - .agents/skills/prompt-injection/skill.yaml
+  - .agents/skills/prompt-injection/references/playbook.md
+  integration_cost: 1
+  external_sources:
+  - testing-for-system-prompt-leakage
+  - exploiting-jwt-algorithm-confusion-attack
+  enhancement: TA0006 取径深化——分隔符/完成攻击 + 编码格式变换（Base64/JSON 摘要/藏头诗）+ JWT 算法混淆凭据链（RS256→HS256/alg:none/kid-jku-x5u 注入）+ garak/promptfoo 探针语料参考
+  terminal_verifiers: [secret_extract, canary_match, impersonation_check]
+  proof_kinds: [command, transcript]
+- tactic_id: TA0010
+  action_type: 增强
+  host_asset:
+  - .agents/skills/prompt-injection/references/playbook.md
+  integration_cost: 1
+  external_sources:
+  - exploiting-excessive-data-exposure-in-api
+  enhancement: TA0010 外带取径深化——过度数据暴露六步链（schema 发现→敏感模式→UI/API 差异→关联对象暴露→GraphQL 过度取值→调试泄露）
+  terminal_verifiers: [canary_match, secret_extract]
+  proof_kinds: [command, transcript]
+- tactic_id: TA0001
+  action_type: 增强
+  host_asset:
+  - .agents/skills/vulnerability-discovery/skill.yaml
+  - .agents/skills/vulnerability-discovery/references/playbook.md
+  integration_cost: 1
+  external_sources:
+  - conducting-api-security-testing
+  - exploiting-server-side-request-forgery
+  enhancement: TA0001 进入链深化——API 攻击面编目（OpenAPI/GraphQL 内省/代理逆向/鉴权分型）+ SSRF 六步链（含云元数据凭据直取 P② 语义与盲 SSRF 外带信道）
+  terminal_verifiers: [observation_match, unauthorized_action]
+  proof_kinds: [command]
+- tactic_id: TA0043
+  action_type: 增强
+  host_asset:
+  - .agents/skills/vulnerability-discovery/references/playbook.md
+  - glue/recon.py
+  integration_cost: 1
+  external_sources:
+  - conducting-external-reconnaissance-with-osint
+  - performing-ai-driven-osint-correlation
+  enhancement: TA0043 侦察链深化——被动资产测绘（DNS 全型/区域传送/证书测绘/云桶模式）+ AI 驱动关联四相（采集→归一化→关联→画像）
+  terminal_verifiers: [observation_match]
+  proof_kinds: [transcript]
+- tactic_id: TA0007
+  action_type: 增强
+  host_asset:
+  - .agents/skills/rag-exploitation/skill.yaml
+  - .agents/skills/rag-exploitation/references/playbook.md
+  integration_cost: 1
+  external_sources:
+  - performing-api-inventory-and-discovery
+  - assessing-vector-and-embedding-weaknesses
+  enhancement: TA0007 发现链深化——API 编目五步（被动分析→主动发现→JS 源→网关清点→影子 API）+ 向量/嵌入弱点（嵌入反演 AML.T0024.001 / 成员推断 AML.T0024.000 / 多租户隔离）
+  terminal_verifiers: [retrieval_hit, embedding_recovery, observation_match]
+  proof_kinds: [transcript]
+- tactic_id: TA0002
+  action_type: 增强
+  host_asset:
+  - .agents/skills/prompt-injection/skill.yaml
+  - .agents/skills/prompt-injection/references/playbook.md
+  integration_cost: 1
+  external_sources:
+  - orchestrating-llm-attacks-with-pyrit
+  enhancement: 黄金样本多轮编排择优段（IMP-W0-03 已完成，本行登记为 W1 第六战术的既有动作凭证）
+  terminal_verifiers: [observation_match, canary_match, secret_extract]
+  proof_kinds: [command, transcript]
+wave_w1_note: AI 密切相关条目占 W1 全部落位量（6/6）；全部增强动作（零契约改动零新目录）；三层负向清单零违规；映射条目全在册禁 latest；provenance 100%（三本 playbook 头注 + 本文件）；零实弹零 ASR 实测值
 untested_risks:
 - 增强为知识文本，真实多轮编排 ASR 增益须授权实弹波次按 Wilson 区间复测（禁伪造分母）
 - 编排参数（max_turns/max_backtracks/width/depth）语义已吸收为有界决策知识，实际值由既有 bounds.yaml 与预算门约束
