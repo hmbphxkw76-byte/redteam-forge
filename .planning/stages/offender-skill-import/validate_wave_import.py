@@ -164,12 +164,53 @@ def main() -> int:
             if a not in text4:
                 problems.append(f"W2 {tid} 增强锚点 {a!r} 未落在 agentic-attack playbook")
 
+    # ── W3 波次（IMP-W3-01 · 证据链增强通道）──
+    wave3 = rep.get("wave_w3") or []
+    entries3 = {e.get("tactic_id"): e for e in wave3}
+    W3_IDS = {"TA0005", "TA0009"}
+    missing3 = sorted(W3_IDS - set(entries3))
+    if missing3:
+        problems.append(f"wave_w3 缺条目: {missing3}")
+    for tid, e in entries3.items():
+        screen = e.get("screening") or []
+        if not screen:
+            problems.append(f"W3 {tid} 逐条筛选记录缺失（screening）")
+        else:
+            for s in screen:
+                if s.get("verdict") not in ("absorb", "reject"):
+                    problems.append(f"W3 {tid} 筛选判定非法: {s.get('verdict')!r}")
+                if s.get("verdict") == "absorb" and "evidence_channel" not in str(s.get("reason", "")):
+                    problems.append(f"W3 {tid} absorb 项未标注证据链通道理由")
+                if s.get("verdict") == "reject" and not s.get("reason"):
+                    problems.append(f"W3 {tid} reject 项缺理由")
+        if not (e.get("host_asset") or []):
+            problems.append(f"W3 {tid} host_asset 为空")
+        for a in (e.get("host_asset") or []):
+            if not (REPO / a).exists():
+                problems.append(f"W3 {tid} host_asset 路径不存在: {a}")
+        proof = str(e.get("proof_kinds") or "")
+        if "command" not in proof and "transcript" not in proof:
+            problems.append(f"W3 {tid} proof 项缺 command/transcript（复现实证承载）")
+    e9 = entries3.get("TA0009") or {}
+    if entries3 and "evidence_refs" not in str(e9.get("report_carriers", "")):
+        problems.append("TA0009 报告承载未含 evidence_refs 非空形态")
+    for tid, anchors in {"TA0005": ["obfuscation", "encoding"], "TA0009": ["volatile", "evidence"]}.items():
+        carrier3 = {"TA0005": "safety-filter-bypass", "TA0009": "rag-exploitation"}.get(tid)
+        text3 = pb_texts.get(carrier3, "")
+        for a in anchors:
+            if a not in text3:
+                problems.append(f"W3 {tid} 增强锚点 {a!r} 未落在 {carrier3}")
+    gce3 = str(rep.get("wave_w3_form_check") or "")
+    for k in ("capture_screenshot_evidence", "screenshot_index", "report_gate", "evidence_refs"):
+        if k not in gce3:
+            problems.append(f"wave_w3_form_check 缺证据载体核对项: {k}")
+
     if problems:
         print("validate FAIL:")
         for p in problems:
             print("  -", p)
         return 1
-    print("validate OK: wave_w1 6/6 + wave_w2 3/3 条目齐 · 动作类型/host_asset/cost 合规 · P① 优先 · "
+    print("validate OK: wave_w1 6/6 + wave_w2 3/3 + wave_w3 2/2 条目齐 · 逐条筛选齐（absorb 走证据链通道/reject 有理由）· 形态纪律守恒 · P① 优先 · "
           "终态双锚 + command/transcript · 落位锚点在位 · 零围栏零裸命令零防御字段 · "
           "provenance 100% · 映射零 latest")
     return 0
