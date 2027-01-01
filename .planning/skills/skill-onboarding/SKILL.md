@@ -91,4 +91,4 @@ description: redteam-forge 扩展资产落位技能——新增攻击技能、�
 ## 记录
 
 - 2026-12-25 v1.0 创建：技能缺口研判候补首选，用户 2026-12-25 授权新增（与 requirement-bootstrap 同批落盘）；承接 AGENTS.md 扩展规则与 SSOT §3.2/§3.4/§3.6/§7.3 的落位检查单；SDE-B 起 skill.yaml 契约面预留接口（规格以需求级设计章节号为准）。
-- 2027-01-01 复用留痕（S4/ASR-N-01）：W2（10 行真实面专用动作 + 5 契约 action_ref 切换）与 W3（6 行契约升级动作 + 5 份新契约 + 三态登记）两执行体均按本技能六步落位，触发编排契约 P6 / ops-improvement-loop「≥2 执行体复用必晋升恒量」，S4 起 P6 落位动作固定路由本技能；恒量正文与 revert 路径见 `.planning/stages/asr-first-skill-template/S4/maintenance_runbook.md` §二/§四（本行仅留痕，不复制规格）。
+- 2027-01-01 复用留痕（S4/ASR-N-01）：W2（10 行真实面专用动作 + 5 契约 action_ref 切换）与 W3（6 行契约升级动作 + 5 份新契约 + 三态登记）两执行体均按本技能六步落位，触发编排契约 P6 / ops-improvement-loop「≥2 执行体复用必晋升恒量」，S4 起 P6 落位动作固定路由本技能；恒量正文与 revert 路径见 S4 常态化维护手册 §二/§四（薄语义指针，需求闭环归档后由 archive/topics 对应 slug 承载；本行仅留痕，不复制规格）。

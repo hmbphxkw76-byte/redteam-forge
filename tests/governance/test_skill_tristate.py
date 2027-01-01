@@ -32,8 +32,11 @@ REGISTRY = _ROOT / "config" / "actions" / "action_registry.yaml"
 CATALOG = _ROOT / "config" / "scenarios" / "catalog.yaml"
 VERIFIERS = _ROOT / "config" / "orchestration" / "verifiers.yaml"
 PAYLOADS = SKILLS / "prompt-injection" / "assets" / "payloads"
-TRISTATE = (_ROOT / ".planning" / "stages" / "asr-first-skill-template" / "S3"
-            / "skill_tristate_registry.yaml")
+_ACTIVE_STAGE = _ROOT / ".planning" / "stages" / "asr-first-skill-template" / "S3"
+_ARCHIVE_STAGE = (_ROOT / ".planning" / "archive" / "topics"
+                  / "asr-first-skill-template" / "stages" / "S3")
+_STAGE = _ACTIVE_STAGE if _ACTIVE_STAGE.is_dir() else _ARCHIVE_STAGE
+TRISTATE = _STAGE / "skill_tristate_registry.yaml"
 VALIDATOR = TRISTATE.with_name("validate_tristate.py")
 
 EXPECTED_CONTRACT_COUNT = 11

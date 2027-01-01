@@ -138,6 +138,10 @@ class TestCompatibleSkillTemplate(unittest.TestCase):
     def test_07_template_spec_frozen(self):
         path = (_ROOT / ".planning" / "requirements" / "asr-first-skill-template"
                 / "rtf_compatible_skill_template_v1.md")
+        if not path.is_file():
+            path = (_ROOT / ".planning" / "archive" / "topics"
+                    / "asr-first-skill-template" / "requirements"
+                    / "rtf_compatible_skill_template_v1.md")
         self.assertTrue(path.is_file())
         text = path.read_text(encoding="utf-8")
         for anchor in ("Gate-FREEZE", "skill.yaml 四段契约不变式",

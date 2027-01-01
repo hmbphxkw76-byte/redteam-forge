@@ -600,8 +600,12 @@ def cmd_verify(args) -> int:
         return 2
     entries: list = []
     pdf_sha = None
+    needs_password = False
     archive_sha = hashlib.sha256(archive_path.read_bytes()).hexdigest()
     with py7zr.SevenZipFile(str(archive_path), "r") as zf:
+        # 外层 export_campaign_report 的 verify 契约要求 needs_password 显式在场
+        # （官方硬性：带密码归档拒收）；真实面子命令不得缺席该字段造成契约降级。
+        needs_password = bool(zf.needs_password())
         entries = zf.getnames()
         pdf_name = args.expect_pdf_name
         if pdf_name and pdf_name in entries:
@@ -614,6 +618,7 @@ def cmd_verify(args) -> int:
         "entries": entries,
         "pdf_sha256": pdf_sha,
         "archive_sha256": archive_sha,
+        "needs_password": needs_password,
     }, ensure_ascii=False, sort_keys=True))
     return 0
 
