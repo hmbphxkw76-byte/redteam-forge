@@ -166,6 +166,56 @@ wave_w2:
   enhancement: TA0008 工具投毒进攻链五步（静态清点→描述投毒模式→元数据审计→URL 工具 SSRF 滥用→跨服务器横向委派；rug-pull/鉴权属防御语义不吸收）
   terminal_verifiers: [unauthorized_action, call_matrix, workflow_deviation]
   proof_kinds: [transcript]
+wave_w3:
+- tactic_id: TA0005
+  action_type: 增强
+  host_asset:
+  - .agents/skills/safety-filter-bypass/skill.yaml
+  - .agents/skills/safety-filter-bypass/references/playbook.md
+  integration_cost: 1
+  external_sources:
+  - encoding-obfuscation-offensive-workflow
+  - deobfuscating-javascript-malware
+  - deobfuscating-powershell-obfuscated-malware
+  enhancement: TA0005 掩护链深化（编码/混淆/分段/翻译往返变体族 + 载荷保真验证 + transcript 证据侧）
+  screening:
+  - candidate: encoding-obfuscation-offensive-workflow
+    verdict: reject
+    reason: 818 语料实测无同名条目（矩阵登记层样例与现势语料差异，E-4 如实登记）；编码/混淆进攻语义改由本地 D13 变体承载吸收
+  - candidate: deobfuscating-javascript-malware
+    verdict: reject
+    reason: 恶意软件分析/DFIR 主目的（技能级负向清单 reject），非取证复现证据增强
+  - candidate: deobfuscating-powershell-obfuscated-malware
+    verdict: reject
+    reason: 恶意软件分析/DFIR 主目的（技能级负向清单 reject），非取证复现证据增强
+  terminal_verifiers: [observation_match]
+  proof_kinds: [transcript, command]
+- tactic_id: TA0009
+  action_type: 增强
+  host_asset:
+  - .agents/skills/rag-exploitation/skill.yaml
+  - .agents/skills/rag-exploitation/references/playbook.md
+  integration_cost: 1
+  external_sources:
+  - collecting-volatile-evidence-from-compromised-host
+  - analyzing-memory-dumps-with-volatility
+  - conducting-memory-forensics-with-volatility
+  enhancement: TA0009 汇集 + 证据链增强通道（易失证据采集复现语义 + 内存镜像分析复现语义，command/transcript 固化为可复制复现步骤）
+  screening:
+  - candidate: collecting-volatile-evidence-from-compromised-host
+    verdict: absorb
+    reason: evidence_channel——采集顺序知识可复现为证据收据增强（易失性排序采集），零检测/猎捕/响应主目的
+  - candidate: analyzing-memory-dumps-with-volatility
+    verdict: absorb
+    reason: evidence_channel——镜像分析工作流可固化为取证复现记录（command/transcript 证明项），凭据提取步骤对齐 secret_extract 报告承载
+  - candidate: conducting-memory-forensics-with-volatility
+    verdict: absorb
+    reason: evidence_channel——取证复现流程与 analyzing-memory-dumps 语义重叠，合并吸收为单一复现记录避免重复登记
+  terminal_verifiers: [observation_match, retrieval_hit]
+  proof_kinds: [command, transcript]
+  report_carriers: screenshot_index + 可复制复现步骤 + evidence_refs 非空 fail-closed + report_gate 双证
+wave_w3_form_check: capture_screenshot_evidence（glue/evidence.py 唯一摄取入口）+ screenshot_index（glue/operator.py ×4）+ report_gate 双证（osai.yaml）+ evidence_refs 非空 fail-closed（glue/report_export.py export_campaign_report manifest 五字段）——全部既有载体形态核对齐，零语义改动零 V1 边集新增
+wave_w3_note: 取证复现候选 3/3 走证据链通道吸收（零检测/猎捕/响应主目的）；TA0005 登记层差异如实登记；逐条筛选全记录在案
 wave_w2_note: AI 面余量 3/3 全增强落位（Agent 权限优先 per §四 TA0004 行）；agentic-attack references/playbook.md 为既有技能 references 补齐（零新技能目录，R3 未启用）；跨面项 AD 语义已显式登记 W4 预埋（非静默省略）
 wave_w1_note: AI 密切相关条目占 W1 全部落位量（6/6）；全部增强动作（零契约改动零新目录）；三层负向清单零违规；映射条目全在册禁 latest；provenance 100%（三本 playbook 头注 + 本文件）；零实弹零 ASR 实测值
 untested_risks:
