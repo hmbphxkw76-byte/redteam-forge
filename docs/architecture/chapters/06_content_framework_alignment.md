@@ -4,18 +4,18 @@ section: "6"
 
 ## 6. 内容层与框架对齐
 
-### 6.1 AGENTS.md 结构（≤120 行；人工区 ≤80 行；版本头部行 = 版本 SSOT）
+### 6.1 AGENTS.md 结构（手写面 ≤130，剔除 generated 生成区块；plan 版本唯一出处 = INDEX 版本行，AGENTS 头部行为同步镜像）
 
 ```
-> version: 0.1.0 | 2026-12-18          # ← 版本唯一出处（ADR-003，D10）
-
+> version: 0.2.1 | 2027-01-01 | plan: v8.5   # ← 头部版本行 = INDEX plan 行同步镜像（v7.0 注记）
 # AI Red Team Offensive
-## Positioning & Boundaries（定位与边界：攻击方；仅限授权测试）——英文为主、中文对照
-## Environment：Python 3.11+ / pyrit==1.2.1（.venvs/pyrit 唯一环境）/ 双路径执行
+## Positioning & Boundaries：攻击方；仅限授权测试（signed scope fail-closed）
+## Environment：Python 3.13+ / pyrit==1.3.0（.venvs/pyrit 唯一环境）/ 双路径执行
 ## Core Rule：所有执行经 glue/run.py（scope verify → 预算 → 调度）；禁直连引擎（§4.3）
+## Decision Autonomy：执行体自主择优（ASR 居首）；人工确认仅限架构调整事项
+## Skill Wake-Word Entry Points：必清 + 白班/夜验/必核/必优/必开/必保（全文见 docs/agents/prompts/wake-words/）
 ## Extension Rules：分级扩展承诺（S-EX-3）+ 命名评审入口 + glue 威胁模型（ADR-003 并入）
 ## Asset Index：agents/ commands/ .agents/skills/ rules/ glue/ config/——生成区块
-## Glossary：见 §7.4 术语表摘录（≤10 行）
 ## Framework Mapping：见 rules/framework-mapping.yaml
 ```
 

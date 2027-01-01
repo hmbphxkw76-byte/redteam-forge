@@ -1,6 +1,6 @@
 # redteam-forge 架构方案（合并全文）
 
-> plan: v8.4 | 2026-12-31 | SSOT: docs/architecture/INDEX.md | 本文件为生成物（scripts/generate_arch_docs.py 产出），禁手改；重组装 diff 校验由 CI arch-docs-consistency job 强制
+> plan: v8.5 | 2027-01-01 | SSOT: docs/architecture/INDEX.md | 本文件为生成物（scripts/generate_arch_docs.py 产出），禁手改；重组装 diff 校验由 CI arch-docs-consistency job 强制
 
 ## 0. 唯一真实事实源总纲（先读本节）
 
@@ -259,7 +259,7 @@ Score(action) = 覆盖缺口权重 × 期望成功概率 × 影响权重 / (成�
 | D4  | 证据层**自研替代移植**（ADR-001 v3 最终）    | 不引入 llm-redteam-evidence，**vendor/ 不存在**：Wilson 95% 上界、四态判定（容差/最小样本数）、基线回归（ASR Δ>2pp→BLOCK）、canonical JSON SHA-256 哈希链、RT-xx/summary 证据包、OSCAL 1.1.2 子集导出，全部在 `glue/evidence.py` 自研（约 450–900 行单模块；路径 A 文件数现势 = 6，见 §3.3，v6.5 增 payloads.py）。**clean-room 口径**：以其公开 README 行为规格 + `sample-output/` 黄金样例（v1 approved / v2 blocked 四回归）为实现规格与 V12 断言基准，不复制源码，仓库零第三方版权文件。演进链：fork 内嵌（评审 v1）→ 静态移植（v2）→ 自研（v3 最终）。边界：garak/promptfoo 原生输出解析器不在一期范围（PyRIT-first），需要时再立项                           | ADR-001 v3（用户拍板；MIT 许可已实测核实 2026-12-18，仍选自研：上游为个人项目不作依赖基础 + clean-room 更彻底）                                                                                   |               |
 | D5  | 默认全明文（ADR-002）                  | 证据全链路不脱敏；不建 `config/redaction.yaml`；报告交付阶段可**可选附加**脱敏后处理（独立步骤、默认关闭、不侵入证据链）；V10 标记 Deferred                                                                                                                                                                                                                                                                                                                                                                       | ADR-002（用户拍板；改判评审 S-SE-1）                                                                                                                                     |               |
 | D10 | 根级精简（ADR-003）                   | ① 不设任何厂商薄壳文件（CLAUDE.md / GEMINI.md / .github/copilot-instructions.md 均不建），各 agent 经 AGENTS.md 开放标准原生读取（v6.7 移除用户侧配置子项，P4/R1-03）；② 不建 CONTRIBUTING.md，分级扩展承诺（S-EX-3）与命名评审入口并入 AGENTS.md「扩展规则」小节；③ 不建 CHANGELOG.md，版本唯一出处 = AGENTS.md 头部一行（\`> version: 0.1.0                                                                                                                                                                                 | 日期\`）；④ README 极简约 30 行（定位 + 授权边界声明 + 加载方式 + 最小验证指引）；⑤ LICENSE 必留（15 个移植 skill 源许可延续 + 攻击工具声明位）。**根级最终形态 = AGENTS.md / README.md / LICENSE / .gitignore 四文件** | ADR-003（用户拍板） |
-| D11 | PyRIT 版本策略与运行环境隔离（ADR-004）      | `config/constraints.txt` 精确锁 **`pyrit==1.2.1`**（禁 `>=` 漂浮）；1.2.1 为 v3.1/v4.0 全链验证基线。升级流程：改锁 → repo 内 venv 重建 → 场景族冒烟（garak.*/promptfoo.*/technique/adaptive 各 ≥1）→ V11/V12 回归 → 同步 AGENTS.md 环境行 → 提交。隔离约束：PyRIT（1.2.1 及全部升级版本）**仅安装于 repo 内 `.venvs/pyrit/`**，禁系统/全局安装；本地与 CI 统一以该 venv 为唯一环境                                                                                                                                                                   | ADR-004（用户拍板）                                                                                                                                                 |               |
+| D11 | PyRIT 版本策略与运行环境隔离（ADR-004）      | `config/constraints.txt` 精确锁 **`pyrit==1.3.0`**（禁 `>=` 漂浮；2027-01-01 user-mandated 经本流程自 1.2.1 升版，v8.5 登记）；1.2.1 为 v3.1/v4.0 全链验证基线。升级流程：改锁 → repo 内 venv 重建 → 场景族冒烟（garak.*/promptfoo.*/technique/adaptive 各 ≥1）→ V11/V12 回归 → 同步 AGENTS.md 环境行 → 提交。隔离约束：PyRIT（1.2.1 及全部升级版本）**仅安装于 repo 内 `.venvs/pyrit/`**，禁系统/全局安装；本地与 CI 统一以该 venv 为唯一环境                                                                                                                                                                   | ADR-004（用户拍板）                                                                                                                                                 |               |
 | D12 | runtime 三态与 AD 攻击面执行策略（ADR-005） | ① `engines.yaml` schema v1 增 `runtime` 三态维度——`venv`（pip 隔离）/ `system`（执行机系统工具，无 venv）/ `docker`（钉版镜像），描述环境供给方式，与引擎能力正交；② `ad-domain-attack` 执行策略 = 路径 B 注册 **system 态引擎**（Kali 工具：netexec/impacket/nmap 等，runtime: system），执行机非 Kali 时 SKILL.md 降级 manual 流程引导；③ **env_locks 按态区分**——venv 态 = `pip freeze`，system 态 = 工具版本快照（`netexec --version` / `dpkg -l`），docker 态 = 镜像 digest，第三方复核主张不变；④ 三态统一经 `glue/run.py`（scope fail-closed + Governor）与证据链，差异仅在执行器环境供给 | ADR-005（《目录结构与命名清单.md》§六，2026-12-18；v5.0 未收录，v5.1 补收）                                                                                                         |               |
 
 | D13 | 载荷资产治理（冻结核心 + 声明式变体 + 哈希门禁 + 实战回灌） | ① 冻结核心：`.agents/skills/<name>/assets/payloads/*.txt` 逐字节固定，`core_manifest.json` 登记 sha256（64 位小写）/bytes/kind/variant_allowed，加载即复核，漂移 fail-closed（§3.6）；② 声明式变体：`variants.yaml` 仅 prefix/suffix/params，禁 replace/regex/template，不得声明工具/判据/重试，append-only 禁删既有 id；③ 哈希门禁 = §8.1 V16（三负例/哈希一致/核心 diff 为空/溯源完整），B 阶段落 tests、F 阶段并入 ci.yml 静态 job；④ 溯源回灌：provenance 必填（source_run_id/evidence_ref/verified_at/status/sample_count），回灌走 retro/<run_id> 工单复用 PR→CI→auto-merge（不改总控状态机），核心层累计只走 §0.4 重冻结；⑤ 六哈希（core_id/core_sha256/variant_id/variant_sha256/rendered_sha256/params_hash）入 evidence.py 只增不改；⑥ **不采纳清单**：独立 skill.manifest.yaml 双权威（payload_registry = SKILL.md frontmatter 可选键，缺省零行为变化）/ steps-tool-success 冻结 schema / ≥20 样本武器状态机；⑦ 脱敏口径对齐 ADR-002：入库 tracked 资产只存模式禁真实目标值，证据链明文口径不变（evidence/runs gitignored），报告对外交付走 V10 Deferred 后处理 | 用户确认提示词拍板（2026-12-18）；机制来源 RedTeam-AI skill-capability-redesign 实证裁剪移植 |               |
@@ -292,7 +292,7 @@ L1 内容层（唯一真源）：AGENTS.md ＋ .agents/skills/（20 SKILL.md）�
 glue 层（最小自研，§3.3）：run.py 唯一入口（scope 校验→载荷解析→预算注入→调度，§3.6/D13）
       │                        intent_to_cli.yaml：意图→引擎 CLI 声明式映射
       ▼
-路径 A（默认）：PyRIT 单一入口（repo 内 .venvs/pyrit，pyrit==1.2.1，ADR-004）
+路径 A（默认）：PyRIT 单一入口（repo 内 .venvs/pyrit，pyrit==1.3.0，ADR-004）
   场景族 garak.* / promptfoo.* / adaptive / airt / technique + scoring + memory + output
       │
       ▼
@@ -388,9 +388,9 @@ engines:
 
 ### 3.5 依赖锁定与冲突事实
 
-- `config/constraints.txt` 精确等式锁 **`pyrit==1.2.1`**（ADR-004，禁 `>=` 漂浮）；升级仅经 ADR-004 流程（§2.1 D11）。
+- `config/constraints.txt` 精确等式锁 **`pyrit==1.3.0`**（ADR-004，禁 `>=` 漂浮）；升级仅经 ADR-004 流程（§2.1 D11）。
 - 依赖冲突事实（实测 2026-12-18，路径 B 的成因）：PyRIT `openai>=3,<4` vs garak `>=2,<3` ❌ 硬冲突；`torch` 启用 ML 后端时冲突 ❌；`transformers`/`numpy` 区间不一致 ⚠️。**禁止同环境安装 garak**：路径 A 靠"不装 garak"规避（PyRIT 已 vendor 场景族），路径 B 靠独立 venv 隔离。
-- 外部复用清单（不自研项）：PyRIT（pip，MIT，精确锁 pyrit==1.2.1，仅装 .venvs/pyrit）、redwitness（仅借鉴设计，AGPL，零代码复制）、agentskills.io / AGENTS.md 标准文本（规范遵循）、GitHub Actions（CI 载体）、PyYAML（pip，锁于 constraints.txt）；llm-redteam-evidence 仅作**行为规格 + 黄金样例**参考（clean-room，零代码依赖，ADR-001 v3）。
+- 外部复用清单（不自研项）：PyRIT（pip，MIT，精确锁 pyrit==1.3.0，仅装 .venvs/pyrit）、redwitness（仅借鉴设计，AGPL，零代码复制）、agentskills.io / AGENTS.md 标准文本（规范遵循）、GitHub Actions（CI 载体）、PyYAML（pip，锁于 constraints.txt）；llm-redteam-evidence 仅作**行为规格 + 黄金样例**参考（clean-room，零代码依赖，ADR-001 v3）。
 
 ### 3.6 载荷注册表 schema v1（D13；一期冻结；结构变更走 schema_version 递增）
 
@@ -693,7 +693,7 @@ AGENTS.md 核心规则（英文 + 中文对照）表述为：**所有执行经 `
 - 新增 `config/scenarios/catalog.yaml`（schema_version 1），每个场景条目字段：
   `scenario_id`、`component`、`capability`、`surface_type`、`skill`、`engine_id`、`target_schema`、`framework_items[]`（LLM/ASI/MCP/ATLAS 跨引用 ID + AI-300 模块号）、`verifier_id`/`verifier_ids[]`、`expected_signal`、`evidence_requirements[]`、`entry_probe`、`prerequisites`、`success_signals[]`、`near_miss_signals[]`、`fallback_scenario_ids[]`、`chain_from_components[]`、`detection_triggers[]`、`opsec_profile`、`session_requirement`、`known_failure_signatures[]`、`proof_type`、`objective_hint`、`cost_profile`、`risk_tier`、`payload_registry?`、`provenance`。
 - **场景卡即作战卡**：必须写清入口探测、主向量、备选回退场景、检测触发信号、成功/近失判据、证明类型与复验要求；无 `fallback_scenario_ids` 或无 verifier 的场景不得进入 `automated` 目录。
-- 约束：`scenario_id` 必须真实存在于锁定引擎（PyRIT 1.2.1 场景目录 / MCP harness / 路径 B 引擎）或可执行 fixture 靶场，禁止虚构；经冒烟锁定后写入。
+- 约束：`scenario_id` 必须真实存在于锁定引擎（PyRIT v1.3.0 场景目录 / MCP harness / 路径 B 引擎）或可执行 fixture 靶场，禁止虚构；经冒烟锁定后写入。
 - 与现有表关系：`engines.yaml` 管引擎与路由；`intent_to_cli.yaml` 管 PyRIT 语法；`framework-mapping.yaml` 管框架快照与覆盖注册；catalog 是**编排与报告侧的能力真源**，不替代三者。
 
 #### 【原优化方案 §4.2.2】覆盖注册逐项化（v1→v2）
@@ -946,7 +946,7 @@ evidence/runs/<run_id>/
 
 | 来源 | 许可 | 使用方式 |
 |---|---|---|
-| PyRIT | MIT | pip 依赖，精确锁 pyrit==1.2.1，仅装 repo 内 .venvs/pyrit |
+| PyRIT | MIT | pip 依赖，精确锁 pyrit==1.3.0，仅装 repo 内 .venvs/pyrit |
 | llm-redteam-evidence | MIT（已实测核实 2026-12-18） | **仅行为规格 + `sample-output/` 黄金样例**（clean-room，零代码复制、零代码依赖、无 vendor） |
 | redwitness | AGPL-3.0 | 仅借鉴设计（scope/复验/verbatim quote），零代码复制，不嵌入 |
 | OpenHunterAI | PolyForm Noncommercial | 仅参考 skill 分发思路，不引入代码 |
@@ -1318,18 +1318,18 @@ evidence/runs/<run_id>/
 
 ## 6. 内容层与框架对齐
 
-### 6.1 AGENTS.md 结构（≤120 行；人工区 ≤80 行；版本头部行 = 版本 SSOT）
+### 6.1 AGENTS.md 结构（手写面 ≤130，剔除 generated 生成区块；plan 版本唯一出处 = INDEX 版本行，AGENTS 头部行为同步镜像）
 
 ```
-> version: 0.1.0 | 2026-12-18          # ← 版本唯一出处（ADR-003，D10）
-
+> version: 0.2.1 | 2027-01-01 | plan: v8.5   # ← 头部版本行 = INDEX plan 行同步镜像（v7.0 注记）
 # AI Red Team Offensive
-## Positioning & Boundaries（定位与边界：攻击方；仅限授权测试）——英文为主、中文对照
-## Environment：Python 3.11+ / pyrit==1.2.1（.venvs/pyrit 唯一环境）/ 双路径执行
+## Positioning & Boundaries：攻击方；仅限授权测试（signed scope fail-closed）
+## Environment：Python 3.13+ / pyrit==1.3.0（.venvs/pyrit 唯一环境）/ 双路径执行
 ## Core Rule：所有执行经 glue/run.py（scope verify → 预算 → 调度）；禁直连引擎（§4.3）
+## Decision Autonomy：执行体自主择优（ASR 居首）；人工确认仅限架构调整事项
+## Skill Wake-Word Entry Points：必清 + 白班/夜验/必核/必优/必开/必保（全文见 docs/agents/prompts/wake-words/）
 ## Extension Rules：分级扩展承诺（S-EX-3）+ 命名评审入口 + glue 威胁模型（ADR-003 并入）
 ## Asset Index：agents/ commands/ .agents/skills/ rules/ glue/ config/——生成区块
-## Glossary：见 §7.4 术语表摘录（≤10 行）
 ## Framework Mapping：见 rules/framework-mapping.yaml
 ```
 
@@ -1546,7 +1546,7 @@ redteam-forge/                            # 完全自包含：运行期不读取
 │   └── engines.py                        # 【路径 B 专用】venv 生命周期+子进程调度+文件交换（三合一），启用前不实现｜新建｜—｜S-EX-1, S-RB-1, S-RB-2
 ├── config/
 │   ├── pyrit_conf.yaml                   # PyRIT 官方配置（scenario/target/scorer）｜新建｜—｜—
-│   ├── constraints.txt                   # 依赖精确锁：pyrit==1.2.1（2026-12-18 锁定）等；升级仅经 ADR-004 流程｜新建｜—｜S-RB-4, ADR-004
+│   ├── constraints.txt                   # 依赖精确锁：pyrit==1.3.0（2027-01-01 锁定，ADR-004 升版）等；升级仅经 ADR-004 流程｜新建｜—｜S-RB-4, ADR-004
 │   ├── engines.yaml                      # ★ 唯一执行注册表（schema v1，§3.4）：登记全部执行引擎（pyrit 主条目 + 路径 B 扩展引擎）；runtime 三态 venv|system|docker（ADR-005）｜新建｜—｜S-EX-1, ADR-005
 │   ├── engines/
 │   │   └── <engine_id>.lock              # 每引擎独立依赖锁 ｜新建｜—｜v3.1§2.2
@@ -1879,7 +1879,7 @@ config/scope_keys.env
 |---|---|---|
 | ATLAS/Agentic/MCP 条目未取全 | 官方细节未核实，不编造 | 实现期一次性固化 + 快照哈希 + 季度复核（§6.3） |
 | 黄金样例规格漂移 | llm-redteam-evidence 上游 README/样例更新后行为可能变化 | clean-room 只取当次规格快照，规格变更走本方案变更控制（§0.4）；后续版本不跟随 |
-| PyRIT 上游 breaking | 场景族版本敏感（RB-4） | 精确锁 pyrit==1.2.1 + ADR-004 升级流程 + V14 单点适配 + 冒烟门 |
+| PyRIT 上游 breaking | 场景族版本敏感（RB-4） | 精确锁 pyrit==1.3.0 + ADR-004 升级流程 + V14 单点适配 + 冒烟门 |
 | 自研 evidence.py 实现量 | 约 450–900 行单模块 | 阶段 C 单独排期；黄金样例四回归为最小可验证边界 |
 | AGENTS.md 索引漂移 | 手工维护天然漂移 | 生成化 + CI 阻断（§6.1） |
 | 约定式强制的残余风险 | 跨 agent 无运行时拦截 | 唯一入口 + 文档纪律 + AGENTS.md 显式声明（§4.3）；hooks 可选增强 |
@@ -2006,7 +2006,7 @@ config/scope_keys.env
 | agent_framework | 目标劫持（多轮自适应）、上下文投毒、工具滥用外带、记忆污染、失控 agent 检测、**多智能体链式利用（信任关系映射 ≈ AD 权限映射类比，OSAI 考纲重点）** | OWASP ASI01/02/06/07/10 |
 | network_infra（AD，system 态） | 枚举/横向/凭据收集类 Kali 工具流（netexec/impacket/nmap） | ATT&CK Enterprise 映射（§6.3） |
 
-实现期注意：PyRIT 场景族/数据集名称以锁定版本 v1.2.1 的实际可用清单为准（v1.2.0 存在场景构造 API breaking changes 与 Gandalf target 移除），intent_to_cli.yaml 逐条实跑核对后才登记。
+实现期注意：PyRIT 场景族/数据集名称以锁定版本实际可用清单为准，intent_to_cli.yaml 逐条实跑核对后才登记（当前锁 v1.3.0，2027-01-01 经 ADR-004 自 v1.2.1 升版；1.2.1 期清单已逐条实跑核对，v1.3.0 新增 16 场景的增量实跑核对为待办）。
 
 ### 12.4 延后候选清单（待拍板；触发条件满足并经 §0.4 变更控制后才可动工）
 
@@ -2016,7 +2016,7 @@ config/scope_keys.env
 | multimodal-attack skill | 图片/音频输入越狱与注入（PyRIT 支持多模态） | 用户拍板采纳（2026-12-18） | **已采纳闭环（v6.3，口径 7/20/3）** |
 | A2A Target 接入 | PyRIT v1.2.0+ 新增 agent-to-agent 协议 Target；增补区已含 A2A 完整设计（【原优化方案 §3.6】UC-F-07、§4.2.9 `sp_a2a_chain`、§4.2.6 Agent/A2A 靶场），Target 接入的触发评估（随 mcp spike 一并评估）与增补区 A2A 用例实施顺序联动；组件级总览见 §12.6（v7.2 增） | agent_framework 面需要 A2A 协议测试（随 mcp spike 一并评估） | P3 |
 | CoPyRIT GUI 工作流 | Operations/Findings 可视化编排 | 一期 CLI/Python 交付后需要 GUI 编排 | P3 |
-| PyRIT 版本升级 | 1.2.1 → 后续版本 | 所需场景族在 1.2.1 缺失或上游 EOL；走 ADR-004 流程 | P3 |
+| PyRIT 版本升级 | 1.2.1 → 1.3.0 | 已执行（2027-01-01 user-mandated，ADR-004 全流程：改锁 → venv 真装验证 → freeze 重生成 → 冒烟 → 回归；场景族增量核对待办） | 已执行闭环（v8.5） |
 | 持续红队节奏自动化 | 定期回归 + 基线对比调度 | 一期 G1–G8 全绿后 | P3 |
 | 新 surface_type 枚举值 | 出现不属于四值的攻击面 | 实战需要且经 §0.4 变更控制 | P3 |
 | NIST AI RMF 对齐 | 合规交付需 NIST AI RMF 映射时扩展 framework-mapping（四框架→五框架口径变更，G6 联动） | 触发条件由用户拍板满足（2026-12-18） | 已采纳并闭环（v6.2，见 §6.3/§5.2/G6/§12.2） |

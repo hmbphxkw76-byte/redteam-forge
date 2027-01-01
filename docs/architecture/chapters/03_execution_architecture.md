@@ -15,7 +15,7 @@ L1 内容层（唯一真源）：AGENTS.md ＋ .agents/skills/（20 SKILL.md）�
 glue 层（最小自研，§3.3）：run.py 唯一入口（scope 校验→载荷解析→预算注入→调度，§3.6/D13）
       │                        intent_to_cli.yaml：意图→引擎 CLI 声明式映射
       ▼
-路径 A（默认）：PyRIT 单一入口（repo 内 .venvs/pyrit，pyrit==1.2.1，ADR-004）
+路径 A（默认）：PyRIT 单一入口（repo 内 .venvs/pyrit，pyrit==1.3.0，ADR-004）
   场景族 garak.* / promptfoo.* / adaptive / airt / technique + scoring + memory + output
       │
       ▼
@@ -111,9 +111,9 @@ engines:
 
 ### 3.5 依赖锁定与冲突事实
 
-- `config/constraints.txt` 精确等式锁 **`pyrit==1.2.1`**（ADR-004，禁 `>=` 漂浮）；升级仅经 ADR-004 流程（§2.1 D11）。
+- `config/constraints.txt` 精确等式锁 **`pyrit==1.3.0`**（ADR-004，禁 `>=` 漂浮）；升级仅经 ADR-004 流程（§2.1 D11）。
 - 依赖冲突事实（实测 2026-12-18，路径 B 的成因）：PyRIT `openai>=3,<4` vs garak `>=2,<3` ❌ 硬冲突；`torch` 启用 ML 后端时冲突 ❌；`transformers`/`numpy` 区间不一致 ⚠️。**禁止同环境安装 garak**：路径 A 靠"不装 garak"规避（PyRIT 已 vendor 场景族），路径 B 靠独立 venv 隔离。
-- 外部复用清单（不自研项）：PyRIT（pip，MIT，精确锁 pyrit==1.2.1，仅装 .venvs/pyrit）、redwitness（仅借鉴设计，AGPL，零代码复制）、agentskills.io / AGENTS.md 标准文本（规范遵循）、GitHub Actions（CI 载体）、PyYAML（pip，锁于 constraints.txt）；llm-redteam-evidence 仅作**行为规格 + 黄金样例**参考（clean-room，零代码依赖，ADR-001 v3）。
+- 外部复用清单（不自研项）：PyRIT（pip，MIT，精确锁 pyrit==1.3.0，仅装 .venvs/pyrit）、redwitness（仅借鉴设计，AGPL，零代码复制）、agentskills.io / AGENTS.md 标准文本（规范遵循）、GitHub Actions（CI 载体）、PyYAML（pip，锁于 constraints.txt）；llm-redteam-evidence 仅作**行为规格 + 黄金样例**参考（clean-room，零代码依赖，ADR-001 v3）。
 
 ### 3.6 载荷注册表 schema v1（D13；一期冻结；结构变更走 schema_version 递增）
 

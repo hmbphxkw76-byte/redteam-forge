@@ -59,7 +59,7 @@ redteam-forge/                            # 完全自包含：运行期不读取
 │   └── engines.py                        # 【路径 B 专用】venv 生命周期+子进程调度+文件交换（三合一），启用前不实现｜新建｜—｜S-EX-1, S-RB-1, S-RB-2
 ├── config/
 │   ├── pyrit_conf.yaml                   # PyRIT 官方配置（scenario/target/scorer）｜新建｜—｜—
-│   ├── constraints.txt                   # 依赖精确锁：pyrit==1.2.1（2026-12-18 锁定）等；升级仅经 ADR-004 流程｜新建｜—｜S-RB-4, ADR-004
+│   ├── constraints.txt                   # 依赖精确锁：pyrit==1.3.0（2027-01-01 锁定，ADR-004 升版）等；升级仅经 ADR-004 流程｜新建｜—｜S-RB-4, ADR-004
 │   ├── engines.yaml                      # ★ 唯一执行注册表（schema v1，§3.4）：登记全部执行引擎（pyrit 主条目 + 路径 B 扩展引擎）；runtime 三态 venv|system|docker（ADR-005）｜新建｜—｜S-EX-1, ADR-005
 │   ├── engines/
 │   │   └── <engine_id>.lock              # 每引擎独立依赖锁 ｜新建｜—｜v3.1§2.2

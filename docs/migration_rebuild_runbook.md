@@ -36,10 +36,10 @@
 python -m venv .venvs/pyrit
 # 解释器路径按平台取其一：Windows .venvs/pyrit/Scripts/python.exe · POSIX .venvs/pyrit/bin/python
 .venvs/pyrit/Scripts/python.exe -m pip install -r config/constraints.txt   # POSIX 用 bin/python
-.venvs/pyrit/Scripts/python.exe -m pip freeze | grep -qx 'pyrit==1.2.1'    # QA-B-05 钉版核验
+.venvs/pyrit/Scripts/python.exe -m pip freeze | grep -qx 'pyrit==1.3.0'    # QA-B-05 钉版核验
 ```
 
-`config/constraints.txt` 基线 = `pyrit==1.2.1` + `PyYAML==6.0.5` 精确等式锁；Python 基线 3.13.13+；升级仅走 ADR-004 变更控制流程。
+`config/constraints.txt` 基线 = `pyrit==1.3.0` + `PyYAML==6.0.5` 精确等式锁；Python 基线 3.13.13+；升级仅走 ADR-004 变更控制流程。
 
 **10 venv × lock 对照**（`config/engines/*.lock`，`config/engines.yaml` `install_spec` 逐一指向）：
 
@@ -104,7 +104,7 @@ git push origin HEAD:refs/heads/rebuild-probe && git push origin --delete rebuil
 ## 五、重建后核验清单（fail-closed · 全过才算重建完成）
 
 1. `git status --porcelain` 干净且分支 `main`；
-2. `.venvs/pyrit` 解释器 `pip freeze | grep -qx 'pyrit==1.2.1'`；
+2. `.venvs/pyrit` 解释器 `pip freeze | grep -qx 'pyrit==1.3.0'`；
 3. `python scripts/verify_install_closure.py` 闭包 PASS；
 4. `.venvs/pyrit/.../python scripts/run_full_suite.py` 全量 EXIT_CODE = 0；
 5. `gh auth status` 账号/scopes 正确 + `git push --dry-run` 通过；

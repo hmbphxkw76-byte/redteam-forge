@@ -33,7 +33,7 @@ section: "12"
 | agent_framework | 目标劫持（多轮自适应）、上下文投毒、工具滥用外带、记忆污染、失控 agent 检测、**多智能体链式利用（信任关系映射 ≈ AD 权限映射类比，OSAI 考纲重点）** | OWASP ASI01/02/06/07/10 |
 | network_infra（AD，system 态） | 枚举/横向/凭据收集类 Kali 工具流（netexec/impacket/nmap） | ATT&CK Enterprise 映射（§6.3） |
 
-实现期注意：PyRIT 场景族/数据集名称以锁定版本 v1.2.1 的实际可用清单为准（v1.2.0 存在场景构造 API breaking changes 与 Gandalf target 移除），intent_to_cli.yaml 逐条实跑核对后才登记。
+实现期注意：PyRIT 场景族/数据集名称以锁定版本实际可用清单为准，intent_to_cli.yaml 逐条实跑核对后才登记（当前锁 v1.3.0，2027-01-01 经 ADR-004 自 v1.2.1 升版；1.2.1 期清单已逐条实跑核对，v1.3.0 新增 16 场景的增量实跑核对为待办）。
 
 ### 12.4 延后候选清单（待拍板；触发条件满足并经 §0.4 变更控制后才可动工）
 
@@ -43,7 +43,7 @@ section: "12"
 | multimodal-attack skill | 图片/音频输入越狱与注入（PyRIT 支持多模态） | 用户拍板采纳（2026-12-18） | **已采纳闭环（v6.3，口径 7/20/3）** |
 | A2A Target 接入 | PyRIT v1.2.0+ 新增 agent-to-agent 协议 Target；增补区已含 A2A 完整设计（【原优化方案 §3.6】UC-F-07、§4.2.9 `sp_a2a_chain`、§4.2.6 Agent/A2A 靶场），Target 接入的触发评估（随 mcp spike 一并评估）与增补区 A2A 用例实施顺序联动；组件级总览见 §12.6（v7.2 增） | agent_framework 面需要 A2A 协议测试（随 mcp spike 一并评估） | P3 |
 | CoPyRIT GUI 工作流 | Operations/Findings 可视化编排 | 一期 CLI/Python 交付后需要 GUI 编排 | P3 |
-| PyRIT 版本升级 | 1.2.1 → 后续版本 | 所需场景族在 1.2.1 缺失或上游 EOL；走 ADR-004 流程 | P3 |
+| PyRIT 版本升级 | 1.2.1 → 1.3.0 | 已执行（2027-01-01 user-mandated，ADR-004 全流程：改锁 → venv 真装验证 → freeze 重生成 → 冒烟 → 回归；场景族增量核对待办） | 已执行闭环（v8.5） |
 | 持续红队节奏自动化 | 定期回归 + 基线对比调度 | 一期 G1–G8 全绿后 | P3 |
 | 新 surface_type 枚举值 | 出现不属于四值的攻击面 | 实战需要且经 §0.4 变更控制 | P3 |
 | NIST AI RMF 对齐 | 合规交付需 NIST AI RMF 映射时扩展 framework-mapping（四框架→五框架口径变更，G6 联动） | 触发条件由用户拍板满足（2026-12-18） | 已采纳并闭环（v6.2，见 §6.3/§5.2/G6/§12.2） |

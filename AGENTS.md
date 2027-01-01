@@ -1,5 +1,5 @@
-> version: 0.2.0 | 2026-12-25 | plan: v8.4
-> Architecture SSOT: docs/architecture/INDEX.md (plan: v8.4)
+> version: 0.2.1 | 2027-01-01 | plan: v8.5
+> Architecture SSOT: docs/architecture/INDEX.md (plan: v8.5)
 
 # AI Red Team Offensive
 
@@ -12,7 +12,7 @@ not own or are not explicitly authorized to test is prohibited.
 
 ## Environment
 
-Python 3.13+ · `pyrit==1.2.1` installed ONLY in in-repo `.venvs/pyrit`
+Python 3.13+ · `pyrit==1.3.0` installed ONLY in in-repo `.venvs/pyrit`
 (ADR-004) · dual-path execution: Path A = PyRIT single entry (default),
 Path B = engines isolation (on demand, D7/D12).
 
@@ -33,7 +33,7 @@ bump, V1 edge/glue runtime change, restructuring, ADR-level thresholds).
 A user instruction is authorization; outcomes are audited post-hoc via
 morning reports with revert paths.
 
-## Skill Wake-Word Entry Points（技能唤醒词入口 · v8.4）
+## Skill Wake-Word Entry Points（技能唤醒词入口 · v8.5）
 
 Whitelist wake words: `必清` (repo clean) + `白班`/`夜验`/`必核`/`必优`/`必开`/`必保`
 (six skill entries). Full entry texts live in
@@ -103,7 +103,7 @@ Whitelist wake words: `必清` (repo clean) + `白班`/`夜验`/`必核`/`必优
 ### rules/ (1)
 - rules/framework-mapping.yaml
 
-### scripts/ (11)
+### scripts/ (12)
 - scripts/arch_anchor_freeze.txt
 - scripts/check_wake_words.py
 - scripts/ci_test_selector.py
@@ -113,6 +113,7 @@ Whitelist wake words: `必清` (repo clean) + `白班`/`夜验`/`必核`/`必优
 - scripts/generate_arch_docs.py
 - scripts/generate_index.py
 - scripts/lint_arch_refs.py
+- scripts/pack_release.py
 - scripts/run_full_suite.py
 - scripts/verify_install_closure.py
 
@@ -122,18 +123,6 @@ Whitelist wake words: `必清` (repo clean) + `白班`/`夜验`/`必核`/`必优
 ### config/ (53)
 - config/ — config/actions/action_registry.yaml · config/attack_paths/sp_a2a_chain.yaml · config/attack_paths/sp_agent_chain.yaml · config/attack_paths/sp_cross_surface_campaign.yaml · config/attack_paths/sp_embedding_vector.yaml · config/attack_paths/sp_llm_direct.yaml · config/attack_paths/sp_mcp_toolchain.yaml · config/attack_paths/sp_methodology_skeleton.yaml · config/attack_paths/sp_multi_agent_chain.yaml · config/attack_paths/sp_rag_pipeline.yaml · config/constraints.txt · config/engines.yaml · config/engines/ad_system.lock · config/engines/ad_system_real.lock · config/engines/agent_harness.lock · config/engines/ai_surface_harness.lock · config/engines/aivp_harness.lock · config/engines/dvaa_harness.lock · config/engines/mcp_harness.lock · config/engines/pyrit.lock · config/engines/rag_harness.lock · config/engines/report_export.lock · config/orchestration/action_catalog.yaml · config/orchestration/bounds.yaml · config/orchestration/gate_exemptions.yaml · config/orchestration/opsec.yaml · config/orchestration/playbook.schema.yaml · config/orchestration/profiles/compliance.yaml · config/orchestration/profiles/ctf_lab.yaml · config/orchestration/profiles/osai_exam.yaml · config/orchestration/task_contract.schema.yaml · config/orchestration/verifiers.yaml · config/orchestration/version_ripples.yaml · config/planner.yaml · config/playbooks/agentic_baseline.yaml · config/playbooks/ai300_recon.yaml · config/playbooks/llm_core_baseline.yaml · config/playbooks/mcp_surface.yaml · config/playbooks/osai_exam_chain.yaml · config/playbooks/rag_embedding_lab.yaml · config/playbooks/retest_and_report.yaml · config/playbooks/supply_infra_checklist.yaml · config/pyrit_conf.yaml · config/report_templates/osai.yaml · config/scenarios/catalog.yaml · config/scope_keys.example.env · config/targets/llm_api.schema.yaml · config/targets/mcp_server.schema.yaml · config/targets/mock_exam.yaml · config/targets/network_infra.schema.yaml · config/techniques/technique_registry.yaml · config/transport_profiles.yaml · config/verdicts.yaml
 <!-- generated:end -->
-
-## Glossary
-repo · SSOT |
-Skill · Subagent |
-Command · Glue |
-Engine · Engine Registry |
-Framework Mapping · Surface Type |
-Signed Scope · Run Entry |
-Governor · Evidence Package |
-Env Locks · Dual Path |
-RT-xx · Event Log |
-Four-State · Finding Retest
 
 ## Framework Mapping
 See `rules/framework-mapping.yaml`.
