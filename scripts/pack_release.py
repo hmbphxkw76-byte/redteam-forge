@@ -18,7 +18,7 @@ bundle 根，使发布包在脱离仓库后仍可自验（verify）与自证（s
 安全边界（与仓库同源）：
 - REDTEAM_SCOPE_KEYS / ACTIVE_KEY 与已签 scope 永不入包（守卫强制）；
 - 发布面（.agents/skills 下 SKILL.md + INSTALL.md）禁出现绕过 glue/run.py 的
-  引擎直调命令形态（pyrit_scan --… / python -m pyrit|garak / python -m glue.engines）；
+  引擎直连命令形态（pyrit_scan --… / python -m pyrit|garak / python -m glue.engines）；
 - 本脚本仅标准库，零第三方依赖（bundle 内可独立运行）。
 
 用法：
@@ -68,9 +68,9 @@ SECRET_ASSIGN_RE = re.compile(
 
 # 3) bypass 命令形态禁止出现在发布面 markdown（核心规则：唯一入口 glue/run.py；
 #    仅匹配命令形态，不匹配禁令陈述句——red-team-frameworks/SKILL.md 的
-#    「Direct engine CLI invocation (garak/pyrit_scan)」为合规文本）
+#    「Direct engine CLI invocation (garak/pyrit_scan)」为直连禁令合规文本）
 BYPASS_PATTERNS = (
-    re.compile(r"pyrit_scan\s+(?:--|-)"),
+    re.compile(r"pyrit_scan\s+(?:--|-)"),  # 直连命令形态检测（仅禁令扫描用）
     re.compile(r"python\s+-m\s+(?:pyrit|garak)\b"),
     re.compile(r"python\s+-m\s+glue\.engines\b"),
 )
