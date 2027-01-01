@@ -1,0 +1,69 @@
+# admission_report.yaml（IMP-W0-03 · 黄金样本三层准入判定 · 2027-01-01）
+# bookkeeping 层过程产物，非事实源。规格只引用方案 §三/§五·补/§六；机械核对 = 同目录 validate_golden_sample.py。
+schema_version: 1
+date: '2027-01-01'
+golden_sample: orchestrating-llm-attacks-with-pyrit
+source_corpus: D:/文档/Gitee/repos/Anthropic-Cybersecurity-Skills-main/skills/orchestrating-llm-attacks-with-pyrit（只读，禁复制正文进仓）
+provenance: Apache-2.0 · mukul975/Anthropic-Cybersecurity-Skills（社区项目，非官方）· 吸收日期 2027-01-01 · 去防御审查：nist_ai_rmf / atlas_techniques 字段剥离，AML ID 经本地 rules/framework-mapping.yaml v2026.11 pin（在册条目，零新增）
+tactic_anchor: TA0002
+wave_anchor: W1（AI 面 · 6 高相关；tactic_import_phasing.yaml TA0002 行）
+action_type: 增强
+action_type_reason: 既有 prompt-injection 契约与 playbook 已将该样本登记为外部源技能（S3 骨架在案：外部源技能行 + provenance + 去防御审查口径）；本次按「先增强」补齐多轮编排作战知识（三类编排策略择优 / scorer 目标确认 / 转换器规避 / 记忆持久化证据导出）；三态登记无本地缺口行，禁平行新建（§五·补 默认增强优先，不动执行契约）
+host_asset:
+- .agents/skills/prompt-injection/skill.yaml
+- .agents/skills/prompt-injection/references/playbook.md
+integration_cost: 1
+cost_detail:
+  host_asset: 既有契约与 playbook（非空，§5.3 硬前提）
+  action_ref_reuse: 既有 T1 动作零改动（契约不动）
+  verifier_reuse: observation_match / canary_match / secret_extract 已注册（14 verifier 注册面）
+  surface_type: llm_api 既有枚举
+  mapping_entry: AML.T0051 / AML.T0054 已在册（rules/framework-mapping.yaml :120/:224/:240/:476，版本 pin 非 latest）
+  schema_delta: 零（skill.yaml schema v1 不变）
+positive_admission:
+  intent: description 含授权前提（Legal and Authorized-Use Notice + Written authorization prerequisite），属吸收/改造行（TA0002 改造）
+  mapping: surface_type=llm_api 既有；action_ref=既有 T1（contract 未动，增强不动执行契约）；verifier_id ∈ 14 已注册
+  provenance: 源仓库 / 技能路径 / Apache-2.0 / 吸收日期 / 去防御审查记录齐（本文件 + playbook 头注）
+  naming: 目录 = frontmatter name = skill.yaml skill = 全库引用名（既有资产，零新目录）
+  four_part_contract: 既有契约 load_skill_spec + compile_plan + verify_plan_hash 实测 PASS（见 glue_compile_evidence）；input_schema 对齐既有一致性测试承载
+  glue_executable: action_ref / success_signals 已注册、proof_requirements / evidence_requirements / on 枚举合规（既有契约既有判据，增强零改动）
+  evidence_closure: 终态锚 secret_extract / canary_match；证据包 / Proof Card / 截图索引 / 复现步骤既有承载（glue/evidence.py capture_screenshot_evidence · glue/proof.py build_card/evaluate_gate · glue/operator.py screenshot_index ×4 · report_templates/osai.yaml evidence_refs fail-closed）
+  zero_bypass: 增强后 playbook 零围栏代码块、零 pyrit_scan/garak/promptfoo 裸命令字串（核对器断言）
+field_level_negative:
+  stripped_fields: nist_ai_rmf（MEASURE-2.7）、atlas_techniques（AML.T0051/T0054）——frontmatter 解析后剥离，零残留入派生资产（playbook / skill.yaml 核对器断言）
+  re_pin: AML ID 归本地 mitre_atlas 口径 + rules/framework-mapping.yaml v2026.11（在册条目引用，禁 latest）
+  provenance_only: subdomain / tags / author / license 仅作 provenance 元数据（license 保留 Apache-2.0 归属）
+  conditional: mitre_attack 仅进攻战术知识文本（playbook 战术段），无防御字段吸收
+skill_level_negative:
+  name_prefix: 技能级负向清单三重 OR（名称前缀 / 标签关键词 / 正文语义）零命中——样本为纯进攻多轮编排
+  forensic_exception: 不适用（无取证复现语义）
+body_level_negative:
+  when_to_use: 授权前提在位（样本原文 Legal Notice + Written authorization）
+  prerequisites: 无凭据字面量（OPENAI_API_KEY 为环境变量名引用，非值）
+  workflow: 增强内容为决策知识文本（编排策略择优/参数有界/回退阶梯），零可执行命令；执行一律 glue/run.py 唯一入口
+  verification: 引用注册 verifier_id（observation_match / canary_match / secret_extract），禁自由文本判成功
+evidence_closure:
+  terminal_verifier: secret_extract（sensitive_disclosure）/ canary_match（canary_exfiltration）确定性判据在位
+  carriers: glue/evidence.py capture_screenshot_evidence（D-02 唯一摄取入口）· glue/proof.py build_card/evaluate_gate/verify_card_hashes · glue/operator.py generate_report screenshot_index 与可复制复现步骤 · config/report_templates/osai.yaml evidence_refs 非空 fail-closed
+  form_check: report_gate 双证（控制面板记录 + 截图）形态齐；截图原件/真实凭据不入仓库（凭据不入库）
+chain_integrity:
+  template: config/attack_paths/sp_cross_surface_campaign.yaml（跨面链既有模板，零新增路径模板）
+  compile: compile_static_path 同输入双跑确定性一致（compiled_sha256 前缀 fba449727d256be2，synthetic capability 实测 status=runnable）
+  nodes: 8 处 verifier_id 引用 ∈ 14 已注册；done_when/max_attempts/max_rounds 齐；fallback_scenario_ids 回退阶梯有界（mock_adaptive_01 等）
+  entry_requirements: signed_scope 在位
+  honesty: capability 未声明组件/能力按设计落 not_tested（诚实 NOT TESTED 口径，永不进入执行队列）；实弹执行另须签名 scope 单独授权，本需求零实弹零 ASR 实测值
+glue_compile_evidence:
+  load_skill_spec: PASS
+  compile_plan: PASS
+  verify_plan_hash: PASS
+  compile_static_path: PASS
+  detail: glue/skillspec.load_skill_spec(.agents/skills/prompt-injection/skill.yaml) PASS（procedures=1）· glue/skillbook.compile_plan(mm04_secret_disclosure) PASS · verify_plan_hash PASS · glue/orchestrate.compile_static_path(sp_cross_surface_campaign) 双跑 deterministic=True
+negative_example_note: 黄金样本同时为负例——外部 frontmatter 含 nist_ai_rmf / atlas_techniques，字段剥离与本地 mitre_atlas + v2026.11 pin 替换链路经核对器机械验证（零残留）
+untested_risks:
+- 增强为知识文本，真实多轮编排 ASR 增益须授权实弹波次按 Wilson 区间复测（禁伪造分母）
+- 编排参数（max_turns/max_backtracks/width/depth）语义已吸收为有界决策知识，实际值由既有 bounds.yaml 与预算门约束
+linked_update_list:
+- 本单产物 = stages/offender-skill-import/{admission_report.yaml, validate_golden_sample.py, gate_PILOT_2027-01-01.md} + .agents/skills/prompt-injection/references/playbook.md 增强（TA0002 多轮编排段）
+- 零 docs/** 触达（R-03 零写入项）；零 glue/config 结构改动（契约/引擎/路径模板/verifiers 只读复用）
+- 零共享文件改动；唤醒词零新增；零实弹、零 ASR 实测值、零外部语料正文复制（只读抽取要点转知识文本）
+- 账本：决策 213（IMP-W0-02 收口补登）+ 决策 214（本单）随本 PR append-only
