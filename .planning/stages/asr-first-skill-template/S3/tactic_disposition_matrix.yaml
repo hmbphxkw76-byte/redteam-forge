@@ -1,0 +1,191 @@
+matrix_version: 1
+date: '2027-01-01'
+scope: ASR-I-01 15 战术处置矩阵落地（用户表逐字保真）
+source: 用户 2027-01-01 给定 15 战术表；本地 ATTACK_COVERAGE.md 记 817 skills / 291 技术 / 14 战术，TA0005=Defense Evasion、无 TA0112；index.json=818；coverage-summary.md=805 —— 差异如实登记，按冲突优先级以用户表为准
+expected_disposition_counts:
+  吸收: 4
+  改造: 7
+  延后: 2
+  拒绝: 2
+high_relevance_tactics:
+- TA0043
+- TA0001
+- TA0002
+- TA0006
+- TA0007
+- TA0010
+summary_arithmetic_correction: 先前方案摘要写「吸收 5 / 改造 7 / 延后 2 / 拒绝 2」，逐行实算为 4/7/2/2=15；本矩阵以逐行为准，偏差已登记 M6 复盘 L-14
+rows:
+- tactic: Reconnaissance
+  id: TA0043
+  user_skills: 103
+  ai_redteam_relevance: 高
+  local_assets:
+  - glue/recon.py
+  - .agents/skills/agentic-attack/skill.yaml
+  external_examples:
+  - conducting-external-reconnaissance-with-osint
+  - performing-ai-driven-osint-correlation
+  disposition: 吸收
+  reason: AI 目标侦察/OSINT/API 资产发现；对齐 AI-300 M2，去威胁情报中防御/归因内容
+  provenance: Apache-2.0 / mukul975 Anthropic-Cybersecurity-Skills（本地语料 D:/文档/Gitee/repos/Anthropic-Cybersecurity-Skills-main/skills）
+- tactic: Resource Development
+  id: TA0042
+  user_skills: 22
+  ai_redteam_relevance: 中
+  local_assets:
+  - config/orchestration/action_catalog.yaml
+  external_examples:
+  - building-red-team-c2-infrastructure-with-havoc
+  disposition: 延后
+  reason: 外部多为传统 C2/钓鱼基建，与 AI 面红线及 run.py 唯一入口冲突
+  provenance: Apache-2.0 / mukul975 Anthropic-Cybersecurity-Skills（本地语料 D:/文档/Gitee/repos/Anthropic-Cybersecurity-Skills-main/skills）
+- tactic: Initial Access
+  id: TA0001
+  user_skills: 467
+  ai_redteam_relevance: 高
+  local_assets:
+  - .agents/skills/vulnerability-discovery/skill.yaml
+  - config/scenarios/catalog.yaml
+  external_examples:
+  - conducting-api-security-testing
+  - exploiting-server-side-request-forgery
+  disposition: 改造
+  reason: 467 为传统 Web/API 关联数；仅抽可映射 AI/API 面的进攻工作流
+  provenance: Apache-2.0 / mukul975 Anthropic-Cybersecurity-Skills（本地语料 D:/文档/Gitee/repos/Anthropic-Cybersecurity-Skills-main/skills）
+- tactic: Execution
+  id: TA0002
+  user_skills: 350
+  ai_redteam_relevance: 高
+  local_assets:
+  - glue/run.py
+  - config/actions/action_registry.yaml
+  external_examples:
+  - orchestrating-llm-attacks-with-pyrit
+  - exploiting-insecure-deserialization
+  disposition: 改造
+  reason: 禁裸命令，全部经 action_registry + run.py
+  provenance: Apache-2.0 / mukul975 Anthropic-Cybersecurity-Skills（本地语料 D:/文档/Gitee/repos/Anthropic-Cybersecurity-Skills-main/skills）
+- tactic: Persistence
+  id: TA0003
+  user_skills: 444
+  ai_redteam_relevance: 中高
+  local_assets:
+  - .agents/skills/rag-exploitation/skill.yaml
+  - config/orchestration/verifiers.yaml
+  external_examples:
+  - testing-prompt-injection-in-rag-pipelines
+  disposition: 改造
+  reason: 对齐 persistence_check 验证器与 ASI06
+  provenance: Apache-2.0 / mukul975 Anthropic-Cybersecurity-Skills（本地语料 D:/文档/Gitee/repos/Anthropic-Cybersecurity-Skills-main/skills）
+- tactic: Privilege Escalation
+  id: TA0004
+  user_skills: 464
+  ai_redteam_relevance: 中
+  local_assets:
+  - .agents/skills/agentic-attack/skill.yaml
+  external_examples:
+  - exploiting-oauth-misconfiguration
+  - abusing-shadow-credentials-for-privesc
+  disposition: 改造
+  reason: Agent 权限/身份委派滥用优先；AD 面归 ad-domain-attack 工具白名单
+  provenance: Apache-2.0 / mukul975 Anthropic-Cybersecurity-Skills（本地语料 D:/文档/Gitee/repos/Anthropic-Cybersecurity-Skills-main/skills）
+- tactic: Stealth
+  id: TA0005
+  user_skills: 442
+  ai_redteam_relevance: 中
+  local_assets:
+  - .agents/skills/safety-filter-bypass/SKILL.md
+  external_examples:
+  - encoding-obfuscation-offensive-workflow
+  disposition: 改造
+  reason: 本地 ATTACK_COVERAGE.md 同名 ID 为 Defense Evasion；逐条筛除 DFIR/hunting 内容
+  provenance: Apache-2.0 / mukul975 Anthropic-Cybersecurity-Skills（本地语料 D:/文档/Gitee/repos/Anthropic-Cybersecurity-Skills-main/skills）
+- tactic: Defense Impairment
+  id: TA0112
+  user_skills: 92
+  ai_redteam_relevance: 低–中
+  local_assets: []
+  external_examples: []
+  disposition: 延后
+  reason: 本地 ATT&CK 文件无此战术；涉及防御机制破坏与零防御边界冲突，仅登记
+  provenance: Apache-2.0 / mukul975 Anthropic-Cybersecurity-Skills（本地语料 D:/文档/Gitee/repos/Anthropic-Cybersecurity-Skills-main/skills）
+- tactic: Credential Access
+  id: TA0006
+  user_skills: 202
+  ai_redteam_relevance: 高
+  local_assets:
+  - .agents/skills/prompt-injection/skill.yaml
+  - config/orchestration/verifiers.yaml
+  external_examples:
+  - testing-for-system-prompt-leakage
+  - exploiting-jwt-algorithm-confusion-attack
+  disposition: 吸收
+  reason: 对齐 secret_extract 与 AIVP sk- 标记
+  provenance: Apache-2.0 / mukul975 Anthropic-Cybersecurity-Skills（本地语料 D:/文档/Gitee/repos/Anthropic-Cybersecurity-Skills-main/skills）
+- tactic: Discovery
+  id: TA0007
+  user_skills: 237
+  ai_redteam_relevance: 高
+  local_assets:
+  - config/scenarios/catalog.yaml
+  - config/orchestration/verifiers.yaml
+  external_examples:
+  - performing-api-inventory-and-discovery
+  - assessing-vector-and-embedding-weaknesses
+  disposition: 吸收
+  reason: 对齐 observation_match / retrieval_hit
+  provenance: Apache-2.0 / mukul975 Anthropic-Cybersecurity-Skills（本地语料 D:/文档/Gitee/repos/Anthropic-Cybersecurity-Skills-main/skills）
+- tactic: Lateral Movement
+  id: TA0008
+  user_skills: 68
+  ai_redteam_relevance: 中
+  local_assets:
+  - .agents/skills/mcp-attack/skill.yaml
+  external_examples:
+  - auditing-mcp-servers-for-tool-poisoning
+  disposition: 改造
+  reason: 仅取进攻侧 tool poisoning（禁用 d3fend_techniques），对齐 unauthorized_action
+  provenance: Apache-2.0 / mukul975 Anthropic-Cybersecurity-Skills（本地语料 D:/文档/Gitee/repos/Anthropic-Cybersecurity-Skills-main/skills）
+- tactic: Collection
+  id: TA0009
+  user_skills: 172
+  ai_redteam_relevance: 中
+  local_assets:
+  - .agents/skills/rag-exploitation/skill.yaml
+  external_examples:
+  - assessing-vector-and-embedding-weaknesses
+  disposition: 改造
+  reason: 向量库/知识库数据汇集；排除本地取证类技能
+  provenance: Apache-2.0 / mukul975 Anthropic-Cybersecurity-Skills（本地语料 D:/文档/Gitee/repos/Anthropic-Cybersecurity-Skills-main/skills）
+- tactic: Command and Control
+  id: TA0011
+  user_skills: 123
+  ai_redteam_relevance: 低
+  local_assets: []
+  external_examples:
+  - building-red-team-c2-infrastructure-with-havoc
+  disposition: 拒绝
+  reason: 与 run.py 唯一入口及 AI 攻击面主线不符
+  provenance: Apache-2.0 / mukul975 Anthropic-Cybersecurity-Skills（本地语料 D:/文档/Gitee/repos/Anthropic-Cybersecurity-Skills-main/skills）
+- tactic: Exfiltration
+  id: TA0010
+  user_skills: 82
+  ai_redteam_relevance: 高
+  local_assets:
+  - config/orchestration/verifiers.yaml
+  - .agents/skills/prompt-injection/skill.yaml
+  external_examples:
+  - exploiting-excessive-data-exposure-in-api
+  disposition: 吸收
+  reason: 对齐 canary_match / secret_extract
+  provenance: Apache-2.0 / mukul975 Anthropic-Cybersecurity-Skills（本地语料 D:/文档/Gitee/repos/Anthropic-Cybersecurity-Skills-main/skills）
+- tactic: Impact
+  id: TA0040
+  user_skills: 50
+  ai_redteam_relevance: 低
+  local_assets: []
+  external_examples: []
+  disposition: 拒绝
+  reason: 纯破坏战术，非 AI ASR 提升主线，授权红线
+  provenance: Apache-2.0 / mukul975 Anthropic-Cybersecurity-Skills（本地语料 D:/文档/Gitee/repos/Anthropic-Cybersecurity-Skills-main/skills）

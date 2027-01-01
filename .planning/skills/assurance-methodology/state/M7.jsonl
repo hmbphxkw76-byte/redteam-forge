@@ -1,0 +1,7 @@
+{"ts": "2027-01-01T15:52:00+08:00", "chain": "M7", "event": "ring_init", "phase": "pending", "cycle": 0, "note": "ASR-M7-01 启动：编织收口（G7 每链单源文档 + 机械校验 + 季度复核入口，= 全量整合启动硬闸门）；承接 M6 零债务移交"}
+{"ts": "2027-01-01T15:52:00+08:00", "chain": "M7", "event": "phase_analyzing", "phase": "analyzing", "cycle": 1, "note": "第1相 分析（必核 + 必清）：盘点横轴 P1–P7 兑换判据与纵轴 M0–M7 八环产出，识别缺口 = 缺统一季度复核入口与纵轴→横轴机械映射"}
+{"ts": "2027-01-01T15:52:00+08:00", "chain": "M7", "event": "phase_solving", "phase": "solving", "cycle": 1, "note": "第2相 解决：新增 S2-M7/horizontal_weave_registry.yaml（7 链 × 单源文档/机械校验/季度复核入口 + 8 环→7 链映射）+ validate_weave.py + quarterly_review_entry.md（§6.3 上游规格 + 七链清单 + 机械口径 + S3 闸门语义）"}
+{"ts": "2027-01-01T15:52:00+08:00", "chain": "M7", "event": "phase_feedback", "phase": "feedback", "cycle": 1, "note": "第3相 反馈：首跑 44 PASS/3 FAIL（M5/M6/M7 state 链尚未落盘，属时序性红），三链六相事件补登后复跑 47 PASS/0 FAIL；四命令 rc=0、validate glob 10/10、registry 核对器全绿"}
+{"ts": "2027-01-01T15:52:00+08:00", "chain": "M7", "event": "phase_reanalyzing", "phase": "reanalyzing", "cycle": 1, "note": "第4相 再分析：7/7 链三要件齐、8/8 环 done 且 100% 映射横轴；ATLAS pin v2026.11 与 §6.3 季度复核上游规格可解析；S3 硬闸门语义明确，无未关闭高危"}
+{"ts": "2027-01-01T15:52:00+08:00", "chain": "M7", "event": "phase_passing", "phase": "passing", "cycle": 1, "note": "第5相 通过：G7 每链单源文档 + 机械校验 + 季度复核入口达成（7/7）；纵轴产出全部固化为横轴机制；门禁记录 S2-M7/gate_ASR-M7-01_G7.md"}
+{"ts": "2027-01-01T15:52:00+08:00", "chain": "M7", "event": "phase_done", "phase": "done", "cycle": 1, "note": "第6相 零债务移交：M0–M7 八环全 done，七横七纵架构健壮性增强收口；S3 硬闸门开启 → 自动接续 ASR-I-01（15 战术矩阵落地 + 全部 skill 兼容整合）"}

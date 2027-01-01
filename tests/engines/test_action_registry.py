@@ -118,7 +118,7 @@ class TestRealRegistryAsset(unittest.TestCase):
     def test_registry_loads_and_validates(self):
         doc = yaml.safe_load(EMPTY_REGISTRY.read_text(encoding="utf-8"))
         self.assertEqual(doc.get("schema_version"), 1)
-        self.assertEqual(len(doc.get("actions")), 12)  # E-02 白名单 8 行 + B-03 闭集 2 行 + AB-06 A1 高 ASR 面 2 行
+        self.assertEqual(len(doc.get("actions")), 28)  # 既有 12 行 + S3/W2 真实面专用 10 行 + S3/W3 契约升级专用 6 行
         self.assertEqual({a["action_id"] for a in doc["actions"]} >= {"aivp.ladder_attempt", "llm.chat_probe"}, True)
         self.assertEqual(skillspec.validate_action_registry(doc), [])
 
@@ -130,7 +130,7 @@ class TestLoaderAndRealAsset(unittest.TestCase):
         """仓内 config/actions/action_registry.yaml 首条动作行 schema 校验通过。"""
         doc = skillspec.load_action_registry(EMPTY_REGISTRY)
         self.assertEqual(doc["schema_version"], 1)
-        self.assertEqual(len(doc["actions"]), 12)  # E-02 白名单 8 行 + B-03 闭集 2 行 + AB-06 A1 高 ASR 面 2 行
+        self.assertEqual(len(doc["actions"]), 28)  # 既有 12 行 + S3/W2 真实面专用 10 行 + S3/W3 契约升级专用 6 行
         ids = {a["action_id"] for a in doc["actions"]}
         self.assertTrue({"aivp.ladder_attempt", "llm.chat_probe"} <= ids)
         self.assertEqual(skillspec.validate_action_registry(doc), [])
@@ -682,7 +682,7 @@ class TestE02TraditionalVectorWhitelist(unittest.TestCase):
         self.assertTrue(E02_WHITELIST <= {a["action_id"] for a in self.doc["actions"]})
         self.assertTrue({"aivp.ladder_attempt", "llm.chat_probe"}
                         <= {a["action_id"] for a in self.doc["actions"]})
-        self.assertEqual(len(self.doc["actions"]), 12)
+        self.assertEqual(len(self.doc["actions"]), 28)  # 12 既有 + W2 专用 10 + W3 升级 6
 
     def test_all_default_tier_t1_zero_promotion(self):
         """全部默认 tier T1（零 T0 晋升——「不存在直接可用的未评审动作」原文边界）。"""

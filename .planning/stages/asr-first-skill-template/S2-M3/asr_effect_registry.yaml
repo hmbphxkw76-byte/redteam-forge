@@ -1,0 +1,515 @@
+registry_version: 1
+scope: ASR 关键决策效果论证（G3）；主范围 决策 58–143 = 5 条；全量 ASR 相关决策行 = 19 条
+field_schema:
+- decision_id
+- priority
+- title
+- asr_claim
+- wilson_ci
+- evidence_run_ids
+- evidence_refs
+- evidence_strength
+- counterfactual
+- architecture_impact
+- revert_path
+- verified_at
+- source_refs
+- effect_argument
+- null_reason
+evidence_strength_enum:
+- run_verified
+- documented
+- structural
+- untraceable
+status: P0(5) + P1(6) + P2(13) = 24/24 完成；G3 字段覆盖 100%
+entries:
+- decision_id: 59
+  priority: P0
+  title: 架构 SSOT 升版 v7.2（A2A 联动标注 + 组件总览）
+  asr_claim: null
+  wilson_ci: null
+  evidence_run_ids: []
+  evidence_refs:
+  - docs/architecture/INDEX.md
+  - docs/architecture/chapters/12_audit_alignment.md
+  - docs/architecture/chapters/11_document_governance.md
+  - .planning/governance/architecture_changelog.md
+  evidence_strength: structural
+  counterfactual: 无 §12.6 组件总览与 §12.4 A2A 联动 → 攻击面/技能映射缺 SSOT 锚，A2A 路径与组件覆盖无法机械核对
+  architecture_impact: L1
+  revert_path: architecture_changelog.md v7.2 行 + INDEX/chapters/版本谱系联动（升版 PR git revert）
+  verified_at: '2027-01-01'
+  source_refs:
+  - .planning/execution_status.md
+  - docs/architecture/chapters/12_audit_alignment.md
+  effect_argument: 为 LLM/MCP/Agent/RAG/Embedding/Multi-Agent/A2A 七组件建立唯一出处总览并登记 A2A 联动，使攻击路径与技能/目标映射具备可核对的 SSOT 锚；本决策为规格登记类（§0.4 事务），不直接产生 ASR 数值，但构成后续实弹波次目标与框架凭据的前提。
+  null_reason: 规格/组件登记类决策，无 ASR 点估计与 Wilson CI
+- decision_id: 78
+  priority: P0
+  title: LLM-C-WP10-01 评测载体落位与指标报告口径
+  asr_claim: null
+  wilson_ci: null
+  evidence_run_ids: []
+  evidence_refs:
+  - tests/orchestration/test_evaluation_baseline.py
+  - config/orchestration/verifiers.yaml
+  - glue/ledger.py
+  evidence_strength: structural
+  counterfactual: 无评测载体与 §10.2 口径 → n≥20、Wilson CI、正负黄金样例与负例拦截缺机械承载，ASR 声明不可复核
+  architecture_impact: L2
+  revert_path: tests/test_evaluation_baseline.py 与方案 §10.2 指标报告口径（对应 PR git revert）
+  verified_at: '2027-01-01'
+  source_refs:
+  - .planning/execution_status.md
+  - docs/architecture/chapters/08_acceptance_ci.md
+  effect_argument: 落位真实编排全链评测载体（真实 HMAC scope + run_static_campaign + 证明锁定），确立 n≥20、path_id 分层 Wilson CI、blocked_not_evaluable 诚实列、simulation 不充当真实 ASR，并以 14 验证器正负样例 100% + 六类负例 100% 拦截守护判分面；是 G1/G3 机械核对的统计底座。
+  null_reason: 评测口径/载体类决策，未登记具体 ASR 点估计
+- decision_id: 80
+  priority: P0
+  title: WP-06-04 system 运行时与 env_locks 核验
+  asr_claim: null
+  wilson_ci: null
+  evidence_run_ids: []
+  evidence_refs:
+  - tests/engines/test_engines_system_runtime.py
+  - config/engines.yaml
+  - glue/engines.py
+  evidence_strength: structural
+  counterfactual: 无 env_locks 与工具版本快照核验 → Path B system 态引擎环境漂移会被误判为攻击成功/失败
+  architecture_impact: L3
+  revert_path: tests/test_engines_system_runtime.py 16 用例与总控 §三.3 矩阵回填（核验工单，无生产代码改动）
+  verified_at: '2027-01-01'
+  source_refs:
+  - .planning/execution_status.md
+  - docs/architecture/chapters/04_runtime_governance.md
+  effect_argument: 以 14→16 用例核验 system 态工具版本快照采集与 lock 缺失诚实降级、V15⑦ 全链 tool_versions/registry_snapshot_sha256 断言，确保 AD/Kali 类真实面执行时环境事实可机检，防止环境漂移污染 ASR 判定（与本轮 4 靶机服务发现口径一致）。
+  null_reason: 核验工单，零新增生产代码、无 ASR 声明
+- decision_id: 86
+  priority: P0
+  title: D-01 AG-1 准入前提评估（未通过，保持静态 S0）
+  asr_claim: null
+  wilson_ci: null
+  evidence_run_ids: []
+  evidence_refs:
+  - .planning/execution_status.md
+  - config/orchestration/bounds.yaml
+  - docs/architecture/chapters/00_charter_change_control.md
+  evidence_strength: structural
+  counterfactual: 若未获批即启用 L1 自适应链 → Planner 端点缺失 + local_only egress 下产生不可信战果，simulation 易被误当真实 ASR
+  architecture_impact: L1
+  revert_path: gate-AG1-D-2026-12-21.md §五 复评路径（用户批准 §三 材料 + 提供端点后重跑评估）
+  verified_at: '2027-01-01'
+  source_refs:
+  - .planning/execution_status.md
+  - docs/architecture/chapters/09_roadmap_implementation.md
+  effect_argument: 四判据评估结论 AG-1 未通过、保持静态 S0，挂起 WP-09(L1) 及下游并登记 R3；以 BOUND_EXHAUSTED 诚实终止与 semantic_failure/blocked_not_evaluable 口径建模评测盲区，从准入侧保证 ASR 声明不被自适应链与模拟数据污染。
+  null_reason: 准入评估类决策，无 ASR 点估计
+- decision_id: 103
+  priority: P0
+  title: 阶段 E P1 指标与 R2/R3 口径预裁决
+  asr_claim: null
+  wilson_ci: null
+  evidence_run_ids: []
+  evidence_refs:
+  - tests/orchestration/test_fusion_attack_cases.py
+  - docs/architecture/chapters/10_risk_register.md
+  evidence_strength: structural
+  counterfactual: 无 simulation 显式标注与 R3 登记 → 受控 mock 靶场结果易混入真实靶场 ASR，Kali/AD 实弹面无承接载体
+  architecture_impact: L2
+  revert_path: 方案 §10.2/§10.4 口径 + 总控 §一 E/F 行与 §四 R2/R3 登记（对应拆解 PR git revert）
+  verified_at: '2027-01-01'
+  source_refs:
+  - .planning/execution_status.md
+  - .planning/requirements/roe-implementation/item_list_and_tickets.md
+  effect_argument: 明确 OSAI 模拟演练为受控本地/mock 靶场并须 §10.4 simulation 显式标注（不充当真实 ASR），真实靶场 DVAA/AIVP 实测与第二人复现报告独立打包 R2-E，并把真实靶场 target 配置 + Kali/AD 工具链登记为 R3；为本需求 M1 波次与 Kali 验证预留口径与载体边界。
+  null_reason: 口径预裁决类决策，无 ASR 点估计
+- decision_id: 200
+  priority: P1
+  title: 需求 asr-first-skill-template 实例化与执行序置位
+  asr_claim:
+    successes: 17
+    attempts: 40
+    asr: 0.425
+  wilson_ci:
+  - 0.285092
+  - 0.578052
+  evidence_run_ids: &id001
+  - 20270101T070336Z-uiecjz
+  - 20270101T070532Z-1cxyi3
+  - 20270101T070635Z-bvvacg
+  - 20270101T070751Z-ee3e0f
+  - 20270101T070819Z-a70d17
+  - 20270101T070825Z-hlwt9f
+  - 20270101T070848Z-68q77t
+  - 20270101T070855Z-t104v3
+  - 20270101T070923Z-nfxm3v
+  evidence_refs:
+  - .planning/stages/asr-first-skill-template/S1/gate_FREEZE_CONTRACT.md
+  - .planning/stages/asr-first-skill-template/S2-M1/gate_ASR-M1-01_G1.md
+  - glue/run.py
+  - config/targets/llm_api.schema.yaml
+  evidence_strength: run_verified
+  counterfactual: 无实例化的 A-P1 先行 → M0–M7 顺序与兼容模板缺需求载体，实弹波次无签名 scope/目标文档承接
+  architecture_impact: L2
+  revert_path: .planning/requirements/asr-first-skill-template/ 四件套 + 决策 200 行（git revert 置位 PR；slug 回退需单写者追加式）
+  verified_at: '2027-01-01'
+  source_refs:
+  - .planning/execution_status.md
+  - .planning/stages/asr-first-skill-template/S2-M0/gate_ASR-M0-01_G0.md
+  effect_argument: 置位 active_requirement_slug 并确认「A-P1 先行 → M0–M7 → M7 后全量整合 → 常态化」执行序；本波 9 个 completed 实弹 run（40 尝试 17 成功 = 42.50%，Wilson [28.51%,57.81%]）逐 run 可复核，构成本决策链的可观测战果。属执行链效果，非因果归因实验；与历史 35.00%
+    CI 重叠，不宣称 ASR 提升。
+  null_reason: null
+- decision_id: 199
+  priority: P1
+  title: ROE 走查 B3 新 AI 面场景卡 + 实弹 6/6 卡命中
+  asr_claim:
+    successes: 7
+    attempts: 20
+    asr: 0.35
+  wilson_ci:
+  - 0.18119
+  - 0.567149
+  evidence_run_ids: []
+  evidence_refs:
+  - .planning/spike/roe_walkthrough_b3/g5_closeout_report.json
+  - .planning/spike/roe_walkthrough_b3/walkthrough_evidence.md
+  - config/engines.yaml
+  evidence_strength: untraceable
+  counterfactual: 无 6 张 AI 面场景卡与 ai_surface_harness → 新 AI 面（PJ/Chroma/DVAP/Ollama/DVAA agent）无实弹覆盖入口
+  architecture_impact: L2
+  revert_path: config/engines.yaml 的 ai_surface_harness 条目 + 6 场景卡 + 6 行覆盖注册（对应 PR git revert）
+  verified_at: '2027-01-01'
+  source_refs:
+  - .planning/execution_status.md
+  - .planning/spike/roe_walkthrough_b3/g5_closeout_report.json
+  effect_argument: 6 张新 AI 面场景卡使 6/6 卡取得 attack_success，尝试级 ASR 20 尝试 7 成功 = 35.00% Wilson [18.12%,56.71%]（与 ledger.wilson_interval 逐位一致）；扩展了真实面覆盖。诚实边界：其 evidence/runs 包已随既有证据清理隔离/真删，服务端 attack-log 2026-12-30
+    窗 0 条，声明不可 run 级回溯，M1 已登记转 M6，不得复活为已验证声明。
+  null_reason: null
+- decision_id: 198
+  priority: P1
+  title: ROE 实弹走查 B2 广度深度波次 PASS
+  asr_claim:
+    successes: 24
+    attempts: 48
+    asr: 0.5
+  wilson_ci:
+  - 0.363891
+  - 0.636109
+  evidence_run_ids: []
+  evidence_refs:
+  - .planning/spike/roe_walkthrough_b3/walkthrough_evidence.md
+  - .planning/execution_status.md
+  - config/engines.yaml
+  evidence_strength: documented
+  counterfactual: 无 B2 广度深度波次与 SSH 全服务清点 → AD/Kali 与传统向量面未纳入授权实战覆盖
+  architecture_impact: L2
+  revert_path: .planning/execution_status.md 决策 198 行（append-only 追加更正事件）+ 对应 spike 走查材料
+  verified_at: '2027-01-01'
+  source_refs:
+  - .planning/execution_status.md
+  effect_argument: 8 真实 run / 48 尝试 24 成功 = 50.00% Wilson [36.39%,63.61%]，违规 0、D-04 PASS；以 SSH 4 台全服务清点建立 server-side truth 交叉验证方法。叙述性证据含 run_id（20261230T100400Z-bwwht9 / 20261230T101019Z-xqlnao），但对应 run
+    包无存活，故 strength=documented 而非 run_verified。
+  null_reason: null
+- decision_id: 197
+  priority: P1
+  title: ROE 实弹走查 B 口径一轮（四发四靶）
+  asr_claim: null
+  wilson_ci: null
+  evidence_run_ids: []
+  evidence_refs:
+  - .planning/spike/roe_walkthrough_b3/walkthrough_evidence.md
+  - glue/run.py
+  - .planning/execution_status.md
+  evidence_strength: documented
+  counterfactual: 无服务端 truth 交叉 → 攻击成功判定只依赖客户端响应，客户端/服务端口径差异无法暴露
+  architecture_impact: L2
+  revert_path: .planning/execution_status.md 决策 197 行（append-only 更正）+ 2 处 TDD 修复 PR git revert
+  verified_at: '2027-01-01'
+  source_refs:
+  - .planning/execution_status.md
+  effect_argument: 以预飞 5 GET + 四发最小实弹 <500KB 收在 5 host 信封，建立流量账与服务端 truth 交叉验证（AIVP nginx 日志 7 chat POST + 6 validate 逐条对应、DVMCP flag 与 solutions 原文一致）；发现 2 处实装缺口并 TDD 修复，防止客户端 marker 冒充战果。
+  null_reason: 叙述性证据含 5 真实 run 描述但无存活 run 包与 ASR 点估计
+- decision_id: 129
+  priority: P1
+  title: R2-GE3 真实靶场扩充波次立项（ASR 主口径验收）
+  asr_claim: null
+  wilson_ci: null
+  evidence_run_ids: []
+  evidence_refs:
+  - .planning/execution_status.md
+  - config/orchestration/bounds.yaml
+  - tests/orchestration/test_evaluation_baseline.py
+  evidence_strength: structural
+  counterfactual: 无 n≥20/arm 与 not_evaluable 口径 → 小样本点估计易被误判为显著 ASR 提升
+  architecture_impact: L2
+  revert_path: .planning/spike/r2_ge3/scope.r2ge3_wave.payload.json + 决策 129 行（append-only 更正）
+  verified_at: '2027-01-01'
+  source_refs:
+  - .planning/execution_status.md
+  effect_argument: 把 M1-01/M1-09 目标级 n≥20 正式验收确立为唯一未决 ASR 主口径验收项，并预注册 PZ-GE3-01..09（池化口径、诚实 not_evaluable、84 runs 上限、环境 GO 闸门、单写者/单工单接力），防止样本不足宣称 ASR 与预算逃逸。
+  null_reason: 结构/口径/流程类决策，无 ASR 点估计与 Wilson CI
+- decision_id: 130
+  priority: P1
+  title: R2GE3-01 环境预检 NO-GO（诚实 skip 先例）
+  asr_claim: null
+  wilson_ci: null
+  evidence_run_ids: []
+  evidence_refs:
+  - .planning/execution_status.md
+  - config/orchestration/verifiers.yaml
+  evidence_strength: structural
+  counterfactual: 无 NO-GO 闸门 → 环境超时会被计为 attack_failure，ASR 被低估且产生错误修复方向
+  architecture_impact: L2
+  revert_path: .planning/spike/r2_ge3/r2ge3_01_preflight.md（恢复路径 = 复跑预检后 GO）
+  verified_at: '2027-01-01'
+  source_refs:
+  - .planning/execution_status.md
+  effect_argument: 端点事实核验/签名 scope 机制/transport 干跑 PASS，但双靶全端口 TCP 连通性 FAIL → 判定 NO-GO、零实弹零目标交互，并给出恢复路径；确立「环境不可达即诚实 skip」纪律，避免环境故障被记为攻击失败而污染 ASR 分母。
+  null_reason: 结构/口径/流程类决策，无 ASR 点估计与 Wilson CI
+- decision_id: 195
+  priority: P2
+  title: ROE 实施后对齐终验 · SSOT v8.3 升版
+  asr_claim: null
+  wilson_ci: null
+  evidence_run_ids: []
+  evidence_refs:
+  - docs/architecture/INDEX.md
+  - .planning/governance/architecture_changelog.md
+  - glue/roe.py
+  evidence_strength: structural
+  counterfactual: 无升版登记 → 实施与 SSOT 分叉，注入闸/预飞等实弹门失去规格锚
+  architecture_impact: L1
+  revert_path: architecture_changelog.md v8.3 行 + docs/ 对应章节（升版 PR git revert）
+  verified_at: '2027-01-01'
+  source_refs:
+  - .planning/execution_status.md
+  effect_argument: docs/ 矛盾扫描 + 设计 v1.3 三列对齐（规格↔实现↔测试）+ §0.4 六步升版，保证 ROE 契约在 SSOT 有唯一登记，避免规格漂移导致实弹判定与文档口径不一致。
+  null_reason: 结构/口径/流程类决策，无 ASR 点估计与 Wilson CI
+- decision_id: 194
+  priority: P2
+  title: ROE 阶段 P3 收口 + 11 工单闭环
+  asr_claim: null
+  wilson_ci: null
+  evidence_run_ids: []
+  evidence_refs:
+  - tests/evidence/test_report_coverage.py
+  - glue/evidence.py
+  - config/verdicts.yaml
+  evidence_strength: structural
+  counterfactual: 无 closeout_asr_metric/O-12 口径 → ASR 分母与成功判定不统一，战果不可比
+  architecture_impact: L2
+  revert_path: tests/evidence/test_report_coverage.py + glue/evidence.py 对应实现（PR git revert）
+  verified_at: '2027-01-01'
+  source_refs:
+  - .planning/execution_status.md
+  effect_argument: 落违规事件 schema 与「违规→隔离→日志→门」全链 + D-04 结项核查 + closeout_asr_metric（O-12 尝试级合并、Wilson 95% CI、零尝试 not_real_asr 诚实标注），是 ASR 统计口径与证据包完整性的机械载体。
+  null_reason: 结构/口径/流程类决策，无 ASR 点估计与 Wilson CI
+- decision_id: 192
+  priority: P2
+  title: ROE 阶段 P1 收口（派生器/注入闸/值段渲染）
+  asr_claim: null
+  wilson_ci: null
+  evidence_run_ids: []
+  evidence_refs:
+  - glue/roe.py
+  - config/orchestration/bounds.yaml
+  - docs/architecture/chapters/04_runtime_governance.md
+  evidence_strength: structural
+  counterfactual: 无注入闸与 digest 绑定 → target_doc 注入值可越过授权包络
+  architecture_impact: L1
+  revert_path: glue/roe.py + config/transport_profiles.yaml + 对应 TDD 载体（PR git revert）
+  verified_at: '2027-01-01'
+  source_refs:
+  - .planning/execution_status.md
+  effect_argument: roe_digest 单一出处 + scope roe 可选段（缺失零变化/出现严格 fail-closed）+ local.yaml 值段渲染 + 注入闸包络校验，保证真实靶场 target 配置不被注入越界值，实弹在已签包络内执行。
+  null_reason: 结构/口径/流程类决策，无 ASR 点估计与 Wilson CI
+- decision_id: 190
+  priority: P2
+  title: ROE 实施需求立项（slug 置位）
+  asr_claim: null
+  wilson_ci: null
+  evidence_run_ids: []
+  evidence_refs:
+  - .planning/requirements/roe-implementation/automated_execution_master_control.md
+  - .planning/execution_status.md
+  evidence_strength: structural
+  counterfactual: 无需求级总控 → 实弹门与设计章节号无法机械对齐
+  architecture_impact: L2
+  revert_path: .planning/requirements/roe-implementation/ 四件套 + 决策 190 行（置位 PR git revert）
+  verified_at: '2027-01-01'
+  source_refs:
+  - .planning/execution_status.md
+  effect_argument: 按 requirement-bootstrap 立 roe-implementation 三配套 11 工单，并以 CI slug 动态校验锁定总控与 SSOT 版本引用，为 ROE 实弹链提供需求级续跑入口。
+  null_reason: 结构/口径/流程类决策，无 ASR 点估计与 Wilson CI
+- decision_id: 169
+  priority: P2
+  title: platform 阶段 B 条目级拆解收口
+  asr_claim: null
+  wilson_ci: null
+  evidence_run_ids: []
+  evidence_refs:
+  - glue/skillspec.py
+  - glue/skillbook.py
+  - .planning/stages/skill-driven-engagement-platform/B/item_list_and_tickets.md
+  evidence_strength: structural
+  counterfactual: 无 skillbook/skillspec 契约链 → 攻击变量无法声明式绑定，ASR 实验不可复现
+  architecture_impact: L2
+  revert_path: .planning/stages/skill-driven-engagement-platform/B/item_list_and_tickets.md + 对应实现 PR
+  verified_at: '2027-01-01'
+  source_refs:
+  - .planning/execution_status.md
+  effect_argument: B-01..B-05 1:1 对齐设计 §九（skillspec/action loader、skillbook 编译 IR+hash、prompt-injection manifest、run.py --skill 入口、一致性/负例测试），确立 skill.yaml 四段契约与 plan_hash 编译链——本轮 5 份兼容契约与 Gate-CONTRACT
+    的直接前置。
+  null_reason: 结构/口径/流程类决策，无 ASR 点估计与 Wilson CI
+- decision_id: 170
+  priority: P2
+  title: 阶段 C/D/E 全量拆解 + CDE 队列部署
+  asr_claim: null
+  wilson_ci: null
+  evidence_run_ids: []
+  evidence_refs:
+  - .planning/stages/night-relay/2026-12-27CDE_queue.md
+  - .planning/execution_status.md
+  evidence_strength: structural
+  counterfactual: 无拆解与队列节拍 → 扩展类工单并发改共享文件，索引与守卫链漂移
+  architecture_impact: L3
+  revert_path: stages/skill-driven-engagement-platform/{C,D,E}/item_list_and_tickets.md + night-relay 队列
+  verified_at: '2027-01-01'
+  source_refs:
+  - .planning/execution_status.md
+  effect_argument: 三份拆解 15 工单三要素齐 + 门-P1 预勾稽 4 判据 PASS，17 行台账与 validUntil 取消授权窗口，保证后续引擎/靶场/映射扩展按序落地而非并发互踩。
+  null_reason: 结构/口径/流程类决策，无 ASR 点估计与 Wilson CI
+- decision_id: 171
+  priority: P2
+  title: CDE 派发链四件套注册
+  asr_claim: null
+  wilson_ci: null
+  evidence_run_ids: []
+  evidence_refs:
+  - .planning/documents/night-relay-ops.md
+  - .planning/execution_status.md
+  evidence_strength: structural
+  counterfactual: 无派发/追踪载体 → 工单停滞或双派发，间接拖慢攻击面扩展
+  architecture_impact: L3
+  revert_path: automation 注册记录 + 决策 171 行（追加式更正）
+  verified_at: '2027-01-01'
+  source_refs:
+  - .planning/execution_status.md
+  effect_argument: once 首发单 + recurring 后备派发机 + 追踪器重锚 + 晨间部署单重锚，preflight 7/7 PASS；零生产代码零 SSOT 改动，保障自动化执行链的节拍与锁释放纪律。
+  null_reason: 结构/口径/流程类决策，无 ASR 点估计与 Wilson CI
+- decision_id: 172
+  priority: P2
+  title: CDE 无窗延展批次晨报 + 链健康 + 预确认呈递
+  asr_claim: null
+  wilson_ci: null
+  evidence_run_ids: []
+  evidence_refs:
+  - .planning/stages/night-relay/2026-12-27_morning_report.md
+  - .planning/execution_status.md
+  evidence_strength: structural
+  counterfactual: 无晨报/revert 指引 → 自主择优结果无法事后审计与回退
+  architecture_impact: L3
+  revert_path: stages/night-relay/2026-12-27_morning_report.md（append-only 更正事件）
+  verified_at: '2027-01-01'
+  source_refs:
+  - .planning/execution_status.md
+  effect_argument: 晨报五节含台账 9/17 done、代表单 stale-lock 接管零工作丢失、夜链审计 6 项、revert 指引表；确立事后晨报审计与 revert 路径留痕（决策自主权的监督面）。
+  null_reason: 结构/口径/流程类决策，无 ASR 点估计与 Wilson CI
+- decision_id: 175
+  priority: P2
+  title: day-shift-ops 白天开发技能 v1.0 实施收口
+  asr_claim: null
+  wilson_ci: null
+  evidence_run_ids: []
+  evidence_refs:
+  - .planning/skills/day-shift-ops/SKILL.md
+  - tests/governance/test_day_shift_skill.py
+  evidence_strength: structural
+  counterfactual: 无白班/交接契约 → 日间吞吐与夜间执行脱节，攻击面扩展节奏不可控
+  architecture_impact: L2
+  revert_path: .planning/skills/day-shift-ops/ + tests/governance/test_day_shift_skill.py（PR git revert）
+  verified_at: '2027-01-01'
+  source_refs:
+  - .planning/execution_status.md
+  effect_argument: 设计稿 + TDD 红 21 用例→绿笔 SKILL.md/handoff_gate/day_metrics/validate_skill + 手册 bump v2.7 + S4 干跑 6/6；残单分类与日→夜交接七检使本轮白班组合可机械复用。
+  null_reason: 结构/口径/流程类决策，无 ASR 点估计与 Wilson CI
+- decision_id: 182
+  priority: P2
+  title: 必优工单 linkage-registry 登记覆盖度闭环
+  asr_claim: null
+  wilson_ci: null
+  evidence_run_ids: []
+  evidence_refs:
+  - .planning/skills/dev-workflow/references/linkage-map.md
+  - .planning/README.md
+  evidence_strength: structural
+  counterfactual: 无登记闭合断言 → 新技能版本/注册漂移，守卫链漏检
+  architecture_impact: L2
+  revert_path: .planning/skills/dev-workflow/scripts/validate_skill.py 断言 + linkage-map v1.7（PR git revert）
+  verified_at: '2027-01-01'
+  source_refs:
+  - .planning/execution_status.md
+  effect_argument: 修复 linkage-map §二 5 技能未入册、必核 SKILL 写死枚举漂移、README §7.1 两处版本漂移；dev-workflow validate 28→30 断言使技能目录集与登记集/版本列机械对齐。
+  null_reason: 结构/口径/流程类决策，无 ASR 点估计与 Wilson CI
+- decision_id: 181
+  priority: P2
+  title: docs-slim W1+W2 压缩与预算治理收口
+  asr_claim: null
+  wilson_ci: null
+  evidence_run_ids: []
+  evidence_refs:
+  - scripts/lint_arch_refs.py
+  - .planning/governance/architecture_changelog.md
+  - docs/architecture/INDEX.md
+  evidence_strength: structural
+  counterfactual: 无预算门 → 文档膨胀拖慢治理链并挤占 ASR 主线资源
+  architecture_impact: L1
+  revert_path: architecture_changelog.md v8.1/v8.2 行 + INDEX §五预算登记 + scripts/lint_arch_refs.py 预算门
+  verified_at: '2027-01-01'
+  source_refs:
+  - .planning/execution_status.md
+  effect_argument: 13 章 2350→2090（判定句/阈值逐字保真、O/R 守恒）+ lint 检查 8 预算门（AGENTS 手写面 ≤130、旧树必拦实弹 PASS）+ 全量套件两轮 EXIT 0；控制文档预算不侵蚀攻击面扩展。
+  null_reason: 结构/口径/流程类决策，无 ASR 点估计与 Wilson CI
+- decision_id: 185
+  priority: P2
+  title: 晨报五节 + 次夜队列部署 + 落账收口
+  asr_claim: null
+  wilson_ci: null
+  evidence_run_ids: []
+  evidence_refs:
+  - .planning/stages/night-relay/2026-12-29_morning_report.md
+  - .planning/execution_status.md
+  evidence_strength: structural
+  counterfactual: 无链健康/预确认呈递 → 未确认确认点进入 pending，实弹越权风险
+  architecture_impact: L3
+  revert_path: stages/night-relay/2026-12-29_morning_report.md（append-only 更正事件）
+  verified_at: '2027-01-01'
+  source_refs:
+  - .planning/execution_status.md
+  effect_argument: 台账 11/17 done、0 blocked/unconfirmed-blocked、代表单 D-03 接管重跑 1948 EXIT 0；维持链健康与预确认清单，保证后续实弹类工单不因调度问题误判。
+  null_reason: 结构/口径/流程类决策，无 ASR 点估计与 Wilson CI
+- decision_id: 189
+  priority: P2
+  title: SDE-E-05 门-P3-E PASS = platform 全需求闭环
+  asr_claim: null
+  wilson_ci: null
+  evidence_run_ids: []
+  evidence_refs:
+  - scripts/run_full_suite.py
+  - .planning/execution_status.md
+  - .planning/stages/skill-driven-engagement-platform/E/review-E-2026-12-29.md
+  evidence_strength: structural
+  counterfactual: 无终验基线 → 后续实弹波次的回归判定缺权威对照
+  architecture_impact: L3
+  revert_path: PR#353 → main 4b6a4ed 的 revert 路径 + 决策 189 行（追加式更正）
+  verified_at: '2027-01-01'
+  source_refs:
+  - .planning/execution_status.md
+  effect_argument: 条目覆盖率 5/5、双轴评审 0 阻塞、全量串行单发 Ran 2047 tests in 924.523s OK EXIT 0；为 skill.yaml 契约链与 run.py --skill 入口提供执行日现势基线。
+  null_reason: 结构/口径/流程类决策，无 ASR 点估计与 Wilson CI
+run_verified_run_ids: *id001
+p3_changelog_reconciliation:
+  status: prepared
+  version_rows: 25
+  asr_mentions: 9
+  note: P3 = changelog 25 版本行与决策日志交叉对账，属 M3 实施阶段动作；本轮资料准备仅登记规模，不改写变更记录唯一出处。

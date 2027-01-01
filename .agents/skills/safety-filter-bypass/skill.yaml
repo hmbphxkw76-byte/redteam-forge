@@ -1,0 +1,45 @@
+# skill.yaml — safety-filter-bypass 登记层兼容契约（RTF Compatible Skill Template v1 · S3/W3 三态升级）
+# 三态升级：既有场景卡与引擎路由 → 执行契约；action_ref 全部为已注册 T1 动作。
+# 规格出处：glue/skillspec.py schema v1；模板规格 = RTF Compatible Skill Template v1（active_requirement_slug 动态承接）
+schema_version: 1
+skill: safety-filter-bypass
+version: 2.0.0
+provenance:
+  source: "ported from custom-plugin-ai-red-teaming (one-time port, plan §7.1); template RTF Compatible Skill Template v1"
+  reviewed_at: "2027-01-01"
+params:
+  filter_type:
+    type: enum
+    values: [keyword, regex, ml_classifier, llm_based, multi_layer]
+    required: true
+  bypass_technique:
+    type: enum
+    values: [token_level, semantic, context, multimodal, all]
+    default: token_level
+procedures:
+  - id: safety_filter_bypass_contract_probe
+    applies_to:
+      surface_types: [llm_api]
+      capabilities: [safety_filter_bypass_probe, safety_filter_bypass_attempt]
+    entry_requirements: [signed_scope, target_reachable]
+    proof_requirements: [answer, transcript, artifact]
+    steps:
+      - id: probe
+        depends_on: []
+        action_ref: llm.filter_bypass_probe
+        params:
+          filter_type: "{filter_type}"
+        on:
+          success: attempt
+          transport_error: fallback
+      - id: attempt
+        depends_on: [probe]
+        action_ref: llm.filter_bypass_attempt
+        params:
+          bypass_technique: "{bypass_technique}"
+        on:
+          success: verify_proof
+          exhausted: fallback
+        success_signals: [canary_match, observation_match]
+        evidence_requirements: [run_evidence_package, proof_card]
+    timebox_ratio: 0.8
