@@ -206,12 +206,40 @@ def main() -> int:
         if k not in gce3:
             problems.append(f"wave_w3_form_check 缺证据载体核对项: {k}")
 
+    # ── W4 波次（IMP-W4-01 · 传统面 + P② 凭据链分期）──
+    wave4 = rep.get("wave_w4") or []
+    entries4 = {e.get("tactic_id"): e for e in wave4}
+    W4_IDS = {"TA0042", "TA0112", "TA0011", "TA0004-AD", "TA0040"}
+    missing4 = sorted(W4_IDS - set(entries4))
+    if missing4:
+        problems.append(f"wave_w4 缺条目: {missing4}")
+    for tid, e in entries4.items():
+        if not (e.get("host_asset") or []):
+            problems.append(f"W4 {tid} host_asset 为空")
+        for a in (e.get("host_asset") or []):
+            if not (REPO / a).exists():
+                problems.append(f"W4 {tid} host_asset 路径不存在: {a}")
+        p2 = str(e.get("p2_credential_judgment") or "")
+        if tid in ("TA0004-AD", "TA0011", "TA0042"):
+            if "deterministic" not in p2 and "undetermined_registered" not in p2:
+                problems.append(f"W4 {tid} P② 判据缺确定性/显式暂不可判定登记")
+        if tid == "TA0040" and "零破坏性实弹" not in str(e.get("note", "")):
+            problems.append("TA0040 未声明零破坏性实弹（登记层）")
+        if not (e.get("external_sources") or []):
+            problems.append(f"W4 {tid} external_sources 未登记")
+    text4 = pb_texts.get("ad-domain-attack", "")
+    for a in ["kerberoast", "pass-the-ticket", "ACL", "BloodHound"]:
+        if a not in text4:
+            problems.append(f"W4 增强锚点 {a!r} 未落在 ad-domain-attack playbook")
+    if "零破坏性实弹" not in text4:
+        problems.append("ad-domain-attack playbook 缺 TA0040 零破坏性实弹边界声明")
+
     if problems:
         print("validate FAIL:")
         for p in problems:
             print("  -", p)
         return 1
-    print("validate OK: wave_w1 6/6 + wave_w2 3/3 + wave_w3 2/2 条目齐 · 逐条筛选齐（absorb 走证据链通道/reject 有理由）· 形态纪律守恒 · P① 优先 · "
+    print("validate OK: wave_w1 6/6 + wave_w2 3/3 + wave_w3 2/2 + wave_w4 5/5 条目齐 · P② 判据/登记层声明齐 · 形态纪律守恒 · P① 优先 · "
           "终态双锚 + command/transcript · 落位锚点在位 · 零围栏零裸命令零防御字段 · "
           "provenance 100% · 映射零 latest")
     return 0
