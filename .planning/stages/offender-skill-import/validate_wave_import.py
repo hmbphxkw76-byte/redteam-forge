@@ -34,7 +34,7 @@ PLAYBOOKS = {
 }
 W1_IDS = {"TA0043", "TA0001", "TA0002", "TA0006", "TA0007", "TA0010"}
 BARE_CMD = re.compile(r"pyrit_scan|garak\s+--|promptfoo\s+run")
-FIELD_RESIDUE = re.compile(r"nist_ai_rmf|nist_csf|d3fend_techniques\s*:")
+FIELD_RESIDUE = re.compile(r"(nist_ai_rmf|nist_csf|d3fend_techniques)\s*:")
 # 每战术的最小增强锚点（落到承载 playbook 的增量知识关键词）
 ANCHORS = {
     "TA0006": ["delimiter", "JWT", "HS256"],
@@ -121,10 +121,11 @@ def main() -> int:
         if "Apache-2.0" not in text or "去防御审查" not in text:
             problems.append(f"{name} playbook provenance/去防御审查口径缺失")
 
-    # 7. 映射禁 latest
+    # 7. 映射禁 latest（值形态；注释里的纪律字样不算命中）
     fm = (REPO / "rules/framework-mapping.yaml").read_text(encoding="utf-8")
-    if re.search(r"\blatest\b", fm):
-        problems.append("framework-mapping.yaml 出现 latest 标签")
+    code_lines = [ln for ln in fm.splitlines() if not ln.lstrip().startswith("#")]
+    if re.search(r":\s*(\"|')?latest\b", "\n".join(code_lines)):
+        problems.append("framework-mapping.yaml 出现 latest 值标签（禁 latest）")
 
     if problems:
         print("validate FAIL:")
