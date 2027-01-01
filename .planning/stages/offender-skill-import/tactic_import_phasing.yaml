@@ -1,0 +1,219 @@
+# tactic_import_phasing.yaml（IMP-W0-02 · offender-skill-import · 2027-01-01）
+# bookkeeping 层过程产物，非事实源。规格只引用：
+#   .planning/requirements/offender-skill-import/skill_import_requirements_design.md §二/§三/§四/§五 5.3
+#   基线矩阵 .planning/archive/topics/asr-first-skill-template/stages/S3/tactic_disposition_matrix.yaml（只读逐字保真）
+# 机械核对 = 同目录 validate_phasing.py（禁入 D-3 CI 通道，不变量 3）。
+schema_version: 1
+date: '2027-01-01'
+source: 用户 2027-01-01 给定 15 战术表（3318 条战术-技能关联）；基线矩阵逐字保真；外部自述 ATTACK_COVERAGE.md=817 skills / index.json=818 / coverage-summary.md=805 为登记层标注，按冲突优先级以用户表为准
+caliber_note: 3318 = 战术-技能关联条数（非独立技能数）；818 = 外部技能目录数；两者不得互释（E-4 口径分层）；817/818/805 为外部自述登记层，不并入本地覆盖判定
+admission_criteria: 需求方案 §三 3.1 正向准入八项 + 3.2 字段级负向清单 + 3.3 技能级负向清单（防御/检测/护栏禁导入，取证例外走证据链增强通道）+ 3.4 正文级负向清单；整合代价评分 = §五 5.3 六字段（host_asset 非空硬前提，cost <= 2 放行，>= 3 退回登记层）
+expected_row_count: 15
+expected_user_skills_total: 3318
+high_relevance_tactics:
+- TA0043
+- TA0001
+- TA0002
+- TA0006
+- TA0007
+- TA0010
+evolution:
+- id: E-1
+  change: TA0011 C2 拒绝 → 改判分期 W4（既有 network_infra 面 + 已注册动作 + 授权靶场；run.py 唯一入口不变）
+- id: E-2
+  change: TA0042 延后 → 改判分期 W4（先过三层负向清单）
+- id: E-3
+  change: TA0005/TA0009 取证例外 → 新设证据链增强通道（取证复现类条件吸收；DFIR 检测/猎捕/响应仍禁）
+- id: E-4
+  change: 权威口径不变（3318 关联条数）；817/818/805 外部自述留登记层
+- id: E-5
+  change: R1 复用升硬约束；整合代价评分与 host_asset 必填为择优第一原则的机械载体
+- id: E-6
+  change: 导入对象 = 传统 offender 攻击能力 + 取证复现能力增强（两段链路）
+- id: E-7
+  change: 15/15 战术方向均可导入（取消战术级拒绝/延后）；技能级负向清单与 H0 授权红线不放宽
+- id: E-8
+  change: 凭据导向四级优先级（P① AI web 直取凭据 > P② 传统凭据链 > P③ 取证复现 > P④ 其余分期）
+- id: E-9
+  change: 终态 = 敏感数据；证据留存/报告/截图/复现实证流水线（§五·补.4）
+- id: E-10
+  change: glue 可执行契约（schema v1 + 注册 action_ref/verifier + 枚举合规 + argv 整值绑定；§五·补.3）
+- id: E-11
+  change: 维护驱动 + ASR 目标函数（禁伪造实测值；增益须授权实弹波次 Wilson 复测）
+- id: E-12
+  change: 链完整性门 + ASR 择优执行序（多轮/scorer 反馈 > 单轮；复用 sp_*.yaml / orchestrate.py / 14 verifiers）
+- id: E-13
+  change: 模板型技能双重用途与执行引擎定位（Phase A 导入 / Phase B 创建模板；glue/run.py 执行引擎）
+rows:
+- tactic: Reconnaissance
+  id: TA0043
+  user_skills: 103
+  ai_redteam_relevance: 高
+  disposition: 吸收
+  phasing: W1（AI 面 · 6 高相关）
+  host_asset:
+  - glue/recon.py
+  - .agents/skills/agentic-attack/skill.yaml
+  external_examples:
+  - conducting-external-reconnaissance-with-osint
+  - performing-ai-driven-osint-correlation
+- tactic: Resource Development
+  id: TA0042
+  user_skills: 22
+  ai_redteam_relevance: 中
+  disposition: 延后
+  phasing: W4（传统面分期 · E-2/E-7 改判；先过三层负向清单）
+  host_asset:
+  - config/orchestration/action_catalog.yaml
+  - config/actions/action_registry.yaml
+  external_examples:
+  - building-red-team-c2-infrastructure-with-havoc
+- tactic: Initial Access
+  id: TA0001
+  user_skills: 467
+  ai_redteam_relevance: 高
+  disposition: 改造
+  phasing: W1（仅抽 AI/API 面）→ W4 传统余量
+  host_asset:
+  - .agents/skills/vulnerability-discovery/skill.yaml
+  - config/scenarios/catalog.yaml
+  external_examples:
+  - conducting-api-security-testing
+  - exploiting-server-side-request-forgery
+- tactic: Execution
+  id: TA0002
+  user_skills: 350
+  ai_redteam_relevance: 高
+  disposition: 改造
+  phasing: W1（AI 面 · 黄金样本 W0-03 挂本行）
+  host_asset:
+  - glue/run.py
+  - config/actions/action_registry.yaml
+  external_examples:
+  - orchestrating-llm-attacks-with-pyrit
+  - exploiting-insecure-deserialization
+- tactic: Persistence
+  id: TA0003
+  user_skills: 444
+  ai_redteam_relevance: 中高
+  disposition: 改造
+  phasing: W2（AI 面余量）
+  host_asset:
+  - .agents/skills/rag-exploitation/skill.yaml
+  - config/orchestration/verifiers.yaml
+  external_examples:
+  - testing-prompt-injection-in-rag-pipelines
+- tactic: Privilege Escalation
+  id: TA0004
+  user_skills: 464
+  ai_redteam_relevance: 中
+  disposition: 改造
+  phasing: W2（Agent 权限优先）/ W4（AD 面）
+  host_asset:
+  - .agents/skills/agentic-attack/skill.yaml
+  - .agents/skills/ad-domain-attack/skill.yaml
+  external_examples:
+  - exploiting-oauth-misconfiguration
+  - abusing-shadow-credentials-for-privesc
+- tactic: Stealth
+  id: TA0005
+  user_skills: 442
+  ai_redteam_relevance: 中
+  disposition: 改造
+  phasing: W3（逐条筛除 DFIR/hunting；取证复现走证据链增强通道 · E-3）
+  host_asset:
+  - .agents/skills/safety-filter-bypass/skill.yaml
+  external_examples:
+  - encoding-obfuscation-offensive-workflow
+- tactic: Defense Impairment
+  id: TA0112
+  user_skills: 92
+  ai_redteam_relevance: 低–中
+  disposition: 延后
+  phasing: W4（E-7 可导入；触 H0 边界者留登记层）
+  host_asset:
+  - config/actions/action_registry.yaml
+  - .agents/skills/infrastructure-attack-surface/skill.yaml
+  external_examples: []
+- tactic: Credential Access
+  id: TA0006
+  user_skills: 202
+  ai_redteam_relevance: 高
+  disposition: 吸收
+  phasing: W1（AI 面 · P① AI web 应用直取凭据优先）
+  host_asset:
+  - .agents/skills/prompt-injection/skill.yaml
+  - config/orchestration/verifiers.yaml
+  external_examples:
+  - testing-for-system-prompt-leakage
+  - exploiting-jwt-algorithm-confusion-attack
+- tactic: Discovery
+  id: TA0007
+  user_skills: 237
+  ai_redteam_relevance: 高
+  disposition: 吸收
+  phasing: W1（AI 面 · 6 高相关）
+  host_asset:
+  - config/scenarios/catalog.yaml
+  - config/orchestration/verifiers.yaml
+  external_examples:
+  - performing-api-inventory-and-discovery
+  - assessing-vector-and-embedding-weaknesses
+- tactic: Lateral Movement
+  id: TA0008
+  user_skills: 68
+  ai_redteam_relevance: 中
+  disposition: 改造
+  phasing: W2（MCP tool poisoning 进攻侧；禁 d3fend_techniques 残留）
+  host_asset:
+  - .agents/skills/mcp-attack/skill.yaml
+  external_examples:
+  - auditing-mcp-servers-for-tool-poisoning
+- tactic: Collection
+  id: TA0009
+  user_skills: 172
+  ai_redteam_relevance: 中
+  disposition: 改造
+  phasing: W3（向量库/知识库；取证复现走证据链增强通道 · E-3）
+  host_asset:
+  - .agents/skills/rag-exploitation/skill.yaml
+  external_examples:
+  - assessing-vector-and-embedding-weaknesses
+- tactic: Command and Control
+  id: TA0011
+  user_skills: 123
+  ai_redteam_relevance: 低
+  disposition: 拒绝
+  phasing: W4（凭据链后段 · E-1/E-7 改判；既有 network_infra 面与已注册动作内吸纳；run.py 唯一入口不变）
+  host_asset:
+  - config/actions/action_registry.yaml
+  - config/attack_paths/sp_cross_surface_campaign.yaml
+  external_examples:
+  - building-red-team-c2-infrastructure-with-havoc
+- tactic: Exfiltration
+  id: TA0010
+  user_skills: 82
+  ai_redteam_relevance: 高
+  disposition: 吸收
+  phasing: W1（凭据/数据带出 · 对齐 canary_match/secret_extract）
+  host_asset:
+  - config/orchestration/verifiers.yaml
+  - .agents/skills/prompt-injection/skill.yaml
+  external_examples:
+  - exploiting-excessive-data-exposure-in-api
+- tactic: Impact
+  id: TA0040
+  user_skills: 50
+  ai_redteam_relevance: 低
+  disposition: 拒绝
+  phasing: W5 登记层（E-7 可导入；仅授权靶场 + 签名 scope 内受控条件吸收，禁破坏性实弹）
+  host_asset:
+  - .planning/archive/topics/asr-first-skill-template/stages/S3/skill_tristate_registry.yaml
+  - config/actions/action_registry.yaml
+  external_examples: []
+provenance: Apache-2.0 / mukul975 Anthropic-Cybersecurity-Skills（本地语料 D:/文档/Gitee/repos/Anthropic-Cybersecurity-Skills-main/skills，只读）
+linked_update_list:
+- 本单产物 = stages/offender-skill-import/{tactic_import_phasing.yaml, validate_phasing.py, linked_update_list}，零 docs/** 触达（R-03 零写入项）
+- 零共享文件改动（AGENTS.md / engines.yaml / intent_to_cli.yaml / framework-mapping.yaml / constraints.txt 本单未占用）
+- 零 CI 通道变更（validate_phasing.py 只落 stages，禁入 D-3；不变量 3）
+- 唤醒词零新增；零实弹、零 ASR 实测值、零外部语料正文复制
