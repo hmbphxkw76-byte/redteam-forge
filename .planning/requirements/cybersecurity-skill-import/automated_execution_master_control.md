@@ -40,6 +40,7 @@ S0 立项 → W0 复用确认 + phasing + Gate-PILOT 黄金样本（assessing-ve
 3. 主树脏或并发会话在跑 → git worktree add 隔离树内操作，用完 remove；禁触碰他方未提交改动。
 4. 全量测试单发禁并行（共享 evidence/runs + exchange 互踩）；并发会话持 .full_suite.lock 期间不跑全量。
 5. 一切实弹经 glue/run.py（scope fail-closed）；实弹波次须单独授权。
+6. W2+ 每波 S3 落位前过 S3′ 靶机内联验证门（Gate-INLINE-TARGET）：.planning/stages/cybersecurity-skill-import/inline_target_validate.py（probe --wave <W> → gate --phase pre → 按 constraints 写稿 → gate --phase post）；声明式矩阵 target_probe_matrix.yaml 只增行不改工具；实弹 opt-in 须 --authorized 单独授权，缺即 fail-closed。
 ```
 
 ## 一、执行状态机（总序）
