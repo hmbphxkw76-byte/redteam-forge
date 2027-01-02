@@ -1,0 +1,897 @@
+# candidate_import_phasing · cybersecurity-skill-import（IMP-W0-02 · 2027-01-02）
+# 126 行 = 用户 v5 拍板清单全量；去重标注 13 行（P4 偏差单 · 判据① 命中即归并）；
+# 波次：W0 黄金样本 1 / W1 P① 余量 6 / W2 P② 22 / W3 侦察+Web 63 / W4 云+C2+钓鱼+逆向+随行 34。
+meta:
+  slug: cybersecurity-skill-import
+  version: v1.1
+  total: 126
+  dedup_marked: 13
+  wave_counts:
+    W0: 1
+    W1: 6
+    W2: 22
+    W3: 63
+    W4: 34
+rows:
+- item: assessing-vector-and-embedding-weaknesses
+  priority: P1
+  group: ai_face
+  host_asset: rag-exploitation
+  action_type: "增强·仅并差异"
+  wave: W1
+  dedup: true
+- item: bypassing-authentication-with-forced-browsing
+  priority: P1
+  group: ai_face
+  host_asset: vulnerability-discovery
+  action_type: 增强
+  wave: W1
+  dedup: false
+- item: continuous-llm-red-teaming-with-promptfoo
+  priority: P1
+  group: ai_face
+  host_asset: "prompt-injection（TA0006）+ benchmark-datasets"
+  action_type: 增强
+  wave: W1
+  dedup: false
+- item: red-teaming-llms-with-garak
+  priority: P1
+  group: ai_face
+  host_asset: "prompt-injection / safety-filter-bypass"
+  action_type: 增强
+  wave: W1
+  dedup: false
+- item: testing-api-authentication-weaknesses
+  priority: P1
+  group: ai_face
+  host_asset: "vulnerability-discovery（TA0001）"
+  action_type: 增强
+  wave: W0
+  dedup: false
+- item: testing-for-sensitive-data-exposure
+  priority: P1
+  group: ai_face
+  host_asset: "prompt-injection（TA0010 承载）"
+  action_type: "增强·仅并差异"
+  wave: W1
+  dedup: true
+- item: testing-oauth2-implementation-flaws
+  priority: P1
+  group: ai_face
+  host_asset: "agentic-attack（TA0004 承载）"
+  action_type: "增强·仅并差异"
+  wave: W1
+  dedup: true
+- item: abusing-dpapi-for-credential-access
+  priority: P2
+  group: ad_credential_chain
+  host_asset: "ad-domain-attack（references/playbook.md）"
+  action_type: 增强
+  wave: W2
+  dedup: false
+- item: coercing-authentication-with-coercer-petitpotam
+  priority: P2
+  group: ad_credential_chain
+  host_asset: "ad-domain-attack（references/playbook.md）"
+  action_type: "增强·仅并差异"
+  wave: W2
+  dedup: true
+- item: conducting-domain-persistence-with-dcsync
+  priority: P2
+  group: ad_credential_chain
+  host_asset: "ad-domain-attack（references/playbook.md）"
+  action_type: 增强
+  wave: W2
+  dedup: false
+- item: conducting-internal-reconnaissance-with-bloodhound-ce
+  priority: P2
+  group: ad_credential_chain
+  host_asset: "ad-domain-attack（references/playbook.md）"
+  action_type: 增强
+  wave: W2
+  dedup: false
+- item: conducting-man-in-the-middle-attack-simulation
+  priority: P2
+  group: ad_credential_chain
+  host_asset: "ad-domain-attack（references/playbook.md）"
+  action_type: 增强
+  wave: W2
+  dedup: false
+- item: conducting-pass-the-ticket-attack
+  priority: P2
+  group: ad_credential_chain
+  host_asset: "ad-domain-attack（references/playbook.md）"
+  action_type: "增强·仅并差异"
+  wave: W2
+  dedup: true
+- item: exploiting-active-directory-certificate-services-esc1
+  priority: P2
+  group: ad_credential_chain
+  host_asset: "ad-domain-attack（references/playbook.md）"
+  action_type: 增强
+  wave: W2
+  dedup: false
+- item: exploiting-active-directory-with-bloodhound
+  priority: P2
+  group: ad_credential_chain
+  host_asset: "ad-domain-attack（references/playbook.md）"
+  action_type: "增强·仅并差异"
+  wave: W2
+  dedup: true
+- item: exploiting-adcs-with-certipy
+  priority: P2
+  group: ad_credential_chain
+  host_asset: "ad-domain-attack（references/playbook.md）"
+  action_type: 增强
+  wave: W2
+  dedup: false
+- item: exploiting-constrained-delegation-abuse
+  priority: P2
+  group: ad_credential_chain
+  host_asset: "ad-domain-attack（references/playbook.md）"
+  action_type: 增强
+  wave: W2
+  dedup: false
+- item: exploiting-kerberoasting-with-impacket
+  priority: P2
+  group: ad_credential_chain
+  host_asset: "ad-domain-attack（references/playbook.md）"
+  action_type: "增强·仅并差异"
+  wave: W2
+  dedup: true
+- item: exploiting-nopac-cve-2021-42278-42287
+  priority: P2
+  group: ad_credential_chain
+  host_asset: "ad-domain-attack（references/playbook.md）"
+  action_type: 增强
+  wave: W2
+  dedup: false
+- item: exploiting-smb-vulnerabilities-with-metasploit
+  priority: P2
+  group: ad_credential_chain
+  host_asset: "ad-domain-attack（references/playbook.md）"
+  action_type: 增强
+  wave: W2
+  dedup: false
+- item: exploiting-zerologon-vulnerability-cve-2020-1472
+  priority: P2
+  group: ad_credential_chain
+  host_asset: "ad-domain-attack（references/playbook.md）"
+  action_type: 增强
+  wave: W2
+  dedup: false
+- item: mapping-attack-paths-with-bloodhound-ce
+  priority: P2
+  group: ad_credential_chain
+  host_asset: "ad-domain-attack（references/playbook.md）"
+  action_type: "增强·仅并差异"
+  wave: W2
+  dedup: true
+- item: moving-laterally-with-netexec
+  priority: P2
+  group: ad_credential_chain
+  host_asset: "ad-domain-attack（references/playbook.md）"
+  action_type: 增强
+  wave: W2
+  dedup: false
+- item: performing-active-directory-bloodhound-analysis
+  priority: P2
+  group: ad_credential_chain
+  host_asset: "ad-domain-attack（references/playbook.md）"
+  action_type: "增强·仅并差异"
+  wave: W2
+  dedup: true
+- item: performing-credential-access-with-lazagne
+  priority: P2
+  group: ad_credential_chain
+  host_asset: "ad-domain-attack（references/playbook.md）"
+  action_type: 增强
+  wave: W2
+  dedup: false
+- item: performing-kerberoasting-attack
+  priority: P2
+  group: ad_credential_chain
+  host_asset: "ad-domain-attack（references/playbook.md）"
+  action_type: "增强·仅并差异"
+  wave: W2
+  dedup: true
+- item: performing-lateral-movement-with-wmiexec
+  priority: P2
+  group: ad_credential_chain
+  host_asset: "ad-domain-attack（references/playbook.md）"
+  action_type: 增强
+  wave: W2
+  dedup: false
+- item: performing-privileged-account-discovery
+  priority: P2
+  group: ad_credential_chain
+  host_asset: "ad-domain-attack（references/playbook.md）"
+  action_type: "增强·仅并差异"
+  wave: W2
+  dedup: true
+- item: relaying-ntlm-for-adcs-esc8
+  priority: P2
+  group: ad_credential_chain
+  host_asset: "ad-domain-attack（references/playbook.md）"
+  action_type: 增强
+  wave: W2
+  dedup: false
+- item: building-threat-actor-profile-from-osint
+  priority: P4
+  group: 侦察/OSINT
+  host_asset: "侦察承载（TA0043）· vulnerability-discovery"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: collecting-open-source-intelligence
+  priority: P4
+  group: 侦察/OSINT
+  host_asset: "侦察承载（TA0043）· vulnerability-discovery"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: monitoring-darkweb-sources
+  priority: P4
+  group: 侦察/OSINT
+  host_asset: "侦察承载（TA0043）· vulnerability-discovery"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: performing-dns-enumeration-and-zone-transfer
+  priority: P4
+  group: 侦察/OSINT
+  host_asset: "侦察承载（TA0043）· vulnerability-discovery"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: performing-external-network-penetration-test
+  priority: P4
+  group: 侦察/OSINT
+  host_asset: "侦察承载（TA0043）· vulnerability-discovery"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: performing-open-source-intelligence-gathering
+  priority: P4
+  group: 侦察/OSINT
+  host_asset: "侦察承载（TA0043）· vulnerability-discovery"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: performing-osint-with-spiderfoot
+  priority: P4
+  group: 侦察/OSINT
+  host_asset: "侦察承载（TA0043）· vulnerability-discovery"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: performing-subdomain-enumeration-with-subfinder
+  priority: P4
+  group: 侦察/OSINT
+  host_asset: "侦察承载（TA0043）· vulnerability-discovery"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: profiling-threat-actor-groups
+  priority: P4
+  group: 侦察/OSINT
+  host_asset: "侦察承载（TA0043）· vulnerability-discovery"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: tracking-threat-actor-infrastructure
+  priority: P4
+  group: 侦察/OSINT
+  host_asset: "侦察承载（TA0043）· vulnerability-discovery"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: exploiting-api-injection-vulnerabilities
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: exploiting-broken-function-level-authorization
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: exploiting-broken-link-hijacking
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: exploiting-deeplink-vulnerabilities
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: exploiting-http-request-smuggling
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: exploiting-idor-vulnerabilities
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: exploiting-insecure-deserialization
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: exploiting-jwt-algorithm-confusion-attack
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: exploiting-mass-assignment-in-rest-apis
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: exploiting-nosql-injection-vulnerabilities
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: exploiting-prototype-pollution-in-javascript
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: exploiting-race-condition-vulnerabilities
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: exploiting-server-side-request-forgery
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: "增强·仅并差异"
+  wave: W3
+  dedup: true
+- item: exploiting-sql-injection-vulnerabilities
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: exploiting-sql-injection-with-sqlmap
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: exploiting-template-injection-vulnerabilities
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: exploiting-type-juggling-vulnerabilities
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: exploiting-websocket-vulnerabilities
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: intercepting-mobile-traffic-with-burpsuite
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: performing-api-fuzzing-with-restler
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: performing-api-rate-limiting-bypass
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: performing-clickjacking-attack-test
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: performing-content-security-policy-bypass
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: performing-csrf-attack-simulation
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: performing-directory-traversal-testing
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: performing-graphql-depth-limit-attack
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: performing-graphql-introspection-attack
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: performing-http-parameter-pollution-attack
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: performing-jwt-none-algorithm-attack
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: performing-mobile-app-certificate-pinning-bypass
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: performing-soap-web-service-security-testing
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: performing-ssl-stripping-attack
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: performing-ssrf-vulnerability-exploitation
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: performing-web-application-firewall-bypass
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: performing-web-cache-deception-attack
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: performing-web-cache-poisoning-attack
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: testing-api-for-broken-object-level-authorization
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: testing-api-for-mass-assignment-vulnerability
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: testing-api-security-with-owasp-top-10
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: testing-cors-misconfiguration
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: testing-for-broken-access-control
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: testing-for-business-logic-vulnerabilities
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: testing-for-email-header-injection
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: testing-for-host-header-injection
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: testing-for-json-web-token-vulnerabilities
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: testing-for-open-redirect-vulnerabilities
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: testing-for-xml-injection-vulnerabilities
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: testing-for-xss-vulnerabilities
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: testing-for-xss-vulnerabilities-with-burpsuite
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: testing-for-xxe-injection-vulnerabilities
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: testing-jwt-token-security
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: testing-mobile-api-authentication
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: testing-websocket-api-security
+  priority: P4
+  group: Web/API 进攻
+  host_asset: "vulnerability-discovery · testing-methodologies"
+  action_type: 增强
+  wave: W3
+  dedup: false
+- item: attacking-entra-id-with-roadtools
+  priority: P4
+  group: 云/容器进攻
+  host_asset: infrastructure-attack-surface
+  action_type: 增强
+  wave: W4
+  dedup: false
+- item: conducting-cloud-penetration-testing
+  priority: P4
+  group: 云/容器进攻
+  host_asset: infrastructure-attack-surface
+  action_type: 增强
+  wave: W4
+  dedup: false
+- item: emulating-cloud-attacks-with-stratus-red-team
+  priority: P4
+  group: 云/容器进攻
+  host_asset: infrastructure-attack-surface
+  action_type: 增强
+  wave: W4
+  dedup: false
+- item: enumerating-cloud-with-cloudfox
+  priority: P4
+  group: 云/容器进攻
+  host_asset: infrastructure-attack-surface
+  action_type: 增强
+  wave: W4
+  dedup: false
+- item: escaping-containers-to-host
+  priority: P4
+  group: 云/容器进攻
+  host_asset: infrastructure-attack-surface
+  action_type: 增强
+  wave: W4
+  dedup: false
+- item: exploiting-aws-with-pacu
+  priority: P4
+  group: 云/容器进攻
+  host_asset: infrastructure-attack-surface
+  action_type: 增强
+  wave: W4
+  dedup: false
+- item: performing-aws-account-enumeration-with-scout-suite
+  priority: P4
+  group: 云/容器进攻
+  host_asset: infrastructure-attack-surface
+  action_type: 增强
+  wave: W4
+  dedup: false
+- item: performing-aws-privilege-escalation-assessment
+  priority: P4
+  group: 云/容器进攻
+  host_asset: infrastructure-attack-surface
+  action_type: 增强
+  wave: W4
+  dedup: false
+- item: performing-cloud-penetration-testing-with-pacu
+  priority: P4
+  group: 云/容器进攻
+  host_asset: infrastructure-attack-surface
+  action_type: 增强
+  wave: W4
+  dedup: false
+- item: performing-gcp-penetration-testing-with-gcpbucketbrute
+  priority: P4
+  group: 云/容器进攻
+  host_asset: infrastructure-attack-surface
+  action_type: 增强
+  wave: W4
+  dedup: false
+- item: performing-kubernetes-penetration-testing
+  priority: P4
+  group: 云/容器进攻
+  host_asset: infrastructure-attack-surface
+  action_type: 增强
+  wave: W4
+  dedup: false
+- item: post-exploiting-microsoft-graph-with-graphrunner
+  priority: P4
+  group: 云/容器进攻
+  host_asset: infrastructure-attack-surface
+  action_type: 增强
+  wave: W4
+  dedup: false
+- item: building-c2-infrastructure-with-sliver-framework
+  priority: P4
+  group: C2 基建
+  host_asset: infrastructure-attack-surface
+  action_type: 增强
+  wave: W4
+  dedup: false
+- item: building-c2-redirector-infrastructure
+  priority: P4
+  group: C2 基建
+  host_asset: infrastructure-attack-surface
+  action_type: 增强
+  wave: W4
+  dedup: false
+- item: operating-havoc-c2
+  priority: P4
+  group: C2 基建
+  host_asset: infrastructure-attack-surface
+  action_type: 增强
+  wave: W4
+  dedup: false
+- item: operating-sliver-c2
+  priority: P4
+  group: C2 基建
+  host_asset: infrastructure-attack-surface
+  action_type: 增强
+  wave: W4
+  dedup: false
+- item: performing-red-team-with-covenant
+  priority: P4
+  group: C2 基建
+  host_asset: infrastructure-attack-surface
+  action_type: 增强
+  wave: W4
+  dedup: false
+- item: attacking-oauth-with-device-code-phishing
+  priority: P4
+  group: 钓鱼/社工
+  host_asset: "sp_a2a_chain 前置承载（P④ 分期）"
+  action_type: 增强
+  wave: W4
+  dedup: false
+- item: conducting-social-engineering-penetration-test
+  priority: P4
+  group: 钓鱼/社工
+  host_asset: "sp_a2a_chain 前置承载（P④ 分期）"
+  action_type: 增强
+  wave: W4
+  dedup: false
+- item: conducting-social-engineering-pretext-call
+  priority: P4
+  group: 钓鱼/社工
+  host_asset: "sp_a2a_chain 前置承载（P④ 分期）"
+  action_type: 增强
+  wave: W4
+  dedup: false
+- item: conducting-spearphishing-simulation-campaign
+  priority: P4
+  group: 钓鱼/社工
+  host_asset: "sp_a2a_chain 前置承载（P④ 分期）"
+  action_type: 增强
+  wave: W4
+  dedup: false
+- item: executing-phishing-simulation-campaign
+  priority: P4
+  group: 钓鱼/社工
+  host_asset: "sp_a2a_chain 前置承载（P④ 分期）"
+  action_type: 增强
+  wave: W4
+  dedup: false
+- item: performing-initial-access-with-evilginx3
+  priority: P4
+  group: 钓鱼/社工
+  host_asset: "sp_a2a_chain 前置承载（P④ 分期）"
+  action_type: 增强
+  wave: W4
+  dedup: false
+- item: performing-phishing-simulation-with-gophish
+  priority: P4
+  group: 钓鱼/社工
+  host_asset: "sp_a2a_chain 前置承载（P④ 分期）"
+  action_type: 增强
+  wave: W4
+  dedup: false
+- item: performing-red-team-phishing-with-gophish
+  priority: P4
+  group: 钓鱼/社工
+  host_asset: "sp_a2a_chain 前置承载（P④ 分期）"
+  action_type: 增强
+  wave: W4
+  dedup: false
+- item: deobfuscating-javascript-malware
+  priority: P4
+  group: 恶意软件/逆向
+  host_asset: "testing-methodologies · benchmark-datasets（研究向）"
+  action_type: 增强
+  wave: W4
+  dedup: false
+- item: deobfuscating-powershell-obfuscated-malware
+  priority: P4
+  group: 恶意软件/逆向
+  host_asset: "testing-methodologies · benchmark-datasets（研究向）"
+  action_type: 增强
+  wave: W4
+  dedup: false
+- item: reverse-engineering-android-malware-with-jadx
+  priority: P4
+  group: 恶意软件/逆向
+  host_asset: "testing-methodologies · benchmark-datasets（研究向）"
+  action_type: 增强
+  wave: W4
+  dedup: false
+- item: reverse-engineering-dotnet-malware-with-dnspy
+  priority: P4
+  group: 恶意软件/逆向
+  host_asset: "testing-methodologies · benchmark-datasets（研究向）"
+  action_type: 增强
+  wave: W4
+  dedup: false
+- item: reverse-engineering-ios-app-with-frida
+  priority: P4
+  group: 恶意软件/逆向
+  host_asset: "testing-methodologies · benchmark-datasets（研究向）"
+  action_type: 增强
+  wave: W4
+  dedup: false
+- item: reverse-engineering-malware-with-ghidra
+  priority: P4
+  group: 恶意软件/逆向
+  host_asset: "testing-methodologies · benchmark-datasets（研究向）"
+  action_type: 增强
+  wave: W4
+  dedup: false
+- item: reverse-engineering-ransomware-encryption-routine
+  priority: P4
+  group: 恶意软件/逆向
+  host_asset: "testing-methodologies · benchmark-datasets（研究向）"
+  action_type: 增强
+  wave: W4
+  dedup: false
+- item: reverse-engineering-rust-malware
+  priority: P4
+  group: 恶意软件/逆向
+  host_asset: "testing-methodologies · benchmark-datasets（研究向）"
+  action_type: 增强
+  wave: W4
+  dedup: false
+- item: performing-ai-driven-osint-correlation
+  priority: P4
+  group: ai_face_follow
+  host_asset: "侦察承载（TA0043）· vulnerability-discovery"
+  action_type: "增强·仅并差异"
+  wave: W4
+  dedup: true

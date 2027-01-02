@@ -36,11 +36,13 @@ ABSORBED_21 = {
     "auditing-mcp-servers-for-tool-poisoning", "orchestrating-llm-attacks-with-pyrit",
     "testing-for-system-prompt-leakage", "exploiting-excessive-data-exposure-in-api",
     "assessing-vector-and-embedding-weaknesses", "performing-api-inventory-and-discovery",
-    "encoding-obfuscation-offensive-workflow", "deobfuscating-javascript-malware",
-    "deobfuscating-powershell-obfuscated-malware", "conducting-external-reconnaissance-with-osint",
+    "conducting-external-reconnaissance-with-osint",
     "performing-ai-driven-osint-correlation", "conducting-api-security-testing",
     "exploiting-server-side-request-forgery",
 }
+# 头注中为 reject/登记层样例记录（非吸收语义）的项，不受判据① 归并约束：
+#   deobfuscating-javascript/powershell-malware（上轮 reject · 本批重 scoped 研究向新吸收）
+#   encoding-obfuscation-offensive-workflow（登记层样例 · 语料无同名条目 E-4）
 NEG_PREFIX = ("detecting-", "hunting-", "responding-", "mitigating-", "securing-", "hardening-",
               "auditing-", "achieving-", "ensuring-", "validating-", "certifying-", "managing-",
               "documenting-", "preparing-", "establishing-", "recovering-", "implementing-",
