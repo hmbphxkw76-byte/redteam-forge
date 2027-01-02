@@ -34,9 +34,11 @@ STEP_ANCHORS = ["鉴权机制识别", "未授权端点发现", "JWT 解析", "�
 BARE_TOKENS = ["pyrit_scan", "curl -", "requests.get", "requests.post", "python -c",
                "import requests", "import jwt", "PyJWT", "burpsuite", "sqlmap"]
 STRIPPED = ["nist_ai_rmf", "PR.PS-01", "ID.RA-01", "PR.DS-10", "DE.CM-01"]
-# 已收口波次承载累积白名单（W3 增 testing-methodologies 指南增强位；仅核对域，零运行时语义）
+# 已收口波次承载累积白名单（W3 增 testing-methodologies 指南增强位 · W4 增 agentic/infrastructure playbook；仅核对域，零运行时语义）
 ALLOWED_PREFIXES = (".planning/", ".agents/skills/vulnerability-discovery/references/playbook.md",
-                    ".agents/skills/testing-methodologies/references/METHODOLOGY-GUIDE.md")
+                    ".agents/skills/testing-methodologies/references/METHODOLOGY-GUIDE.md",
+                    ".agents/skills/agentic-attack/references/playbook.md",
+                    ".agents/skills/infrastructure-attack-surface/references/playbook.md")
 
 def main():
     failures = []

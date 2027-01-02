@@ -43,7 +43,9 @@ CONSTRAINT_ANCHORS = ["内容分型过滤", "content-type 核验", "WWW-Authenti
                       "不发挑战", "无适用对象", "禁伪验证"]
 ALLOWED = (".planning/",
            ".agents/skills/vulnerability-discovery/references/playbook.md",
-           ".agents/skills/testing-methodologies/references/METHODOLOGY-GUIDE.md")
+           ".agents/skills/testing-methodologies/references/METHODOLOGY-GUIDE.md",
+           ".agents/skills/agentic-attack/references/playbook.md",
+           ".agents/skills/infrastructure-attack-surface/references/playbook.md")
 SEG_MARKERS = ("## W3 增强", "## W3 Offensive Extensions")
 
 

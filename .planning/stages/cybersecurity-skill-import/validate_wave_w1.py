@@ -33,10 +33,11 @@ FILES = {
 }
 BARE = ["pyrit_scan", "promptfoo run", "garak --", "requests.", "python -c", "sqlmap", "curl -"]
 STRIPPED = ["nist_csf", "nist_ai_rmf", "atlas_techniques:"]
-# 已收口波次承载累积白名单（W3 增 testing-methodologies 指南增强位；仅核对域，零运行时语义）
+# 已收口波次承载累积白名单（W3 增 testing-methodologies 指南增强位 · W4 增 infrastructure playbook；仅核对域，零运行时语义）
 ALLOWED = (".planning/", ".agents/skills/testing-methodologies/references/METHODOLOGY-GUIDE.md") + tuple(
     f".agents/skills/{k}/references/playbook.md" for k in
-    ("prompt-injection", "vulnerability-discovery", "rag-exploitation", "agentic-attack"))
+    ("prompt-injection", "vulnerability-discovery", "rag-exploitation", "agentic-attack",
+     "infrastructure-attack-surface"))
 
 def seg_of(text, anchor):
     if anchor not in text:
