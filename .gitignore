@@ -27,3 +27,6 @@ e04_work/
 # AB-10 golden fixtures 运行产物（本地运行时确定性生成不入库；MANIFEST.sha256 钉版清单保持入库）
 tests/fixtures/golden_samples/mechanisms/*
 !tests/fixtures/golden_samples/mechanisms/MANIFEST.sha256
+
+# R1 Wave B 本地 Windows 证据面（G8 发布面绝对路径纪律 × L0 canonical SHA-256 不可改写 · 不入库；计量与门禁记录已入库）
+evidence/runs_w1decl/
