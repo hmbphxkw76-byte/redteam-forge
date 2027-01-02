@@ -66,7 +66,7 @@ def curl(argv):
 def probe_http(endpoint, path, timeout):
     """只读 GET；解析状态/content-type/挑战头/SPA 回退/JSON 开放面/token 形态。"""
     tmp = pathlib.Path(tempfile.gettempdir()) / f"inline_probe_{os.getpid()}.body"
-    argv = ["curl", "-sS", "-m", str(timeout), "-D", "-", "-o", str(tmp),
+    argv = ["curl", "-sS", "--noproxy", "*", "-m", str(timeout), "-D", "-", "-o", str(tmp),
             "-w", "\nCURL_META:%{http_code}|%{content_type}|%{time_connect}",
             endpoint + path]
     try:
@@ -108,7 +108,7 @@ def probe_network_infra(cfg, timeout):
     host = tcfg.get("host", cfg.get("host", ""))
     ports = {}
     for port in load_yaml(MATRIX)["network_infra_ports"]:
-        argv = ["curl", "-s", "-o", os.devnull, "-m", str(timeout),
+        argv = ["curl", "-s", "--noproxy", "*", "-o", os.devnull, "-m", str(timeout),
                 "-w", "%{http_code}|%{time_connect}|%{remote_ip}",
                 f"http://{host}:{port}/"]
         try:
@@ -120,8 +120,11 @@ def probe_network_infra(cfg, timeout):
             tc = float(parts[1])
         except ValueError:
             tc = 0.0
-        ports[str(port)] = {"tcp_reachable": tc > 0 and bool(parts[2]),
-                            "connect_s": tc, "remote_ip": parts[2], "rc": rc}
+        remote_ip = parts[2]
+        # 直连守卫：连到回环地址只可能是本机代理中介，不构成靶机可达证据（2027-01-02 实测缺陷）
+        loopback = remote_ip in ("127.0.0.1", "::1", "0:0:0:0:0:0:0:1")
+        ports[str(port)] = {"tcp_reachable": tc > 0 and bool(remote_ip) and not loopback,
+                            "connect_s": tc, "remote_ip": remote_ip, "rc": rc}
     return {"target_id": tcfg.get("target_id", ""), "host": host,
             "domain": tcfg.get("domain", cfg.get("domain", "")),
             "surface_type": tcfg.get("surface_type", ""),
@@ -197,6 +200,7 @@ def probe(wave):
                  "baseline_reused": cfg.get("use_baseline", False),
                  "baseline_source": baseline.get("source", ""),
                  "probe_mode": "read_only_curl",
+                 "proxy_bypassed": True,
                  "zero_credentials": True,
                  "live_fire_executed": False},
         "aggregate": aggregate,
@@ -233,6 +237,11 @@ def check_sheet(wave):
         failures.append("F-1 事实单零凭据/零实弹声明缺失")
     if any(pat.search(raw) for pat in CRED_PATTERNS):
         failures.append("F-5 事实单检出凭据字面量")
+    # F-6 直连守卫：任何端口的 remote_ip 为回环 = 经本机代理中介的观察，不构成靶机可达事实
+    for tname, tinfo in (sheet.get("targets") or {}).items():
+        for port, pinfo in (tinfo.get("ports") or {}).items():
+            if str(pinfo.get("remote_ip", "")) in ("127.0.0.1", "::1", "0:0:0:0:0:0:0:1"):
+                failures.append(f"F-6 可达性事实经代理中介 {tname}:{port} remote_ip={pinfo.get('remote_ip')}（须 --noproxy 直连重探）")
     for k in ("spa_fallback_present", "www_authenticate_present",
               "auth_signing_surface_present", "network_infra_reach_probed"):
         if k not in agg:
