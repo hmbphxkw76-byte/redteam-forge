@@ -4,7 +4,7 @@
 
 ## 〇、续跑入口（新会话提示词正文 · 先例 §〇 同型）
 
-角色：redteam-forge 项目执行会话。工作目录：`D:\文档\GitHub\redteam-forge`。定位：先读 `.planning/execution_status.md` 头部现势（最新决策区在文件头部 2–65 行）确认现势；再读本总控 §一 执行状态机续跑。若账本与 git 实测漂移，以实测为准（禁凭记忆复述规格）。先用 in-your-own-words 复述确认，再动手。
+角色：redteam-forge 项目执行会话。工作目录：`D:\文档\GitHub\redteam-forge`。定位：先读 `.planning/execution_status.md` 头部现势（最新决策区在文件头部 2–65 行）确认现势；流程唯一入口 = `.planning/skills/dev-workflow/SKILL.md`；再读本总控（`automated_execution_master_control.md`）§一 执行状态机续跑。若账本与 git 实测漂移，以实测为准（禁凭记忆复述规格）。先用 in-your-own-words 复述确认，再动手。
 
 续跑要点：①现势基线 = main==origin（开工先 fetch 复核）· active_requirement_slug = livefire-enhancement-20270102（收口后置空）· 工单队列见 §一；②两波实弹授权 = 用户 2027-01-02 全部实弹授权（提示词内授权 · 决策 220/226 同口径）；③SSOT 版本现势 = v8.5（开工只读核对 INDEX/AGENTS.md/本总控三处一致）；④四命令 = `scripts/lint_arch_refs.py` / `scripts/generate_arch_docs.py --check` / `scripts/generate_index.py --check` / `scripts/check_wake_words.py`；⑤Kali 协议 = git archive HEAD 部署 /tmp/rt_ad_repo → scope 签名 verify fail-closed → glue/run.py 执行 → 证据回拷 evidence/runs_w2valid/ → 收口 shred 全部临时物（askpass/ccache/authfile/rockyou 解压件/john pot/repo）0 残留；⑥SSH 密码通道 = OpenSSH `SSH_ASKPASS_REQUIRE=force`（askpass 脚本落 $TEMP，收口 shred；凭据不入库不入模板）。
 
@@ -47,6 +47,18 @@
 - Git 传输：SSH 优先、HTTPS 单次命令级兜底、双失败即停（禁重试循环）。
 - PR body 用 `--body-file` 禁 heredoc；`MSYS_NO_PATHCONV=1`（git show branch:path）。
 - 收口 PR 需：改动面白名单核对 → 门禁记录 → 账本决策行 → CI 四 job 绿 → rebase merge → patch-id/树等价 → 分支清理。
+
+### 9.2 安全基线（先例 §九 9.2 同型）
+
+签名 scope fail-closed；凭据不入库（askpass/口令只走 stdin/远端变量通道）；实弹一律 glue/run.py 唯一入口且每波单独授权；零破坏性（TA0040 · netexec --no-bruteforce · 高危不可逆面仅知识文本）。
+
+### 9.3 分支与并发（先例 §九 9.3 同型）
+
+主树脏或并发会话在跑 → `git worktree add` 隔离，用完 `remove`；共享文件改动前登记占用；`.full_suite.lock` 期间禁跑全量（陈旧接管须核验持有者 pid 已亡）。
+
+### 9.4 门禁记录（先例 §九 9.4 同型）
+
+门禁记录落 `.planning/spike/livefire_w2valid_20270102/` 与 `.planning/spike/livefire_w1decl_20270102/`（gate_ASR-*.md）；完成声明三件套 = 判据逐条勾稽 + 未测/风险清单 + 独立复核。
 
 ## 九、执行机环境预置清单（9.7 附录 · 先例同型）
 

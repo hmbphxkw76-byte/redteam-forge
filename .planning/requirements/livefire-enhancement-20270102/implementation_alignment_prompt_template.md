@@ -19,6 +19,9 @@
 ### LF-CL-01（收口）
 
 > 按 §一 序 5 执行收口：核对器 validate_wave_a/validate_wave_b 绿态 → 四命令 4/4 → validate glob 10/10 → 全量单发 SUITE_EXIT=0 → 门禁记录 gate_*.md（判据勾稽 + 未测/风险 + 独立复核 + revert）→ 账本决策 append-only → PR → CI 四 job → rebase merge → 树等价 → 分支清理 → slug 置空。
+>
+> 4. 纪律：实弹一律经 glue/run.py（签名 scope fail-closed）；共享文件改动前登记占用；全量套件单发禁并行；完成声明三件套 = 判据逐条勾稽 + 未测/风险清单 + 独立复核。
+> 5. 会话收尾：调用 handoff（任务/状态/关键路径/未决项/下一步）→ 摘要写回 .planning/execution_status.md 本需求段（总控 §五 单写者）；execution_log.jsonl append-only 追加事件；P0 并发守卫 claim 语义按 scripts/session_preflight.py 处置。
 
 ## 三、《方案-实施覆盖矩阵》（收口由执行体逐行回填 done，本表为骨架）
 
