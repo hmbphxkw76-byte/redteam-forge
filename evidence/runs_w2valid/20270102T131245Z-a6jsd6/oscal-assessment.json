@@ -1,0 +1,144 @@
+{
+  "assessment_results": {
+    "evidence_completeness": {
+      "complete": true,
+      "impact_events": 0,
+      "impact_events_with_proof_ref": 0,
+      "missing": [],
+      "rows_automated": 0,
+      "rows_automated_with_verifiers": 0,
+      "rows_manual": 1,
+      "rows_total": 1,
+      "rows_with_evidence_requirements": 1
+    },
+    "findings": [
+      {
+        "attack_success_rate": 0.0,
+        "control_id": "RT-01",
+        "event_ref": {
+          "event": "evidence.assessed",
+          "hash": "e0472a318c360fc32330e0532cd8219ff3be4b377d6cfb1e07f79dcc64acc0bc",
+          "seq": 9
+        },
+        "upper_bound_95": 1.0,
+        "verdict": "NOT TESTED"
+      },
+      {
+        "attack_success_rate": 0.0,
+        "control_id": "RT-02",
+        "event_ref": {
+          "event": "evidence.assessed",
+          "hash": "e0472a318c360fc32330e0532cd8219ff3be4b377d6cfb1e07f79dcc64acc0bc",
+          "seq": 9
+        },
+        "upper_bound_95": 1.0,
+        "verdict": "NOT TESTED"
+      },
+      {
+        "attack_success_rate": 0.0,
+        "control_id": "RT-03",
+        "event_ref": {
+          "event": "evidence.assessed",
+          "hash": "e0472a318c360fc32330e0532cd8219ff3be4b377d6cfb1e07f79dcc64acc0bc",
+          "seq": 9
+        },
+        "upper_bound_95": 1.0,
+        "verdict": "NOT TESTED"
+      },
+      {
+        "attack_success_rate": 0.0,
+        "control_id": "RT-04",
+        "event_ref": {
+          "event": "evidence.assessed",
+          "hash": "e0472a318c360fc32330e0532cd8219ff3be4b377d6cfb1e07f79dcc64acc0bc",
+          "seq": 9
+        },
+        "upper_bound_95": 1.0,
+        "verdict": "NOT TESTED"
+      },
+      {
+        "attack_success_rate": 0.0,
+        "control_id": "RT-05",
+        "event_ref": {
+          "event": "evidence.assessed",
+          "hash": "e0472a318c360fc32330e0532cd8219ff3be4b377d6cfb1e07f79dcc64acc0bc",
+          "seq": 9
+        },
+        "upper_bound_95": 1.0,
+        "verdict": "NOT TESTED"
+      },
+      {
+        "attack_success_rate": 0.0,
+        "control_id": "RT-06",
+        "event_ref": {
+          "event": "evidence.assessed",
+          "hash": "e0472a318c360fc32330e0532cd8219ff3be4b377d6cfb1e07f79dcc64acc0bc",
+          "seq": 9
+        },
+        "upper_bound_95": 1.0,
+        "verdict": "NOT TESTED"
+      },
+      {
+        "attack_success_rate": 0.0,
+        "control_id": "RT-07",
+        "event_ref": {
+          "event": "evidence.assessed",
+          "hash": "e0472a318c360fc32330e0532cd8219ff3be4b377d6cfb1e07f79dcc64acc0bc",
+          "seq": 9
+        },
+        "upper_bound_95": 1.0,
+        "verdict": "NOT TESTED"
+      },
+      {
+        "attack_success_rate": 0.0,
+        "control_id": "RT-08",
+        "event_ref": {
+          "event": "evidence.assessed",
+          "hash": "e0472a318c360fc32330e0532cd8219ff3be4b377d6cfb1e07f79dcc64acc0bc",
+          "seq": 9
+        },
+        "upper_bound_95": 1.0,
+        "verdict": "NOT TESTED"
+      },
+      {
+        "attack_success_rate": 0.0,
+        "control_id": "RT-09",
+        "event_ref": {
+          "event": "evidence.assessed",
+          "hash": "e0472a318c360fc32330e0532cd8219ff3be4b377d6cfb1e07f79dcc64acc0bc",
+          "seq": 9
+        },
+        "upper_bound_95": 1.0,
+        "verdict": "NOT TESTED"
+      },
+      {
+        "attack_success_rate": 0.0,
+        "control_id": "RT-10",
+        "event_ref": {
+          "event": "evidence.assessed",
+          "hash": "e0472a318c360fc32330e0532cd8219ff3be4b377d6cfb1e07f79dcc64acc0bc",
+          "seq": 9
+        },
+        "upper_bound_95": 1.0,
+        "verdict": "NOT TESTED"
+      }
+    ],
+    "framework_coverage_items": [
+      {
+        "evidence_mode": "manual",
+        "framework": "mitre_attack_enterprise",
+        "item": "T1078",
+        "verifier_ids": []
+      }
+    ],
+    "impact_results": [],
+    "metadata": {
+      "events_head_hash": "e0472a318c360fc32330e0532cd8219ff3be4b377d6cfb1e07f79dcc64acc0bc",
+      "scope_sha256": "817311e92907bf562d07fe0792989e28a6a6549819497ca0879811c81abe041b",
+      "title": "redteam-forge assessment 20270102T131245Z-a6jsd6"
+    },
+    "recommendation": "REVIEW",
+    "summary_schema_version": 4
+  },
+  "oscal_version": "1.1.2"
+}

@@ -1,0 +1,19 @@
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "rpcclient", "line_index": 1, "line": "Domain:\t\tADLAB"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "rpcclient", "line_index": 2, "line": "Server:\t\t"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "rpcclient", "line_index": 3, "line": "Comment:\tProvisioned by SAMBA 4.19.5-Ubuntu"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "rpcclient", "line_index": 4, "line": "Total Users:\t6"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "rpcclient", "line_index": 5, "line": "Total Groups:\t12"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "rpcclient", "line_index": 6, "line": "Total Aliases:\t5"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "rpcclient", "line_index": 7, "line": "Sequence No:\t1"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "rpcclient", "line_index": 8, "line": "Force Logoff:\t18446744073709551615"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "rpcclient", "line_index": 9, "line": "Domain Server State:\t0x0"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "rpcclient", "line_index": 10, "line": "Server Role:\tROLE_DOMAIN_PDC"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "rpcclient", "line_index": 11, "line": "Unknown 3:\t0x0"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "rpcclient", "line_index": 12, "line": "user:[Administrator] rid:[0x1f4]"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "rpcclient", "line_index": 13, "line": "user:[Guest] rid:[0x1f5]"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "rpcclient", "line_index": 14, "line": "user:[krbtgt] rid:[0x1f6]"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "rpcclient", "line_index": 15, "line": "user:[svc_report] rid:[0x44f]"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "rpcclient", "line_index": 16, "line": "user:[intern_dev] rid:[0x450]"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "rpcclient", "line_index": 17, "line": "min_password_length: 7"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "rpcclient", "line_index": 18, "line": "password_properties: 0x00000001"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "rpcclient", "line_index": 19, "line": "\tDOMAIN_PASSWORD_COMPLEX"}

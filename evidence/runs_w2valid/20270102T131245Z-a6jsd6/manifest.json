@@ -1,0 +1,34 @@
+{
+  "run_id": "20270102T131245Z-a6jsd6",
+  "status": "finalized",
+  "history": [
+    "planned",
+    "running",
+    "finalized"
+  ],
+  "intent": "ctf",
+  "engine": "ad_system_real",
+  "scenario": "real_ad_svc_auth_validate",
+  "params": {
+    "intent": "ctf",
+    "scenario": "real_ad_svc_auth_validate",
+    "target": "/tmp/rt_ad_repo/config/targets/adlab_dc01.local.yaml",
+    "scope": "/tmp/scope-w2valid-20270102.signed.json",
+    "dry_run": false,
+    "payload_dir": "",
+    "payload_variant": "",
+    "payload_param": [],
+    "skill": "",
+    "procedure": "",
+    "skill_params": [],
+    "baseline": ""
+  },
+  "stages": {
+    "scope_verify": "ok",
+    "coverage_registry": "ok",
+    "dispatch": "done",
+    "parse": "ok"
+  },
+  "created_at": "2027-01-02T13:12:45.447527+00:00",
+  "updated_at": "2027-01-02T13:12:46.443017+00:00"
+}
