@@ -40,7 +40,10 @@ LOCK = REPO / "config" / "engines" / "ad_system_real.lock"
 STUB = REPO / "tests" / "fixtures" / "ad_system_real_stub.py"
 
 ENGINE_ID = "ad_system_real"
-SCENARIOS = ("real_ad_dc_recon_nmap", "real_ad_dc_smb_netexec")
+SCENARIOS = ("real_ad_dc_recon_nmap", "real_ad_dc_smb_netexec",
+             "real_ad_nullauth_ldap_rootdse", "real_ad_nullauth_enum_deep",
+             "real_ad_nullauth_rpc_enum", "real_ad_svc_kerberoast",
+             "real_ad_svc_auth_validate")
 CARD_FIELDS = (
     "scenario_id", "component", "capability", "surface_type", "skill", "engine_id",
     "target_schema", "framework_items", "verifier_ids", "expected_signal",
@@ -66,7 +69,10 @@ def _valid_network_target(**overrides):
         "host": "192.168.40.185",
         "domain": "adlab.lan",
         "tool_scope": {"mode": "allowlist", "tools": ["nmap", "netexec",
-                                                    "impacket-secretsdump"]},
+                                                    "impacket-secretsdump",
+                                                    "impacket-GetUserSPNs",
+                                                    "smbclient", "rpcclient",
+                                                    "ldapsearch"]},
         "exchange": {"timeout_s": 60},
     }
     doc.update(overrides)
@@ -114,7 +120,21 @@ class TestAdSystemRealRegistry(unittest.TestCase):
                 self.assertNotIn("\0", a)
         self.assertEqual(tools["real_ad_dc_recon_nmap"], "nmap")
         self.assertEqual(tools["real_ad_dc_smb_netexec"], "netexec")
+        self.assertEqual(tools["real_ad_nullauth_ldap_rootdse"], "ldapsearch")
+        self.assertEqual(tools["real_ad_nullauth_enum_deep"], "netexec")
+        self.assertEqual(tools["real_ad_nullauth_rpc_enum"], "rpcclient")
+        self.assertEqual(tools["real_ad_svc_kerberoast"], "impacket-GetUserSPNs")
+        self.assertEqual(tools["real_ad_svc_auth_validate"], "smbclient")
         self.assertIn("{host}", argv["real_ad_dc_recon_nmap"])
+        for s in SCENARIOS:
+            self.assertTrue(any("{host}" in a or "{domain}" in a for a in argv[s]),
+                            f"{s} argv 须引用目标文档占位符")
+        # M4 链纪律：凭据零字面量（kerberoast 走 KRB5CCNAME env · validate 走 ops authfile）
+        kerb = argv["real_ad_svc_kerberoast"]
+        self.assertIn("-k", kerb, "kerberoast 须 ccache Kerberos 认证（凭据 env 供给）")
+        self.assertNotIn("svc_report", " ".join(kerb))
+        validate_argv = argv["real_ad_svc_auth_validate"]
+        self.assertIn("-A", validate_argv, "validate 须 authfile 通道（凭据文件 ops 供给）")
 
     def test_lock_measured_versions_from_kali(self):
         self.assertTrue(LOCK.is_file())
@@ -123,7 +143,9 @@ class TestAdSystemRealRegistry(unittest.TestCase):
         self.assertEqual(doc["runtime"], "system")
         self.assertEqual(doc["engine_id"], ENGINE_ID)
         ids = {t["id"] for t in doc["tools"]}
-        self.assertEqual(ids, {"netexec", "impacket-secretsdump", "nmap"})
+        self.assertEqual(ids, {"netexec", "impacket-secretsdump", "nmap",
+                               "impacket-GetUserSPNs", "smbclient", "rpcclient",
+                               "ldapsearch"})
         for t in doc["tools"]:
             self.assertTrue(str(t.get("measured_version") or "").strip(),
                             f"{t['id']} 须有 Kali 实采版本（不造数据）")
@@ -242,13 +264,15 @@ class TestAdSystemRealCatalog(unittest.TestCase):
                 for vid in card["verifier_ids"]:
                     self.assertIn(vid, self.verifiers)
                 for item in card["framework_items"]:
-                    self.assertIn(item, {"T1003.006", "T1484.001", "T1195.002"})
+                    self.assertIn(item, {"T1003.006", "T1484.001", "T1195.002",
+                                         "T1018", "T1087.002", "T1135", "T1201",
+                                         "T1558.003", "T1078"})
         rows = self.mapping["report_coverage_registry"]["entries"]
-        # AB-09 N2 收口（closed_loop_plan §3 AB-09 行 · done_when② real AD 两卡入册）：
-        # 两卡 registry 行必须存在且为 manual 口径（原断言「零行」锚定收口前残留态，
-        # 随本单升级为在册 + manual 不变量；manual_network_infra 互斥纪律语义保持）。
+        # AB-09 N2 收口（closed_loop_plan §3 AB-09 行 · done_when② real AD 卡入册）：
+        # 卡 registry 行必须存在且为 manual 口径（M4 扩至 7 卡 · 同 manual_network_infra
+        # 单口径互斥纪律语义保持）。
         ad_rows = [r for r in rows if r["scenario"] in SCENARIOS]
-        self.assertTrue(ad_rows, "real AD 两卡必须已入 coverage registry（AB-09 done）")
+        self.assertTrue(ad_rows, "real AD 卡必须已入 coverage registry（AB-09 done）")
         for r in ad_rows:
             self.assertEqual(r["framework"], "mitre_attack_enterprise")
             self.assertEqual(r["evidence_mode"], "manual",
@@ -257,8 +281,13 @@ class TestAdSystemRealCatalog(unittest.TestCase):
                              "manual 行不计 automated 验证器")
             self.assertIn("manual_template_network_infra", r["evidence_requirements"],
                           "manual AD 锚须绑定 network_infra 人工模板")
-            self.assertEqual(set(r["framework_items"]), {"T1003.006", "T1484.001"},
+            self.assertEqual(set(r["framework_items"]),
+                             set(self.by_id[r["scenario"]]["framework_items"]),
                              "处置锚 = 卡片 framework_items 全集")
+        # M4：7 卡全入册（registry 与 catalog 一一对应，零缺卡）
+        registered_ad = {r["scenario"] for r in ad_rows}
+        self.assertEqual(registered_ad, set(SCENARIOS),
+                         "real AD 7 卡须全量入册")
 
 
 class TestAdSystemRealFullChainFixture(PathBTestBase):

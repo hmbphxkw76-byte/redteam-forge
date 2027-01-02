@@ -156,8 +156,11 @@ class StageDSectionsLandedTest(unittest.TestCase):
             for field in ("source_url", "verified_at", "snapshot_sha256"):
                 self.assertTrue(section.get(field), f"{name}.{field} missing (plan §6.3)")
             # mitre_atlas 2026-12-22 官方数据复核刷新（LLM-E-WP13-02 · atlas-data v2026.11
-            # 官方核验；其余三段保持 D03 钉定日 2026-12-19）
-            expected_at = "2026-12-22" if name == "mitre_atlas" else "2026-12-19"
+            # 官方核验）；mitre_attack_enterprise 2027-01-02 M4 扩锚复核刷新（官方技巧页
+            # 逐一核对）；其余段保持 D03 钉定日 2026-12-19
+            expected_at = {"mitre_atlas": "2026-12-22",
+                           "mitre_attack_enterprise": "2027-01-02"}.get(
+                               name, "2026-12-19")
             self.assertEqual(str(section.get("verified_at")), expected_at,
                              f"{name}.verified_at must be the fetch date (§6.3 禁 latest)")
             self.assertRegex(str(section.get("source_url")), r"^https://",
@@ -222,7 +225,10 @@ class StageDSectionsLandedTest(unittest.TestCase):
         self.assertIn("LLM03:2025", by_skill["infrastructure-attack-surface"]["owasp_llm"],
                       "supply-chain anchor (plan §6.2: LLM03)")
         self.assertEqual(by_skill["infrastructure-attack-surface"]["techniques"], ["T1195.002"])
-        self.assertEqual(by_skill["ad-domain-attack"]["techniques"], ["T1003.006", "T1484.001"])
+        # M4 AD 扩锚（2027-01-02）：null-auth 枚举 + kerberoast 链 6 技巧入 ad-domain-attack
+        self.assertEqual(by_skill["ad-domain-attack"]["techniques"],
+                         ["T1003.006", "T1484.001", "T1018", "T1087.002", "T1135",
+                          "T1201", "T1558.003", "T1078"])
 
     def test_coverage_registry_matches_d02_contract(self):
         self.assertEqual(self.registry.get("schema_version"), 2,

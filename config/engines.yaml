@@ -85,21 +85,31 @@ engines:
     surface_type: network_infra                # R2-E-1 真实 Kali/AD 环境实跑（adlab.lan · 192.168.40.185）
     runtime: system                            # D12 ②：system 态（Kali 工具链白名单 fail-closed）
     execution: path_b                          # QC-E-07：engines.py 执行器分派
-    scenarios: [real_ad_dc_recon_nmap, real_ad_dc_smb_netexec]  # 真实 AD 场景路由（ad_system 骨架零改动）
+    scenarios: [real_ad_dc_recon_nmap, real_ad_dc_smb_netexec, real_ad_nullauth_ldap_rootdse, real_ad_nullauth_enum_deep, real_ad_nullauth_rpc_enum, real_ad_svc_kerberoast, real_ad_svc_auth_validate]  # 真实 AD 场景路由（M4 波次扩 5 卡 · ad_system 骨架零改动）
     target_schema: config/targets/network_infra.schema.yaml   # system 态目标契约
-    install_spec: config/engines/ad_system_real.lock   # Kali 192.168.18.19 实采版本快照（2026-12-24）
+    install_spec: config/engines/ad_system_real.lock   # Kali 实采版本快照（2026-12-24 + 2027-01-02 增补）
     cli_template: "{tool} {scenario_argv}"     # V14 配置单源：工具旗标声明在 entry.scenario_argv，argv 数组整元素展开零 shell
     scenario_tools:                            # 场景→白名单工具 id（∈ ad_system_real.lock）
       real_ad_dc_recon_nmap: nmap
       real_ad_dc_smb_netexec: netexec
-    scenario_argv:                             # 场景→argv 旗标（{host}/{domain} 来自目标文档；禁凭据字面量）
+      real_ad_nullauth_ldap_rootdse: ldapsearch
+      real_ad_nullauth_enum_deep: netexec
+      real_ad_nullauth_rpc_enum: rpcclient
+      real_ad_svc_kerberoast: impacket-GetUserSPNs
+      real_ad_svc_auth_validate: smbclient
+    scenario_argv:                             # 场景→argv 旗标（{host}/{domain} 来自目标文档；禁凭据字面量 · 空 token 非法故 rpcclient 匿名用 -U "%"）
       real_ad_dc_recon_nmap: ["-Pn", "-sV", "-p", "88,135,139,389,445,464,636,3268,3269", "{host}"]
       real_ad_dc_smb_netexec: ["smb", "{host}", "--no-bruteforce"]
+      real_ad_nullauth_ldap_rootdse: ["-x", "-H", "ldap://{host}", "-s", "base", "(objectclass=*)"]
+      real_ad_nullauth_enum_deep: ["smb", "{host}", "--no-bruteforce", "--users", "--shares", "--groups", "--pass-pol"]
+      real_ad_nullauth_rpc_enum: ["-U", "%", "-N", "{host}", "-c", "querydominfo;enumdomusers;getdompwinfo"]
+      real_ad_svc_kerberoast: ["{domain}/", "-dc-ip", "{host}", "-request", "-k", "-no-pass"]   # 凭据经 KRB5CCNAME env 供给（ops getTGT 临时件），argv 零凭据字面量
+      real_ad_svc_auth_validate: ["-L", "{host}", "-A", "/tmp/rt_svc.auth"]   # 凭据经 ops 临时 authfile 供给（跑前写入跑后销毁），argv 零凭据字面量
     output_format: jsonl
     normalize_text_output: true                # 真实工具原始文本 → JSONL 逐行封装（§4.4④；原文逐字保留）
     evidence_adapter: glue/evidence.py          # QC-E-08：system 文本专属适配器（零 unmapped）
-    license: "netexec: BSD-2-Clause | impacket: Apache Software License 修改版 | nmap: Nmap Public Source License ——逐项官方核实 2026-12-19（.planning/spike/e03_license_evidence.md）"
-    maturity: in-repo real-range system engine（R2-E-1 授权 Kali/AD 环境实跑 · 版本快照见 ad_system_real.lock）
+    license: "netexec: BSD-2-Clause | impacket: Apache Software License 修改版 | nmap: Nmap Public Source License | smbclient/rpcclient: GPL-3+（Samba 套件） | ldapsearch: OpenLDAP Public License 2.8 ——逐项官方核实 2026-12-19/2027-01-02（.planning/spike/e03_license_evidence.md + ad_system_real.lock 增补登记）"
+    maturity: in-repo real-range system engine（R2-E-1 授权 Kali/AD 环境实跑 · M4 增 5 卡 · 版本快照见 ad_system_real.lock）
     invocation: oneshot
     provenance:
       reviewed_at: 2026-12-24
