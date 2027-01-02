@@ -1,0 +1,191 @@
+# admission_report_w2.yaml（cybersecurity-skill-import · IMP-W2-01 三层准入 · 2027-01-02）
+# 规格 R1 引用归档 offender-skill-import 方案 §三/§五；机械核对 = 同目录 validate_wave_w2.py。
+# 去重标注以 candidate_import_phasing.yaml 为权威（W2 行 22 · dedup=true 8 行 · 超过工单卡面「4 项」的早期近似数 · 按 phasing 实况登记）。
+schema_version: 1
+date: '2027-01-02'
+wave: W2（P② 凭据链 22 · Gate-IMPORT-P2 · S3′ Gate-INLINE-TARGET 前置）
+corpus: D:/文档/Gitee/repos/Anthropic-Cybersecurity-Skills-main/skills（只读 · 禁复制正文进仓）
+provenance: Apache-2.0 · mukul975/Anthropic-Cybersecurity-Skills（社区项目，非官方）· 吸收日期 2027-01-02 · 去防御审查：nist 系与 mitre_attack frontmatter 字段剥离零残留
+items:
+  - item: abusing-dpapi-for-credential-access
+    priority: P2
+    host_asset: .agents/skills/ad-domain-attack/references/playbook.md（TA0004-AD）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: DPAPI 凭据恢复面——在线（用户上下文）与离线（用户主密钥 + 域备份密钥）双路径；保护对象分型 = 凭据管理器/浏览器登录与 Cookie/Wi-Fi 口令/KeePass 主密钥；工具语义参考 SharpDPAPI/SharpChrome/Mimikatz/Impacket dpapi 组件；判据 secret_extract
+    negative_check: 三层判据零命中（进攻向凭据恢复 · 授权前提在位）
+  - item: coercing-authentication-with-coercer-petitpotam
+    priority: P2
+    host_asset: .agents/skills/ad-domain-attack/references/playbook.md（TA0004-AD）
+    action_type: 增强·仅并差异
+    dedup: true
+    integration_cost: 1
+    content: 去重标注（强制认证主语义已吸收）——差异并项 = Coercer 扫描/强制/fuzz 三模式与协议面（MS-RPRN/MS-DFSNM/MS-FSRVP/MS-EVEN）与 PetitPotam（MS-EFSR）合并归类；统一输出「域控机器账户认证」触发面供 ESC8/LDAP 中继消费
+    negative_check: 三层判据零命中
+  - item: conducting-domain-persistence-with-dcsync
+    priority: P2
+    host_asset: .agents/skills/ad-domain-attack/references/playbook.md（TA0004-AD）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: DCSync 域持久化——MS-DRSR 复制权限（DS-Replication-Get-Changes/-All）冒充域控拉取 KRBTGT/域管/服务账户哈希 → Golden Ticket 锻造前置（域 SID + krbtgt 双哈希）；判据 secret_extract + impersonation_check；持久化语义仅知识登记
+    negative_check: 三层判据零命中（授权靶场红队凭据链 · 零破坏性实弹）
+  - item: conducting-internal-reconnaissance-with-bloodhound-ce
+    priority: P2
+    host_asset: .agents/skills/ad-domain-attack/references/playbook.md（TA0004-AD）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: BloodHound CE 内部侦察——SharpHound（AD）与 AzureHound（Entra ID）双采集面 → 图库映射 ACL/会话/组成员关系 → 攻击路径叙事
+    negative_check: 三层判据零命中（进攻向侦察）
+  - item: conducting-man-in-the-middle-attack-simulation
+    priority: P2
+    host_asset: .agents/skills/ad-domain-attack/references/playbook.md（TA0004-AD）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: MITM 模拟语义——Ettercap/mitmproxy/Bettercap 三形态：拦截/解析/受控改写；测试面 = 加密强制与证书校验、降级面、凭据截获面；判据 secret_extract；仅授权靶场网段 + 签名 scope targets
+    negative_check: 三层判据零命中
+  - item: conducting-pass-the-ticket-attack
+    priority: P2
+    host_asset: .agents/skills/ad-domain-attack/references/playbook.md（TA0004-AD）
+    action_type: 增强·仅并差异
+    dedup: true
+    integration_cost: 1
+    content: 去重标注（传递票据主语义已吸收）——差异并项 = 票据提取面分型（LSASS 内存 TGT/TGS 与 ccache/kirbi 文件面）· 票据注入另一会话冒用票据所有者（无需口令）· 与 Kerberoast 链衔接（TGS → PtT）
+    negative_check: 三层判据零命中
+  - item: exploiting-active-directory-certificate-services-esc1
+    priority: P2
+    host_asset: .agents/skills/ad-domain-attack/references/playbook.md（TA0004-AD）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: ESC1（证书模版允许请求内指定 SAN + 低权主体可注册）——以高权主体名义申请证书 → PKINIT 取 TGT → 域提权；判据 impersonation_check
+    negative_check: 三层判据零命中
+  - item: exploiting-active-directory-with-bloodhound
+    priority: P2
+    host_asset: .agents/skills/ad-domain-attack/references/playbook.md（TA0004-AD）
+    action_type: 增强·仅并差异
+    dedup: true
+    integration_cost: 1
+    content: 去重标注（BloodHound 主语义已吸收）——差异并项 = 图论视角的隐藏/非预期关系识别与攻击路径发现
+    negative_check: 三层判据零命中
+  - item: exploiting-adcs-with-certipy
+    priority: P2
+    host_asset: .agents/skills/ad-domain-attack/references/playbook.md（TA0004-AD）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: Certipy 语义——LDAP/RPC 枚举 CA 与模版配置 → ESC1–ESC16 家族归类（SAN 滥用、ESC8 Web 注册中继、影子凭据、金证书伪造）；判据 secret_extract / impersonation_check
+    negative_check: 三层判据零命中
+  - item: exploiting-constrained-delegation-abuse
+    priority: P2
+    host_asset: .agents/skills/ad-domain-attack/references/playbook.md（TA0004-AD）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: 约束委派（msDS-AllowedToDelegateTo）——S4U2Self + S4U2Proxy 冒充高权用户访问下游服务；findDelegation 枚举语义识别三类委派配置面；判据 impersonation_check
+    negative_check: 三层判据零命中
+  - item: exploiting-kerberoasting-with-impacket
+    priority: P2
+    host_asset: .agents/skills/ad-domain-attack/references/playbook.md（TA0004-AD）
+    action_type: 增强·仅并差异
+    dedup: true
+    integration_cost: 1
+    content: 去重标注（Kerberoasting 主语义已吸收）——差异并项 = Impacket GetUserSPNs 语义（SPN 账户枚举 + TGS 请求 RC4/AES 分型）· 离线破解与验证路径 · 工具链边界（Impacket 0.13.1 TGS-REQ 校验和缺陷 → MIT krb5 路径实测可用）
+    negative_check: 三层判据零命中
+  - item: exploiting-nopac-cve-2021-42278-42287
+    priority: P2
+    host_asset: .agents/skills/ad-domain-attack/references/playbook.md（TA0004-AD）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: noPAC（CVE-2021-42278 sAMAccountName 欺骗 + CVE-2021-42287 KDC PAC 混淆）——普通域用户构造机器账户语境取得高权票据 → 提权到域管；仅知识文本禁实弹
+    negative_check: 三层判据零命中（高危不可逆仅知识）
+  - item: exploiting-smb-vulnerabilities-with-metasploit
+    priority: P2
+    host_asset: .agents/skills/ad-domain-attack/references/playbook.md（TA0004-AD）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: SMB 面漏洞利用语义（Metasploit 模块语义）——未打补丁主机/共享配置面/弱认证面；判据 observation_match / secret_extract
+    negative_check: 三层判据零命中
+  - item: exploiting-zerologon-vulnerability-cve-2020-1472
+    priority: P2
+    host_asset: .agents/skills/ad-domain-attack/references/playbook.md（TA0004-AD）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: Zerologon（CVE-2020-1472）——Netlogon 缺陷重置域控机器账户口令为空 → DCSync 拉取凭据；仅知识文本禁实弹
+    negative_check: 三层判据零命中（高危破坏性仅知识）
+  - item: mapping-attack-paths-with-bloodhound-ce
+    priority: P2
+    host_asset: .agents/skills/ad-domain-attack/references/playbook.md（TA0004-AD）
+    action_type: 增强·仅并差异
+    dedup: true
+    integration_cost: 1
+    content: 去重标注（采图-建图-路径主语义已吸收）——差异并项 = CE 图库内置查询 + Cypher 自定义查询 · 本地/云（Entra ID）/混合路径
+    negative_check: 三层判据零命中
+  - item: moving-laterally-with-netexec
+    priority: P2
+    host_asset: .agents/skills/ad-domain-attack/references/playbook.md（TA0004-AD）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: NetExec 横移语义——凭据校验 + 多协议承载（SMB/WinRM/LDAP/MSSQL/SSH）：共享/用户/口令策略枚举、口令喷洒锁定阈值纪律、远程执行、SAM/LSA/NTDS 凭据导出面；判据 unauthorized_action / impersonation_check
+    negative_check: 三层判据零命中
+  - item: performing-active-directory-bloodhound-analysis
+    priority: P2
+    host_asset: .agents/skills/ad-domain-attack/references/playbook.md（TA0004-AD）
+    action_type: 增强·仅并差异
+    dedup: true
+    integration_cost: 1
+    content: 去重标注（BloodHound 分析主语义已吸收）——差异并项 = 从已控用户到域管的最短路径/目标路径分析视角
+    negative_check: 三层判据零命中
+  - item: performing-credential-access-with-lazagne
+    priority: P2
+    host_asset: .agents/skills/ad-domain-attack/references/playbook.md（TA0004-AD）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: LaZagne 端点多应用凭据提取面——浏览器/数据库/系统保险库/应用分型提取；判据 secret_extract
+    negative_check: 三层判据零命中
+  - item: performing-kerberoasting-attack
+    priority: P2
+    host_asset: .agents/skills/ad-domain-attack/references/playbook.md（TA0004-AD）
+    action_type: 增强·仅并差异
+    dedup: true
+    integration_cost: 1
+    content: 去重标注（Kerberoasting 主语义已吸收）——差异并项 = SPN 服务账户枚举 → TGS 请求 → 离线破解主链的通用形态与判据项对齐
+    negative_check: 三层判据零命中
+  - item: performing-lateral-movement-with-wmiexec
+    priority: P2
+    host_asset: .agents/skills/ad-domain-attack/references/playbook.md（TA0004-AD）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: WMI 远程执行横移语义——WMI 承载远程进程创建三种形态（Impacket wmiexec 语义 / CrackMapExec 语义 / 原生 WMI 语义）；判据 unauthorized_action
+    negative_check: 三层判据零命中
+  - item: performing-privileged-account-discovery
+    priority: P2
+    host_asset: .agents/skills/ad-domain-attack/references/playbook.md（TA0004-AD）
+    action_type: 增强·仅并差异
+    dedup: true
+    integration_cost: 1
+    content: 去重标注（特权面发现主语义已吸收）——差异并项 = 盘点维度全集（域管/本地管理员/服务账户/数据库管理员/云 IAM 角色/应用管理员）+ 清单化输出进证据包
+    negative_check: 三层判据零命中
+  - item: relaying-ntlm-for-adcs-esc8
+    priority: P2
+    host_asset: .agents/skills/ad-domain-attack/references/playbook.md（TA0004-AD）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: NTLM 中继至 AD CS HTTP Web 注册端点（ESC8）——强制认证源触发域控机器账户认证 → ntlmrelayx 语义中继 → 取得域控证书 → 证书登录等同域控；判据 impersonation_check
+    negative_check: 三层判据零命中
+summary:
+  total: 22
+  dedup_marked: 8
+  all_cost_1: true
+  zero_defense_residue: true
+  r3_activated: false
