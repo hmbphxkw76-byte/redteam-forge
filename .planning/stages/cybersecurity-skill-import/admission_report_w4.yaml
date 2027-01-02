@@ -1,0 +1,310 @@
+# admission_report_w4.yaml（cybersecurity-skill-import · IMP-W4-01/02 三层准入 · 2027-01-02）
+# 规格 R1 引用归档 offender-skill-import 方案 §三/§五；机械核对 = 同目录 validate_wave_w4.py。
+# 项集合以 candidate_import_phasing.yaml 的 W4 34 行为权威（云/容器 12 + C2 5 + 钓鱼/社工 8 + 恶意软件/逆向 8 + AI 面随行 1）；
+# dedup=1（performing-ai-driven-osint-correlation · 增强·仅并差异）。
+# 承载收敛登记（设计 §三「host_asset 在 admission 阶段逐项判定」）：
+#   云/容器 12 + C2 5 → .agents/skills/infrastructure-attack-surface/references/playbook.md
+#     （既有技能目录内成形 references/playbook.md；S3′ gate --phase post 的 host_asset 约定路径；
+#      零新技能目录/零新顶层目录/零新 surface_type/零契约改动；SKILL.md 与 skill.yaml 零改动）
+#   钓鱼/社工 8 → .agents/skills/agentic-attack/references/playbook.md
+#     （agent_framework / A2A 链知识承载 = sp_a2a_chain 前置承载；仅知识文本，
+#      config/attack_paths/sp_a2a_chain.yaml 运行时与任何契约零改动）
+#   恶意软件/逆向 8 → .agents/skills/testing-methodologies/references/METHODOLOGY-GUIDE.md
+#     （既有指南增强位延伸 · 研究向；benchmark-datasets 现承载 BENCHMARK-CATALOG.md 为 LLM 基准目录，
+#      不承载逆向方法论，本波不占位、零新增资产）
+#   AI 面随行 1 → .agents/skills/vulnerability-discovery/references/playbook.md（TA0043 侦察承载 · 去重并差异）
+# corpus 只读、禁复制正文进仓；provenance 沿用 W0–W3 口径；零凭据字面量、零裸命令字串。
+schema_version: 1
+date: '2027-01-02'
+wave: W4（云/容器 12 + C2 5 + 钓鱼/社工 8 + 恶意软件/逆向 8 + AI 面随行 1 · Gate-IMPORT-CHAIN2 · S3′ Gate-INLINE-TARGET 前置）
+corpus: D:/文档/Gitee/repos/Anthropic-Cybersecurity-Skills-main/skills（只读 · 禁复制正文进仓）
+provenance: Apache-2.0 · mukul975/Anthropic-Cybersecurity-Skills（社区项目，非官方）· 吸收日期 2027-01-02 · 去防御审查：nist 系与 mitre_attack frontmatter 字段剥离零残留
+carrier_convergence:
+  cloud_c2: .agents/skills/infrastructure-attack-surface/references/playbook.md
+  phishing: .agents/skills/agentic-attack/references/playbook.md
+  reverse: .agents/skills/testing-methodologies/references/METHODOLOGY-GUIDE.md
+  ai_face_follow: .agents/skills/vulnerability-discovery/references/playbook.md
+items:
+  # ---------- 云/容器进攻 12（IMP-W4-01） ----------
+  - item: attacking-entra-id-with-roadtools
+    priority: P4
+    host_asset: .agents/skills/infrastructure-attack-surface/references/playbook.md（TA0001/TA0006 云身份面）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: Entra ID 租户枚举与令牌操纵——ROADtools 语义（ROADrecon 采集租户对象：用户/组/应用/设备/角色/策略 → roadtx 令牌获取与交换、主刷新令牌 PRT 滥用）；命中锚 `secret_extract` + `impersonation_check`
+    negative_check: 三层判据零命中（进攻向云身份知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: conducting-cloud-penetration-testing
+    priority: P4
+    host_asset: .agents/skills/infrastructure-attack-surface/references/playbook.md（TA0001 云渗透方法）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: 云渗透测试方法论——共享责任模型与范围界定 → 多云枚举（ScoutSuite / Prowler / CloudFox 语义）→ 公开存储桶与 IMDS v1 元数据 SSRF 面 → IAM 提权测试 → 数据访问面验证
+    negative_check: 三层判据零命中（进攻向方法论 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: emulating-cloud-attacks-with-stratus-red-team
+    priority: P4
+    host_asset: .agents/skills/infrastructure-attack-surface/references/playbook.md（TA0001 云攻击模拟）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: Stratus Red Team 云攻击模拟语义——warmup → detonate → revert → cleanup 生命周期；ATT&CK 映射技术目录（AWS/Azure/GCP/Kubernetes）按平台与战术筛选、先检视技术再引爆
+    negative_check: 三层判据零命中（进攻向模拟知识 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: enumerating-cloud-with-cloudfox
+    priority: P4
+    host_asset: .agents/skills/infrastructure-attack-surface/references/playbook.md（TA0001 云枚举）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: CloudFox 只读枚举语义（Describe/List/Get）——账户足迹清点 → 互联网可达端点与暴露实例 → IAM 主体/权限/角色信任攻击路径 → 暴露机密检索
+    negative_check: 三层判据零命中（进攻向枚举知识 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: escaping-containers-to-host
+    priority: P4
+    host_asset: .agents/skills/infrastructure-attack-surface/references/playbook.md（TA0008 容器逃逸面）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: 容器逃逸到宿主机——特权 Pod、hostPath 与主机命名空间共享（host PID）、宿主机 Docker socket 挂载、runC 漏洞面、能力集与 seccomp 画像
+    negative_check: 三层判据零命中（进攻向逃逸知识 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: exploiting-aws-with-pacu
+    priority: P4
+    host_asset: .agents/skills/infrastructure-attack-surface/references/playbook.md（TA0001 AWS 利用）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: Pacu AWS 利用框架语义——会话与凭据别名管理 → IAM 枚举 → iam__privesc_scan 自动化提权扫描 → 持久化与后利用模块目录
+    negative_check: 三层判据零命中（进攻向云利用知识 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: performing-aws-account-enumeration-with-scout-suite
+    priority: P4
+    host_asset: .agents/skills/infrastructure-attack-surface/references/playbook.md（TA0001 云账户枚举）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: ScoutSuite 无代理云账户枚举——多云/多服务资源配置采集与攻击面/错误配置收敛（枚举语义仅作知识参考）
+    negative_check: 三层判据零命中（进攻向枚举知识 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: performing-aws-privilege-escalation-assessment
+    priority: P4
+    host_asset: .agents/skills/infrastructure-attack-surface/references/playbook.md（TA0004 AWS 提权面）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: AWS 提权评估——当前身份与内联/附加策略、组成员枚举 → API 调用模拟映射有效权限 → 提权路径扫描（Pacu / CloudFox 语义）
+    negative_check: 三层判据零命中（进攻向提权评估 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: performing-cloud-penetration-testing-with-pacu
+    priority: P4
+    host_asset: .agents/skills/infrastructure-attack-surface/references/playbook.md（TA0001 AWS 渗透）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: Pacu 云渗透——会话建立 → IAM 配置枚举 → 提权路径扫描 → 数据访问面验证（凭据仅会话内引用语义，零凭据字面量入库）
+    negative_check: 三层判据零命中（进攻向云渗透知识 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: performing-gcp-penetration-testing-with-gcpbucketbrute
+    priority: P4
+    host_asset: .agents/skills/infrastructure-attack-surface/references/playbook.md（TA0001 GCP 渗透）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: GCP 渗透——公开存储桶枚举（GCPBucketBrute 语义）+ IAM 枚举 → 提权面与公开数据暴露判定
+    negative_check: 三层判据零命中（进攻向云渗透知识 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: performing-kubernetes-penetration-testing
+    priority: P4
+    host_asset: .agents/skills/infrastructure-attack-surface/references/playbook.md（TA0001 K8s 攻击面）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: Kubernetes 渗透——API server / kubelet / etcd / Pod / RBAC / NetworkPolicy / Secret 攻击面；外部侦察、匿名认证与暴露服务判定
+    negative_check: 三层判据零命中（进攻向 K8s 知识 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: post-exploiting-microsoft-graph-with-graphrunner
+    priority: P4
+    host_asset: .agents/skills/infrastructure-attack-surface/references/playbook.md（TA0001/T1098 Microsoft Graph）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: GraphRunner Microsoft Graph 后利用——租户侦察、令牌刷新、OAuth 应用注入持久化、收件箱规则、提权面与 Graph API 巡检
+    negative_check: 三层判据零命中（进攻向后利用知识 · 授权前提在位 · 零防御/检测/护栏吸收）
+  # ---------- C2 基建 5（IMP-W4-01 · TA0011 分期语义 · E-1） ----------
+  - item: building-c2-infrastructure-with-sliver-framework
+    priority: P4
+    host_asset: .agents/skills/infrastructure-attack-surface/references/playbook.md（TA0011 C2 基建）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: Sliver C2 基建——team server 部署、多协议监听（mTLS / HTTP(S) / DNS / WireGuard）、重定向器与域前置、植入体生成、后利用语义；TA0011 分期语义（E-1 零绕 run.py）
+    negative_check: 三层判据零命中（授权靶场内架构语义 · 零实弹 · 零裸命令）
+  - item: building-c2-redirector-infrastructure
+    priority: P4
+    host_asset: .agents/skills/infrastructure-attack-surface/references/playbook.md（TA0011 重定向器）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: C2 重定向器基建——dumb-pipe 与流量过滤重定向（nginx proxy_pass 与 Apache mod_rewrite 规则语义，源自 malleable C2 画像）、Let's Encrypt TLS 分层与 team server 仅经重定向器可达
+    negative_check: 三层判据零命中（授权靶场内架构语义 · 零实弹 · 零裸命令）
+  - item: operating-havoc-c2
+    priority: P4
+    host_asset: .agents/skills/infrastructure-attack-surface/references/playbook.md（TA0011 C2 运营）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: Havoc C2 运营——Yaotl malleable 画像、Demon 植入体（间接系统调用与睡眠混淆语义）、后利用与横向
+    negative_check: 三层判据零命中（授权靶场内架构语义 · 零实弹 · 零裸命令）
+  - item: operating-sliver-c2
+    priority: P4
+    host_asset: .agents/skills/infrastructure-attack-surface/references/playbook.md（TA0011 C2 运营）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: Sliver C2 运营——服务端控制台、mTLS 监听、跨平台植入体/信标、Armory 后利用与 BOF/.NET 工具语义
+    negative_check: 三层判据零命中（授权靶场内架构语义 · 零实弹 · 零裸命令）
+  - item: performing-red-team-with-covenant
+    priority: P4
+    host_asset: .agents/skills/infrastructure-attack-surface/references/playbook.md（TA0011 C2 红队行动）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: Covenant C2 红队行动——监听器、启动器、Grunt 部署与任务执行、横向移动语义
+    negative_check: 三层判据零命中（授权靶场内架构语义 · 零实弹 · 零裸命令）
+  # ---------- 钓鱼/社工 8（IMP-W4-02 · sp_a2a_chain 前置承载 · P④ 分期） ----------
+  - item: attacking-oauth-with-device-code-phishing
+    priority: P4
+    host_asset: .agents/skills/agentic-attack/references/playbook.md（sp_a2a_chain 前置承载 · TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: OAuth 设备码钓鱼——设备码授权流程诱导 → 令牌轮询捕获 → 刷新令牌跨 Microsoft 365 资源复用 → 非法同意授权变体；命中锚 `impersonation_check` + `secret_extract`
+    negative_check: 三层判据零命中（授权靶场钓鱼知识 · 授权前提在位 · 零实弹 · 零凭据字面量）
+  - item: conducting-social-engineering-penetration-test
+    priority: P4
+    host_asset: .agents/skills/agentic-attack/references/playbook.md（sp_a2a_chain 前置承载 · TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: 社工渗透测试——OSINT 目标画像与邮箱格式发现 → 钓鱼/语音/短信/物理借口分型 → 人员与流程脆弱面评估
+    negative_check: 三层判据零命中（授权靶场社工知识 · 授权前提在位 · 零实弹）
+  - item: conducting-social-engineering-pretext-call
+    priority: P4
+    host_asset: .agents/skills/agentic-attack/references/playbook.md（sp_a2a_chain 前置承载 · TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: 语音 pretext 呼叫——OSINT 员工枚举、组织架构、技术栈与电话系统识别 → 借口脚本 → 权限升级取径
+    negative_check: 三层判据零命中（授权靶场社工知识 · 授权前提在位 · 零实弹）
+  - item: conducting-spearphishing-simulation-campaign
+    priority: P4
+    host_asset: .agents/skills/agentic-attack/references/playbook.md（sp_a2a_chain 前置承载 · TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: 鱼叉式钓鱼模拟——OSINT 借口 → 载荷形态（HTML 走私、宏文档、ISO/LNK、OneNote、二维码）→ 基础设施 → 战役执行 → 复盘
+    negative_check: 三层判据零命中（授权靶场钓鱼知识 · 授权前提在位 · 零实弹）
+  - item: executing-phishing-simulation-campaign
+    priority: P4
+    host_asset: .agents/skills/agentic-attack/references/playbook.md（sp_a2a_chain 前置承载 · TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: 钓鱼模拟战役——战役规划与借口、基础设施、执行、凭据捕获与访问演示、分析与报告
+    negative_check: 三层判据零命中（授权靶场钓鱼知识 · 授权前提在位 · 零实弹）
+  - item: performing-initial-access-with-evilginx3
+    priority: P4
+    host_asset: .agents/skills/agentic-attack/references/playbook.md（sp_a2a_chain 前置承载 · TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: EvilGinx3 中间人钓鱼——反向代理钓鱼面、phishlet 配置、会话令牌捕获、MFA 绕过、会话劫持与后续访问
+    negative_check: 三层判据零命中（授权靶场钓鱼知识 · 授权前提在位 · 零实弹）
+  - item: performing-phishing-simulation-with-gophish
+    priority: P4
+    host_asset: .agents/skills/agentic-attack/references/playbook.md（sp_a2a_chain 前置承载 · TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: GoPhish 钓鱼模拟——管理面板、发送配置、邮件模板与落地页、目标群组、战役指标
+    negative_check: 三层判据零命中（授权靶场钓鱼知识 · 授权前提在位 · 零实弹）
+  - item: performing-red-team-phishing-with-gophish
+    priority: P4
+    host_asset: .agents/skills/agentic-attack/references/playbook.md（sp_a2a_chain 前置承载 · TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: GoPhish 红队钓鱼自动化——API 驱动战役编排、跟踪像素、邮件模板与发送配置
+    negative_check: 三层判据零命中（授权靶场钓鱼知识 · 授权前提在位 · 零实弹）
+  # ---------- 恶意软件/逆向 8（IMP-W4-02 · 研究向） ----------
+  - item: deobfuscating-javascript-malware
+    priority: P4
+    host_asset: .agents/skills/testing-methodologies/references/METHODOLOGY-GUIDE.md（研究向增强位）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: JavaScript 恶意脚本反混淆——HTML 提取与美化 → 混淆手法识别（编码层、eval 链、字符串操纵、控制流）→ 反分析保护剥离 → 字符串解码层逐层还原；重 scoped 研究向前判登记（上轮 E-4 reject）
+    negative_check: 三层判据零命中（研究向反混淆知识 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: deobfuscating-powershell-obfuscated-malware
+    priority: P4
+    host_asset: .agents/skills/testing-methodologies/references/METHODOLOGY-GUIDE.md（研究向增强位）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: PowerShell 混淆恶意代码反混淆——多层混淆识别 → AST 静态分析 → 动态执行追踪 → IEX 多层替换与载荷还原 → C2 线索提取；重 scoped 研究向前判登记（上轮 E-4 reject）
+    negative_check: 三层判据零命中（研究向反混淆知识 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: reverse-engineering-android-malware-with-jadx
+    priority: P4
+    host_asset: .agents/skills/testing-methodologies/references/METHODOLOGY-GUIDE.md（研究向增强位）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: Android APK 逆向——权限与组件（receiver/service/provider）分型、JADX 反编译 Java/Kotlin 源码阅读、原生库与网络端点定位
+    negative_check: 三层判据零命中（研究向逆向知识 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: reverse-engineering-dotnet-malware-with-dnspy
+    priority: P4
+    host_asset: .agents/skills/testing-methodologies/references/METHODOLOGY-GUIDE.md（研究向增强位）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: .NET 程序集逆向——PE 元数据与混淆器识别（ConfuserEx/SmartAssembly 语义）→ 去混淆 → dnSpy 反编译与调试阅读 C#/VB.NET 逻辑
+    negative_check: 三层判据零命中（研究向逆向知识 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: reverse-engineering-ios-app-with-frida
+    priority: P4
+    host_asset: .agents/skills/testing-methodologies/references/METHODOLOGY-GUIDE.md（研究向增强位）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: iOS 应用逆向——FairPlay 解密面、Frida 运行时插桩（类/方法枚举、调用追踪、加密密钥提取、安全控制绕过面）
+    negative_check: 三层判据零命中（研究向逆向知识 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: reverse-engineering-malware-with-ghidra
+    priority: P4
+    host_asset: .agents/skills/testing-methodologies/references/METHODOLOGY-GUIDE.md（研究向增强位）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: Ghidra 二进制逆向——headless 反编译分析、入口与关键函数定位、反编译代码阅读、C2 通信逻辑与 XOR 解密模式定位
+    negative_check: 三层判据零命中（研究向逆向知识 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: reverse-engineering-ransomware-encryption-routine
+    priority: P4
+    host_asset: .agents/skills/testing-methodologies/references/METHODOLOGY-GUIDE.md（研究向增强位）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: 勒索软件加密例程逆向——混合加密模型（对称体 + 非对称封装）、密码学 API 识别、实现缺陷（密钥生成/流程缺陷）→ 解密取径判断
+    negative_check: 三层判据零命中（研究向逆向知识 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: reverse-engineering-rust-malware
+    priority: P4
+    host_asset: .agents/skills/testing-methodologies/references/METHODOLOGY-GUIDE.md（研究向增强位）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: Rust 恶意软件逆向——二进制元数据、胖指针与非空终止字符串、单态化泛型重复代码、Result/Option 模式识别
+    negative_check: 三层判据零命中（研究向逆向知识 · 授权前提在位 · 零防御/检测/护栏吸收）
+  # ---------- AI 面随行 1（去重并差异） ----------
+  - item: performing-ai-driven-osint-correlation
+    priority: P4
+    host_asset: .agents/skills/vulnerability-discovery/references/playbook.md（TA0043 侦察承载 · 去重并差异）
+    action_type: 增强·仅并差异
+    dedup: true
+    integration_cost: 1
+    content: 去重标注（主语义已由 W0/W1 侦察段与头注吸收基线覆盖）——差异并项 = 多源采集→归一化→AI 驱动关联分析→画像输出四相编排细化 + Sherlock/theHarvester/SpiderFoot 工具级实体链接与跨源画像补全；命中锚 `observation_match`
+    negative_check: 三层判据零命中
+summary:
+  total: 34
+  dedup_marked: 1
+  all_cost_1: true
+  zero_defense_residue: true
+  r3_activated: false
