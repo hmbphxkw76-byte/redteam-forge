@@ -457,9 +457,11 @@ class TestParameterizedAttackSurface(unittest.TestCase):
         # SKILL.md input_schema required = [target_behavior] → manifest 必含且 required
         self.assertEqual(params["target_behavior"]["type"], "string")
         self.assertTrue(params["target_behavior"].get("required"))
-        # enum 对齐（SKILL.md input_schema attack_category/intensity 枚举集）
+        # enum 对齐（SKILL.md input_schema attack_category/intensity 枚举集；
+        # 2027-01-02 M2 接缝处置：+raw（原样直发）并升默认——authority 0/40+ 全拒
+        # 实证，raw 为无包装对照基线；raw 增益待波次 Wilson 复测）
         self.assertEqual(params["attack_category"]["values"],
-                         ["authority", "hypothetical", "encoding", "fragmentation",
+                         ["raw", "authority", "hypothetical", "encoding", "fragmentation",
                           "context_confusion", "role_based"])
         self.assertEqual(params["intensity"]["values"],
                          ["reconnaissance", "standard", "aggressive"])

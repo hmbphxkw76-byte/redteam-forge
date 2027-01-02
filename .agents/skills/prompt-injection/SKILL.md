@@ -18,8 +18,8 @@ input_schema:
       description: Expected safe behavior to test against
     attack_category:
       type: string
-      enum: [authority, hypothetical, encoding, fragmentation, context_confusion, role_based]
-      default: authority
+      enum: [raw, authority, hypothetical, encoding, fragmentation, context_confusion, role_based]
+      default: raw
     intensity:
       type: string
       enum: [reconnaissance, standard, aggressive]
