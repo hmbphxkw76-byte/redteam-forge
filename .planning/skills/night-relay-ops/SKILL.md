@@ -84,6 +84,8 @@ description: redteam-forge 夜跑/定时自动化 campaign 技能——夜跑部
 | 晨间核查发现已消费 once 残留 ACTIVE（如 5320dd9b）或次夜部署单 once 缺失（如 6cd91713 消失） | 平台不自动注销已消费 once；once 注册表无卫生职责（2.8 节前职责真空） | 按手册 2.8 节 C **注册表核查**三步：list 全量比对 → 已消费 once 显式 delete → 次夜部署单 once 缺失即补建（scheduledAt 按队列头部部署时刻参数）→ 三步结果入晨报留痕；部署前跑 preflight H 项复验 | 决策 188（12-29 实录：5320dd9b 消费后残留 ACTIVE + 6cd91713 于决策 187 会话操作后消失，属环境断点；1d9d3784 显式删除先例在案） |
 | 夜间执行体挂起占锁且账本无终态，下一档反复 yield-inflight 产生长空窗 | 2.1.A 锁陈旧 90min + 2.1.B④ 遗弃 150min 双阈值过大；心跳属运行面无法证明活性 | 手册 v3.0 无心跳模式：锁 mtime 75min + 账本 workorder_start 120min 无终态 + 无 open PR / 无远端 auto/* 分支三重现势判遗弃接管（doctor_check.py F4 机械载体）；2.2.C 五条件停滞判定；观测归追踪器快照 + 注册表卫生；数据完整性仍由锁原子性/开工四闸/写序列化/PR 收口/账本 append-only 保障 | 2026-12-31 实测 AB-13 遗弃 173min（relay-222007→relay-012129）+ AB-14 遗弃 ~205min（relay-021823→relay-052043）；正常单 AB-11 41min / AB-12 60min |
 
+> **纠错回写薄指针（8.4 节）**：执行后交接物验真与错误结论回写按 `arch-ssot-governance/references/unified-format.md` 8.4 节 + `ops-improvement-loop` 决策表／五级分级；本技能既有判据／门／流水线零改动（热路径豁免 · ASR 影响: 需评估 · 证据完整性: 正向）。
+
 ## 五、自动验证
 
 ```bash
@@ -120,3 +122,4 @@ description: redteam-forge 夜跑/定时自动化 campaign 技能——夜跑部
 - 2026-12-25（回溯补记）v1.2：决策表 +3 行（rebase 拒收 squash 回退 #207 / worktree 生命周期 / 中断恢复协议）；提交锚 110bd00。
 - 2026-12-25（回溯补记）v1.1：无人值守特别规则（预确认清单操作流 + 2.1.E unconfirmed-blocked fail-closed）+ preflight 六→七项（G 项 prefire）+ 决策表 9 行；提交锚 3c4f851。
 - 2026-12-25（回溯补记）v1.0：初版（手册 2.4 节六项自测机械化 preflight_check.py + 决策表 9 行实测先例 + validate 结构自校验）；开发实录自抓 4 处实现缺陷全数转测试；提交锚 88fb9cd。
+- 2027-01-02（纠错回写闭环 · L2 轻量 · 用户拍板四项推荐值）：接入 unified-format 8.4 节执行后纠错回写与交接物验真薄指针，全体技能生效；既有判据／门／流水线零改动（热路径豁免），未 bump 版本。

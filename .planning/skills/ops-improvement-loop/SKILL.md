@@ -25,7 +25,7 @@ description: redteam-forge 运维治理闭环技能——发现运维问题、�
 **P1 缺口分析（只读，禁改）**：对照协议文档逐节核对，输出缺口清单；每缺口标注时效性（是否阻塞在飞链路）与建议载体。**先分析后动手是硬纪律**（用户确认此流程）。
 **P2 拍板**：红线项（协议语义/阈值/scope/预算/证据规则）→ AskUserQuestion 留痕；预确认项（架构调整/高影响不可逆）→ 推荐选项呈报；其余自主执行 + 事后审计。
 **P3 隔离实施**：按 2.5 节写面所有权表认领写面 → 与在飞执行体零交集时 worktree 隔离（`git worktree add ../<repo>-<topic> -b chore/<topic> origin/main`）→ 实施修订。
-**P4 验证对齐（多层闸门）**：① 组件自测（validate_skill / 单测）② 集成闸（lint_arch_refs + generate_arch_docs --check + generate_index --check）③ **回归原始问题**（修复是否真的解决 P0 暴露的问题——禁只测组件不管原始症状）④ 无回归（现有测试全绿）。
+**P4 验证对齐（多层闸门）**：① 组件自测（validate_skill / 单测）② 集成闸（lint_arch_refs + generate_arch_docs --check + generate_index --check）③ **回归原始问题**（修复是否真的解决 P0 暴露的问题——禁只测组件不管原始症状）④ 无回归（现有测试全绿）。**交接物验真（8.4 节接线）**：5 类结论性交接物在消费前对照原始证据验真，错误结论只标记与阻断、禁静默自修；验真只读既有证据，不重跑波次、不新增审批步骤（热路径豁免，保障端到端流程效率）。
 **P5 收口迁移**：PR → CI 全绿 → base 核验 → merge（rebase 优先 / 拒则树等价核验后 squash）→ 主目录 pull → **terminal_state_check.py 真仓实跑 exit 0** → worktree 清理（porcelain 空才 remove，禁盲 force）。
 **P6 沉淀晋升**：按载体分级表定级 → 决策表行必附实测先例 → 达晋升触发即改恒量 → 跨会话记忆（MemoryUpdate）与项目日志兜底。**旧错必失败（L2 硬判据 · 决策 177）**：每条新增机械检查（lint/类型/测试/决策表行）必须在真实历史错误上复跑并证明会拦截；无先例可复现的检查不得入册。
 
@@ -41,6 +41,8 @@ description: redteam-forge 运维治理闭环技能——发现运维问题、�
 
 - **硬规则：同一变通被 ≥2 个执行体复用 = 必须晋升 L3**（12-25 实录：bookkeeping-PR 收口被 7+ 执行体临场变通、直推死路径空转 4+ 次 → v2.5 恒定化）。
 - 反向降级：恒量中实测失效的死路径必须剪枝（同 v2.5 对直推 main 的处理）。
+
+> **纠错回写薄指针（8.4 节）**：执行后交接物验真与错误结论回写按 `arch-ssot-governance/references/unified-format.md` 8.4 节 + `ops-improvement-loop` 决策表／五级分级；本技能既有判据／门／流水线零改动（热路径豁免 · ASR 影响: 需评估 · 证据完整性: 正向）。
 
 ## 四、终态机械化核验（P5 收口门禁）
 
@@ -64,6 +66,7 @@ python .planning/skills/ops-improvement-loop/scripts/terminal_state_check.py --r
 | 并发会话互相踩写面 | 写面所有权靠临场判断，未成文 | 按 2.5 节写面所有权表认领；零交集方可并行；新角色进场先查表 | 12-25 三方并发零冲突实录恒量化 |
 | 新技能落盘后未入 linkage-map/README 登记面，R-03 门静默漏检 | 登记靠手工记忆，无覆盖度机械断言 | dev-workflow validate F-09b/F-09c 断言拦截（skills/ 目录集 ⊆ linkage-map §二 + README §7.1 版本一致）；落新技能必须同批登记三源（SKILL 记录节 + §7.1 + linkage-map §二） | 12-28 审计：5 技能未入册 + 2 版本漂移（day-shift v1.1 vs 1.2 · night-relay v1.4 vs 1.5）实弹拦截 |
 | 巨函数提取重构漏参数（闭包自由变量未转显式参数，分支专用变量最易漏）| 提取时手工列参数，主路径测试不覆盖该分支（AB-17 capability 仅自治委派分支使用）| 提取前 AST 自由变量比对（Load 引用 − 本地绑定 − 内建 ⊆ 参数 ∪ 模块级绑定，载体 tests/orchestration/test_orchestrate_extraction_integrity.py 可复用于任意提取工单）；受影响面定向回归前移到绿笔 commit 之前 | 2026-12-31 AB-17 实测：_rsc_autonomy_gate 漏 capability → NameError 由编排回归 934 用例后置暴露（PR #410 修复 · 账本 AB-17 在案） |
+| 执行前反思门在位，但错误结论仍沿技能链传播（执行后无纠错回写／交接物不验真） | 反思门只覆盖开工前；四段闭环只勾稽锚点链，不校验结论内容；无统一纠错回写载体 | 落 `unified-format.md` 8.4 节执行后纠错回写与交接物验真（三判据 + 5 类交接物 + 禁静默自修）；全体 10 技能薄指针接入；S-11 覆盖度断言 + F-09d 接线断言守护；纠错结论按本表行沉淀、≥2 执行体复用晋升 L3 | 2027-01-02 十份 SKILL.md 审计：6 级 A／3 级 B／1 级 C（requirement-bootstrap 最缺）；TDD 红态 S-11 报未覆盖 10 技能、F-09d FAIL，绿态全转 PASS；历史同类先例 = v1.3 并发丢失指针 / 12-28 五技能未入册 |
 
 ## 六、与现有技能分工
 
@@ -86,3 +89,4 @@ python .planning/skills/ops-improvement-loop/scripts/validate_skill.py
 
 - 2026-12-25 v1.0：随 night-relay-ops v2.5 闭环治理包落位（用户拍板全量闭环包）——七相闭环 P0–P6 + 载体五级分级 + terminal_state_check.py 终态机械化五组判据 fail-closed + validate 结构自校验 + 7 行决策表全附实测先例。
 - 2026-12-28 v1.1（登记覆盖度闭环 · 决策 182 · 用户「全部按 必优」拍板）：决策表 append 第 8 行「新技能落盘后未入登记面」——12-28 审计先例（5 技能未入 linkage-map §二 + README §7.1 两处版本漂移）沉淀为跨会话排障知识；处置载体 = dev-workflow validate F-09b/F-09c 断言（同批落地）。
+- 2027-01-02（纠错回写闭环 · L2 轻量 · 用户拍板四项推荐值）：接入 unified-format 8.4 节执行后纠错回写与交接物验真薄指针，全体技能生效；既有判据／门／流水线零改动（热路径豁免），未 bump 版本。

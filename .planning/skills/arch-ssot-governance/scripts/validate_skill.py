@@ -232,6 +232,26 @@ def main() -> int:
     check("A-06", fmt_rule10 and index_budget and budget_active,
           "预算载体在位（fmt R-GOV-10 + INDEX §五登记 + lint 检查 8 活性）")
 
+    # S-11 执行后纠错回写门覆盖度（unified-format 8.4 全体技能生效 · 2027-01-02 · L2 轻量）
+    # 旧错必失败（决策 177）：在 v1.3 并发丢失 / 12-28 五技能未入册先例上复跑证明会拦截。
+    s84 = re.search(r"### 8\.4 .*?(?=\n## |### 8\.5|\Z)", fmt_text, re.S)
+    s84_text = s84.group(0) if s84 else ""
+    carriers = sorted((PLANNING / "skills").glob("*/SKILL.md"))
+    markers = ("纠错回写薄指针", "交接物验真（8.4 节薄指针）",
+               "立项复盘与纠错回写（8.4 节接线）")
+    uncovered = [p.parent.name for p in carriers
+                  if not ("8.4" in p.read_text(encoding="utf-8")
+                          and any(m in p.read_text(encoding="utf-8") for m in markers))]
+    s11_ok = (
+        bool(s84)
+        and all(k in s84_text for k in
+                ("热路径豁免", "交接物验真", "禁静默自修", "ASR 影响", "取证复现"))
+        and not uncovered
+        and "8.4" in skill_text and "8.4" in dw_text
+    )
+    check("S-11", s11_ok,
+          f"8.4 纠错回写门在位 + 全体技能指针覆盖（未覆盖={uncovered or '无'}）")
+
     # ── 输出 ────────────────────────────────────────────────────────────────
     width = max(len(cid) for cid, _, _ in RESULTS)
     passed = 0

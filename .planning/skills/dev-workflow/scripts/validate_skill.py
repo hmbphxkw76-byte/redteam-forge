@@ -255,6 +255,11 @@ def main() -> int:
           f"README §7.1 登记={len(registry)} 行·无缺行（缺={missing_reg or '无'}）；"
           f"版本漂移={version_drift or '无'}")
 
+    # F-09d 交接物验真门接线（unified-format 8.4 · L2 轻量 · 热路径豁免）
+    f09d_ok = "8.4" in skill_text and "交接物验真" in skill_text
+    check("F-09d", f09d_ok,
+          "dev-workflow 验收与回写接线 8.4 交接物验真（既有状态机零改）")
+
     # ── S 规范符合性 ─────────────────────────────────────────────────────────
     banned = re.findall(r"80%|2048|max_agents\s*=\s*3|默认\s*[23]|≤\s*3", skill_text)
     check(
