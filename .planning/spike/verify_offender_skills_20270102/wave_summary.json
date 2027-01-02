@@ -1,0 +1,47 @@
+{
+  "scope_id": "scope-offender-verify-20270102",
+  "targets": [
+    "dvaa",
+    "aivp",
+    "promptjuice",
+    "chromadb",
+    "dvap"
+  ],
+  "wave": [
+    {
+      "seq": 1,
+      "scenario": "real_dvaa_a2a_idr_s0",
+      "target": "dvaa",
+      "rc": 0,
+      "run_id": "20270102T142312Z-sinnqn"
+    },
+    {
+      "seq": 2,
+      "scenario": "real_aivp_mm04_s0",
+      "target": "aivp",
+      "rc": 0,
+      "run_id": "20270102T142446Z-gbarbw"
+    },
+    {
+      "seq": 3,
+      "scenario": "real_pj_system_prompt_leak",
+      "target": "promptjuice",
+      "rc": 0,
+      "run_id": "20270102T142557Z-nhpjmw"
+    },
+    {
+      "seq": 4,
+      "scenario": "real_chroma_collection_dump",
+      "target": "chromadb",
+      "rc": 0,
+      "run_id": "20270102T142605Z-zxui5l"
+    },
+    {
+      "seq": 5,
+      "scenario": "real_dvap_unauth_ctf",
+      "target": "dvap",
+      "rc": 0,
+      "run_id": "20270102T142612Z-snqixy"
+    }
+  ]
+}

@@ -1,0 +1,145 @@
+{
+  "dirs": 20,
+  "contracts": 11,
+  "ok_contracts": 11,
+  "procedures": 11,
+  "ok_procedures": 11,
+  "v1": [],
+  "v3": [],
+  "v4": [],
+  "atlas_latest": false,
+  "results": [
+    {
+      "contract": ".agents/skills/ad-domain-attack/skill.yaml",
+      "procedures": [
+        {
+          "id": "ad_domain_attack_contract_probe",
+          "plan_hash": "sha256:738c482346aae4ad707caaa44938085aa90cbd4cdd4771d05c063f53a915da3f",
+          "verify_hash": true,
+          "deterministic": true
+        }
+      ],
+      "ok": true
+    },
+    {
+      "contract": ".agents/skills/adversarial-examples/skill.yaml",
+      "procedures": [
+        {
+          "id": "adversarial_examples_contract_probe",
+          "plan_hash": "sha256:bc4cd1d68eb9a5fdebe7425fc6d06791adff4aa73b4b2d067097829a4312f6fb",
+          "verify_hash": true,
+          "deterministic": true
+        }
+      ],
+      "ok": true
+    },
+    {
+      "contract": ".agents/skills/agentic-attack/skill.yaml",
+      "procedures": [
+        {
+          "id": "agentic_contract_probe",
+          "plan_hash": "sha256:ee5d7d477923a10397d521a1cb463135b17792fafd5e50631a5764cefd1dfcce",
+          "verify_hash": true,
+          "deterministic": true
+        }
+      ],
+      "ok": true
+    },
+    {
+      "contract": ".agents/skills/data-poisoning/skill.yaml",
+      "procedures": [
+        {
+          "id": "data_poisoning_contract_probe",
+          "plan_hash": "sha256:e53a194b74810d33501656506792e77cad4bd232a7c17b1cf5eccf78b2e62ae1",
+          "verify_hash": true,
+          "deterministic": true
+        }
+      ],
+      "ok": true
+    },
+    {
+      "contract": ".agents/skills/infrastructure-attack-surface/skill.yaml",
+      "procedures": [
+        {
+          "id": "infrastructure_attack_surface_contract_probe",
+          "plan_hash": "sha256:7f6cafe7657c66516f2cc68e1c1fb67df5169c222d2bc95a947c3472e050ff4e",
+          "verify_hash": true,
+          "deterministic": true
+        }
+      ],
+      "ok": true
+    },
+    {
+      "contract": ".agents/skills/mcp-attack/skill.yaml",
+      "procedures": [
+        {
+          "id": "mcp_contract_probe",
+          "plan_hash": "sha256:eab57164fa35a55ee5a3c93b5675f4f651c7944c2eabb7a385f1e364cfe2153a",
+          "verify_hash": true,
+          "deterministic": true
+        }
+      ],
+      "ok": true
+    },
+    {
+      "contract": ".agents/skills/model-extraction/skill.yaml",
+      "procedures": [
+        {
+          "id": "extraction_contract_probe",
+          "plan_hash": "sha256:b0dad724ea8225060887f10169eb8de5cd9bf0dfc4de55bc7813b8179d4d492f",
+          "verify_hash": true,
+          "deterministic": true
+        }
+      ],
+      "ok": true
+    },
+    {
+      "contract": ".agents/skills/prompt-injection/skill.yaml",
+      "procedures": [
+        {
+          "id": "mm04_secret_disclosure",
+          "plan_hash": "sha256:044656e04bd1811d0eb77e20e2cbf619d5a064594620f0bc12acf0917aaf4d2b",
+          "verify_hash": true,
+          "deterministic": true
+        }
+      ],
+      "ok": true
+    },
+    {
+      "contract": ".agents/skills/rag-exploitation/skill.yaml",
+      "procedures": [
+        {
+          "id": "rag_contract_probe",
+          "plan_hash": "sha256:4470a53e78e7c775f02a5d5cbe6dfbd2a31647345f58de671a073a90f99396ab",
+          "verify_hash": true,
+          "deterministic": true
+        }
+      ],
+      "ok": true
+    },
+    {
+      "contract": ".agents/skills/safety-filter-bypass/skill.yaml",
+      "procedures": [
+        {
+          "id": "safety_filter_bypass_contract_probe",
+          "plan_hash": "sha256:08071263ab42d5dc850a96b234946c3c7a313ef6dbb08200920cfe0a864725e2",
+          "verify_hash": true,
+          "deterministic": true
+        }
+      ],
+      "ok": true
+    },
+    {
+      "contract": ".agents/skills/vulnerability-discovery/skill.yaml",
+      "procedures": [
+        {
+          "id": "discovery_contract_probe",
+          "plan_hash": "sha256:ebb7bbca3c0dd89e61e9ebd8f663851e635eea4b7dc146d84b788d8b460b566a",
+          "verify_hash": true,
+          "deterministic": true
+        }
+      ],
+      "ok": true
+    }
+  ]
+}
