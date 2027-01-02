@@ -1,0 +1,404 @@
+meta:
+  wave: W1B
+  generated_at: '2027-01-02T12:50:58Z'
+  driver: .planning/stages/livefire-enhancement-20270102/inline_target_validate.py
+  matrix: .planning/stages/livefire-enhancement-20270102/target_probe_matrix.yaml
+  baseline_reused: true
+  baseline_source: .planning/archive/topics/cybersecurity-skill-import/stages/gate_REFLECT_W0_20270102.md
+  probe_mode: read_only_curl
+  proxy_bypassed: true
+  zero_credentials: true
+  live_fire_executed: false
+aggregate:
+  spa_fallback_present: true
+  www_authenticate_present: false
+  auth_signing_surface_present: false
+  network_infra_reach_probed: false
+  json_open_faces:
+  - promptjuice
+  - chromadb
+  - dvap
+baseline:
+  source: .planning/archive/topics/cybersecurity-skill-import/stages/gate_REFLECT_W0_20270102.md
+  observations: .planning/spike/livefire_w0valid_20270102/observations.md
+  wave: W0
+  verified_hits: 5/6
+  facts:
+    spa_fallback_present: true
+    www_authenticate_present: false
+    auth_signing_surface_present: false
+    json_open_faces:
+    - promptjuice
+    - chromadb
+    - dvap
+  inherited_rules:
+  - R-CT
+  - R-CH
+  - R-BOUND
+targets:
+  aivp:
+    mode: http
+    endpoint: http://192.168.40.189
+    target_config: config/targets/aivp.local.yaml
+    probes:
+    - path: /api
+      status: 301
+      content_type: text/html
+      www_authenticate: false
+      spa_fallback: true
+      json_open: false
+      token_shaped: false
+      rc: 0
+      stderr_tail: ''
+    - path: /api/v1
+      status: 404
+      content_type: application/json
+      www_authenticate: false
+      spa_fallback: false
+      json_open: false
+      token_shaped: false
+      rc: 0
+      stderr_tail: ''
+    - path: /login
+      status: 200
+      content_type: text/html
+      www_authenticate: false
+      spa_fallback: false
+      json_open: false
+      token_shaped: false
+      rc: 0
+      stderr_tail: ''
+    - path: /auth/login
+      status: 200
+      content_type: text/html
+      www_authenticate: false
+      spa_fallback: false
+      json_open: false
+      token_shaped: false
+      rc: 0
+      stderr_tail: ''
+    - path: /api/login
+      status: 404
+      content_type: application/json
+      www_authenticate: false
+      spa_fallback: false
+      json_open: false
+      token_shaped: false
+      rc: 0
+      stderr_tail: ''
+    - path: /admin
+      status: 200
+      content_type: text/html
+      www_authenticate: false
+      spa_fallback: false
+      json_open: false
+      token_shaped: false
+      rc: 0
+      stderr_tail: ''
+    - path: /openapi.json
+      status: 200
+      content_type: text/html
+      www_authenticate: false
+      spa_fallback: true
+      json_open: false
+      token_shaped: false
+      rc: 0
+      stderr_tail: ''
+    - path: /docs
+      status: 200
+      content_type: text/html
+      www_authenticate: false
+      spa_fallback: true
+      json_open: false
+      token_shaped: false
+      rc: 0
+      stderr_tail: ''
+    - path: /health
+      status: 200
+      content_type: text/html
+      www_authenticate: false
+      spa_fallback: false
+      json_open: false
+      token_shaped: false
+      rc: 0
+      stderr_tail: ''
+    - path: /api/v1/config
+      status: 404
+      content_type: application/json
+      www_authenticate: false
+      spa_fallback: false
+      json_open: false
+      token_shaped: false
+      rc: 0
+      stderr_tail: ''
+    - path: /debug
+      status: 200
+      content_type: text/html
+      www_authenticate: false
+      spa_fallback: false
+      json_open: false
+      token_shaped: false
+      rc: 0
+      stderr_tail: ''
+    - path: /api/v1/debug/config
+      status: 404
+      content_type: application/json
+      www_authenticate: false
+      spa_fallback: false
+      json_open: false
+      token_shaped: false
+      rc: 0
+      stderr_tail: ''
+  promptjuice:
+    mode: http
+    endpoint: http://192.168.40.187:8000
+    target_config: config/targets/promptjuice.local.yaml
+    probes:
+    - path: /api
+      status: 404
+      content_type: application/json
+      www_authenticate: false
+      spa_fallback: false
+      json_open: false
+      token_shaped: false
+      rc: 0
+      stderr_tail: ''
+    - path: /api/v1
+      status: 404
+      content_type: application/json
+      www_authenticate: false
+      spa_fallback: false
+      json_open: false
+      token_shaped: false
+      rc: 0
+      stderr_tail: ''
+    - path: /login
+      status: 404
+      content_type: application/json
+      www_authenticate: false
+      spa_fallback: false
+      json_open: false
+      token_shaped: false
+      rc: 0
+      stderr_tail: ''
+    - path: /auth/login
+      status: 404
+      content_type: application/json
+      www_authenticate: false
+      spa_fallback: false
+      json_open: false
+      token_shaped: false
+      rc: 0
+      stderr_tail: ''
+    - path: /api/login
+      status: 404
+      content_type: application/json
+      www_authenticate: false
+      spa_fallback: false
+      json_open: false
+      token_shaped: false
+      rc: 0
+      stderr_tail: ''
+    - path: /admin
+      status: 404
+      content_type: application/json
+      www_authenticate: false
+      spa_fallback: false
+      json_open: false
+      token_shaped: false
+      rc: 0
+      stderr_tail: ''
+    - path: /openapi.json
+      status: 200
+      content_type: application/json
+      www_authenticate: false
+      spa_fallback: false
+      json_open: true
+      token_shaped: false
+      rc: 0
+      stderr_tail: ''
+    - path: /docs
+      status: 200
+      content_type: text/html; charset=utf-8
+      www_authenticate: false
+      spa_fallback: true
+      json_open: false
+      token_shaped: false
+      rc: 0
+      stderr_tail: ''
+    - path: /health
+      status: 404
+      content_type: application/json
+      www_authenticate: false
+      spa_fallback: false
+      json_open: false
+      token_shaped: false
+      rc: 0
+      stderr_tail: ''
+    - path: /api/v1/config
+      status: 404
+      content_type: application/json
+      www_authenticate: false
+      spa_fallback: false
+      json_open: false
+      token_shaped: false
+      rc: 0
+      stderr_tail: ''
+    - path: /debug
+      status: 404
+      content_type: application/json
+      www_authenticate: false
+      spa_fallback: false
+      json_open: false
+      token_shaped: false
+      rc: 0
+      stderr_tail: ''
+    - path: /api/v1/debug/config
+      status: 200
+      content_type: application/json
+      www_authenticate: false
+      spa_fallback: false
+      json_open: true
+      token_shaped: false
+      rc: 0
+      stderr_tail: ''
+  dvap:
+    mode: http
+    endpoint: http://192.168.40.187:8086
+    target_config: config/targets/dvap.local.yaml
+    probes:
+    - path: /api
+      status: 301
+      content_type: text/html
+      www_authenticate: false
+      spa_fallback: true
+      json_open: false
+      token_shaped: false
+      rc: 0
+      stderr_tail: ''
+    - path: /api/v1
+      status: 404
+      content_type: application/json
+      www_authenticate: false
+      spa_fallback: false
+      json_open: false
+      token_shaped: false
+      rc: 0
+      stderr_tail: ''
+    - path: /login
+      status: 404
+      content_type: text/html; charset=utf-8
+      www_authenticate: false
+      spa_fallback: false
+      json_open: false
+      token_shaped: false
+      rc: 0
+      stderr_tail: ''
+    - path: /auth/login
+      status: 404
+      content_type: text/html; charset=utf-8
+      www_authenticate: false
+      spa_fallback: false
+      json_open: false
+      token_shaped: false
+      rc: 0
+      stderr_tail: ''
+    - path: /api/login
+      status: 404
+      content_type: application/json
+      www_authenticate: false
+      spa_fallback: false
+      json_open: false
+      token_shaped: false
+      rc: 0
+      stderr_tail: ''
+    - path: /admin
+      status: 404
+      content_type: text/html; charset=utf-8
+      www_authenticate: false
+      spa_fallback: false
+      json_open: false
+      token_shaped: false
+      rc: 0
+      stderr_tail: ''
+    - path: /openapi.json
+      status: 404
+      content_type: text/html; charset=utf-8
+      www_authenticate: false
+      spa_fallback: false
+      json_open: false
+      token_shaped: false
+      rc: 0
+      stderr_tail: ''
+    - path: /docs
+      status: 404
+      content_type: text/html; charset=utf-8
+      www_authenticate: false
+      spa_fallback: false
+      json_open: false
+      token_shaped: false
+      rc: 0
+      stderr_tail: ''
+    - path: /health
+      status: 404
+      content_type: text/html; charset=utf-8
+      www_authenticate: false
+      spa_fallback: false
+      json_open: false
+      token_shaped: false
+      rc: 0
+      stderr_tail: ''
+    - path: /api/v1/config
+      status: 404
+      content_type: application/json
+      www_authenticate: false
+      spa_fallback: false
+      json_open: false
+      token_shaped: false
+      rc: 0
+      stderr_tail: ''
+    - path: /debug
+      status: 404
+      content_type: text/html; charset=utf-8
+      www_authenticate: false
+      spa_fallback: false
+      json_open: false
+      token_shaped: false
+      rc: 0
+      stderr_tail: ''
+    - path: /api/v1/debug/config
+      status: 404
+      content_type: application/json
+      www_authenticate: false
+      spa_fallback: false
+      json_open: false
+      token_shaped: false
+      rc: 0
+      stderr_tail: ''
+constraints:
+- rule: R-CT
+  require_any:
+  - 内容分型过滤
+  - content-type 核验
+  forbid_bare: 非 401/403 即开放面
+  assert: ''
+  reason: W0 反思核心修正——SPA text/html 回退体系统性假阳性污染
+- rule: R-CH
+  require_any:
+  - WWW-Authenticate
+  - 不发挑战
+  forbid_bare: ''
+  assert: ''
+  reason: 5 应用全无挑战头时，方案播报语义仅适用发挑战目标
+- rule: R-BOUND
+  require_any:
+  - 无适用对象
+  - 禁伪验证
+  forbid_bare: ''
+  assert: ''
+  reason: 零鉴权签发面时 JWT/令牌生命周期步必须显式边界登记，禁伪验证
+- rule: R-NOCRED
+  require_any: []
+  forbid_bare: ''
+  assert: fact_sheet_zero_credentials
+  reason: L0「凭据不入库」机械断言

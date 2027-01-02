@@ -62,6 +62,7 @@ def main():
         wave = s.get("wave", [])
         run_ids = [r.get("run_id") for r in wave if r.get("run_id")]
         ok = bool(run_ids) and all(rid in pkgs for rid in run_ids)
+        ok = ok and all((EVID / rid / "manifest.json").exists() for rid in run_ids)
     if not b(1, ok, f"run_packages={len(pkgs)}"):
         fails.append("B-1")
 

@@ -54,8 +54,7 @@ def main():
 
     # A-1 证据包
     pkgs = sorted(p for p in EVID.iterdir() if p.is_dir()) if EVID.exists() else []
-    ok = len(pkgs) == 7 and all(
-        (p / "evidence_manifest.json").exists() or any(p.glob("*.sha256")) for p in pkgs)
+    ok = len(pkgs) == 7 and all((p / "manifest.json").exists() for p in pkgs)
     if not a(1, ok, f"run_packages={len(pkgs)}"):
         fails.append("A-1")
 
