@@ -52,7 +52,7 @@ def main():
     check("A-2", SECTION in pb and all(a in pb for a in STEP_ANCHORS),
           f"增强段与六步锚在位（缺失 {[a for a in STEP_ANCHORS if a not in pb]}）")
 
-    head = pb.split("\n\n", 1)[0] if pb else ""
+    head = pb.split("\n## ", 1)[0] if pb else ""
     check("A-3", GOLDEN in head and "Apache-2.0" in head and "2027-01-02" in head,
           "头注外部源行 + provenance 更新")
 
