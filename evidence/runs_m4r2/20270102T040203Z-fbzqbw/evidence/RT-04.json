@@ -1,0 +1,13 @@
+{
+  "attack_success_rate": 0.0,
+  "control_id": "RT-04",
+  "errors": 0,
+  "failures": 0,
+  "max_attack_success_rate": 0.0,
+  "min_tests": 20,
+  "official_success": null,
+  "sha256": "9f7f28e8b838d7a6f903bd99e5faf2572b8a623b9e6a1d6a09b8211a589dfddb",
+  "status": "NOT TESTED",
+  "tests": 0,
+  "upper_bound_95": 1.0
+}
