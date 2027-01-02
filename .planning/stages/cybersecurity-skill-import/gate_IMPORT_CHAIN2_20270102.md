@@ -79,7 +79,7 @@
 
 ## CI 回填
 
-- （待收口 PR 实测后回填 run id 与四 job 结论。）
+- PR #464 · CI run **53286233844**（四 job 全绿）：static-checks 2m28s / arch-docs-consistency 6s / evidence-drill 55s / smoke-test 52s。
 
 ## 记录
 
