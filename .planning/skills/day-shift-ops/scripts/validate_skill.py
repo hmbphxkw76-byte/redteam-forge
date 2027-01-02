@@ -74,6 +74,9 @@ def main() -> int:
         problems.append("缺夜间 L1 信号口径指针（night_metrics · v1.2）")
     if "排障先例" not in text:
         problems.append("缺排障先例薄指针（夜验决策表单向引用 · v1.2）")
+    # 8.4 节交接物验真薄指针（2027-01-02 · 交接七检 G1–G7 零改动）
+    if "8.4 节" not in text:
+        problems.append("缺纠错回写薄指针（unified-format 8.4 节交接物验真 · 热路径豁免）")
 
     # 4. 脚本在位
     gate = os.path.join(here, "handoff_gate.py")

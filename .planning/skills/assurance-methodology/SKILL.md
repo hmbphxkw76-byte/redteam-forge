@@ -49,6 +49,8 @@ description: 工程保障链方法论引擎——以可复核性（「我们没�
 - 递归：第 4 相发现新问题 → 回第 2 相循环，直至通过；无「带病进环」出口。
 - 不收敛升级：同一问题连续 3 轮未解决 → 升级红线事项 AskUserQuestion 拍板留痕（v3 定稿条款）。
 
+> **纠错回写薄指针（8.4 节）**：执行后交接物验真与错误结论回写按 `arch-ssot-governance/references/unified-format.md` 8.4 节 + `ops-improvement-loop` 决策表／五级分级；本技能既有判据／门／流水线零改动（热路径豁免 · ASR 影响: 需评估 · 证据完整性: 正向）。
+
 ## 纵轴注册表 M0–M7（一次性深评与改造 · 严格串行）
 
 | 环 | 焦点 | 评估技能组合 | 解决执行体 | 门禁 |
@@ -113,3 +115,4 @@ description: 工程保障链方法论引擎——以可复核性（「我们没�
   - **盯防② 季度动作归并观察（保障线 × framework-review）**：M7 门禁 G7 季度复核入口与 P2/P5「每季」判据，功能上靠近 framework-review 的季度节律。**盯防条件**：保障线常态化后季度动作高频重叠时，评估将 framework-review 收编为保障线季复实例（现保留——framework-review 触发面独立、保留成本低，不动）。
 - 2026-12-29 v1.1（P6 落位路由补正 · 用户确认）：横轴 P6 技能组合补「落位动作按编排契约语义路由 skill-onboarding（命名预检 / 三件登记 / 索引回填）」——依据 = 编排契约 `skill-combination-contract.md` 扩展行把落位检查单挂载于扩展类工单，assurance-methodology P6 落位动作与之同一语义面；版本三源同步 README §7.1 → v1.1（linkage-map §二 行保持 v1.0 创建口径不动，append-only 纪律）；既有行语义不变。
 - 2026-12-29 v1.2（唤醒词 `必保` 接入 · 用户裁定白名单 6→7 扩展，修订 2026-12-27 六词封闭裁定）：新增入口全文 `docs/agents/prompts/wake-words/assurance-methodology.md`（四节触发契约 · 薄指针不复制正文）；同步面 = 协议副本白名单枚举行 + AGENTS.md 逐词在位（EN/CN 入口节 + 协议内核例外行）+ README §7.1 唤醒词列 + `scripts/check_wake_words.py` 期望技能集（5→6）+ generate_index 索引回填（docs 计数）+ validate_skill.py 唤醒词联动断言；版本三源同步 v1.2。
+- 2027-01-02（纠错回写闭环 · L2 轻量 · 用户拍板四项推荐值）：接入 unified-format 8.4 节执行后纠错回写与交接物验真薄指针，全体技能生效；既有判据／门／流水线零改动（热路径豁免），未 bump 版本。

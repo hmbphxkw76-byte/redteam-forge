@@ -47,6 +47,10 @@ def main() -> int:
     if "旧错必失败" not in text:
         problems.append("P6 缺「旧错必失败」L2 硬判据（决策 177）")
 
+    # 8.4 节纠错回写载体指针在位（2027-01-02 · L2 轻量 · 防并发丢失）
+    if "8.4 节" not in text:
+        problems.append("SKILL.md 缺 unified-format 8.4 节纠错回写薄指针（决策 177 旧错必失败守卫）")
+
     # 3. 决策表 ≥7 数据行，先例列非空
     rows = [ln for ln in text.splitlines()
             if ln.startswith("|") and "---" not in ln

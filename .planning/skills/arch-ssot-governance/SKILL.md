@@ -45,7 +45,9 @@ L1/L2 hook 安装配置见 `references/unified-format.md` §五（W17 工单一�
 1. **触发定位与对齐预审**：识别场景（修改/新增/升版/漂移排查/CI 红修复）与触达文件清单；过 unified-format §8.1 反思三问（方案锚点可引用 / 触达面 ⊆ 方案边界 / 属当前方案任务）。完成判据：报出唯一场景、文件清单非空、三问全部通过（任一不过 → 停，入《待拍板队列》或回读方案，禁开工）。
 2. **机械检查**：跑三命令收集 R-GOV 违规（规则全表见 `references/unified-format.md` §四）。完成判据：逐条输出「规则 ID→文件→行→违规内容」；全绿则跳至步骤 4。
 3. **对齐修复**：先定层——L0 硬约束/L1 架构语义 → 走 §0.4 六步（影响面 grep → 章节单点编辑 → INDEX 版本行递增 → changelog 追加〔每行含 ASR 影响字段〕→ 三命令 → CI），须先过架构确认门；L2 已知面扩展（S-EX-3）→ 轻量通道自主执行留痕，零人工门；L3 零语义 → 按 unified-format 模板修复后直接 PR。**升版涟漪排查（L0/L1 升版事务必做）**：INDEX 版本行变更后，全仓 grep `plan: v<旧版本>` 联动同步——①测试钉版断言（`tests/` 内 `plan: v` 字串）；②需求总控（`.planning/requirements/<active-slug>/automated_execution_master_control.md` 版本引用）；③技能校验锚点（各 validate_skill.py 的 INDEX/AGENTS 断言字串）；④AGENTS.md 头部区指针行（如 L2「架构 SSOT … (plan: vX.Y)」括注）。完成判据：三命令全绿，或违规项转入《待拍板队列》并经 dev-workflow 登记决策行。
-4. **留痕收口**：升版事务核验变更记录行在位（载体 = `.planning/governance/architecture_changelog.md`，行含 ASR 影响字段）+ 版本三处一致（INDEX = AGENTS.md 头部 = dist 头部）；四段闭环判定按 unified-format §8.2（①架构→②方案→③实施→④验证 锚点链完整，双向勾稽）。完成判据：三处一致成立 + lint OK + 闭环四段产物在位且锚点链无断链。
+4. **留痕收口**：升版事务核验变更记录行在位（载体 = `.planning/governance/architecture_changelog.md`，行含 ASR 影响字段）+ 版本三处一致（INDEX = AGENTS.md 头部 = dist 头部）；四段闭环判定按 unified-format §8.2（①架构→②方案→③实施→④验证 锚点链完整，双向勾稽）。完成判据：三处一致成立 + lint OK + 闭环四段产物在位且锚点链无断链。**执行后纠错回写（8.4 节接线）**：结论性交接物对照原始证据验真、错误结论只标记与阻断（禁静默自修）、纠错结论按 `ops-improvement-loop` 决策表行沉淀；本步骤既有判据零改动（热路径豁免）。
+
+> **纠错回写薄指针（8.4 节）**：执行后交接物验真与错误结论回写按 `arch-ssot-governance/references/unified-format.md` 8.4 节 + `ops-improvement-loop` 决策表／五级分级；本技能既有判据／门／流水线零改动（热路径豁免 · ASR 影响: 需评估 · 证据完整性: 正向）。
 
 ## 四、联动接口（过程性文件完全解耦）
 
@@ -71,3 +73,4 @@ L1/L2 hook 安装配置见 `references/unified-format.md` §五（W17 工单一�
 - 2026-12-27 v2.0（docs-slim 治理收口 · 用户确认修订提示词 S1–S5）：①unified-format §七嵌入分层变更门（L0 七项硬约束/L1/L2/L3）与 ASR 优先四判据（热路径豁免/冲突裁决回接/ASR 影响字段/断言守恒），R-GOV 01/02/08/09 + D-1/D-2 目标态转现行态；②SKILL §3.2 步骤 3 分层路由化 + 步骤 4 变更记录载体改指 `.planning/governance/architecture_changelog.md`（§11.2 指针化联动）；③validate_skill.py 16→22 断言（S-09 载体指针、S-10 现行态声明、A-01 ASR 优先条款、A-02 分层门、A-03 L0 清单与 AGENTS.md 一致、A-04 ch00 §0.4 载体条款、A-05 契约文首原则节）；④变更记录载体迁移登记（v5.0–v7.7 历史行迁 changelog，§11.2 保留单行指针）。
 - 2026-12-27 v2.1（docs-slim W2 经验沉淀 + 协议载体混合形态 · 用户拍板两项裁定）：①unified-format §四登记 R-GOV-10 预算门（lint 检查 8 全口径）；②SKILL §3.2 步骤 3 增「升版涟漪排查」条款（W2 收口 CI 三连红模式沉淀：测试钉版断言/需求总控/validate 锚点/AGENTS.md 指针行四联动面全仓 grep）；③validate_skill.py 22→24 断言（A-06 预算载体在位：INDEX §五 + fmt R-GOV-10 + lint 检查 8 存活性）；④AGENTS.md L2 SSOT 指针 v7.7→v8.2 残留修复；⑤交互协议 AGENTS.md 载体转混合形态（内核摘要 + 指针，唯一全文出处 = docs/agents/prompts/wake-words/prompt-polishing-protocol.md，协议第 4 条自指条款同步改写 + 用户级长期记忆语义等价更新；check_wake_words.py 增协议指针断言）。
 - 2026-12-28 v2.2（登记覆盖度闭环 · 决策 182 · 用户「全部按 必优」拍板）：①§四 D-3 条款指针化——「现役 3 个」写死枚举改指 `.planning/README.md` §7.1（审计实测漂移先例：条款停驻 3 技能时代，现役已 8；指针化防再漂移）；②本版本升级与 dev-workflow validate F-09b/F-09c 登记覆盖度断言（linkage-map §二 8 技能 + README §7.1 版本一致）同批收口。
+- 2027-01-02（纠错回写闭环 · L2 轻量 · 用户拍板四项推荐值）：接入 unified-format 8.4 节执行后纠错回写与交接物验真薄指针，全体技能生效；既有判据／门／流水线零改动（热路径豁免），未 bump 版本。

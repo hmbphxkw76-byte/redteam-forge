@@ -28,9 +28,9 @@
 | P1 立项与缺口 | `requirement-bootstrap` + `dev-workflow` P1 | 范围书（引用 SSOT 章节号）+《联动更新清单》 |
 | P2 拍板 | unified-format §七 架构确认门（L0/L1 项） | 拍板留痕 / 决策行 |
 | P3 实施 | `dev-workflow` P2（TDD 红→绿）+ `day-shift-ops`（G1–G6）+ `arch-ssot-governance`（触 docs/** 时）+ `skill-onboarding`（新扩展资产） | 三命令 + validate glob + check_wake_words / 原子 PR |
-| P4 验证对齐 | `arch-ssot-governance`（三命令 + R-03 + 四段闭环）+ `night-relay-ops` preflight（G5）+ `framework-review`（映射/季度） | 全量单发 EXIT 0 + CI 四 job / 判定记录 |
+| P4 验证对齐 | `arch-ssot-governance`（三命令 + R-03 + 四段闭环）+ `night-relay-ops` preflight（G5）+ `framework-review`（映射/季度）+ **交接物验真**（`unified-format` 8.4 节：三判据 + 5 类结论性交接物 + 禁静默自修） | 全量单发 EXIT 0 + CI 四 job / 判定记录 + **回归原始问题**（错误结论在交接面被拦截，非仅组件绿）+ 旧错必失败复跑 |
 | P5 收口 | `dev-workflow` 单写者账本 + `night-relay-ops` 收口纪律 | checks 存在 + main==PR base → rebase merge / 账本追加 |
-| P6 沉淀 | `ops-improvement-loop` 五级晋升 + `terminal_state_check` + `no-prose` | ≥2 执行体复用必晋升恒量 / 晨报（含 revert 路径） |
+| P6 沉淀 | `ops-improvement-loop` 五级晋升（**纠错结论按决策表行 + 实测先例回写**）+ `terminal_state_check` + `no-prose` | ≥2 执行体复用必晋升恒量 / 晨报（含 revert 路径） / 复盘结论 100% 有链上落点 |
 
 **技能触发词入口**：`必清`（九步清理）+ `白班`/`夜验`/`必核`/`必优`/`必开` 五技能入口（全文见 `docs/agents/prompts/wake-words/`；规范单一出处 = 各 SKILL.md）。
 
@@ -49,9 +49,12 @@
 1. 过反思三问（unified-format §8.1）→ 定层（本契约 §二）→ 选通道；
 2. L2/L3 自主执行并留痕；L0/L1 先拍板后动手；
 3. 按 P3 技能组合实施（TDD 红→绿；docs/** 触达过 arch-ssot-governance）；
-4. P4 全量单发 + 四命令 + validate 全绿 → P5 原子 PR + rebase merge + 账本回写 → P6 沉淀。
+4. P4 全量单发 + 四命令 + validate 全绿 + 交接物验真（8.4 节）→ P5 原子 PR + rebase merge + 账本回写 → P6 沉淀。
+5. **端到端效率约束**：治理闭环只作用于技能编排与交接面，`glue/run.py` 执行链 → 证据收集 → `glue/retest.py` 取证复现 → `glue/report_export.py` 报告呈现的调用序与并发度零改动；不新增审批、不重跑波次、不增签名环节，保障 `.agents/skills/` 业务攻击技能与执行引擎的高 ASR 与执行效率。
 
 ## 记录
+
+- 2027-01-02 v1.2（纠错回写闭环 · L2 轻量 · 用户拍板四项推荐值）：§三 P4 增交接物验真（8.4 节）与回归原始问题、P6 增纠错结论决策表行回写；§四执行序增端到端效率约束（热路径豁免，保障业务攻击技能与执行引擎高 ASR／执行效率）；ASR 影响: 需评估（间接减少重复波次/无效工单）· 证据完整性: 正向。
 
 - 2026-12-28 v1.1（用户拍板「当本地技能不足以实现的时候，外部技能只是用来增强的」）：增「三·补 技能选择优先级与外部增强」——本地 `.planning/skills/` 优先为默认、外部仅本地不足时增强并须标注用途、审计增强豁免、不得绕过四不变量与 P0–P6、绑定权威基线与闭环方案；AGENTS.md 持最小指针，`scripts/check_wake_words.py` 增机械断言（旧错必失败实证）。
 - 2026-12-27 v1.0：docs-slim v8.0 落盘（用户确认修订提示词；第一原则 = 高 ASR 居首写入文首不可移动首节；四载体一致性由 arch-ssot-governance validate A-01/A-02/A-04 机械守护）。
