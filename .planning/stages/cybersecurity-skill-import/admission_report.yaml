@@ -1,0 +1,59 @@
+# admission_report.yaml（cybersecurity-skill-import · IMP-W0-03 黄金样本三层准入判定 · 2027-01-02）
+# bookkeeping 层过程产物，非事实源。规格只引用归档 offender-skill-import 方案 §三/§五·补/§六（R1）；
+# 机械核对 = 同目录 validate_wave_w0.py。黄金样本换位依据 = P4 偏差单（deviation_P4_dedup_baseline.md）。
+schema_version: 1
+date: '2027-01-02'
+golden_sample: testing-api-authentication-weaknesses
+source_corpus: D:/文档/Gitee/repos/Anthropic-Cybersecurity-Skills-main/skills/testing-api-authentication-weaknesses（只读，禁复制正文进仓）
+provenance: Apache-2.0 · mukul975/Anthropic-Cybersecurity-Skills（社区项目，非官方）· 吸收日期 2027-01-02 · 去防御审查：nist_ai_rmf（PR.PS-01/ID.RA-01/PR.DS-10/DE.CM-01）与 mitre_attack（T1190 等）字段剥离零残留；AML/ATTACK 知识仅以本地 pin 口径引用（rules/framework-mapping.yaml v2026.11 在册条目，零新增）
+tactic_anchor: TA0001
+wave_anchor: W0（黄金样本 · candidate_import_phasing.yaml 单 W0 行；P4 偏差单换位自 assessing-vector）
+action_type: 增强
+action_type_reason: 既有 vulnerability-discovery 契约与 playbook 的 TA0001 段已含「鉴权机制编目」（W1 增强段），但**鉴权弱点攻击链**（破坏性 token 校验利用 / 缺失鉴权端点利用 / 令牌生命周期 / 口令策略→凭据直取）未吸收——本样本为真增量；按「先增强」补齐，零平行新建（R3 不启用）；三态登记无本地缺口行
+host_asset:
+- .agents/skills/vulnerability-discovery/references/playbook.md
+integration_cost: 1
+cost_detail:
+  host_asset: 既有 playbook（非空，§5.3 硬前提）
+  action_ref_reuse: 契约零改动（增强不动执行语义）
+  verifier_reuse: observation_match / unauthorized_action / secret_extract 已注册（14 verifier 注册面）
+  surface_type: llm_api 既有枚举（host 技能现势）
+  mapping_entry: 零新增映射条目需求（纯 playbook 知识增强，无新 technique 引入）
+  schema_delta: 零（skill.yaml schema v1 不变）
+positive_admission:
+  intent: description 含授权前提（"authorized security assessment" + 原文 Written authorization prerequisite），纯进攻行
+  mapping: host 技能 surface_type=llm_api 既有；契约零改动 → action_ref/verifier_id 既有注册面
+  provenance: 源仓库 / 技能路径 / Apache-2.0 / 吸收日期 / 去防御审查记录齐（本文件 + playbook 头注更新）
+  naming: 既有资产承载（零新目录，目录=frontmatter=引用名不变）
+  four_part_contract: 既有契约不动；形态核对 = load_skill_spec + compile_plan + verify_plan_hash 对 host 契约实测 PASS（增强前后零差异）
+  glue_executable: 增强零契约改动 → action_ref / success_signals / proof_requirements / evidence_requirements / on 枚举合规态保持
+  evidence_closure: 终态锚 secret_extract（凭据/token 直取）/ unauthorized_action（缺失鉴权端点）；证据包 / Proof Card / 截图索引 / 可复制复现步骤既有承载复用
+  zero_bypass: 增强后 playbook 零围栏代码块、零引擎/工具裸命令字串（核对器断言 P-3）
+field_level_negative:
+  stripped_fields: nist_ai_rmf ×4、mitre_attack ×5——frontmatter 解析后剥离，零残留入派生资产（核对器断言）
+  re_pin: 无新 AML/ATTACK 条目引入（六步链知识文本不携带外部框架 ID 字段）
+  provenance_only: tags / author / license 仅作 provenance 元数据（license 保留 Apache-2.0 归属）
+  conditional: 不适用
+skill_level_negative:
+  name_prefix: 技能级负向清单三重 OR（名称前缀 / 标签关键词 / 正文语义）零命中——样本为纯进攻鉴权弱点测试
+  forensic_exception: 不适用（无取证复现语义）
+body_level_negative:
+  when_to_use: 授权前提在位（原文 "Do not use without written authorization"）
+  prerequisites: 外部 Prerequisites 含工具/字典名（Burp/JWT 扩展/SecLists）——知识文本仅取语义引用，零凭据字面量、零可执行配置复制
+  workflow: 增强内容为六步决策知识文本（机制识别→未授权端点发现→JWT 解析→操纵攻击→令牌生命周期→口令策略/凭据测试），零可执行命令；执行一律 glue/run.py 唯一入口
+  verification: 引用注册 verifier_id（observation_match / unauthorized_action / secret_extract），禁自由文本判成功
+evidence_closure:
+  terminal_verifier: secret_extract（鉴权绕过后的凭据/token 直取终态）/ unauthorized_action（缺失鉴权端点确定性命中）在册
+  carriers: glue/evidence.py capture_screenshot_evidence（D-02 唯一摄取入口）· glue/proof.py build_card/evaluate_gate/verify_card_hashes · glue/operator.py screenshot_index 与可复制复现步骤 · config/report_templates/osai.yaml evidence_refs 非空 fail-closed
+  form_check: 命中样本（开放端点/伪造 token 生效/弱口令命中）均以 command/transcript 证明项落证据包；凭据字面量零入库
+chain_integrity:
+  template: config/attack_paths/sp_llm_direct.yaml（既有链模板，零新增）
+  compile: compile_static_path 同输入双跑确定性一致（黄金样本波次实测记录见 gate_PILOT）
+  nodes: verifier 引用 ∈ 14 已注册；fallback 阶梯有界（既有卡回退）
+  entry_requirements: signed_scope 在位
+  honesty: 本需求零实弹零 ASR 实测值；鉴权弱点攻击链的实弹验证另须授权波次（对齐 aivp/dvap 作战卡面）
+glue_compile_evidence:
+  load_skill_spec: PASS（host 契约 vulnerability-discovery，增强前后零差异）
+  compile_plan: PASS
+  verify_plan_hash: PASS
+  detail: 增强 = playbook 知识文本 + 头注外部源行更新；skill.yaml / action_registry / verifiers.yaml / intent_to_cli.yaml / framework-mapping.yaml 零改动
