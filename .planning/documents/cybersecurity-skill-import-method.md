@@ -1,5 +1,6 @@
 # cyber-security 技能导入方法手册（Phase B 常态导入 · 复用 offender-skill-import 已闭环链路）
 
+> 状态：**已归档承载**（2027-01-02 Gate-FINAL 闭环 · 决策 232）——本手册方法正文可复用；S3′ 门驱动 / 探针矩阵 / 事实单随需求迁 `.planning/archive/topics/cybersecurity-skill-import/stages/`（归档只读）。
 > 版本：v1.1｜2027-01-02｜文档层方法手册（bookkeeping 层），**不是事实源**；规格只引用归档需求方案、冻结模板与架构 SSOT（路径见 §〇），冲突以 SSOT 为准（ch00 §0.2）。v1.1 变更 = 用户「后续 skill 导入优化流程，直接增加实际靶机环境验证」：新增 §五·补 S3′ 靶机内联验证门，把 W0 事后反思前移为落位前事实核验。
 > 来源：offender-skill-import 需求已闭环归档（决策 219 + 归档批；15/15 战术全向落位、六门全绿、Gate-PILOT 13/13）。本手册按其方案 §五·补.7 Phase B 双重用途，把已验证链路沉淀为**可重复的常态导入方法**；§九 给出可整块拷贝的新会话开工提示词。
 > 当前外部语料源（示例，可换）：`D:\文档\Gitee\repos\Anthropic-Cybersecurity-Skills-main\skills`（818 技能 · Apache-2.0 · 只读抽取，正文禁复制入仓）。
@@ -73,9 +74,9 @@ S0 现势基线 → S1 上游批量判定（三判据）→ S2 三层准入（ad
 
 > 用户 2027-01-02 拍板：后续 skill 导入「可以直接增加实际靶机的环境验证，增加导入效率，避免后续验证和修复的时间成本」。本门把 W0 反思波（PR #456：1 个独立波次 + 2 轮全量单发 ~30 min + 补丁）前移为**写 playbook 之前的一次只读事实核验**；需求级过程门，零 glue/CI 运行时语义，工具只落 `.planning/stages/<slug>/`（禁入 CI 验证通道）。
 
-**声明式输入**：`.planning/stages/cybersecurity-skill-import/target_probe_matrix.yaml` —— `baseline`（W0 实测定版事实，复用禁重复验证）、`targets`（授权靶机，值段同 `config/targets/*.local.yaml`，零凭据）、`probe_paths` / `network_infra_ports`、`wave_targets`（波次 → 探针/承载 host_asset/适用规则，后续波次**只增行不改工具**）、`rules`、`live_fire`（opt-in 清单）。
+**声明式输入**：`.planning/archive/topics/cybersecurity-skill-import/stages/target_probe_matrix.yaml` —— `baseline`（W0 实测定版事实，复用禁重复验证）、`targets`（授权靶机，值段同 `config/targets/*.local.yaml`，零凭据）、`probe_paths` / `network_infra_ports`、`wave_targets`（波次 → 探针/承载 host_asset/适用规则，后续波次**只增行不改工具**）、`rules`、`live_fire`（opt-in 清单）。
 
-**驱动**：`.planning/stages/cybersecurity-skill-import/inline_target_validate.py`，五子命令：
+**驱动**：`.planning/archive/topics/cybersecurity-skill-import/stages/inline_target_validate.py`，五子命令：
 
 | 步 | 命令 | 产物 / 判据 |
 |---|---|---|
@@ -120,7 +121,7 @@ S0 现势基线 → S1 上游批量判定（三判据）→ S2 三层准入（ad
 【redteam-forge · cyber-security 技能导入 新会话开工提示词 v1.1】
 角色：redteam-forge 项目执行会话（先读 .planning/execution_status.md 现势定位；并发会话在跑则 git worktree 隔离）。
 方法：按 .planning/documents/cybersecurity-skill-import-method.md 执行一轮导入（S0→S5 禁跳步；规格只引用其 §〇 权威路径，禁凭记忆复述）。
-内联靶机门：每波 S3 落位前跑 .planning/stages/cybersecurity-skill-import/inline_target_validate.py（probe --wave <W> → gate --phase pre → 按 constraints 写稿 → gate --phase post）；矩阵只增行不改工具；实弹 opt-in 须 --authorized 单独授权。
+内联靶机门：每波 S3 落位前跑 .planning/archive/topics/cybersecurity-skill-import/stages/inline_target_validate.py（probe --wave <W> → gate --phase pre → 按 constraints 写稿 → gate --phase post）；矩阵只增行不改工具；实弹 opt-in 须 --authorized 单独授权。
 语料源与候选：<由用户给出源目录与候选清单；未给则先只读扫描源目录出候选清单待确认>
 规模：<单技能/≤2 资产走 L2 轻量通道；批量波次先 requirement-bootstrap 立项，格式基准 = 归档 offender-skill-import 四件套>
 纪律：上游判定表 + admission_report.yaml 落 .planning/stages/<slug>/；TDD 红→绿；四命令 + validate glob + 全量单发全绿；分支自最新 main 拉出 → PR → CI 四 job → rebase merge 收口；账本 append-only。

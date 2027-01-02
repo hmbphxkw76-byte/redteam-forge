@@ -50,13 +50,13 @@
 
 | 波次 | 工单 | 126 项覆盖 | done |
 |---|---|---|---|
-| S0 | IMP-S0-01/02 | 四件套 + slug + stages |  |
-| W0 | IMP-W0-01/02/03 | 复用确认 + phasing 126 行 + 黄金样本 1 |  |
-| W1 | IMP-W1-01 | P① 余量 6 |  |
-| W2 | IMP-W2-01 | P② 22 |  |
-| W3 | IMP-W3-01/02/03 | 侦察 10 + Web 53 |  |
-| W4 | IMP-W4-01/02 | 云 12 + C2 5 + 钓鱼 8 + 逆向 8 + 随行 1 |  |
-| W5 | IMP-W5-01 | 收口 + 归档 |  |
+| S0 | IMP-S0-01/02 | 四件套 + slug + stages | done（决策 224 · 门-P1 4/4 PASS） |
+| W0 | IMP-W0-01/02/03 | 复用确认 + phasing 126 行 + 黄金样本 1 | done（决策 225 · Gate-PILOT 13 项 · 黄金样本 testing-api-authentication-weaknesses） |
+| W1 | IMP-W1-01 | P① 余量 6 | done（决策 227 · Gate-IMPORT-P1 · 6/6 落位） |
+| W2 | IMP-W2-01 | P② 22 | done（决策 229 · Gate-IMPORT-P2 11/11 · 22/22 落位） |
+| W3 | IMP-W3-01/02/03 | 侦察 10 + Web 53 | done（决策 230 · Gate-IMPORT-CHAIN 11/11 · 63/63 落位） |
+| W4 | IMP-W4-01/02 | 云 12 + C2 5 + 钓鱼 8 + 逆向 8 + 随行 1 | done（决策 231 · Gate-IMPORT-CHAIN2 11/11 · 34/34 落位） |
+| W5 | IMP-W5-01 | 收口 + 归档 | done（Gate-FINAL · 126/126 覆盖 · 归档七步护栏） |
 
 ## 四、技能映射表（契约 §三，只引不复述）
 
