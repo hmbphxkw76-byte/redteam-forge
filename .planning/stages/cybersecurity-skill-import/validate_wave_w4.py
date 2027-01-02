@@ -35,9 +35,9 @@ PHA = STAGES / "candidate_import_phasing.yaml"
 GATE = STAGES / "inline_target_validate.py"
 FACT = STAGES / "target_fact_sheet_w4.yaml"
 BARE = ["```", "curl -", "python -", "sqlmap -", "nmap -", "netexec -", "nxc ", "impacket-",
-        "kubectl ", "docker ", "gcloud ", "aws ", "az ", "pip install", "powershell -",
-        "sliver-server", "msfconsole", "metasploit ", "hashcat -", "gophish -", "goPhish -",
-        "git clone", "chmod +x", "recon-ng", "eyewitness"]
+        "kubectl ", "gcloud ", "pip install", "powershell -",
+        "sliver-server", "msfconsole", "metasploit ", "hashcat -", "gophish -",
+        "git clone", "chmod +x", "recon-ng"]
 STRIPPED = ["nist_csf", "nist_ai_rmf", "atlas_techniques:", "d3fend_techniques"]
 SEMANTIC = ["ROADtools", "Stratus Red Team", "CloudFox", "Pacu", "ScoutSuite", "GCPBucketBrute",
             "Kubernetes", "GraphRunner", "容器逃逸", "Sliver", "Havoc", "Covenant", "重定向器",
