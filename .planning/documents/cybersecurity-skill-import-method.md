@@ -1,6 +1,6 @@
 # cyber-security 技能导入方法手册（Phase B 常态导入 · 复用 offender-skill-import 已闭环链路）
 
-> 版本：v1.0｜2027-01-02｜文档层方法手册（bookkeeping 层），**不是事实源**；规格只引用归档需求方案、冻结模板与架构 SSOT（路径见 §〇），冲突以 SSOT 为准（ch00 §0.2）。
+> 版本：v1.1｜2027-01-02｜文档层方法手册（bookkeeping 层），**不是事实源**；规格只引用归档需求方案、冻结模板与架构 SSOT（路径见 §〇），冲突以 SSOT 为准（ch00 §0.2）。v1.1 变更 = 用户「后续 skill 导入优化流程，直接增加实际靶机环境验证」：新增 §五·补 S3′ 靶机内联验证门，把 W0 事后反思前移为落位前事实核验。
 > 来源：offender-skill-import 需求已闭环归档（决策 219 + 归档批；15/15 战术全向落位、六门全绿、Gate-PILOT 13/13）。本手册按其方案 §五·补.7 Phase B 双重用途，把已验证链路沉淀为**可重复的常态导入方法**；§九 给出可整块拷贝的新会话开工提示词。
 > 当前外部语料源（示例，可换）：`D:\文档\Gitee\repos\Anthropic-Cybersecurity-Skills-main\skills`（818 技能 · Apache-2.0 · 只读抽取，正文禁复制入仓）。
 
@@ -21,10 +21,10 @@
 
 ## 一、方法总览
 
-五阶段链路（全部复用既有载体，零新建 glue/config 模块）：
+五阶段链路（全部复用既有载体，零新建 glue/config 模块）；v1.1 在 S2→S3 之间插入**落位前强制内联门**（不增阶段、不改 CI 通道）：
 
 ```text
-S0 现势基线 → S1 上游批量判定（三判据）→ S2 三层准入（admission_report）→ S3 落位（12 步）→ S4 机械验证 → S5 门禁收口
+S0 现势基线 → S1 上游批量判定（三判据）→ S2 三层准入（admission_report）→ S3′ 靶机内联验证门（Gate-INLINE-TARGET）→ S3 落位（12 步）→ S4 机械验证 → S5 门禁收口
 ```
 
 导入规模二选一：
@@ -69,15 +69,41 @@ S0 现势基线 → S1 上游批量判定（三判据）→ S2 三层准入（ad
 
 `skill.yaml` 机械适配（`glue/skillspec.py` 校验，三闸全过 = `load_skill_spec` + `compile_plan` + `verify_plan_hash`）：`action_ref` ∈ `config/actions/action_registry.yaml` 且 tier ∈ allowed_tiers；`success_signals` ∈ `config/orchestration/verifiers.yaml`（已注册 verifier_id）；`proof_requirements` ∈ `_PROOF_KINDS`（敏感数据类必含 command/transcript）；`evidence_requirements` ∈ `_EVIDENCE_REQS`；`on` ∈ `_ON_KEYS`；argv 整值绑定。三件登记（按需：意图映射 / 映射条目 / 引擎注册）+ `scripts/generate_index.py --write` 回填生成区（禁手改）。
 
+## 五·补、S3′ 靶机内联验证门（Gate-INLINE-TARGET · 落位前强制）
+
+> 用户 2027-01-02 拍板：后续 skill 导入「可以直接增加实际靶机的环境验证，增加导入效率，避免后续验证和修复的时间成本」。本门把 W0 反思波（PR #456：1 个独立波次 + 2 轮全量单发 ~30 min + 补丁）前移为**写 playbook 之前的一次只读事实核验**；需求级过程门，零 glue/CI 运行时语义，工具只落 `.planning/stages/<slug>/`（禁入 CI 验证通道）。
+
+**声明式输入**：`.planning/stages/cybersecurity-skill-import/target_probe_matrix.yaml` —— `baseline`（W0 实测定版事实，复用禁重复验证）、`targets`（授权靶机，值段同 `config/targets/*.local.yaml`，零凭据）、`probe_paths` / `network_infra_ports`、`wave_targets`（波次 → 探针/承载 host_asset/适用规则，后续波次**只增行不改工具**）、`rules`、`live_fire`（opt-in 清单）。
+
+**驱动**：`.planning/stages/cybersecurity-skill-import/inline_target_validate.py`，五子命令：
+
+| 步 | 命令 | 产物 / 判据 |
+|---|---|---|
+| ① probe | `probe --wave <W>` | 只读 curl（argv-array）事实探针：http 面 status/content-type/`WWW-Authenticate`/SPA 回退/JSON 开放面/token 形态；network_infra 面 TCP 可达性 + 声明式 tool_scope（零扫描零利用）→ `target_fact_sheet_<w>.yaml` + 内嵌 `constraints` 写稿约束单 |
+| ② pre | `gate --wave <W> --phase pre` | 事实单波次匹配 / 聚合事实齐 / 基线已复用 / 零凭据字面量 / 约束派生非空（写稿前） |
+| ③ 落位 | S3 按 `constraints.require_any` 写增强段；`forbid_bare` 裸判据禁单独出现 | 一次写对，无事后补丁 |
+| ④ post | `gate --wave <W> --phase post` | 承载 playbook 文本满足全部约束（必备锚 + 裸判据同窗护栏）；`self-test` 机械证明护栏能拒绝 W0 补丁前写法 |
+| ⑤ livefire（opt-in） | `livefire --wave <W> --authorized <scope_id>` | 签 scope（fail-closed）→ 逐发 `glue/run.py` 唯一入口；缺 `--authorized` 即 `LIVEFIRE_DENIED rc=2`（**实弹波次单独授权**红线不变） |
+
+**W0 三条实测教训已固化为机械规则**（`rules` 段，条件触发）：
+- **R-CT**：`spa_fallback_present` → 增强段必含「内容分型过滤」/「content-type 核验」；裸「非 401/403 即开放面」无同窗锚即拒（SPA `text/html` 回退体系统性假阳性）。
+- **R-CH**：`www_authenticate_present == false` → 必含 `WWW-Authenticate` / 「不发挑战」注记（方案播报语义仅适用发挑战目标）。
+- **R-BOUND**：`auth_signing_surface_present == false` → 必含「无适用对象」/「禁伪验证」边界（JWT/令牌生命周期步无适用对象时禁伪验证）。
+- **R-REACH**：network_infra 波次须把实测可达面写进增强段；**R-NOCRED**：事实单零凭据字面量机械断言。
+
+**效率口径**：probe 为秒级只读探针 + 基线复用（W0 已验证事实不再复验），替代「写错判据 → 独立反思波 → 补丁 → 全量复验」；全量单发仍每波一次（S4 恒量），但**不再为修正追加第二轮**。授权面：探针属只读事实核验（W0 先例同型，不签 scope）；实弹仍须 `glue/run.py` + 签名 scope 单独授权。
+
 ## 六、S4 机械验证 + S5 门禁收口
 
-**S4 验证**：`tests/governance/test_compatible_skill_template.py` + 定向测试（TDD 红→绿）；四命令 4/4 + validate glob 10/10 + `check_wake_words` 仍 7 词；全量单发 `scripts/run_full_suite.py`（单发禁并行；输出落盘文件捕获 SUITE_EXIT 行，防缓冲截断吞摘要）。新核对器只落 `.planning/stages/<slug>/` 作过程产物，禁入 CI 验证通道。
+**S4 验证**：`tests/governance/test_compatible_skill_template.py` + 定向测试（TDD 红→绿）；`inline_target_validate.py` 事实单与 `--phase post` 约束断言（S3′ 产物纳入门禁勾稽）；四命令 4/4 + validate glob 10/10 + `check_wake_words` 仍 7 词；全量单发 `scripts/run_full_suite.py`（单发禁并行；输出落盘文件捕获 SUITE_EXIT 行，防缓冲截断吞摘要）。新核对器只落 `.planning/stages/<slug>/` 作过程产物，禁入 CI 验证通道。
 
 **S5 门禁与收口**：单技能最小集 = Gate-PILOT 13 项适配（方案 §六：四命令 / validate glob / 模板测试 / 索引无 diff / 唤醒词不变 / CI 四 job + 全量单发 EXIT 0 / admission_report 可复核 / glue 三闸 / 证据闭环 / cost ≤ 2 / 链完整性）；波次放量按方案 §十 各门。链完整性恒量：每波至少一条 `glue/orchestrate.py` `compile_static_path` 可编译端到端链（AI 面前段 → 传统 offender 后段 → 敏感数据终态确定性 verifier；跨面链挂 `sp_cross_surface_campaign`）。收口恒定路径：分支自最新 main 单链拉出 → PR → CI 四 job 全绿 → rebase merge → 账本决策行（append-only）+ `execution_log.jsonl` 事件；revert = 收口 PR 整体 `git revert`。
 
 ## 七、波次纪律（用户拍板恒量）
 
-导入 → 验证 → 反思 → 优化 → 复验 → 放量。首个候选全绿并复验符合预期后，才放量下一批；每波出口门全绿才进下一波；共享文件改动前登记占用；跨面项走变更控制，禁跨波抢跑。
+导入 → 验证 → 反思 → 优化 → 复验 → 放量（恒量不变）。首个候选全绿并复验符合预期后，才放量下一批；每波出口门全绿才进下一波；共享文件改动前登记占用；跨面项走变更控制，禁跨波抢跑。
+
+**v1.1 反思前移**：W2+ 每波的「验证/反思/优化」不再另起独立波次，而是由 **S3′ 靶机内联验证门**在落位前一次性完成（probe 事实单 → constraints 写稿约束 → post 断言）；反思产物固化为 `rules`/`baseline` 供后续波次复用，避免重复验证与修复成本。独立实弹复验波次仅在用户单独授权时为增益复测保留。
 
 ## 八、红线速查（违者即停）
 
@@ -91,9 +117,10 @@ S0 现势基线 → S1 上游批量判定（三判据）→ S2 三层准入（ad
 ## 九、新会话开工提示词（整块拷贝）
 
 ```text
-【redteam-forge · cyber-security 技能导入 新会话开工提示词 v1.0】
+【redteam-forge · cyber-security 技能导入 新会话开工提示词 v1.1】
 角色：redteam-forge 项目执行会话（先读 .planning/execution_status.md 现势定位；并发会话在跑则 git worktree 隔离）。
 方法：按 .planning/documents/cybersecurity-skill-import-method.md 执行一轮导入（S0→S5 禁跳步；规格只引用其 §〇 权威路径，禁凭记忆复述）。
+内联靶机门：每波 S3 落位前跑 .planning/stages/cybersecurity-skill-import/inline_target_validate.py（probe --wave <W> → gate --phase pre → 按 constraints 写稿 → gate --phase post）；矩阵只增行不改工具；实弹 opt-in 须 --authorized 单独授权。
 语料源与候选：<由用户给出源目录与候选清单；未给则先只读扫描源目录出候选清单待确认>
 规模：<单技能/≤2 资产走 L2 轻量通道；批量波次先 requirement-bootstrap 立项，格式基准 = 归档 offender-skill-import 四件套>
 纪律：上游判定表 + admission_report.yaml 落 .planning/stages/<slug>/；TDD 红→绿；四命令 + validate glob + 全量单发全绿；分支自最新 main 拉出 → PR → CI 四 job → rebase merge 收口；账本 append-only。
@@ -102,4 +129,5 @@ S0 现势基线 → S1 上游批量判定（三判据）→ S2 三层准入（ad
 
 ## 记录
 
+- 2027-01-02 v1.1：用户「后续 skill 导入优化流程、直接增加实际靶机环境验证、避免后续验证和修复成本」→ 新增 §五·补 S3′ 靶机内联验证门（`target_probe_matrix.yaml` + `inline_target_validate.py` 五子命令 + W0 三条教训机械规则 R-CT/R-CH/R-BOUND），S2→S3 之间强制落位前事实核验；波次纪律反思前移、S4 纳事实单断言、§九 提示词升 v1.1。零架构语义改动（需求级过程门，核对器仍只落 stages/，禁入 CI 通道）、零实弹、零凭据入库。revert = 本收口 PR 整体 git revert。
 - 2027-01-02 v1.0：用户「基于已闭环的 offender-skill-import 给一个如何导入 cyber-security 技能的方法」落盘；五阶段方法 = 归档方案 §三/§五/§五·补/§六/§七/§十 链路的 Phase B 沉淀（E-13 双重用途），承载物计数按现势实测（7 playbook / 11 契约 / 三态 20 行）；零架构语义改动、零实弹、零外部语料复制入仓。revert = 本收口 PR 整体 git revert。

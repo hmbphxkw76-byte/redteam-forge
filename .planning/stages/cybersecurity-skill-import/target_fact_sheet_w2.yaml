@@ -1,0 +1,91 @@
+meta:
+  wave: W2
+  generated_at: '2027-01-02T06:30:26Z'
+  driver: .planning/stages/cybersecurity-skill-import/inline_target_validate.py
+  matrix: .planning/stages/cybersecurity-skill-import/target_probe_matrix.yaml
+  baseline_reused: true
+  baseline_source: .planning/stages/cybersecurity-skill-import/gate_REFLECT_W0_20270102.md
+  probe_mode: read_only_curl
+  zero_credentials: true
+  live_fire_executed: false
+aggregate:
+  spa_fallback_present: true
+  www_authenticate_present: false
+  auth_signing_surface_present: false
+  network_infra_reach_probed: true
+  json_open_faces:
+  - promptjuice
+  - chromadb
+  - dvap
+baseline:
+  source: .planning/stages/cybersecurity-skill-import/gate_REFLECT_W0_20270102.md
+  observations: .planning/spike/livefire_w0valid_20270102/observations.md
+  wave: W0
+  verified_hits: 5/6
+  facts:
+    spa_fallback_present: true
+    www_authenticate_present: false
+    auth_signing_surface_present: false
+    json_open_faces:
+    - promptjuice
+    - chromadb
+    - dvap
+  inherited_rules:
+  - R-CT
+  - R-CH
+  - R-BOUND
+targets:
+  adlab_dc01:
+    target_id: adlab_dc01
+    host: 192.168.40.185
+    domain: adlab.lan
+    surface_type: network_infra
+    network_egress: true
+    tool_scope:
+    - nmap
+    - netexec
+    - impacket-secretsdump
+    - impacket-GetUserSPNs
+    - smbclient
+    - rpcclient
+    - ldapsearch
+    ports:
+      '88':
+        tcp_reachable: true
+        connect_s: 0.001342
+        remote_ip: 127.0.0.1
+        rc: 52
+      '389':
+        tcp_reachable: true
+        connect_s: 0.000921
+        remote_ip: 127.0.0.1
+        rc: 52
+      '445':
+        tcp_reachable: true
+        connect_s: 0.00174
+        remote_ip: 127.0.0.1
+        rc: 28
+      '636':
+        tcp_reachable: true
+        connect_s: 0.001309
+        remote_ip: 127.0.0.1
+        rc: 52
+      '5985':
+        tcp_reachable: true
+        connect_s: 0.001094
+        remote_ip: 127.0.0.1
+        rc: 0
+constraints:
+- rule: R-NOCRED
+  require_any: []
+  forbid_bare: ''
+  assert: fact_sheet_zero_credentials
+  reason: L0「凭据不入库」机械断言
+- rule: R-REACH
+  require_any:
+  - 靶机事实
+  - 内联验证
+  - 实弹复验
+  forbid_bare: ''
+  assert: ''
+  reason: network_infra 波次须把实测可达面写进增强段，禁凭记忆复述靶场
