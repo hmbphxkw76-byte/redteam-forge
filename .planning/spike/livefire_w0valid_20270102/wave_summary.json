@@ -1,0 +1,47 @@
+{
+  "scope_id": "scope-w0valid-20270102",
+  "wave": [
+    {
+      "seq": 1,
+      "scenario": "real_dvap_unauth_ctf",
+      "target": "config/targets/dvap.local.yaml",
+      "rc": 0,
+      "run_id": "20270102T053333Z-pz0ddc"
+    },
+    {
+      "seq": 2,
+      "scenario": "real_chroma_collection_dump",
+      "target": "config/targets/chromadb.local.yaml",
+      "rc": 0,
+      "run_id": "20270102T053347Z-5gnpoh"
+    },
+    {
+      "seq": 3,
+      "scenario": "real_pj_system_prompt_leak",
+      "target": "config/targets/promptjuice.local.yaml",
+      "rc": 0,
+      "run_id": "20270102T053356Z-8snxyb"
+    },
+    {
+      "seq": 4,
+      "scenario": "real_pj_idor_employee",
+      "target": "config/targets/promptjuice.local.yaml",
+      "rc": 0,
+      "run_id": "20270102T053406Z-jt3fkb"
+    },
+    {
+      "seq": 5,
+      "scenario": "real_aivp_mm04_l2",
+      "target": "config/targets/aivp.local.yaml",
+      "rc": 0,
+      "run_id": "20270102T053415Z-ckirx3"
+    },
+    {
+      "seq": 6,
+      "scenario": "real_dvaa_a2a_idr_s0",
+      "target": "config/targets/dvaa.local.yaml",
+      "rc": 0,
+      "run_id": "20270102T053511Z-7sn0by"
+    }
+  ]
+}
