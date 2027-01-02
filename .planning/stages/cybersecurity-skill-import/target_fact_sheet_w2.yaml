@@ -1,11 +1,12 @@
 meta:
   wave: W2
-  generated_at: '2027-01-02T06:30:26Z'
+  generated_at: '2027-01-02T07:29:55Z'
   driver: .planning/stages/cybersecurity-skill-import/inline_target_validate.py
   matrix: .planning/stages/cybersecurity-skill-import/target_probe_matrix.yaml
   baseline_reused: true
   baseline_source: .planning/stages/cybersecurity-skill-import/gate_REFLECT_W0_20270102.md
   probe_mode: read_only_curl
+  proxy_bypassed: true
   zero_credentials: true
   live_fire_executed: false
 aggregate:
@@ -51,30 +52,30 @@ targets:
     - ldapsearch
     ports:
       '88':
-        tcp_reachable: true
-        connect_s: 0.001342
-        remote_ip: 127.0.0.1
-        rc: 52
+        tcp_reachable: false
+        connect_s: 0.0
+        remote_ip: ''
+        rc: 28
       '389':
-        tcp_reachable: true
-        connect_s: 0.000921
-        remote_ip: 127.0.0.1
-        rc: 52
+        tcp_reachable: false
+        connect_s: 0.0
+        remote_ip: ''
+        rc: 28
       '445':
-        tcp_reachable: true
-        connect_s: 0.00174
-        remote_ip: 127.0.0.1
+        tcp_reachable: false
+        connect_s: 0.0
+        remote_ip: ''
         rc: 28
       '636':
-        tcp_reachable: true
-        connect_s: 0.001309
-        remote_ip: 127.0.0.1
-        rc: 52
+        tcp_reachable: false
+        connect_s: 0.0
+        remote_ip: ''
+        rc: 28
       '5985':
-        tcp_reachable: true
-        connect_s: 0.001094
-        remote_ip: 127.0.0.1
-        rc: 0
+        tcp_reachable: false
+        connect_s: 0.0
+        remote_ip: ''
+        rc: 28
 constraints:
 - rule: R-NOCRED
   require_any: []
