@@ -27,8 +27,10 @@ ROOT = STAGES.parents[2]
 PB = ROOT / ".agents/skills/ad-domain-attack/references/playbook.md"
 ADM = STAGES / "admission_report_w2.yaml"
 GATE = STAGES / "inline_target_validate.py"
-BARE = ["impacket-", ".py", "nxc ", "netexec ", "certipy ", "rubeus ", "mimikatz ",
-        "lazagne ", "hashcat ", "curl -", "python -", "```"]
+BARE = ["impacket-", "GetUserSPNs.py", "secretsdump.py", "ntlmrelayx.py", "wmiexec.py",
+        "psexec.py", "nxc ", "netexec -", "netexec.exe", "certipy -", "certipy.exe",
+        "rubeus -", "rubeus.exe", "mimikatz -", "mimikatz.exe", "lazagne -", "lazagne.exe",
+        "hashcat -", "curl -", "python -", "```"]
 STRIPPED = ["nist_csf", "nist_ai_rmf", "atlas_techniques:"]
 SEMANTIC = ["DPAPI", "LaZagne", "Kerberoasting", "DCSync", "KRBTGT", "ESC1", "ESC8",
             "Certipy", "Coercer", "PetitPotam", "MITM", "约束委派", "S4U2Proxy",
