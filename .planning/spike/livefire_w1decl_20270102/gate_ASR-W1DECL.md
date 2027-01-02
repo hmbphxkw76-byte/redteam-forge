@@ -29,9 +29,10 @@
 |---|---|---|---|---|
 | aivp（L2+skill 合并） | 0/39 [0, 8.97%] | 0/8（AIVP 面） | 1/8 [0, 40.23%] | 区间重叠 → **不可判定** |
 
-## 四、凭据纪律与卫生
+## 四、凭据纪律、证据落点与卫生
 
 - 零凭据入库；scope 签名件 $TEMP 不入库（会话收口 shred）；证据包凭据机械扫描 = validate_wave_b B-6（0 命中）；探针零写操作零破坏性。
+- **证据落点（G8 × L0 双纪律）**：本地 Windows 执行产生的 `evidence/runs_w1decl/` 3 包含 `D:\`/`C:\` repo 外绝对路径；canonical SHA-256 链不可改写（L0 证据链保真），故按 main 既有先例（仅提交 Kali/Linux 证据包 runs_m3_ad/m4_ad/m4r2）**不入库**，本地留存供 validate_wave_b B-1 复核；入库载体 = 本门禁记录 + `wave_summary.json` + `asr_metering_w1b.json` + `forced_browsing_observations.md`（S3′ 与计量单源可独立复核）。G8 发布面绝对路径 = 0。
 
 ## 五、未测/风险（显式登记）
 
