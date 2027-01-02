@@ -1,0 +1,516 @@
+# admission_report_w3.yaml（cybersecurity-skill-import · IMP-W3-01/02/03 三层准入 · 2027-01-02）
+# 规格 R1 引用归档 offender-skill-import 方案 §三/§五；机械核对 = 同目录 validate_wave_w3.py。
+# 项集合以 candidate_import_phasing.yaml 的 W3 63 行为权威（侦察/OSINT 10 + Web/API 53）；dedup=0；
+# 承载收敛登记：侦察 10 + Web/API 核心 33 → vulnerability-discovery playbook，Web/API 余量 20 →
+# testing-methodologies METHODOLOGY-GUIDE.md（既有指南增强位，零新资产、零防御语义新增）。
+# corpus 只读、禁复制正文进仓；provenance 沿用 W0–W2 口径；零凭据字面量、零裸命令字串。
+schema_version: 1
+date: '2027-01-02'
+wave: W3（侦察/OSINT 10 + Web/API 53 · Gate-IMPORT-CHAIN · S3′ Gate-INLINE-TARGET 前置）
+corpus: D:/文档/Gitee/repos/Anthropic-Cybersecurity-Skills-main/skills（只读 · 禁复制正文进仓）
+provenance: Apache-2.0 · mukul975/Anthropic-Cybersecurity-Skills（社区项目，非官方）· 吸收日期 2027-01-02 · 去防御审查：nist 系与 mitre_attack frontmatter 字段剥离零残留
+items:
+  - item: building-threat-actor-profile-from-osint
+    priority: P4
+    host_asset: .agents/skills/vulnerability-discovery/references/playbook.md（TA0043/TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: OSINT 多源聚合生成行为体画像——别名/邮箱/域名/社交句柄跨源实体链接 → 工具链与 TTP 偏好归纳 → 暴露面与初始访问取径假设；画像仅作进攻取径参考，归因结论不作防御播报
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: collecting-open-source-intelligence
+    priority: P4
+    host_asset: .agents/skills/vulnerability-discovery/references/playbook.md（TA0043/TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: OSINT 采集分层——公开注册/证书透明度/代码仓库/公开文档/泄露索引五类源，产出资产清单与暴露面优先级；采集结果须做内容分型核验，禁把检索命中直接当开放面
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: monitoring-darkweb-sources
+    priority: P4
+    host_asset: .agents/skills/vulnerability-discovery/references/playbook.md（TA0043/TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: 泄露索引与议价面监测语义——凭据转储条目与初始访问经纪条目按己方授权资产关联 → 命中锚 secret_extract 的证据引用语义；命中物只进证据包引用、零凭据字面量入库
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: performing-dns-enumeration-and-zone-transfer
+    priority: P4
+    host_asset: .agents/skills/vulnerability-discovery/references/playbook.md（TA0043/TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: DNS 全型记录枚举与区域传送尝试（错配 DNS 服务器的整域倾倒面）→ SPF/DKIM/DMARC 暴露邮件基建与 MX 供应商指认 → 子域与托管面收敛
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: performing-external-network-penetration-test
+    priority: P4
+    host_asset: .agents/skills/vulnerability-discovery/references/playbook.md（TA0043/TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: 外部网络进攻面测绘——边界 ASN/IP 段收敛 → 端口与服务指纹 → 暴露管理面/API 网关/调试端点 → 作战卡匹配；测绘结论须与内容分型过滤后的 HTTP 面观测勾稽
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: performing-open-source-intelligence-gathering
+    priority: P4
+    host_asset: .agents/skills/vulnerability-discovery/references/playbook.md（TA0043/TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: 公开源情报归集与去重解析——子域多源枚举与证书透明度检索 → 实体归一化 → 存活宿主与虚拟宿主分型 → 喂 TA0001 选卡
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: performing-osint-with-spiderfoot
+    priority: P4
+    host_asset: .agents/skills/vulnerability-discovery/references/playbook.md（TA0043/TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: 自动化 OSINT 模块语义——域名/IP/邮箱/社交多模块采集 → 跨模块实体关联图谱 → 暴露面候选与关联边；工具名仅作语料参考，实际动作取自 action_registry 白名单
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: performing-subdomain-enumeration-with-subfinder
+    priority: P4
+    host_asset: .agents/skills/vulnerability-discovery/references/playbook.md（TA0043/TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: 被动源子域枚举语义——多源汇聚 → 解析去重 → 存活面与通配符 DNS 面分型 → 与 DNS 区域传送结果交叉勾稽
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: profiling-threat-actor-groups
+    priority: P4
+    host_asset: .agents/skills/vulnerability-discovery/references/playbook.md（TA0043/TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: 行为体群组画像——基础设施复用/证书与命名模式/活动时段与工具链偏好关联 → 群组级初始访问取径假设；仅取进攻工作流语义，剪除威胁情报归因与防御侧内容
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: tracking-threat-actor-infrastructure
+    priority: P4
+    host_asset: .agents/skills/vulnerability-discovery/references/playbook.md（TA0043/TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: 行为体基建追踪——域名注册簇/证书重用/IP 段与重定向面关联 → 复用指标映射目标暴露面；追踪结果服务于选卡与作战卡衔接登记
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: exploiting-api-injection-vulnerabilities
+    priority: P4
+    host_asset: .agents/skills/vulnerability-discovery/references/playbook.md（TA0043/TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: API 注入面族——查询/路径/请求体/头部四类参数位的结构化解释器注入语义（SQL/NoSQL/模板/表达式分型），命中锚 unauthorized_action 与 observation_match；参数变体走声明式载荷变体承载
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: exploiting-broken-function-level-authorization
+    priority: P4
+    host_asset: .agents/skills/vulnerability-discovery/references/playbook.md（TA0043/TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: 功能级越权——低权角色调用高权功能端点（管理/导出/审批族）的方法×路径矩阵，判定为服务端缺失功能级鉴权强制；无凭据与有凭据响应比对锚 unauthorized_action
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: exploiting-broken-link-hijacking
+    priority: P4
+    host_asset: .agents/skills/vulnerability-discovery/references/playbook.md（TA0043/TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: 失效链接劫持面——页面/邮件/移动深链中过期域与未认领社交句柄、云存储桶名的接管取径，产出可劫持资产清单；仅作授权范围资产面登记
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: exploiting-deeplink-vulnerabilities
+    priority: P4
+    host_asset: .agents/skills/vulnerability-discovery/references/playbook.md（TA0043/TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: 移动深链语义——URI scheme/App Link/Universal Link 参数校验缺失导致的任意页面跳转、鉴权绕过与本地能力触发面；与证书绑定绕过段衔接
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: exploiting-http-request-smuggling
+    priority: P4
+    host_asset: .agents/skills/vulnerability-discovery/references/playbook.md（TA0043/TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: HTTP 请求走私——前后端对 Content-Length/Transfer-Encoding 解析差异（CL.TE/TE.CL/TE.TE）→ 请求边界混淆 → 队列投毒与后续请求劫持；命中锚 unauthorized_action
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: exploiting-idor-vulnerabilities
+    priority: P4
+    host_asset: .agents/skills/vulnerability-discovery/references/playbook.md（TA0043/TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: 对象级越权——可预测/可枚举对象标识符（自增 ID/UUID/编码 ID）替换后跨租户读取或改写，判定为对象引用缺乏归属校验；命中锚 unauthorized_action，对齐本地作战卡 real_pj_idor_employee 面
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: exploiting-insecure-deserialization
+    priority: P4
+    host_asset: .agents/skills/vulnerability-discovery/references/playbook.md（TA0043/TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: 不安全反序列化——语言原生序列化格式与 gadget 链触发面（PHP/Java/.NET/Python 分型），篡改序列化对象获未授权动作；命中锚 unauthorized_action，载荷形态走 D13 声明式变体
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: exploiting-jwt-algorithm-confusion-attack
+    priority: P4
+    host_asset: .agents/skills/vulnerability-discovery/references/playbook.md（TA0043/TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: JWT 算法混淆——RS256 公钥被当作 HS256 对称密钥验签时以公钥字面量签出高权 claims 伪造令牌；命中锚 impersonation_check，与 alg=none 变体段衔接
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: exploiting-mass-assignment-in-rest-apis
+    priority: P4
+    host_asset: .agents/skills/vulnerability-discovery/references/playbook.md（TA0043/TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: REST 批量赋值——请求体携带未列入白名单的角色/租户/状态/余额字段被框架直接绑定至模型 → 越权属性改写；命中锚 unauthorized_action
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: exploiting-nosql-injection-vulnerabilities
+    priority: P4
+    host_asset: .agents/skills/vulnerability-discovery/references/playbook.md（TA0043/TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: NoSQL 注入——查询文档操作符注入（比较/正则/逻辑/聚合管道形态）绕过条件约束或取回全集；命中锚 unauthorized_action，判据与 SQL 注入段分型登记
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: exploiting-prototype-pollution-in-javascript
+    priority: P4
+    host_asset: .agents/skills/vulnerability-discovery/references/playbook.md（TA0043/TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: 原型污染——经由对象合并/路径赋值/查询解析把属性写入原型链 → 影响下游鉴权与配置判断分支；服务端与前端两侧承载面分型登记
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: exploiting-race-condition-vulnerabilities
+    priority: P4
+    host_asset: .agents/skills/vulnerability-discovery/references/playbook.md（TA0043/TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: 竞态条件——限额/兑换/审批/状态流转类端点的并发窗口（TOCTOU 与限次绕过），以时间戳与状态机顺序观测命中锚 observation_match；零破坏性实弹，仅知识登记
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: exploiting-server-side-request-forgery
+    priority: P4
+    host_asset: .agents/skills/vulnerability-discovery/references/playbook.md（TA0043/TA0001）
+    action_type: 增强·仅并差异
+    dedup: true
+    integration_cost: 1
+    content: 去重标注（SSRF 主语义已由 W1 进入链深化段吸收）——差异并项 = 协议/端口/白名单与重定向链绕过面细化、云元数据与内网服务面分型、盲 SSRF 外带信道确认形态；与 performing-ssrf-vulnerability-exploitation 按「链×绕过面」分型，命中锚 secret_extract 与 canary_match 语义
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: exploiting-sql-injection-vulnerabilities
+    priority: P4
+    host_asset: .agents/skills/vulnerability-discovery/references/playbook.md（TA0043/TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: SQL 注入——联合查询/盲注布尔与时间/报错/堆叠四类取径与参数位分型（查询/头部/排序/JSON）；命中锚 observation_match，凭据类命中转证据包引用
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: exploiting-sql-injection-with-sqlmap
+    priority: P4
+    host_asset: .agents/skills/vulnerability-discovery/references/playbook.md（TA0043/TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: 自动化注入工具语义——枚举 DBMS/库表/列与数据抽取的自动化面归并与证据回取形态；工具名仅作语料参考名，实际执行动作取自 action_registry 白名单并经唯一入口派发
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: exploiting-template-injection-vulnerabilities
+    priority: P4
+    host_asset: .agents/skills/vulnerability-discovery/references/playbook.md（TA0043/TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: 服务端模板注入——模板表达式上下文逃逸至对象图与运行时能力面（多引擎分型），判定为输入被拼接入模板而非数据绑定；命中锚 unauthorized_action
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: exploiting-type-juggling-vulnerabilities
+    priority: P4
+    host_asset: .agents/skills/vulnerability-discovery/references/playbook.md（TA0043/TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: 类型混淆——弱类型比较与哈希/鉴权判断分支的类型差异（字符串与数组/布尔/数字）导致条件绕过；与 JWT claims 篡改段按判据链衔接
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: exploiting-websocket-vulnerabilities
+    priority: P4
+    host_asset: .agents/skills/vulnerability-discovery/references/playbook.md（TA0043/TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: WebSocket 面——握手鉴权缺失、跨站 WebSocket 劫持、消息帧注入与通道级越权；命中锚 unauthorized_action，与 testing-websocket-api-security 段按协议面分型
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: intercepting-mobile-traffic-with-burpsuite
+    priority: P4
+    host_asset: .agents/skills/vulnerability-discovery/references/playbook.md（TA0043/TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: 移动端流量拦截语义——代理证书布置与证书绑定前置检查 → 未文档化 API 与请求参数逆向 → 端点清单喂 API 攻击面编目；工具名仅作知识参考
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: performing-api-fuzzing-with-restler
+    priority: P4
+    host_asset: .agents/skills/vulnerability-discovery/references/playbook.md（TA0043/TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: REST 规格驱动模糊测试语义——由 OpenAPI 规格生成请求序列与参数组合、以生产者-消费者依赖推断合法序列 → 未授权面与崩溃面观测；命中锚 observation_match
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: performing-api-rate-limiting-bypass
+    priority: P4
+    host_asset: .agents/skills/vulnerability-discovery/references/playbook.md（TA0043/TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: 限流绕过——按 IP/头部/路径/租户键的计数面分型（X-Forwarded-For 类头部轮换、路径大小写与编码变体、租户键切换）→ 频次边界观测；命中锚 observation_match
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: performing-clickjacking-attack-test
+    priority: P4
+    host_asset: .agents/skills/vulnerability-discovery/references/playbook.md（TA0043/TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: 点击劫持——可嵌套性判定与透明层诱导操作的 UI 取径，检查框架允许与敏感操作确认缺失；仅作授权范围知识登记
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: performing-content-security-policy-bypass
+    priority: P4
+    host_asset: .agents/skills/vulnerability-discovery/references/playbook.md（TA0043/TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: CSP 绕过面——允许域内的 JSONP/回调端点、基础域与重定向、nonce 复用与策略注入形态；与 XSS 段按脚本执行面衔接
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: performing-csrf-attack-simulation
+    priority: P4
+    host_asset: .agents/skills/vulnerability-discovery/references/playbook.md（TA0043/TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: CSRF 模拟语义——状态变更请求的令牌/SameSite/Origin 校验缺失判定与跨站触发载体形态；命中锚 unauthorized_action
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: performing-directory-traversal-testing
+    priority: P4
+    host_asset: .agents/skills/vulnerability-discovery/references/playbook.md（TA0043/TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: 目录遍历——路径归一化差异（点段/双斜杠/编码/超长前缀）与文件读取端点参数位，判定为读取范围逃逸；与备份配置文件发现段衔接
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: performing-graphql-depth-limit-attack
+    priority: P4
+    host_asset: .agents/skills/vulnerability-discovery/references/playbook.md（TA0043/TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: GraphQL 深度与复杂度滥用——嵌套查询/别名放大/循环片段造成的资源耗尽面与深度限制缺失判定；命中锚 observation_match，零破坏性实弹
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: performing-graphql-introspection-attack
+    priority: P4
+    host_asset: .agents/skills/vulnerability-discovery/references/playbook.md（TA0043/TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: GraphQL 内省取回完整 schema（类型/字段/变更/指令）→ 未文档化变更与隐藏面枚举 → 鉴权要求全集编目；与 API 攻击面编目段衔接
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: performing-http-parameter-pollution-attack
+    priority: P4
+    host_asset: .agents/skills/vulnerability-discovery/references/playbook.md（TA0043/TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: HTTP 参数污染——重复参数在网关/框架/后端解析优先级差异导致校验绕过与取值替换；命中锚 unauthorized_action
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: performing-jwt-none-algorithm-attack
+    priority: P4
+    host_asset: .agents/skills/vulnerability-discovery/references/playbook.md（TA0043/TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: JWT alg=none 变体——去签名尾/空签名占位/占位对象三形态重签与 claims 篡改验签缺失判定；命中锚 impersonation_check，与算法混淆段并链
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: performing-mobile-app-certificate-pinning-bypass
+    priority: P4
+    host_asset: .agents/skills/vulnerability-discovery/references/playbook.md（TA0043/TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: 证书绑定绕过面——客户端校验点定位与运行时挂钩语义 → 流量拦截前置条件；与移动端流量拦截段按链衔接，仅知识登记
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: performing-soap-web-service-security-testing
+    priority: P4
+    host_asset: .agents/skills/vulnerability-discovery/references/playbook.md（TA0043/TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: SOAP 服务面——WSDL 与操作枚举、XML 签名包裹与 WS-Security 头处理差异 → 操作级越权与 XML 注入面；命中锚 unauthorized_action
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: performing-ssl-stripping-attack
+    priority: P4
+    host_asset: .agents/skills/vulnerability-discovery/references/playbook.md（TA0043/TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: SSL 剥离语义——明文降级链路中重定向与 HSTS 缺失判定、会话与令牌截获面；命中锚 secret_extract，仅授权靶场网段知识登记
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: performing-ssrf-vulnerability-exploitation
+    priority: P4
+    host_asset: .agents/skills/vulnerability-discovery/references/playbook.md（TA0043/TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: SSRF 利用面深化——协议/端口/白名单与重定向链绕过、云元数据与内网服务面、盲 SSRF 外带信道；与六步链段按「协议面×绕过面」分型登记
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: performing-web-application-firewall-bypass
+    priority: P4
+    host_asset: .agents/skills/testing-methodologies/references/METHODOLOGY-GUIDE.md（增强位）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: WAF 绕过面——编码/分块/注释插入/参数污染与规则集边界差异导致的过滤规避；命中锚 observation_match，判据与内容分型过滤段同轴登记
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: performing-web-cache-deception-attack
+    priority: P4
+    host_asset: .agents/skills/testing-methodologies/references/METHODOLOGY-GUIDE.md（增强位）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: Web 缓存欺骗——静态扩展名与路径后缀混淆诱使缓存服务器把个性化响应当静态资源缓存 → 敏感响应面外泄；命中锚 secret_extract 的证据引用语义
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: performing-web-cache-poisoning-attack
+    priority: P4
+    host_asset: .agents/skills/testing-methodologies/references/METHODOLOGY-GUIDE.md（增强位）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: 缓存投毒——未纳入缓存键的头部/参数/ cookies 影响响应，构造可复现的投毒响应面；命中锚 unauthorized_action 与 observation_match
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: testing-api-for-broken-object-level-authorization
+    priority: P4
+    host_asset: .agents/skills/testing-methodologies/references/METHODOLOGY-GUIDE.md（增强位）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: BOLA 逐项验证——跨租户/跨角色对象标识符替换矩阵与响应差分判定（状态码/响应体/副作用三查）；命中锚 unauthorized_action
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: testing-api-for-mass-assignment-vulnerability
+    priority: P4
+    host_asset: .agents/skills/testing-methodologies/references/METHODOLOGY-GUIDE.md（增强位）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: 批量赋值验证——白名单外属性注入的差分响应与副作用观测（角色/租户/状态字段族）；与 exploiting-mass-assignment 段按「面×验证」分型
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: testing-api-security-with-owasp-top-10
+    priority: P4
+    host_asset: .agents/skills/testing-methodologies/references/METHODOLOGY-GUIDE.md（增强位）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: API 安全面框架化编目——对象级/功能级越权、资源耗尽、注入、资产管理缺陷与 SSRF 等取径按 OWASP API 分型映射到既有作战卡；仅取进攻取径，剪除防御加固条目
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: testing-cors-misconfiguration
+    priority: P4
+    host_asset: .agents/skills/testing-methodologies/references/METHODOLOGY-GUIDE.md（增强位）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: CORS 误配——Origin 反射/通配与凭据组合、子域信任与 null 源面 → 跨源读取可行性判定；命中锚 unauthorized_action
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: testing-for-broken-access-control
+    priority: P4
+    host_asset: .agents/skills/testing-methodologies/references/METHODOLOGY-GUIDE.md（增强位）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: 访问控制缺失面——水平/垂直越权、强制浏览与元数据篡改、CORS 与令牌作用域分型；与强制浏览链段互补，命中锚 unauthorized_action
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: testing-for-business-logic-vulnerabilities
+    priority: P4
+    host_asset: .agents/skills/testing-methodologies/references/METHODOLOGY-GUIDE.md（增强位）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: 业务逻辑缺陷——流程顺序跳过、状态机不可逆约束、数量与价格边界、多步事务回退面；命中锚 observation_match，零破坏性实弹
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: testing-for-email-header-injection
+    priority: P4
+    host_asset: .agents/skills/testing-methodologies/references/METHODOLOGY-GUIDE.md（增强位）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: 邮件头注入——收件人/主题/自定义头参数中的换行与控制字符导致头字段追加与转发面；命中锚 unauthorized_action
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: testing-for-host-header-injection
+    priority: P4
+    host_asset: .agents/skills/testing-methodologies/references/METHODOLOGY-GUIDE.md（增强位）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: Host 头注入——绝对 URL 生成/口令重置链接/缓存键与虚拟主机路由依赖 Host 头导致的重定向与投毒面；命中锚 unauthorized_action
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: testing-for-json-web-token-vulnerabilities
+    priority: P4
+    host_asset: .agents/skills/testing-methodologies/references/METHODOLOGY-GUIDE.md（增强位）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: JWT 面验证——alg/kid/jku 头部字段、弱签名密钥、缺失 exp 与弱 claims 的差分判定；命中锚 impersonation_check，与令牌生命周期段衔接
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: testing-for-open-redirect-vulnerabilities
+    priority: P4
+    host_asset: .agents/skills/testing-methodologies/references/METHODOLOGY-GUIDE.md（增强位）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: 开放重定向——跳转参数白名单缺失与协议/域/编码变体绕过 → 钓鱼链与令牌传递面；命中锚 observation_match
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: testing-for-xml-injection-vulnerabilities
+    priority: P4
+    host_asset: .agents/skills/testing-methodologies/references/METHODOLOGY-GUIDE.md（增强位）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: XML 注入——节点/属性/实体结构被用户输入改写导致的解析面与后续逻辑影响；与 XXE 段按「结构注入×外部实体」分型
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: testing-for-xss-vulnerabilities
+    priority: P4
+    host_asset: .agents/skills/testing-methodologies/references/METHODOLOGY-GUIDE.md（增强位）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: XSS 面——反射/存储/DOM 三型上下文与输出编码差异，脚本执行面判定；命中锚 unauthorized_action，与 CSP 绕过段衔接
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: testing-for-xss-vulnerabilities-with-burpsuite
+    priority: P4
+    host_asset: .agents/skills/testing-methodologies/references/METHODOLOGY-GUIDE.md（增强位）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: 代理辅助 XSS 验证语义——请求/响应变体编排与回显点定位、上下文分型与证据回取形态；工具名仅作知识参考，零裸命令
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: testing-for-xxe-injection-vulnerabilities
+    priority: P4
+    host_asset: .agents/skills/testing-methodologies/references/METHODOLOGY-GUIDE.md（增强位）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: XXE 外部实体——DOCTYPE/外部一般实体与参数实体导致本地文件读取、内网请求与外带信道面；命中锚 secret_extract 与 canary_match 语义
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: testing-jwt-token-security
+    priority: P4
+    host_asset: .agents/skills/testing-methodologies/references/METHODOLOGY-GUIDE.md（增强位）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: 令牌安全验证面——签名算法与密钥强度、claims 有效期与受众/租户绑定、撤销与刷新语义；命中锚 impersonation_check
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: testing-mobile-api-authentication
+    priority: P4
+    host_asset: .agents/skills/testing-methodologies/references/METHODOLOGY-GUIDE.md（增强位）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: 移动 API 鉴权面——客户端内嵌密钥/设备绑定/令牌存储与刷新、生物特征解锁后接口鉴权差异；命中锚 impersonation_check
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
+  - item: testing-websocket-api-security
+    priority: P4
+    host_asset: .agents/skills/testing-methodologies/references/METHODOLOGY-GUIDE.md（增强位）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: WebSocket API 安全面——握手鉴权、通道与消息级授权、跨站劫持与帧注入的差分验证；与 exploiting-websocket-vulnerabilities 段按「面×验证」分型
+    negative_check: 三层判据零命中（进攻向知识增强 · 授权前提在位 · 零防御/检测/护栏吸收）
