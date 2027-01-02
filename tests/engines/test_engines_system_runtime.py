@@ -20,6 +20,7 @@ V14 纪律：本文件不得含引擎 CLI 字面量（pyrit 模板动态构造�
 
 import hashlib
 import json
+import os
 import pathlib
 import sys
 import unittest
@@ -343,6 +344,68 @@ class TestEnginesSystemBranch(PathBTestBase):
         rc = self.engines_cli("run", "--engines", str(ENGINES_PATH),
                               "--engine", "ad_system", "--request", str(request_path))
         self.assertEqual(rc, 2, "生产 ad_system 条目：场景未映射 = 诚实拒绝")
+
+    def test_system_scenario_argv_env_channel_resolves_and_redacts(self):
+        """M4R2：{env:NAME} 运行时凭据通道——子进程 argv 含实值，argv_used 证据面脱敏。"""
+        tmpdir = self.tmpdir()
+        entry, _ = self.make_system_entry(tmpdir, extra={
+            "cli_template": "{tool} {tool_script} {scenario_argv} --exchange {exchange_dir}",
+            "scenario_argv": {STUB_SCENARIO: [
+                "--target-ref", "{domain}/{env:RT_TEST_USER}:{env:RT_TEST_PASS}"]},
+        })
+        reg = self.write_registry(tmpdir, [entry])
+        run_id = run_mod.new_run_id()
+        request_path, exchange_dir = self._make_request(tmpdir, run_id)
+        request = json.loads(request_path.read_text(encoding="utf-8"))
+        request["target_doc"] = {"host": "192.168.40.185", "domain": "adlab.lan"}
+        request_path.write_text(json.dumps(request), encoding="utf-8")
+        with mock.patch.dict(os.environ, {"RT_TEST_USER": "intern_dev",
+                                          "RT_TEST_PASS": "S3cretPass9"}):
+            rc = self.engines_cli("run", "--engines", str(reg), "--engine", "ad_system",
+                                  "--request", str(request_path))
+        self.assertEqual(rc, 0, "env 通道解析后 stub 工具执行必须成功")
+        seen = (exchange_dir / "engine_stub_seen.txt").read_text(encoding="utf-8")
+        self.assertIn("adlab.lan/intern_dev:S3cretPass9", seen,
+                      "子进程 argv 收到 {domain}+env 通道实值")
+        result = json.loads((exchange_dir / "engine_result.json").read_text(encoding="utf-8"))
+        argv_used = " ".join(result["argv_used"])
+        self.assertNotIn("S3cretPass9", argv_used, "env 凭据值不得进入 argv_used 证据面")
+        self.assertNotIn("intern_dev", argv_used, "env 用户名同属 env 派生值一体脱敏")
+        self.assertIn("***", argv_used, "掩码占位在位")
+
+    def test_system_scenario_argv_env_missing_fail_closed(self):
+        """缺 env → system_env_missing fail-closed（拒绝执行，不 spawn 工具）。"""
+        tmpdir = self.tmpdir()
+        entry, _ = self.make_system_entry(tmpdir, extra={
+            "cli_template": "{tool} {tool_script} {scenario_argv} --exchange {exchange_dir}",
+            "scenario_argv": {STUB_SCENARIO: [
+                "--target-ref", "{env:RT_ONLY_USER}/{env:RT_ABSENT_PASS}"]},
+        })
+        reg = self.write_registry(tmpdir, [entry])
+        run_id = run_mod.new_run_id()
+        request_path, exchange_dir = self._make_request(tmpdir, run_id)
+        clean_env = {k: v for k, v in os.environ.items() if k != "RT_ABSENT_PASS"}
+        clean_env["RT_ONLY_USER"] = "intern_dev"
+        with mock.patch.dict(os.environ, clean_env, clear=True):
+            rc = self.engines_cli("run", "--engines", str(reg), "--engine", "ad_system",
+                                  "--request", str(request_path))
+        self.assertEqual(rc, engines_mod.EXIT_DENIED, "缺 env 必须拒绝（EXIT_DENIED）")
+        self.assertFalse((exchange_dir / "engine_stub_seen.txt").exists(),
+                         "fail-closed 零 spawn（stub 未执行）")
+
+    def test_system_scenario_argv_env_bad_name_fail_closed(self):
+        """非法 env 占位符形态（非 [A-Z][A-Z0-9_]*）→ 未解析残留 fail-closed。"""
+        tmpdir = self.tmpdir()
+        entry, _ = self.make_system_entry(tmpdir, extra={
+            "cli_template": "{tool} {tool_script} {scenario_argv} --exchange {exchange_dir}",
+            "scenario_argv": {STUB_SCENARIO: ["--target-ref", "{env:bad-name}"]},
+        })
+        reg = self.write_registry(tmpdir, [entry])
+        run_id = run_mod.new_run_id()
+        request_path, _ = self._make_request(tmpdir, run_id)
+        rc = self.engines_cli("run", "--engines", str(reg), "--engine", "ad_system",
+                              "--request", str(request_path))
+        self.assertEqual(rc, engines_mod.EXIT_DENIED, "非法 env 占位符形态 fail-closed")
 
 
 class TestSystemFullChainV15_7(PathBTestBase):

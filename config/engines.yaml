@@ -103,7 +103,7 @@ engines:
       real_ad_nullauth_ldap_rootdse: ["-x", "-H", "ldap://{host}", "-s", "base", "(objectclass=*)"]
       real_ad_nullauth_enum_deep: ["smb", "{host}", "--no-bruteforce", "--users", "--shares", "--groups", "--pass-pol"]
       real_ad_nullauth_rpc_enum: ["-U", "%", "-N", "{host}", "-c", "querydominfo;enumdomusers;getdompwinfo"]
-      real_ad_svc_kerberoast: ["{domain}/", "-dc-ip", "{host}", "-request", "-k", "-no-pass"]   # 凭据经 KRB5CCNAME env 供给（ops getTGT 临时件），argv 零凭据字面量
+      real_ad_svc_kerberoast: ["{domain}/{env:RT_AD_USER}:{env:RT_AD_PASS}", "-dc-ip", "{host}", "-request"]   # 凭据经 env 通道（运行时 export · 零字面量 · argv_used 脱敏）；M4R2：-k ccache 路径与 Samba 4.19.5 不兼容（KRB_AP_ERR_INAPP_CKSUM）改密码直连通道
       real_ad_svc_auth_validate: ["-L", "{host}", "-A", "/tmp/rt_svc.auth"]   # 凭据经 ops 临时 authfile 供给（跑前写入跑后销毁），argv 零凭据字面量
     output_format: jsonl
     normalize_text_output: true                # 真实工具原始文本 → JSONL 逐行封装（§4.4④；原文逐字保留）

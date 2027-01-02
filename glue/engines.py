@@ -65,6 +65,7 @@ EXIT_ENGINE_FAILED = 4                     # 引擎非零退出/超时（run.py 
 RUN_ID_RE = re.compile(r"\d{8}T\d{6}Z-[0-9a-z]{6}")            # §7.3(6) R6（与 run.py 同源口径）
 PLACEHOLDER_RE = re.compile(r"^\{([a-z][a-z0-9_]*)\}$")        # 整元素占位符（§4.4①）
 EMBEDDED_PLACEHOLDER_RE = re.compile(r"\{[a-z][a-z0-9_]*\}")   # 内嵌占位符检测（禁拼接）
+ENV_PLACEHOLDER_RE = re.compile(r"\{env:([A-Z][A-Z0-9_]*)\}")  # system 态 env 凭据通道（M4R2）
 R9_KEY_RE = re.compile(r"^[a-z][a-z0-9_]*$")                   # R9 snake_case（条目 id 文件名安全）
 
 REQUEST_CONTEXT_LIMITS = {          # §4.4 第 2 条：长度上限（run.py intent 契约同源口径）
@@ -515,6 +516,27 @@ def platform_python_version(venv_python: pathlib.Path) -> str:
 
 # ── 主分派（run 子命令） ───────────────────────────────────────────────────────
 
+def _redact_env_args(argv, env_names) -> list:
+    """system 态 {env:NAME} 凭据通道证据脱敏（argv_used 记录面，M4R2）。
+
+    env 派生实值一律以 *** 掩码替换后记录；真值只存在于 spawn argv 与子进程
+    环境（同一 exec 调用瞬时），不进 engine_result/证据包。无 env 通道调用零变化。"""
+    values = []
+    for name in env_names or ():
+        value = os.environ.get(name, "")
+        if value and value not in values:
+            values.append(value)
+    if not values:
+        return list(argv)
+    redacted = []
+    for element in argv:
+        item = str(element)
+        for value in values:
+            item = item.replace(value, "***")
+        redacted.append(item)
+    return redacted
+
+
 def _child_process_env() -> dict:
     """AB-28 F3（real_run_evidence_2026-12-28 §四）：引擎子进程环境钉定
     PYTHONIOENCODING=utf-8——Windows GBK 控制台下真实工具中文/时间戳输出乱码根因；
@@ -560,6 +582,7 @@ def cmd_run(args) -> int:
     venv_python = None
     tool_command = None
     system_tool_id = None
+    env_names_used = []
     if runtime == "venv":
         venv_info = ensure_venv(entry, events)
         result_extra["venv"] = venv_info
@@ -584,7 +607,9 @@ def cmd_run(args) -> int:
         if target_doc.get("domain") is not None:
             base_context["domain"] = str(target_doc["domain"])
     # system 态场景旗标（V14 配置单源 = engines.yaml entry.scenario_argv）：
-    # 仅替换目标文档注入的 {host}/{domain}，未解析占位符 fail-closed，禁凭据字面量。
+    # 替换目标文档注入的 {host}/{domain} 与运行时环境变量凭据通道 {env:NAME}
+    # （NAME ∈ [A-Z][A-Z0-9_]*；凭据零字面量：值只在运行时 env 供给、缺 env 即
+    # fail-closed；记录面 argv_used 经 _redact_env_args 脱敏），未解析占位符 fail-closed。
     if runtime == "system" and "scenario_argv" in entry:
         table = entry["scenario_argv"]
         if not isinstance(table, dict):
@@ -599,6 +624,13 @@ def cmd_run(args) -> int:
             value = token
             for key in ("host", "domain"):
                 value = value.replace("{" + key + "}", str(base_context.get(key, "")))
+            for env_name in ENV_PLACEHOLDER_RE.findall(value):
+                env_value = os.environ.get(env_name, "")
+                if not env_value:
+                    raise EnginesError(f"system_env_missing:{env_name}")
+                value = value.replace("{env:" + env_name + "}", env_value)
+                if env_name not in env_names_used:
+                    env_names_used.append(env_name)
             if "{" in value and "}" in value:
                 raise EnginesError("system_scenario_argv_unresolved")
             resolved.append(value)
@@ -713,7 +745,7 @@ def cmd_run(args) -> int:
                      "kept_bytes": len(kept), "duration_ms": duration_ms,
                      "engine": entry.get("id"), "run_id": request["run_id"],
                      "scenario": request["scenario"], "env_locks": locks,
-                     "argv_used": argv, **result_extra}
+                     "argv_used": _redact_env_args(argv, env_names_used), **result_extra}
     (exchange_dir / "engine_output.jsonl").write_bytes(kept)
     (exchange_dir / "engine_stderr.txt").write_bytes(stderr)
     (exchange_dir / "engine_result.json").write_text(
