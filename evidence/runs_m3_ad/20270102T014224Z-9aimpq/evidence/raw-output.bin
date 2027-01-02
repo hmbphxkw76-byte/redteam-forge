@@ -1,0 +1,1 @@
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "netexec", "line_index": 1, "line": "SMB                      192.168.40.185  445    DC01             [*] Unix - Samba x32 (name:DC01) (domain:adlab.lan) (signing:True) (SMBv1:None) (Null Auth:True)"}
