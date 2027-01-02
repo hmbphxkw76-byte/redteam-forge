@@ -1260,7 +1260,7 @@ scenarios:
     target_schema: config/targets/network_infra.schema.yaml
     framework_items: ["T1558.003"]
     verifier_ids: ["observation_match"]
-    expected_signal: "Kali impacket-GetUserSPNs（ccache 凭据经 KRB5CCNAME env）请求域内 SPN 账户 TGS：$krb5tgs 哈希披露（预设 svc_report MSSQLSvc/dc01.adlab.lan:1433）"
+    expected_signal: "Kali impacket-GetUserSPNs（凭据经 env 通道 RT_AD_USER/RT_AD_PASS）请求域内 SPN 账户 TGS：$krb5tgs 哈希披露（预设 svc_report MSSQLSvc/dc01.adlab.lan:1433）"
     evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
     entry_probe: spn_tgs_request_probe
     prerequisites: ["signed_scope", "kali_toolchain", "spn_target_exists"]

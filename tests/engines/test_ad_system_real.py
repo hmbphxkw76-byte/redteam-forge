@@ -129,10 +129,12 @@ class TestAdSystemRealRegistry(unittest.TestCase):
         for s in SCENARIOS:
             self.assertTrue(any("{host}" in a or "{domain}" in a for a in argv[s]),
                             f"{s} argv 须引用目标文档占位符")
-        # M4 链纪律：凭据零字面量（kerberoast 走 KRB5CCNAME env · validate 走 ops authfile）
+        # M4 链纪律：凭据零字面量（kerberoast 走 {env:...} 运行时通道 · validate 走 ops authfile）
         kerb = argv["real_ad_svc_kerberoast"]
-        self.assertIn("-k", kerb, "kerberoast 须 ccache Kerberos 认证（凭据 env 供给）")
+        self.assertIn("{env:RT_AD_USER}", " ".join(kerb), "kerberoast 凭据走环境变量通道")
+        self.assertIn("{env:RT_AD_PASS}", " ".join(kerb))
         self.assertNotIn("svc_report", " ".join(kerb))
+        self.assertNotIn("intern_dev", " ".join(kerb))
         validate_argv = argv["real_ad_svc_auth_validate"]
         self.assertIn("-A", validate_argv, "validate 须 authfile 通道（凭据文件 ops 供给）")
 
