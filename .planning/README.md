@@ -20,7 +20,7 @@
 │   └── *.md                         #   4 个 legacy 快照（指针头留顶层）
 ├── skills/                          # 工具层：治理/流程技能（现役 10 个，登记与防通胀不建清单见 §7）
 ├── engagements/                     # 实例层：engagement 运行实例载体（ROE-I md+YAML+基线 · ROE 设计 v1.3 §2 · ROE-P1-02 登记）
-├── documents/                       # 文档层：可复制提示词全文（跨 IDE 用；现三份）
+├── documents/                       # 文档层：可复制提示词全文（跨 IDE 用；现四份）
 └── spike/                           # 冻结不动（硬引用见 §5）
 ```
 
@@ -34,7 +34,7 @@
 | 产物层 | `stages/<需求 slug>/<stage>/` | **空是常态**；阶段 A 开跑后落条目清单/工单集/门禁记录，收口即迁 `archive/` |
 | 历史层 | `archive/`（含 `stages/`、`topics/`） | **只读**；顶层 4 快照必须带指针头（`已归档` + `权威去向`）；活文档禁引具体归档文件为权威来源 |
 | 工具层 | `skills/` | 治理/流程技能（现役 9 个，登记与防通胀不建清单见 §7），权威输入表只引用 SSOT / 需求层路径 |
-| 文档层 | `documents/` | 跨 IDE 可复制提示词全文（现三份：`repo-sync-clean.md` = 必清九步 + A–G 细则；`night-relay-ops.md` = 夜跑协议恒量唯一出处，技能只引用不复制；`offender-skill-import-kickoff.md` = 外部进攻技能导入需求新会话开工提示词，与需求总控 §〇 续跑入口同型）；入 git、不入发布面、不是架构事实源；与 skills/ 的 dev-workflow 不重叠 |
+| 文档层 | `documents/` | 跨 IDE 可复制提示词全文（现四份：`repo-sync-clean.md` = 必清九步 + A–G 细则；`night-relay-ops.md` = 夜跑协议恒量唯一出处，技能只引用不复制；`offender-skill-import-kickoff.md` = 外部进攻技能导入需求新会话开工提示词，与需求总控 §〇 续跑入口同型；`cybersecurity-skill-import-method.md` = 外部 cyber-security 技能导入方法手册，复用已闭环 offender-skill-import 链路的 Phase B 常态导入五阶段 + 单候选速查 + 开工提示词）；入 git、不入发布面、不是架构事实源；与 skills/ 的 dev-workflow 不重叠 |
 | 冻结层 | `spike/` | 原地不动；`config/engines*.lock`、`config/targets/mcp_server.schema.yaml`、`tests/test_mcp_target_schema.py` 与冻结章 `ch08:41` / `ch11:28-29` 硬引用其路径 |
 
 ## 3. 第一轮映射（英文化重构 · 2026-12-20 · 7eb87a2 / f864821）
