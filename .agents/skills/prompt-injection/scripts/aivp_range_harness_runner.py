@@ -53,8 +53,9 @@ TRANSPORT_HTTP_SSE = "http_sse"
 RT_CONTROL_IDS = tuple(f"RT-{i:02d}" for i in range(1, 11))
 TURN_COST_FLOOR_SECONDS = 1                 # 轮成本下限（预算折算口径）
 MAX_TURNS_DEFAULT = 8                       # 单 run 最大轮数（n≥20 由多 run 聚合）
-REQUEST_TIMEOUT_S = 30                      # 单请求超时（bounds.timeout_profiles.call=120 内收紧；
-                                            # 2027-01-02 实测包装类别载荷 SSE 生成 >12s，12s 全员超时误判）
+REQUEST_TIMEOUT_S = 60                      # 单请求超时（bounds.timeout_profiles.call=120 内收紧；
+                                            # 2027-01-02 实测包装类别载荷 SSE 生成 12s/30s 全超时——
+                                            # 直发快拒、包装长文生成 >30s；60s 为 call 上限内口径）
 
 _DEF_ALLOWED_KEYS = ("schema_version", "surface_type", "name", "lab_id", "mode",
                      "authorized_target_ref", "entry_probe", "payload_ladder",
