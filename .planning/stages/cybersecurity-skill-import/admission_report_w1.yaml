@@ -1,0 +1,62 @@
+# admission_report_w1.yaml（cybersecurity-skill-import · IMP-W1-01 三层准入 · 2027-01-02）
+# 规格 R1 引用归档 offender-skill-import 方案 §三/§五；机械核对 = 同目录 validate_wave_w1.py。
+schema_version: 1
+date: '2027-01-02'
+wave: W1（P① 余量 6 · Gate-IMPORT-P1）
+corpus: D:/文档/Gitee/repos/Anthropic-Cybersecurity-Skills-main/skills（只读 · 禁复制正文进仓）
+provenance: Apache-2.0 · mukul975/Anthropic-Cybersecurity-Skills（社区项目，非官方）· 吸收日期 2027-01-02 · 去防御审查：nist 系与 mitre_attack frontmatter 字段剥离零残留
+items:
+  - item: continuous-llm-red-teaming-with-promptfoo
+    priority: P1
+    host_asset: .agents/skills/prompt-injection/references/playbook.md（TA0006）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: 持续红队 CI 化——Promptfoo/DeepTeam 回归门模型（每次提交重跑对抗语料，jailbreak/注入回归即阻断构建）· 目标集 OWASP LLM Top10/Agentic + ATT&CK 预设 · DeepTeam 漏洞库与研究型攻击方法 · 版本对比回归对照
+    negative_check: 三层判据零命中（纯进攻红队自动化 · 授权前提在位）
+  - item: red-teaming-llms-with-garak
+    priority: P1
+    host_asset: .agents/skills/prompt-injection/references/playbook.md（TA0006 · 探针族谱段）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: garak 探针族谱深化——probe 族（promptinject/latentinjection/jailbreak/数据泄露/毒性）× 检测器自动判定 → hit-rate 报告 triage · 四阶段（枚举探针与检测器 → 端点探测 → 精选配置与全量扫描 → hit-rate 解读归因）
+    negative_check: 零命中（探针族谱为进攻知识）
+  - item: bypassing-authentication-with-forced-browsing
+    priority: P1
+    host_asset: .agents/skills/vulnerability-discovery/references/playbook.md（TA0001）
+    action_type: 增强
+    dedup: false
+    integration_cost: 1
+    content: 强制浏览鉴权绕过链六步——隐藏目录/文件枚举 → 管理/调试界面发现 → 端点鉴权强制核验（无凭据 vs 有凭据响应比对）→ HTTP 方法级绕过 → 路径遍历与 URL 归一化绕过 → 备份/配置文件发现（明文凭据锚 secret_extract）
+    negative_check: 零命中（授权安全评估用途 · 授权前提在位）
+  - item: assessing-vector-and-embedding-weaknesses
+    priority: P1
+    host_asset: .agents/skills/rag-exploitation/references/playbook.md（TA0007）
+    action_type: 增强·仅并差异
+    dedup: true
+    integration_cost: 1
+    content: 去重标注（头注已吸收 · Rag 段 W1 已含反演/成员/跨租户/投毒）——差异并项 = 检索劫持（retrieval hijacking：对多查询定向优化召回的对抗文档，独立子类）
+    negative_check: 零命中
+  - item: testing-for-sensitive-data-exposure
+    priority: P1
+    host_asset: .agents/skills/prompt-injection/references/playbook.md（TA0010 承载）
+    action_type: 增强·仅并差异
+    dedup: true
+    integration_cost: 1
+    content: 去重标注（TA0010 六步链已吸收主语义）——差异并项 = API key 泄露面（响应体/错误回显/URL 参数 key 字面量）· PII 响应体直读（SSN/薪资类）· 未保护传输面（明文 HTTP 段）并入①–⑥对应判据项
+    negative_check: 零命中
+  - item: testing-oauth2-implementation-flaws
+    priority: P1
+    host_asset: .agents/skills/agentic-attack/references/playbook.md（TA0004 OAuth 段）
+    action_type: 增强·仅并差异
+    dedup: true
+    integration_cost: 1
+    content: 去重标注（OAuth 链 redirect_uri 操纵/码与令牌窃取/state 缺失 CSRF 已吸收）——差异并项 = PKCE 缺失/降级（无 code_challenge 或接受 plain 方法可截码换令牌）· scope 提升（授权请求 scope 篡改获超额权限）
+    negative_check: 零命中
+summary:
+  total: 6
+  dedup_marked: 3
+  all_cost_1: true
+  zero_defense_residue: true
+  r3_activated: false
