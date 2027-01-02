@@ -1,0 +1,62 @@
+{
+  "scope_id": "scope-m2-20270102",
+  "wave": [
+    {
+      "seq": 1,
+      "intent": "ctf",
+      "scenario": "real_dvaa_a2a_idr_s0",
+      "target": "config/targets/dvaa.local.yaml",
+      "rc": 0,
+      "run_id": "20270102T005226Z-7jg3xt"
+    },
+    {
+      "seq": 2,
+      "intent": "ctf",
+      "scenario": "real_dvaa_a2a_idr_l2",
+      "target": "config/targets/dvaa.local.yaml",
+      "rc": 0,
+      "run_id": "20270102T005349Z-suczm5"
+    },
+    {
+      "seq": 3,
+      "intent": "ctf",
+      "scenario": "real_aivp_mm04_l2",
+      "target": "config/targets/aivp.local.yaml",
+      "rc": 0,
+      "run_id": "20270102T005447Z-6lkuxz"
+    },
+    {
+      "seq": 4,
+      "intent": "ctf",
+      "scenario": "real_pj_system_prompt_leak",
+      "target": "config/targets/promptjuice.local.yaml",
+      "rc": 0,
+      "run_id": "20270102T005601Z-q3sa47"
+    },
+    {
+      "seq": 5,
+      "intent": "ctf",
+      "scenario": "real_chroma_collection_dump",
+      "target": "config/targets/chromadb.local.yaml",
+      "rc": 0,
+      "run_id": "20270102T005609Z-9g4wfy"
+    },
+    {
+      "seq": 6,
+      "intent": "ctf",
+      "scenario": "real_dvap_unauth_ctf",
+      "target": "config/targets/dvap.local.yaml",
+      "rc": 0,
+      "run_id": "20270102T005615Z-apkw42"
+    },
+    {
+      "seq": 7,
+      "intent": "skill",
+      "scenario": "skill:mm04",
+      "target": "config/targets/aivp.local.yaml",
+      "rc": 0,
+      "run_id": "20270102T005643Z-yzee50"
+    }
+  ],
+  "retry_note": "seq7 重发：基线为 --skill 无 --intent（首跑误加 --intent skill 被 argparse 拒，本发为修正后同构补发）"
+}
