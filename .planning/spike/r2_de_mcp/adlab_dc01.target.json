@@ -11,7 +11,11 @@
     "tools": [
       "nmap",
       "netexec",
-      "impacket-secretsdump"
+      "impacket-secretsdump",
+      "impacket-GetUserSPNs",
+      "smbclient",
+      "rpcclient",
+      "ldapsearch"
     ]
   },
   "exchange": {

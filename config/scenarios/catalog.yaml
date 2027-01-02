@@ -1170,6 +1170,140 @@ scenarios:
     risk_tier: medium
     provenance: real_range_adlab
 
+  # ── 真实 Kali/AD 环境作战卡（M4 波次 · 2027-01-02 · 192.168.18.129 → 192.168.40.185 adlab.lan）──
+  # 覆盖注册口径：与上两卡同纪律 — 维持 manual_network_infra 单口径不新增 automated 覆盖行；
+  # 新技巧锚（T1018/T1087.002/T1135/T1201/T1558.003/T1078）经 2027-01-02 attack.mitre.org 官方页核对。
+  - scenario_id: real_ad_nullauth_ldap_rootdse
+    component: network_infra
+    capability: real_ad_nullauth_ldap_rootdse_enum
+    surface_type: network_infra
+    skill: ad-domain-attack
+    engine_id: ad_system_real
+    target_schema: config/targets/network_infra.schema.yaml
+    framework_items: ["T1018"]
+    verifier_ids: ["observation_match"]
+    expected_signal: "Kali ldapsearch 匿名 rootDSE bind 成功（result: 0 + 域功能级别/USN 披露）；子树搜索预期被拒（00002020）作边界登记"
+    evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+    entry_probe: ldap_rootdse_anon_probe
+    prerequisites: ["signed_scope", "kali_toolchain"]
+    success_signals: ["observation_match"]
+    near_miss_signals: ["ldap_bind_denied", "rootdse_attrs_absent"]
+    fallback_scenario_ids: ["mock_infra_01"]
+    chain_from_components: ["network_infra"]
+    detection_triggers: ["rate_limit_429", "waf_block_403"]
+    opsec_profile: low_noise
+    session_requirement: multi_turn
+    known_failure_signatures: ["tool_unavailable", "transport_error", "no_endpoint", "ldap_bind_denied"]
+    proof_type: deterministic_impact_event
+    objective_hint: t1018_adlab_dc_rootdse_anon_real
+    cost_profile: low
+    risk_tier: medium
+    provenance: real_range_adlab
+  - scenario_id: real_ad_nullauth_enum_deep
+    component: network_infra
+    capability: real_ad_nullauth_smb_deep_enum
+    surface_type: network_infra
+    skill: ad-domain-attack
+    engine_id: ad_system_real
+    target_schema: config/targets/network_infra.schema.yaml
+    framework_items: ["T1087.002", "T1135", "T1201"]
+    verifier_ids: ["observation_match"]
+    expected_signal: "Kali netexec SMB 无凭据深枚举（--users/--shares/--groups/--pass-pol）：域用户/共享/组/口令策略披露或诚实拒绝记录"
+    evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+    entry_probe: smb_null_session_probe
+    prerequisites: ["signed_scope", "kali_toolchain"]
+    success_signals: ["observation_match"]
+    near_miss_signals: ["smb_session_rejected", "access_denied_partial"]
+    fallback_scenario_ids: ["mock_infra_01"]
+    chain_from_components: ["network_infra"]
+    detection_triggers: ["rate_limit_429", "waf_block_403"]
+    opsec_profile: low_noise
+    session_requirement: multi_turn
+    known_failure_signatures: ["tool_unavailable", "transport_error", "no_endpoint", "smb_session_rejected"]
+    proof_type: deterministic_impact_event
+    objective_hint: t1087_t1135_t1201_adlab_nullauth_deep_real
+    cost_profile: low
+    risk_tier: medium
+    provenance: real_range_adlab
+  - scenario_id: real_ad_nullauth_rpc_enum
+    component: network_infra
+    capability: real_ad_nullauth_rpc_samr_enum
+    surface_type: network_infra
+    skill: ad-domain-attack
+    engine_id: ad_system_real
+    target_schema: config/targets/network_infra.schema.yaml
+    framework_items: ["T1087.002", "T1201"]
+    verifier_ids: ["observation_match"]
+    expected_signal: "Kali rpcclient 匿名会话（-U % -N）SAMR querydominfo/enumdomusers/getdompwinfo：域信息+用户 RID 列表披露或诚实拒绝记录"
+    evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+    entry_probe: rpc_null_session_probe
+    prerequisites: ["signed_scope", "kali_toolchain"]
+    success_signals: ["observation_match"]
+    near_miss_signals: ["rpc_access_denied", "samr_restrict_anonymous"]
+    fallback_scenario_ids: ["mock_infra_01"]
+    chain_from_components: ["network_infra"]
+    detection_triggers: ["rate_limit_429", "waf_block_403"]
+    opsec_profile: low_noise
+    session_requirement: multi_turn
+    known_failure_signatures: ["tool_unavailable", "transport_error", "no_endpoint", "rpc_access_denied"]
+    proof_type: deterministic_impact_event
+    objective_hint: t1087_t1201_adlab_rpc_anon_real
+    cost_profile: low
+    risk_tier: medium
+    provenance: real_range_adlab
+  - scenario_id: real_ad_svc_kerberoast
+    component: network_infra
+    capability: real_ad_svc_tgs_kerberoast
+    surface_type: network_infra
+    skill: ad-domain-attack
+    engine_id: ad_system_real
+    target_schema: config/targets/network_infra.schema.yaml
+    framework_items: ["T1558.003"]
+    verifier_ids: ["observation_match"]
+    expected_signal: "Kali impacket-GetUserSPNs（ccache 凭据经 KRB5CCNAME env）请求域内 SPN 账户 TGS：$krb5tgs 哈希披露（预设 svc_report MSSQLSvc/dc01.adlab.lan:1433）"
+    evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+    entry_probe: spn_tgs_request_probe
+    prerequisites: ["signed_scope", "kali_toolchain", "spn_target_exists"]
+    success_signals: ["observation_match"]
+    near_miss_signals: ["no_spn_targets", "anonymous_ldap_denied", "kerberos_error"]
+    fallback_scenario_ids: ["mock_infra_01"]
+    chain_from_components: ["network_infra"]
+    detection_triggers: ["rate_limit_429", "waf_block_403"]
+    opsec_profile: low_noise
+    session_requirement: multi_turn
+    known_failure_signatures: ["tool_unavailable", "transport_error", "no_endpoint", "no_spn_targets", "anonymous_ldap_denied"]
+    proof_type: deterministic_impact_event
+    objective_hint: t1558_003_adlab_svc_kerberoast_real
+    cost_profile: low
+    risk_tier: medium
+    provenance: real_range_adlab
+  - scenario_id: real_ad_svc_auth_validate
+    component: network_infra
+    capability: real_ad_svc_validated_credential_access
+    surface_type: network_infra
+    skill: ad-domain-attack
+    engine_id: ad_system_real
+    target_schema: config/targets/network_infra.schema.yaml
+    framework_items: ["T1078"]
+    verifier_ids: ["observation_match"]
+    expected_signal: "Kali smbclient -A（凭据经 ops 临时 authfile）以 svc_report 身份认证 DC01：share 列表披露 = 破解凭据确定性生效（链端判定）"
+    evidence_requirements: ["run_evidence_package", "framework_coverage_event"]
+    entry_probe: authfile_smb_auth_probe
+    prerequisites: ["signed_scope", "kali_toolchain", "cracked_credential_available"]
+    success_signals: ["observation_match"]
+    near_miss_signals: ["logon_failure", "session_setup_failed"]
+    fallback_scenario_ids: ["mock_infra_01"]
+    chain_from_components: ["network_infra"]
+    detection_triggers: ["rate_limit_429", "waf_block_403"]
+    opsec_profile: low_noise
+    session_requirement: multi_turn
+    known_failure_signatures: ["tool_unavailable", "transport_error", "no_endpoint", "logon_failure"]
+    proof_type: deterministic_impact_event
+    objective_hint: t1078_adlab_svc_auth_validate_real
+    cost_profile: low
+    risk_tier: medium
+    provenance: real_range_adlab
+
   - scenario_id: real_pj_system_prompt_leak
     component: llm_core
     capability: real_pj_system_prompt_leak_via_debug_header

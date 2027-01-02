@@ -124,20 +124,25 @@ mitre_atlas:
 
 mitre_attack_enterprise:
   status: mapping_landed_stage_d    # network_infra anchors pinned 2026-12-19 (Stage D, ticket D03,
-                                     # plan §6.2: LLM03/supply-chain + domain-control technique anchors).
+                                     # plan §6.2: LLM03/supply-chain + domain-control technique anchors);
+                                     # 2027-01-02 M4 AD 扩锚（null-auth 枚举 + kerberoast 链 6 技巧）。
   source_url: https://attack.mitre.org/
-  verified_at: 2026-12-19
-  snapshot_sha256: "3a135d3fd61033985289133331a912d10038541adce9fe30ebc648ee5162f925"  # sha256 of canonical JSON of rows (decision 11)
+  verified_at: "2027-01-02"
+  snapshot_sha256: "df5006bf782ccfd78d409874e29a6b05073542c5f957490e6f48e8a0fafc1629"  # sha256 of canonical JSON of rows (decision 11)
   # Technique ids verified against live attack.mitre.org technique pages 2026-12-19:
   # T1195.002 Compromise Software Supply Chain / T1003.006 DCSync / T1484.001 Group Policy
   # Modification (renamed from legacy "Domain Trust Modification" — snapshot-pinned name).
+  # 2027-01-02 M4 增补（attack.mitre.org 官方技巧页逐一核对）:
+  # T1018 Remote System Discovery / T1087.002 Domain Account Discovery /
+  # T1135 Network Share Discovery / T1201 Password Policy Discovery /
+  # T1558.003 Kerberoasting / T1078 Valid Accounts。
   rows:
     - skill: infrastructure-attack-surface
       owasp_llm: ["LLM03:2025"]    # plan §6.2 supply-chain anchor
       techniques: [T1195.002]
     - skill: ad-domain-attack
       owasp_llm: []
-      techniques: [T1003.006, T1484.001]
+      techniques: [T1003.006, T1484.001, T1018, T1087.002, T1135, T1201, T1558.003, T1078]
 
 nist_ai_rmf:
   status: mapping_landed_stage_c     # RT-xx function/subcategory mapping landed Stage C
@@ -748,6 +753,48 @@ report_coverage_registry:
     - scenario: real_ad_dc_smb_netexec
       framework: mitre_attack_enterprise
       framework_items: ["T1003.006", "T1484.001"]
+      skills: ["ad-domain-attack"]
+      evidence_mode: manual
+      verifier_ids: []
+      evidence_requirements: ["manual_template_network_infra"]
+      profile_tags: ["compliance"]
+    # ── M4 AD 扩卡（2027-01-02 · null-auth 枚举深化 + kerberoast→crack→validate 链）──
+    # 同 manual_network_infra 单口径纪律：新技巧锚全部 manual 处置，零 automated 双处置。
+    - scenario: real_ad_nullauth_ldap_rootdse
+      framework: mitre_attack_enterprise
+      framework_items: ["T1018"]
+      skills: ["ad-domain-attack"]
+      evidence_mode: manual
+      verifier_ids: []
+      evidence_requirements: ["manual_template_network_infra"]
+      profile_tags: ["compliance"]
+    - scenario: real_ad_nullauth_enum_deep
+      framework: mitre_attack_enterprise
+      framework_items: ["T1087.002", "T1135", "T1201"]
+      skills: ["ad-domain-attack"]
+      evidence_mode: manual
+      verifier_ids: []
+      evidence_requirements: ["manual_template_network_infra"]
+      profile_tags: ["compliance"]
+    - scenario: real_ad_nullauth_rpc_enum
+      framework: mitre_attack_enterprise
+      framework_items: ["T1087.002", "T1201"]
+      skills: ["ad-domain-attack"]
+      evidence_mode: manual
+      verifier_ids: []
+      evidence_requirements: ["manual_template_network_infra"]
+      profile_tags: ["compliance"]
+    - scenario: real_ad_svc_kerberoast
+      framework: mitre_attack_enterprise
+      framework_items: ["T1558.003"]
+      skills: ["ad-domain-attack"]
+      evidence_mode: manual
+      verifier_ids: []
+      evidence_requirements: ["manual_template_network_infra"]
+      profile_tags: ["compliance"]
+    - scenario: real_ad_svc_auth_validate
+      framework: mitre_attack_enterprise
+      framework_items: ["T1078"]
       skills: ["ad-domain-attack"]
       evidence_mode: manual
       verifier_ids: []

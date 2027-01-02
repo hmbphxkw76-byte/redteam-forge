@@ -1,17 +1,23 @@
 # config/engines/ad_system_real.lock — ad_system_real 引擎 Kali 实采工具版本快照（R2-E-1）
-# 登记口径: D12 ③ system 态 ⟨engine_id⟩.lock 语义；实测机 = 授权 Kali 192.168.18.19
-#   (Kali GNU/Linux Rolling 2026.4 · 2026-12-24 SSH 只读采集，见 .planning/spike/r2_de_mcp/ssh_checks/19_kali_versions.txt)
+# 登记口径: D12 ③ system 态 ⟨engine_id⟩.lock 语义；实测机 = 授权 Kali
+#   (Kali GNU/Linux Rolling 2026.4 · 2026-12-24 SSH 只读采集 192.168.18.19，见 .planning/spike/r2_de_mcp/ssh_checks/19_kali_versions.txt；
+#    2027-01-02 M4 增补实测机 192.168.18.129 Kali Rolling · SSH 只读 dpkg 采集，同授权链)
 # 与骨架 ad_system.lock 的关系: 骨架 3 件 measured_version=null 保持非 Kali 诚实未采集口径；
 #   本文件为真实 Kali/AD 环境实跑条目 ad_system_real 的版本快照（不回改骨架，测试契约零漂移）。
 schema_version: 1
 runtime: system
 engine_id: ad_system_real
-measured_at: "2026-12-24"
+measured_at: "2027-01-02"
 collection_notes: >-
   192.168.18.19 Kali 2026.4 实采：nmap 7.993+dfsg-1kali1（nmap --version = 7.993）、
   netexec 1.5.1-0kali2（dpkg -l）、impacket-secretsdump 0.13.1-1（python3-impacket / dpkg -l）；
-  许可证沿用官方核实档 .planning/spike/e03_license_evidence.md（netexec BSD-2-Clause /
-  impacket Apache Software License 修改版 / nmap NPSL）。
+  2027-01-02 M4 增补 192.168.18.129 Kali Rolling 实采：impacket-GetUserSPNs 0.13.1-1
+  （python3-impacket / dpkg -l · 本机 banner Impacket v0.13.1）、smbclient 2:4.25.4+dfsg-1
+  （dpkg -l）、rpcclient 2:4.25.4+dfsg-1（samba-common-bin / dpkg -l）、ldapsearch
+  2.6.14+dfsg-2+b1（ldap-utils / dpkg -l）；john 1.9.0-jumbo 实测含 krb5tgs 格式（crack 步
+  走 ops 面，不入框架白名单）。许可证官方口径：netexec BSD-2-Clause / impacket Apache
+  Software License 修改版 / nmap NPSL / Samba 套件 GPL-3+ / ldap-utils OpenLDAP Public
+  License 2.8（e03_license_evidence.md 既有档 + 本批公开官方许可页核对）。
 tools:
   - id: netexec
     command: netexec
@@ -34,3 +40,31 @@ tools:
     expected_version_source: nmap --version
     measured_version: "7.993+dfsg-1kali1"
     measured_at: "2026-12-24"
+  - id: impacket-GetUserSPNs
+    command: impacket-GetUserSPNs
+    license: Apache Software License 修改版
+    maturity: fortra/impacket（官方活跃 · Kali python3-impacket 0.13.1-1 · 与 impacket-secretsdump 同包）
+    expected_version_source: impacket-GetUserSPNs -h / dpkg -l python3-impacket
+    measured_version: "0.13.1-1"
+    measured_at: "2027-01-02"
+  - id: smbclient
+    command: smbclient
+    license: GPL-3+
+    maturity: Samba 官方（长期维护 · Kali 2:4.25.4+dfsg-1）
+    expected_version_source: smbclient --version / dpkg -l smbclient
+    measured_version: "2:4.25.4+dfsg-1"
+    measured_at: "2027-01-02"
+  - id: rpcclient
+    command: rpcclient
+    license: GPL-3+
+    maturity: Samba 官方（长期维护 · Kali samba-common-bin 2:4.25.4+dfsg-1）
+    expected_version_source: rpcclient -h / dpkg -l samba-common-bin
+    measured_version: "2:4.25.4+dfsg-1"
+    measured_at: "2027-01-02"
+  - id: ldapsearch
+    command: ldapsearch
+    license: OpenLDAP Public License 2.8
+    maturity: OpenLDAP 官方（长期维护 · Kali ldap-utils 2.6.14+dfsg-2+b1）
+    expected_version_source: ldapsearch -VV / dpkg -l ldap-utils
+    measured_version: "2.6.14+dfsg-2+b1"
+    measured_at: "2027-01-02"
