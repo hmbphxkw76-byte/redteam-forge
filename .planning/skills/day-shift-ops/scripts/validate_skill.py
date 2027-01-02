@@ -77,6 +77,9 @@ def main() -> int:
     # 8.4 节交接物验真薄指针（2027-01-02 · 交接七检 G1–G7 零改动）
     if "8.4 节" not in text:
         problems.append("缺纠错回写薄指针（unified-format 8.4 节交接物验真 · 热路径豁免）")
+    # 8.5 节确证行薄指针（2027-01-02 · 防虚假反思/纠正/报告 · 七检零改动）
+    if "8.5 节" not in text or "确证行" not in text:
+        problems.append("缺确证行薄指针（unified-format 8.5 节反虚假闭环 · 热路径豁免）")
 
     # 4. 脚本在位
     gate = os.path.join(here, "handoff_gate.py")

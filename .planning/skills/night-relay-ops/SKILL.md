@@ -85,6 +85,8 @@ description: redteam-forge 夜跑/定时自动化 campaign 技能——夜跑部
 | 夜间执行体挂起占锁且账本无终态，下一档反复 yield-inflight 产生长空窗 | 2.1.A 锁陈旧 90min + 2.1.B④ 遗弃 150min 双阈值过大；心跳属运行面无法证明活性 | 手册 v3.0 无心跳模式：锁 mtime 75min + 账本 workorder_start 120min 无终态 + 无 open PR / 无远端 auto/* 分支三重现势判遗弃接管（doctor_check.py F4 机械载体）；2.2.C 五条件停滞判定；观测归追踪器快照 + 注册表卫生；数据完整性仍由锁原子性/开工四闸/写序列化/PR 收口/账本 append-only 保障 | 2026-12-31 实测 AB-13 遗弃 173min（relay-222007→relay-012129）+ AB-14 遗弃 ~205min（relay-021823→relay-052043）；正常单 AB-11 41min / AB-12 60min |
 
 > **纠错回写薄指针（8.4 节）**：执行后交接物验真与错误结论回写按 `arch-ssot-governance/references/unified-format.md` 8.4 节 + `ops-improvement-loop` 决策表／五级分级；本技能既有判据／门／流水线零改动（热路径豁免 · ASR 影响: 需评估 · 证据完整性: 正向）。
+> **确证行薄指针（8.5 节）**：完成声明／反思／纠正／核实须按 `arch-ssot-governance/references/unified-format.md` 8.5 节落 CERT 确证行（V|X|P 三态 + 证据指针 + 独立复核），禁裸声明与虚假反思／虚假纠正／虚假报告；本技能既有判据／门／流水线零改动（热路径豁免 · ASR 影响: 需评估 · 证据完整性: 正向）。
+
 
 ## 五、自动验证
 
@@ -123,3 +125,4 @@ description: redteam-forge 夜跑/定时自动化 campaign 技能——夜跑部
 - 2026-12-25（回溯补记）v1.1：无人值守特别规则（预确认清单操作流 + 2.1.E unconfirmed-blocked fail-closed）+ preflight 六→七项（G 项 prefire）+ 决策表 9 行；提交锚 3c4f851。
 - 2026-12-25（回溯补记）v1.0：初版（手册 2.4 节六项自测机械化 preflight_check.py + 决策表 9 行实测先例 + validate 结构自校验）；开发实录自抓 4 处实现缺陷全数转测试；提交锚 88fb9cd。
 - 2027-01-02（纠错回写闭环 · L2 轻量 · 用户拍板四项推荐值）：接入 unified-format 8.4 节执行后纠错回写与交接物验真薄指针，全体技能生效；既有判据／门／流水线零改动（热路径豁免），未 bump 版本。
+- 2027-01-02（确证行与反虚假闭环 · L2 轻量 · 用户拍板三项推荐值）：接入 unified-format 8.5 节确证行（CERT 三态）与反虚假三禁薄指针，全体技能生效；既有判据／门／流水线零改动（热路径豁免），未 bump 版本。

@@ -33,6 +33,8 @@ description: redteam-forge 框架映射季度复核技能——季度复核、�
 5. **输出复核报告**：落 `.planning/requirements/framework-review/<YYYY-QN>.md`（多需求 slug 规则），含逐框架结论、变更项、待拍板项、下次复核时间。完成判据：报告落盘且待办清零或入《待拍板队列》。
 
 > **纠错回写薄指针（8.4 节）**：执行后交接物验真与错误结论回写按 `arch-ssot-governance/references/unified-format.md` 8.4 节 + `ops-improvement-loop` 决策表／五级分级；本技能既有判据／门／流水线零改动（热路径豁免 · ASR 影响: 需评估 · 证据完整性: 正向）。
+> **确证行薄指针（8.5 节）**：完成声明／反思／纠正／核实须按 `arch-ssot-governance/references/unified-format.md` 8.5 节落 CERT 确证行（V|X|P 三态 + 证据指针 + 独立复核），禁裸声明与虚假反思／虚假纠正／虚假报告；本技能既有判据／门／流水线零改动（热路径豁免 · ASR 影响: 需评估 · 证据完整性: 正向）。
+
 
 ## 四、红线（违者即停）
 
@@ -61,3 +63,4 @@ description: redteam-forge 框架映射季度复核技能——季度复核、�
 - 2026-12-25 v1.2（D-3 单一验证通道接线 · 用户确认；同日因并发分支切换丢失后重放）：§三.4 补触达 `docs/architecture/**` 时走 arch-ssot-governance 三命令核验（全体技能生效条款，arch-ssot-governance references/unified-format.md §八为规则单一出处）；复核逻辑零改动。
 - 2026-12-19 v1.0 创建：框架映射季度复核技能，对齐 dev-workflow 规范。
 - 2027-01-02（纠错回写闭环 · L2 轻量 · 用户拍板四项推荐值）：接入 unified-format 8.4 节执行后纠错回写与交接物验真薄指针，全体技能生效；既有判据／门／流水线零改动（热路径豁免），未 bump 版本。
+- 2027-01-02（确证行与反虚假闭环 · L2 轻量 · 用户拍板三项推荐值）：接入 unified-format 8.5 节确证行（CERT 三态）与反虚假三禁薄指针，全体技能生效；既有判据／门／流水线零改动（热路径豁免），未 bump 版本。

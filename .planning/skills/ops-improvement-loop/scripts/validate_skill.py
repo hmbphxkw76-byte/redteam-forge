@@ -51,6 +51,10 @@ def main() -> int:
     if "8.4 节" not in text:
         problems.append("SKILL.md 缺 unified-format 8.4 节纠错回写薄指针（决策 177 旧错必失败守卫）")
 
+    # 8.5 节确证行载体指针在位（2027-01-02 · L2 轻量 · 防虚假反思/纠正/报告）
+    if "8.5 节" not in text or "确证行" not in text:
+        problems.append("SKILL.md 缺 unified-format 8.5 节确证行薄指针（反虚假闭环 · 决策 177 守卫）")
+
     # 3. 决策表 ≥7 数据行，先例列非空
     rows = [ln for ln in text.splitlines()
             if ln.startswith("|") and "---" not in ln
