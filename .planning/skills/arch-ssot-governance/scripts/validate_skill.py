@@ -146,13 +146,15 @@ def main() -> int:
     check("S-07", wiring_ok,
           "R-03 接线在位（dev-workflow §3.5 调用点 + linkage-map 登记行）")
 
-    # S-08 防漂移规则在位断言（unified-format §8.1–§8.3 全节 + SKILL/dev-workflow 载体引用闭环）
+    # S-08 防漂移规则在位断言（unified-format 8.1–8.5 节 全节 + SKILL/dev-workflow 载体引用闭环）
+    # 边界扩到 8.4/8.5 元层条款由 S-13 守护，防回退到 8.1–8.3 节。
     drift_ok = all(k in fmt_text for k in
-                   ["反思三问", "四段完整闭环", "任务漂移 vs 架构漂移", "8.2", "双向验证"]) \
+                   ["反思三问", "四段完整闭环", "任务漂移 vs 架构漂移", "8.2", "双向验证",
+                    "8.4", "8.5", "CERT", "断言强度自守卫"]) \
         and "反思三问" in skill_text and "8.2" in skill_text \
         and "反思三问" in dw_text and "8.1" in dw_text
     check("S-08", drift_ok,
-          "防漂移规则在位（§8.1–§8.3 全节 + 本 SKILL/dev-workflow 载体引用，反思门指针断言保护）")
+          "防漂移规则在位（8.1–8.5 节 全节 + 本 SKILL/dev-workflow 载体引用，S-13 守护边界）")
 
     # ── G 门执行活性（三命令现跑 = 落位即验证）────────────────────────────────
     g1 = run_cmd([sys.executable, str(REPO / "scripts" / "lint_arch_refs.py")])
@@ -274,6 +276,28 @@ def main() -> int:
     )
     check("S-12", s12_ok,
           f"8.5 确证行/反虚假三禁在位 + 全体技能指针覆盖（未覆盖={uncovered85 or '无'}）")
+
+    # S-13 断言强度自守卫（元层漂移机械拦截 · 2027-01-02 · L2 轻量）
+    # 旧错必失败（决策 177）：P4 自抓缺陷 = 覆盖度判据退化为泛化字串后，
+    # 记录节字串可蒙混（虚假纠正形态）。本断言守护 S-08/S-11/S-12 判据强度本身。
+    guard_src = Path(__file__).read_text(encoding="utf-8")
+    drift_block = re.search(r"# S-08 .*?(?=    check\(\"S-08\")", guard_src, re.S)
+    strength_block = re.search(r"# S-11 .*?(?=    # S-13 )", guard_src, re.S)
+    d = drift_block.group(0) if drift_block else ""
+    s = strength_block.group(0) if strength_block else ""
+    m85 = re.search(r"markers85 = \((.*?)\)", s, re.S)
+    strength_ok = (
+        bool(d) and bool(s)
+        and '"8.4"' in d and '"8.5"' in d and '"CERT"' in d
+        and "markers = (" in s and "markers85 = (" in s
+        and 'any(m in p.read_text(encoding="utf-8") for m in markers)' in s
+        and 'any(m in p.read_text(encoding="utf-8") for m in markers85)' in s
+        and bool(m85) and len(m85.group(1).split(",")) >= 3
+        and "断言强度自守卫" in fmt_text
+        and "8.4" in fmt_text and "8.5" in fmt_text
+    )
+    check("S-13", strength_ok,
+          "断言强度自守卫（S-08 边界 8.4/8.5 + S-11/S-12 显式 markers + 8.5 元层条款；泛化字串退化即拦截）")
 
     # ── 输出 ────────────────────────────────────────────────────────────────
     width = max(len(cid) for cid, _, _ in RESULTS)
