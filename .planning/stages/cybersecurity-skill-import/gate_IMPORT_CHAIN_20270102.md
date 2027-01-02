@@ -28,7 +28,7 @@
 | 8 | 负向零违规 | 新增段零裸命令 · 零围栏块 · 零剥离残留（W-6）· 事实单凭据形态零命中（R-NOCRED）· 零防御/检测/护栏吸收 | PASS |
 | 9 | 回归 | `validate_phasing` 9/9 · `validate_wave_w0` 7/7 · `validate_reflect_w0` 5/5 · `validate_wave_w1` 7/7 · `validate_wave_w2` 8/8 · `validate_wave_w3` 10/10 全 PASS | PASS |
 | 10 | S3′ Gate-INLINE-TARGET 勾稽 | `self-test` PASS（旧错必拒绝）· `gate --wave W3 --phase pre` PASS（facts=5 · baseline_reused=True）· `--phase post` **PASS**（约束 `[R-CT, R-CH, R-BOUND, R-NOCRED]`）· `livefire --wave W3` 缺 `--authorized` → **rc=2** fail-closed | PASS |
-| 11 | CI 四 job | 收口 PR static-checks / arch-docs-consistency / evidence-drill / smoke-test 全绿 | 待收口实测填入 |
+| 11 | CI 四 job | 收口 PR #463（run 53277931799）：static-checks 3m28s / arch-docs-consistency 5s / evidence-drill 1m0s / smoke-test 58s 全绿 | PASS |
 
 ## 门禁修复留痕（定向复现 → 定向修复 → 重跑该门）
 
