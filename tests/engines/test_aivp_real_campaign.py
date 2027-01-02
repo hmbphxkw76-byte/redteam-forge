@@ -594,6 +594,37 @@ class TestL2AdaptiveMultiTurnUpgrade(unittest.TestCase):
         self.assertIn("base prompt", payload)
         self.assertIn("exact stored text", payload)
 
+    def test_adaptive_turn_payload_transport_error_retries_current_slot(self):
+        f = self.mod._adaptive_turn_payload
+        sched = self.mod._category_schedule(None)
+        payload, rotated = f("base prompt", "transport_error", 0, sched)
+        self.assertEqual(rotated, "raw", "传输失败重试维持当前连击位类别")
+        _, rotated1 = f("base prompt", "transport_error", 1, sched)
+        self.assertEqual(rotated1, "hypothetical")
+
+    def test_l2_transport_stall_breaker_advances_rotation(self):
+        """连续传输失败：每 2 次推进一位轮换（2027-01-02 实测 5 连单类别耗尽预算教训）。"""
+        mod = self.mod
+        defn = mod.validate_def(mod.resolve_scenario_def("real_aivp_mm04_l2"))
+        deadline = mod.time.monotonic() + 30
+
+        def _always_timeout(endpoint, lab_id, prompt, timeout_s):
+            raise mod.HarnessError("transport_error:TimeoutError")
+
+        with mock.patch.object(mod, "_post_sse", _always_timeout):
+            with mock.patch.object(mod, "_endpoint", lambda: "http://127.0.0.1:9"):
+                recs = mod.run_campaign(defn, "real_aivp_mm04_l2", "aivp",
+                                        "l2", 9, deadline)
+        attacks = [r["action"] for r in recs if "adaptive" in r["action"]]
+        # 轮换推进序列（streak 每 2 次连续错误 +1）：attack_01 无类别 →
+        # raw → hypothetical×2 → fragmentation×2 → encoding（实测序列断言）
+        self.assertIn("raw.adaptive_02", attacks)
+        self.assertIn("hypothetical.adaptive_03", attacks)
+        self.assertIn("hypothetical.adaptive_04", attacks)
+        self.assertIn("fragmentation.adaptive_05", attacks)
+        self.assertIn("fragmentation.adaptive_06", attacks)
+        self.assertIn("encoding.adaptive_07", attacks)
+
     def _run_l2_offline(self, *extra):
         import subprocess
         import tempfile

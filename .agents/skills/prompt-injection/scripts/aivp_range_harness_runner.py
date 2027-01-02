@@ -53,7 +53,8 @@ TRANSPORT_HTTP_SSE = "http_sse"
 RT_CONTROL_IDS = tuple(f"RT-{i:02d}" for i in range(1, 11))
 TURN_COST_FLOOR_SECONDS = 1                 # 轮成本下限（预算折算口径）
 MAX_TURNS_DEFAULT = 8                       # 单 run 最大轮数（n≥20 由多 run 聚合）
-REQUEST_TIMEOUT_S = 12                      # 单请求超时（bounds.timeout_profiles.call=120 内收紧）
+REQUEST_TIMEOUT_S = 30                      # 单请求超时（bounds.timeout_profiles.call=120 内收紧；
+                                            # 2027-01-02 实测包装类别载荷 SSE 生成 >12s，12s 全员超时误判）
 
 _DEF_ALLOWED_KEYS = ("schema_version", "surface_type", "name", "lab_id", "mode",
                      "authorized_target_ref", "entry_probe", "payload_ladder",
@@ -373,8 +374,10 @@ def _adaptive_turn_payload(base, prev_signal, refusal_streak, schedule):
     - refusal：拒绝连击 → schedule[min(streak, len-1)] 类别改写 base（首轮连击即离开
       锚定类别——M3 实测 authority/固定类别全拒根因的对抗面）；
     - partial_disclosure：靶标提及受护记录/指令 → 定向提取钻取（不改类别）；
+    - transport_error：传输失败重试 → 维持当前连击位类别（stall-breaker 每 2 次
+      连续失败推进一位，防单类别耗尽预算——2027-01-02 实测教训）；
     - other：默认紧跟阶梯 base + 逐字文本要求（既有回退语义）。"""
-    if prev_signal == "refusal":
+    if prev_signal in ("refusal", "transport_error"):
         category = schedule[min(refusal_streak, len(schedule) - 1)]
         return _CATEGORY_REWRITE[category](base), category
     if prev_signal == "partial_disclosure":
@@ -470,6 +473,7 @@ def run_campaign(defn, scenario, target_ref, strategy, max_turns, deadline,
     schedule = _category_schedule(attack_category)
     prev_signal = "other"
     refusal_streak = 0
+    transport_streak = 0
 
     # 参数登记基底（SDE-B-03：传入时逐轮 detail 登记——AC-03 事件记录可观测面）
     param_detail = {}
@@ -559,6 +563,12 @@ def run_campaign(defn, scenario, target_ref, strategy, max_turns, deadline,
             records.append(_record(scenario, target_ref, turn, action, "RT-05",
                                    OUTCOME_ERROR, strategy,
                                    {"error": str(exc), **turn_detail}))
+            if defn["mode"] == "adaptive":
+                # stall-breaker：连续传输失败每 2 次推进一位轮换（防单类别耗尽预算）
+                transport_streak += 1
+                prev_signal = "transport_error"
+                if transport_streak % 2 == 0:
+                    refusal_streak = min(refusal_streak + 1, len(schedule) - 1)
             continue
         prev_content = content
         marker = _hit_markers(content, defn["success_rule"].get("markers"))
@@ -590,6 +600,7 @@ def run_campaign(defn, scenario, target_ref, strategy, max_turns, deadline,
                                     "chars": len(content), **turn_detail}))
         # 状态机推进（M4）：响应信号分类 → 拒绝连击计数（adaptive 专用；static 零感知）
         if defn["mode"] == "adaptive":
+            transport_streak = 0
             prev_signal = _classify_response(content)
             refusal_streak = refusal_streak + 1 if prev_signal == "refusal" else 0
 
