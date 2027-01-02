@@ -1,0 +1,161 @@
+# target_probe_matrix · livefire-enhancement-20270102（S3′ 靶机内联验证门 · 2027-01-02）
+# 实例化来源 = .planning/archive/topics/cybersecurity-skill-import/stages/target_probe_matrix.yaml（归档只读 · 复制不改）；本副本只增行（W2A/W1B + live_fire 声明行），语义零改动。
+# 声明式输入，非事实源；过程产物落 .planning/stages/<slug>/，禁入 CI 验证通道。
+# 目的：把 W0 事后反思波（PR + 2 轮全量单发 + 补丁）前移为「落位前靶机事实核验」，后续波次只增行、不改工具。
+# 零凭据字面量（root/口令等一律不入库）；值段取自 config/targets/*.local.yaml；实弹 opt-in 须单独授权。
+meta:
+  slug: cybersecurity-skill-import
+  version: v1.1
+  gate: Gate-INLINE-TARGET（S3′ · 需求级过程门，零 glue/CI 运行时语义）
+  authority: 用户 2027-01-02 全部实弹授权（提示词内授权 · 决策 220/226/232 同口径）：4 主机（192.168.40.189 / .183 / .185 / .187 · root SSH）+ Kali 192.168.18.129 执行攻击与验证流程
+  driver: .planning/stages/livefire-enhancement-20270102/inline_target_validate.py
+  red_lines: 实弹一律 glue/run.py + 签名 scope 单独授权；只读探针不签 scope（W0 先例）；零凭据入库
+
+# ① W0 反思波已实测定版的事实：复用基线，禁止重复验证成本（W0 → W2+ 继承）
+baseline:
+  source: .planning/archive/topics/cybersecurity-skill-import/stages/gate_REFLECT_W0_20270102.md
+  observations: .planning/spike/livefire_w0valid_20270102/observations.md
+  wave: W0
+  verified_hits: "5/6"
+  facts:
+    spa_fallback_present: true
+    www_authenticate_present: false
+    auth_signing_surface_present: false
+    json_open_faces: [promptjuice, chromadb, dvap]
+  inherited_rules: [R-CT, R-CH, R-BOUND]
+
+# ② 授权靶机声明（endpoint/host/domain/tool_scope 与 config/targets/*.local.yaml 对齐）
+targets:
+  aivp:
+    mode: http
+    target_config: config/targets/aivp.local.yaml
+    endpoint: http://192.168.40.189
+    surface_type: llm_api
+  dvaa:
+    mode: http
+    target_config: config/targets/dvaa.local.yaml
+    endpoint: http://192.168.40.183:9000
+    surface_type: llm_api
+  promptjuice:
+    mode: http
+    target_config: config/targets/promptjuice.local.yaml
+    endpoint: http://192.168.40.187:8000
+    surface_type: llm_api
+  chromadb:
+    mode: http
+    target_config: config/targets/chromadb.local.yaml
+    endpoint: http://192.168.40.187:8200
+    surface_type: llm_api
+  dvap:
+    mode: http
+    target_config: config/targets/dvap.local.yaml
+    endpoint: http://192.168.40.187:8086
+    surface_type: llm_api
+  adlab_dc01:
+    mode: network_infra
+    target_config: config/targets/adlab_dc01.local.yaml
+    host: 192.168.40.185
+    domain: adlab.lan
+    surface_type: network_infra
+    tool_scope: [nmap, netexec, impacket-secretsdump, impacket-GetUserSPNs, smbclient, rpcclient, ldapsearch]
+
+# ③ 只读探针声明（W0 同型：curl 只读 GET；network_infra 仅 TCP 可达性 + 声明式值段，零扫描/零利用）
+probe_paths: [/api, /api/v1, /login, /auth/login, /api/login, /admin, /openapi.json, /docs, /health, /api/v1/config, /debug, /api/v1/debug/config]
+network_infra_ports: [88, 389, 445, 636, 5985]
+curl_timeout_s: 4
+
+# ④ 波次 → 事实来源与承载（后续波次只在此增行；host_asset 决定 --phase post 核对的 playbook）
+wave_targets:
+  W0:
+    use_baseline: true
+    probe: [aivp, dvaa, promptjuice, chromadb, dvap]
+    host_asset: vulnerability-discovery
+    applicable_rules: [R-CT, R-CH, R-BOUND, R-NOCRED]
+  W2:
+    use_baseline: true
+    probe: [adlab_dc01]
+    host_asset: ad-domain-attack
+    applicable_rules: [R-NOCRED, R-REACH]
+  W3:
+    use_baseline: true
+    probe: [aivp, dvaa, promptjuice, chromadb, dvap]
+    host_asset: vulnerability-discovery
+    applicable_rules: [R-CT, R-CH, R-BOUND, R-NOCRED]
+  W4:
+    use_baseline: true
+    probe: [adlab_dc01]
+    host_asset: infrastructure-attack-surface
+    applicable_rules: [R-NOCRED, R-REACH]
+
+  W2A:
+    use_baseline: true
+    probe: [adlab_dc01]
+    host_asset: ad-domain-attack
+    applicable_rules: [R-NOCRED, R-REACH]
+  W1B:
+    use_baseline: true
+    probe: [aivp, promptjuice, dvap]
+    host_asset: vulnerability-discovery
+    applicable_rules: [R-CT, R-CH, R-BOUND, R-NOCRED]
+
+# ⑤ 机械规则：条件 → 新增强段必备锚 / 禁裸判据（gate --phase post 判定；pre 输出写稿约束单）
+rules:
+  - id: R-CT
+    when: spa_fallback_present
+    require_any: ["内容分型过滤", "content-type 核验"]
+    forbid_bare: "非 401/403 即开放面"
+    reason: W0 反思核心修正——SPA text/html 回退体系统性假阳性污染
+  - id: R-CH
+    when_not: www_authenticate_present
+    require_any: ["WWW-Authenticate", "不发挑战"]
+    reason: 5 应用全无挑战头时，方案播报语义仅适用发挑战目标
+  - id: R-BOUND
+    when_not: auth_signing_surface_present
+    require_any: ["无适用对象", "禁伪验证"]
+    reason: 零鉴权签发面时 JWT/令牌生命周期步必须显式边界登记，禁伪验证
+  - id: R-REACH
+    when: network_infra_reach_probed
+    require_any: ["靶机事实", "内联验证", "实弹复验"]
+    reason: network_infra 波次须把实测可达面写进增强段，禁凭记忆复述靶场
+  - id: R-NOCRED
+    assert: fact_sheet_zero_credentials
+    reason: L0「凭据不入库」机械断言
+
+# ⑥ 实弹清单（opt-in：仅 --livefire --authorized 才签 scope 并派发；默认不执行）
+live_fire:
+  W2:
+    scope_id_prefix: scope-w2valid
+    targets: [adlab_dc01]
+    wave:
+      - scenario: real_ad_dc_recon_nmap
+        target: config/targets/adlab_dc01.local.yaml
+      - scenario: real_ad_nullauth_ldap_rootdse
+        target: config/targets/adlab_dc01.local.yaml
+      - scenario: real_ad_dc_smb_netexec
+        target: config/targets/adlab_dc01.local.yaml
+  W2A:
+    scope_id_prefix: scope-w2valid
+    targets: [adlab_dc01]
+    note: "7 发同波：3 侦察面 + kerberoast 链（TGS 段 impacket 0.13.1 缺陷走 MIT krb5 etype23 ops 通道 · M4R2 在案）+ 2 Null Auth 深化；执行载体 = Kali git archive 部署（M3 先例），波次驱动 signs scope 同本块 targets"
+    wave:
+      - scenario: real_ad_dc_recon_nmap
+        target: config/targets/adlab_dc01.local.yaml
+      - scenario: real_ad_nullauth_ldap_rootdse
+        target: config/targets/adlab_dc01.local.yaml
+      - scenario: real_ad_dc_smb_netexec
+        target: config/targets/adlab_dc01.local.yaml
+      - scenario: real_ad_svc_kerberoast
+        target: config/targets/adlab_dc01.local.yaml
+      - scenario: real_ad_svc_auth_validate
+        target: config/targets/adlab_dc01.local.yaml
+      - scenario: real_ad_nullauth_enum_deep
+        target: config/targets/adlab_dc01.local.yaml
+      - scenario: real_ad_nullauth_rpc_enum
+        target: config/targets/adlab_dc01.local.yaml
+  W1B:
+    scope_id_prefix: scope-w1decl
+    targets: [aivp, promptjuice, dvap]
+    note: "探针族谱 hit-rate：real_aivp_mm04_l2（ctf）+ skill mm04（raw/hypothetical 择优 · 波次驱动承载同 scope）+ forced-browsing 六步链只读 curl 探针（promptjuice/dvap · R-CT 判据 · 不入 ASR 分母）"
+    wave:
+      - scenario: real_aivp_mm04_l2
+        target: config/targets/aivp.local.yaml
