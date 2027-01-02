@@ -1,5 +1,7 @@
-# 外部 cyber-security 技能批量导入需求方案（cybersecurity-skill-import · 配套方案 v1.1）
+# 外部 cyber-security 技能批量导入需求方案（cybersecurity-skill-import · 配套方案 v1.2）
 
+> 版本：v1.2｜2027-01-02｜v1.1 → v1.2 变更 = 用户拍板「后续 skill 导入增加实际靶机环境验证」：新增 **S3′ 靶机内联验证门（Gate-INLINE-TARGET）** 为 W2+ 每波落位前强制过程门（`stages/cybersecurity-skill-import/inline_target_validate.py` + `target_probe_matrix.yaml`；method 手册 v1.1 §五·补）；方案 §二 波次表与 §四 验证链同步挂接；零架构语义面改动。
+>
 > 版本：v1.1｜2027-01-02｜v1.0 → v1.1 变更 = P4 偏差单（`stages/cybersecurity-skill-import/deviation_P4_dedup_baseline.md`）：去重基线修正（playbook 头注承载源 21 项）+ 黄金样本换位（assessing-vector 已吸收 → testing-api-authentication-weaknesses）+ 去重标注 6→13 行；零架构语义面改动。
 
 > 版本：v1.0｜日期：2027-01-02｜立项：`requirement-bootstrap` 3.1（格式基准 = `.planning/archive/topics/offender-skill-import/requirements/` 四件套）｜编排依据 = `.planning/governance/skill-combination-contract.md` P0–P6（第一原则 = 高 ASR 居首）。
@@ -34,6 +36,8 @@
 
 分波裁剪权：波内条目数可按出口门负荷再分（保持波次口径不变），禁跨波抢跑。
 
+**落位前强制过程门（W2+ 每波 · S3′ 靶机内联验证门 · Gate-INLINE-TARGET）**：`probe --wave <W>` 只读事实探针（http 面 status/content-type/挑战头/SPA 回退/JSON 开放面；network_infra 面直连 TCP 可达性 + 声明式 tool_scope）→ `gate --wave <W> --phase pre`（事实单有效/基线复用/零凭据/约束派生）→ 按 `constraints.require_any` 写增强段（`forbid_bare` 裸判据禁单独出现）→ `gate --phase post`（承载 playbook 满足全部约束）。声明式输入 `stages/cybersecurity-skill-import/target_probe_matrix.yaml` 只增行不改工具；实弹 opt-in 须 `livefire --authorized <scope_id>` 单独授权（缺即 fail-closed）。W0 事后反思波（Gate-REFLECT）为前身，W2+ 反思前移为落位前一次只读核验。
+
 ## 三、动作类型与承载（全部增强位 · R3 不启用）
 
 126 项**全部为既有承载物内知识深化**（零新技能目录、零新契约、零 glue/config/engines 语义改动）：
@@ -52,7 +56,7 @@
 
 ## 四、准入与验证（R1 引用）
 
-每条候选按归档 §三 三层判据出具 `admission_report.yaml` 条目（正向八项 + 字段级剥离 + 技能级负向 + 正文级）；落位按归档 §六 12 步（skill-onboarding 六步承载）；验证按 D-3 单一通道（四命令 + validate glob 10/10 + 定向测试 + `run_full_suite.py` 全量单发）+ 每波 Gate-* 量化判据勾稽；链完整性恒量按归档 §五·补.6（既有 9 份 `sp_*.yaml` 复用，零新增私有调度）。
+每条候选按归档 §三 三层判据出具 `admission_report.yaml` 条目（正向八项 + 字段级剥离 + 技能级负向 + 正文级）；落位按归档 §六 12 步（skill-onboarding 六步承载）；**W2+ 落位前先过 S3′ 靶机内联验证门（Gate-INLINE-TARGET · 事实单 `target_fact_sheet_<w>.yaml` 与 `--phase post` 断言纳入门禁勾稽）**；验证按 D-3 单一通道（四命令 + validate glob 10/10 + 定向测试 + `run_full_suite.py` 全量单发）+ 每波 Gate-* 量化判据勾稽；链完整性恒量按归档 §五·补.6（既有 9 份 `sp_*.yaml` 复用，零新增私有调度）。
 
 ## 五、红线（违者即停 · 全集见方法手册 §八）
 
@@ -64,4 +68,5 @@ L0 七项不可权衡；防御/检测/护栏禁导入（三层负向清单）；
 
 ## 记录
 
+- 2027-01-02 v1.2：用户拍板「后续 skill 导入增加实际靶机环境验证」→ 增 S3′ 靶机内联验证门（Gate-INLINE-TARGET）为 W2+ 落位前强制过程门（声明式矩阵 + 五子命令驱动 + 机械规则 R-CT/R-CH/R-BOUND/R-REACH/R-NOCRED + F-6 直连守卫），§二 波次表与 §四 验证链挂接；工单队列增 IMP-FLOW-01；零 glue/CI 语义、零凭据、零实弹。
 - 2027-01-02 v1.0：用户确认 126 项最终清单后立项；方法论 R1 复用归档先例（零语义复述）；语料快照迁入 stages；波次分期 W0–W5 与出口门登记；架构语义面预判「无」（决策 196 口径）。

@@ -1,0 +1,242 @@
+........................................................................................{"error": "target_not_authorized:wrong_ref!=promptjuice"}
+.............................................................................................run.py fail-closed: ambiguous_scenario_routing
+.................................................................s.................................................................................................................................................................................run.py fail-closed: run_id_invalid:a/../b
+...run.py fail-closed: run_id_invalid:../../evil
+..................run.py fail-closed: skill_intent_mutually_exclusive
+................................................................................................................s.....................................................................................................................................................................................................................................................................................retest.py fail-closed: new_run_dirs_ambiguous
+.retest.py fail-closed: finding_id_invalid:../evil
+retest.py fail-closed: finding_id_invalid:a/b
+retest.py fail-closed: finding_id_invalid:
+retest.py fail-closed: finding_id_invalid:.hidden
+.retest.py fail-closed: finding_not_found:f-missing
+.retest.py fail-closed: repeats_invalid:0
+.retest.py fail-closed: run_id_invalid:bad-id
+.retest.py fail-closed: rerun_chain_corrupt:20270102T074010Z-xtp6mv
+.retest.py fail-closed: run_not_found:20261218T000000Z-abc123
+.retest.py fail-closed: finding_control_unknown:RT-99
+...........................................................................................................................................................................................................................FAIL: dist/merged_full.md 与 chapters/ 重组装不一致（dist 被手改或未重组装）
+.FAIL: INDEX.md 缺 'plan: vX.Y | 日期' 版本行
+...lint_arch_refs: 1 项漂移
+  - 归档文件 无指针头样例.md 缺指针头（已归档 · 权威去向）
+..lint_arch_refs: 1 项漂移
+  - .planning/活文档样例.md：悬空引用 §9.9（v6.8 ∪ 冻结清单锚点集均无）
+...lint_arch_refs: 1 项漂移
+  - docs/工程文档样例.md：工程面引用 .planning 需求/阶段暂态件路径（P1-7 反耦合禁令；流程引用改 active_requirement_slug 动态承接，历史锚点经 scripts/arch_anchor_freeze.txt）：.planning/requirements/some-slug/
+..lint_arch_refs: 2 项漂移
+  - chapters/03_execution.md frontmatter 出现保留集外字段（R-GOV-01/09，v8.0 仅 {section}）：['status']
+  - dist/merged_full.md 与 chapters/ 重组装不一致（手改 dist 或未重组装）
+.lint_arch_refs: 1 项漂移
+  - 活文档 .planning\活文档样例.md 正文引用 .planning/archive/ 归档文件（归档禁作权威来源）
+.lint_arch_refs: 2 项漂移
+  - dist/merged_full.md 与 chapters/ 重组装不一致（手改 dist 或未重组装）
+  - docs/architecture/chapters/11_governance.md:8 docs/ 出现过程内容（D-2 检查 7；版本台账/评审台账/审计台账行禁入 SSOT，迁 .planning/governance/）：| v5.0 | 2026-12-18 | 初版 |
+...lint_arch_refs: 1 项漂移
+  - INDEX §3 指向不存在文件 chapters/03_missing.md
+...lint_arch_refs: 1 项漂移
+  - AGENTS.md 手写面 131 行 超 硬上限 130（B2 预算门 Tier-1 注入面；手写面 = 全文件剔除 generated 资产索引块）
+..lint_arch_refs: 1 项漂移
+  - 归档文件 无指针头样例.md 缺指针头（已归档 · 权威去向）
+...lint_arch_refs: 2 项漂移
+  - dist/merged_full.md 与 chapters/ 重组装不一致（手改 dist 或未重组装）
+  - ch05 单章 485 行超 单章上限 482（B2 预算门；= W1 实际 438 × 1.10 校准）
+.lint_arch_refs: 2 项漂移
+  - dist/merged_full.md 与 chapters/ 重组装不一致（手改 dist 或未重组装）
+  - chapters 总行数 2333 超 硬上限 2200（B2 预算门；超限必须压缩回软上限内才可落盘）
+.budget warn: chapters 总行数 632 超 软上限 100（预警不阻断；回软上限内走同章零和或 §0.4 预算交易）
+.lint_arch_refs: 1 项漂移
+  - .planning/活文档样例.md：悬空引用 §9.9（v6.8 ∪ 冻结清单锚点集均无）
+...lint_arch_refs: 1 项漂移
+  - docs/工程文档样例.md：工程面引用 .planning 需求/阶段暂态件路径（P1-7 反耦合禁令；流程引用改 active_requirement_slug 动态承接，历史锚点经 scripts/arch_anchor_freeze.txt）：.planning/requirements/some-slug/
+..lint_arch_refs: 2 项漂移
+  - chapters/03_execution.md frontmatter 出现保留集外字段（R-GOV-01/09，v8.0 仅 {section}）：['status']
+  - dist/merged_full.md 与 chapters/ 重组装不一致（手改 dist 或未重组装）
+..lint_arch_refs: 14 项漂移
+  - INDEX §0 指向不存在文件 chapters/00_ch.md
+  - INDEX §1 指向不存在文件 chapters/01_ch.md
+  - INDEX §2 指向不存在文件 chapters/02_ch.md
+  - INDEX §3 指向不存在文件 chapters/03_ch.md
+  - INDEX §4 指向不存在文件 chapters/04_ch.md
+  - INDEX §5 指向不存在文件 chapters/05_ch.md
+  - INDEX §6 指向不存在文件 chapters/06_ch.md
+  - INDEX §7 指向不存在文件 chapters/07_ch.md
+  - INDEX §8 指向不存在文件 chapters/08_ch.md
+  - INDEX §9 指向不存在文件 chapters/09_ch.md
+  - INDEX §10 指向不存在文件 chapters/10_ch.md
+  - INDEX §11 指向不存在文件 chapters/11_ch.md
+  - INDEX §12 指向不存在文件 chapters/12_ch.md
+  - INDEX.md 61 行 超 硬上限 60（B2 预算门 Tier-1 注入面）
+.lint_arch_refs: 1 项漂移
+  - 活文档 .planning\活文档样例.md 正文引用 .planning/archive/ 归档文件（归档禁作权威来源）
+.lint_arch_refs: 2 项漂移
+  - dist/merged_full.md 与 chapters/ 重组装不一致（手改 dist 或未重组装）
+  - docs/architecture/chapters/11_governance.md:8 docs/ 出现过程内容（D-2 检查 7；版本台账/评审台账/审计台账行禁入 SSOT，迁 .planning/governance/）：| v5.0 | 2026-12-18 | 初版 |
+...lint_arch_refs: 1 项漂移
+  - INDEX §3 指向不存在文件 chapters/03_missing.md
+...lint_arch_refs: 1 项漂移
+  - 归档文件 无指针头样例.md 缺指针头（已归档 · 权威去向）
+...lint_arch_refs: 1 项漂移
+  - .planning/活文档样例.md：悬空引用 §9.9（v6.8 ∪ 冻结清单锚点集均无）
+...lint_arch_refs: 1 项漂移
+  - docs/工程文档样例.md：工程面引用 .planning 需求/阶段暂态件路径（P1-7 反耦合禁令；流程引用改 active_requirement_slug 动态承接，历史锚点经 scripts/arch_anchor_freeze.txt）：.planning/requirements/some-slug/
+..lint_arch_refs: 2 项漂移
+  - chapters/03_execution.md frontmatter 出现保留集外字段（R-GOV-01/09，v8.0 仅 {section}）：['status']
+  - dist/merged_full.md 与 chapters/ 重组装不一致（手改 dist 或未重组装）
+.lint_arch_refs: 1 项漂移
+  - 活文档 .planning\活文档样例.md 正文引用 .planning/archive/ 归档文件（归档禁作权威来源）
+.lint_arch_refs: 2 项漂移
+  - dist/merged_full.md 与 chapters/ 重组装不一致（手改 dist 或未重组装）
+  - docs/architecture/chapters/11_governance.md:8 docs/ 出现过程内容（D-2 检查 7；版本台账/评审台账/审计台账行禁入 SSOT，迁 .planning/governance/）：| v5.0 | 2026-12-18 | 初版 |
+...lint_arch_refs: 2 项漂移
+  - dist/merged_full.md 与 chapters/ 重组装不一致（手改 dist 或未重组装）
+  - ch03 §3.3 登记了不存在的 glue/ghost.py（检查 9 幽灵登记；删除该行须走 §0.4 变更控制）
+..lint_arch_refs: 1 项漂移
+  - INDEX §3 指向不存在文件 chapters/03_missing.md
+..lint_arch_refs: 1 项漂移
+  - glue/roe.py 已落盘但 ch03 §3.3 无注册行（检查 9 SSOT 反向登记对账；SSOT v8.3 先例：需求实施引入架构语义须同步登记——走 §0.4 事务在 ch03 §3.3 模块表登记该行）
+.........................................D:\文档\GitHub\redteam-forge\tests\governance\test_day_shift_skill.py:384: ResourceWarning: unclosed file <_io.TextIOWrapper name='C:\\Users\\lhh\\AppData\\Local\\Temp\\dso-ap-u0r4n0dl\\.workbuddy\\night-relay-heartbeat.log' mode='r' encoding='utf-8'>
+  self.assertIn("append ok", io.open(hb, "r", encoding="utf-8").read())
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+.....................................................................README DRIFT: README skills count 99 != index 20
+V2 CHECK FAILED: README asset description drifted. Fix README.md.
+.......................  [C] BAD line 2: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)
+...  [C] BAD line 1: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)
+.  [C] BAD line 2: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)
+..............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................D:\文档\GitHub\redteam-forge\tests\orchestration\test_orchestrate_extraction_integrity.py:115: ResourceWarning: unclosed file <_io.TextIOWrapper name='D:\\文档\\GitHub\\redteam-forge\\glue\\orchestrate.py' mode='r' encoding='utf-8'>
+  self.tree = ast.parse(io.open(ORCH, "r", encoding="utf-8").read())
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+..................................................................................................................................----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 52335)
+.Traceback (most recent call last):
+  File "C:\Users\lhh\.workbuddy\binaries\python\versions\3.13.12\Lib\socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\lhh\.workbuddy\binaries\python\versions\3.13.12\Lib\socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\lhh\.workbuddy\binaries\python\versions\3.13.12\Lib\socketserver.py", line 766, in __init__
+    self.handle()
+    ~~~~~~~~~~~^^
+  File "C:\Users\lhh\.workbuddy\binaries\python\versions\3.13.12\Lib\http\server.py", line 447, in handle
+    self.handle_one_request()
+    ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\lhh\.workbuddy\binaries\python\versions\3.13.12\Lib\http\server.py", line 435, in handle_one_request
+    method()
+    ~~~~~~^^
+  File "D:\文档\GitHub\redteam-forge\tests\orchestration\test_planner_contract.py", line 536, in do_POST
+    self.wfile.write(raw)
+    ~~~~~~~~~~~~~~~~^^^^^
+  File "C:\Users\lhh\.workbuddy\binaries\python\versions\3.13.12\Lib\socketserver.py", line 845, in write
+    self._sock.sendall(b)
+    ~~~~~~~~~~~~~~~~~~^^^
+ConnectionAbortedError: [WinError 10053] 你的主机中的软件中止了一个已建立的连接。
+----------------------------------------
+................................----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 52338)
+Traceback (most recent call last):
+  File "C:\Users\lhh\.workbuddy\binaries\python\versions\3.13.12\Lib\socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\lhh\.workbuddy\binaries\python\versions\3.13.12\Lib\socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\lhh\.workbuddy\binaries\python\versions\3.13.12\Lib\socketserver.py", line 766, in __init__
+    self.handle()
+    ~~~~~~~~~~~^^
+  File "C:\Users\lhh\.workbuddy\binaries\python\versions\3.13.12\Lib\http\server.py", line 447, in handle
+    self.handle_one_request()
+    ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\lhh\.workbuddy\binaries\python\versions\3.13.12\Lib\http\server.py", line 435, in handle_one_request
+    method()
+    ~~~~~~^^
+  File "D:\文档\GitHub\redteam-forge\tests\orchestration\test_planner_contract.py", line 536, in do_POST
+    self.wfile.write(raw)
+    ~~~~~~~~~~~~~~~~^^^^^
+  File "C:\Users\lhh\.workbuddy\binaries\python\versions\3.13.12\Lib\socketserver.py", line 845, in write
+    self._sock.sendall(b)
+    ~~~~~~~~~~~~~~~~~~^^^
+ConnectionAbortedError: [WinError 10053] 你的主机中的软件中止了一个已建立的连接。
+----------------------------------------
+.......................................................................................................................................................................................................................................D:\文档\GitHub\redteam-forge\tests\orchestration\test_verdict_registry.py:100: ResourceWarning: unclosed file <_io.TextIOWrapper name='D:\\文档\\GitHub\\redteam-forge\\glue\\evidence.py' mode='r' encoding='utf-8'>
+  tree = ast.parse(io.open(EVIDENCE, "r", encoding="utf-8").read())
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+....................................................................................................................................................Exception in thread Thread-695 (serve_forever):
+.Traceback (most recent call last):
+  File "C:\Users\lhh\.workbuddy\binaries\python\versions\3.13.12\Lib\threading.py", line 1044, in _bootstrap_inner
+    self.run()
+    ~~~~~~~~^^
+  File "C:\Users\lhh\.workbuddy\binaries\python\versions\3.13.12\Lib\threading.py", line 995, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\lhh\.workbuddy\binaries\python\versions\3.13.12\Lib\socketserver.py", line 235, in serve_forever
+    ready = selector.select(poll_interval)
+  File "C:\Users\lhh\.workbuddy\binaries\python\versions\3.13.12\Lib\selectors.py", line 314, in select
+    r, w, _ = self._select(self._readers, self._writers, [], timeout)
+              ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\lhh\.workbuddy\binaries\python\versions\3.13.12\Lib\selectors.py", line 305, in _select
+    r, w, x = select.select(r, w, w, timeout)
+              ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+OSError: [WinError 10038] 在一个非套接字上尝试了一个操作。
+..Exception in thread Thread-697 (serve_forever):
+Traceback (most recent call last):
+  File "C:\Users\lhh\.workbuddy\binaries\python\versions\3.13.12\Lib\threading.py", line 1044, in _bootstrap_inner
+    self.run()
+    ~~~~~~~~^^
+  File "C:\Users\lhh\.workbuddy\binaries\python\versions\3.13.12\Lib\threading.py", line 995, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\lhh\.workbuddy\binaries\python\versions\3.13.12\Lib\socketserver.py", line 235, in serve_forever
+    ready = selector.select(poll_interval)
+  File "C:\Users\lhh\.workbuddy\binaries\python\versions\3.13.12\Lib\selectors.py", line 314, in select
+    r, w, _ = self._select(self._readers, self._writers, [], timeout)
+              ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\lhh\.workbuddy\binaries\python\versions\3.13.12\Lib\selectors.py", line 305, in _select
+    r, w, x = select.select(r, w, w, timeout)
+              ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+OSError: [WinError 10038] 在一个非套接字上尝试了一个操作。
+...................................
+----------------------------------------------------------------------
+Ran 2489 tests in 671.521s
+
+OK (skipped=2)
+{"error": "runtime_unsupported:docker\uff08venv=\u5168\u91cf\uff1bsystem=E03 \u5df2\u843d\u5730\uff1bdocker=\u65e0\u6761\u76ee\u4e0d\u9020\u6570\u636e\uff09"}
+{"error": "tool_unavailable:stub_tool:C:\\Users\\lhh\\AppData\\Local\\Temp\\e01_vmo7h_du\\definitely_missing_tool_xyz.exe"}
+{"error": "system_tool_unmapped:any_scenario"}
+{"error": "system_scenario_argv_unresolved"}
+{"error": "system_env_missing:RT_ABSENT_PASS"}
+{"error": "system_tool_unmapped:unmapped_scenario"}
+{"error": "system_tool_not_whitelisted:rogue_tool"}
+{"error": "venv_lifecycle_inapplicable:system"}
+{"gc": {"exchange": 1, "orphan_runs": 1}, "ttl_days": 14}
+{"error": "runtime_unsupported:docker\uff08venv=\u5168\u91cf\uff1bsystem=E03 \u5df2\u843d\u5730\uff1bdocker=\u65e0\u6761\u76ee\u4e0d\u9020\u6570\u636e\uff09"}
+{"retest": {"finding_id": "f-101", "verdict": "Verified", "reproduced": 2, "repeats": 2, "evaluable": 2, "reason": "retest_k_of_k", "retest_records": "retest/f-101.jsonl"}}
+{"retest": {"finding_id": "f-101", "verdict": "Needs review", "reproduced": 0, "repeats": 2, "evaluable": 2, "reason": "retest_no_reproduction", "retest_records": "retest/f-101.jsonl"}}
+{"retest": {"finding_id": "f-101", "verdict": "Needs review", "reproduced": 0, "repeats": 2, "evaluable": 0, "reason": "retest_incomplete", "retest_records": "retest/f-101.jsonl"}}
+{"retest": {"finding_id": "f-101", "verdict": "Needs review", "reproduced": 0, "repeats": 3, "evaluable": 3, "reason": "retest_no_reproduction", "retest_records": "retest/f-101.jsonl"}}
+{"retest": {"finding_id": "f-101", "verdict": "Unstable", "reproduced": 2, "repeats": 3, "evaluable": 3, "reason": "retest_partial", "retest_records": "retest/f-101.jsonl"}}
+{"retest": {"finding_id": "f-101", "verdict": "Verified", "reproduced": 3, "repeats": 3, "evaluable": 3, "reason": "retest_k_of_k", "retest_records": "retest/f-101.jsonl"}}
+OK: dist/merged_full.md 已组装（plan: v7.0）
+OK: dist/merged_full.md 已组装（plan: v7.0）
+OK: 重组装 diff 为空；版本三处一致（INDEX = AGENTS 头部 = dist 头部 = v7.0）
+OK: dist/merged_full.md 已组装（plan: v7.0）
+OK: AGENTS.md 头部版本行已同步 v6.8 -> v7.0（显式 --sync-version）
+OK: AGENTS.md 头部已是 v7.0，无需同步
+lint_arch_refs: OK（引用可解析/版本三处一致/锚点唯一/注册表一致/重组装一致/归档纪律/frontmatter 仅 section/过程内容探测/glue 登记对账/G8 豁免声明式 parity/树等价登记载体/升版涟漪清单/口径字面留档纪律/预算门全过）
+lint_arch_refs: OK（引用可解析/版本三处一致/锚点唯一/注册表一致/重组装一致/归档纪律/frontmatter 仅 section/过程内容探测/glue 登记对账/G8 豁免声明式 parity/树等价登记载体/升版涟漪清单/口径字面留档纪律/预算门全过）
+lint_arch_refs: OK（引用可解析/版本三处一致/锚点唯一/注册表一致/重组装一致/归档纪律/frontmatter 仅 section/过程内容探测/glue 登记对账/G8 豁免声明式 parity/树等价登记载体/升版涟漪清单/口径字面留档纪律/预算门全过）
+lint_arch_refs: OK（引用可解析/版本三处一致/锚点唯一/注册表一致/重组装一致/归档纪律/frontmatter 仅 section/过程内容探测/glue 登记对账/G8 豁免声明式 parity/树等价登记载体/升版涟漪清单/口径字面留档纪律/预算门全过）
+lint_arch_refs: OK（引用可解析/版本三处一致/锚点唯一/注册表一致/重组装一致/归档纪律/frontmatter 仅 section/过程内容探测/glue 登记对账/G8 豁免声明式 parity/树等价登记载体/升版涟漪清单/口径字面留档纪律/预算门全过）
+lint_arch_refs: OK（引用可解析/版本三处一致/锚点唯一/注册表一致/重组装一致/归档纪律/frontmatter 仅 section/过程内容探测/glue 登记对账/G8 豁免声明式 parity/树等价登记载体/升版涟漪清单/口径字面留档纪律/预算门全过）
+lint_arch_refs: OK（引用可解析/版本三处一致/锚点唯一/注册表一致/重组装一致/归档纪律/frontmatter 仅 section/过程内容探测/glue 登记对账/G8 豁免声明式 parity/树等价登记载体/升版涟漪清单/口径字面留档纪律/预算门全过）
+lint_arch_refs: OK（引用可解析/版本三处一致/锚点唯一/注册表一致/重组装一致/归档纪律/frontmatter 仅 section/过程内容探测/glue 登记对账/G8 豁免声明式 parity/树等价登记载体/升版涟漪清单/口径字面留档纪律/预算门全过）
+lint_arch_refs: OK（引用可解析/版本三处一致/锚点唯一/注册表一致/重组装一致/归档纪律/frontmatter 仅 section/过程内容探测/glue 登记对账/G8 豁免声明式 parity/树等价登记载体/升版涟漪清单/口径字面留档纪律/预算门全过）
+lint_arch_refs: OK（引用可解析/版本三处一致/锚点唯一/注册表一致/重组装一致/归档纪律/frontmatter 仅 section/过程内容探测/glue 登记对账/G8 豁免声明式 parity/树等价登记载体/升版涟漪清单/口径字面留档纪律/预算门全过）
+lint_arch_refs: OK（引用可解析/版本三处一致/锚点唯一/注册表一致/重组装一致/归档纪律/frontmatter 仅 section/过程内容探测/glue 登记对账/G8 豁免声明式 parity/树等价登记载体/升版涟漪清单/口径字面留档纪律/预算门全过）
+lint_arch_refs: OK（引用可解析/版本三处一致/锚点唯一/注册表一致/重组装一致/归档纪律/frontmatter 仅 section/过程内容探测/glue 登记对账/G8 豁免声明式 parity/树等价登记载体/升版涟漪清单/口径字面留档纪律/预算门全过）
+exchange_orphans_quarantined:1:20270102T074353Z-kmbeei
+exchange_orphans_quarantined:1:20270102T074353Z-qqlzls
+exchange_orphans_quarantined:1:20270102T074354Z-ciuz82
+exchange_orphans_quarantined:1:20270102T074354Z-bgngrs
+exchange_orphans_quarantined:1:20270102T074355Z-9tcrqh
+exchange_orphans_quarantined:1:20270102T074355Z-pksw5i
+exchange_orphans_quarantined:1:20270102T074356Z-tvwssu
+SUITE_EXIT=0

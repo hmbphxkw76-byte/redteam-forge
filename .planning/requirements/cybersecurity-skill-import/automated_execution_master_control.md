@@ -71,7 +71,8 @@ S0 立项与对齐 → W0 phasing + 黄金样本 → W1 P① 余量 → W2 P② 
 |---|---|---|---|
 | 门-P1 | 立项拆解后 | PASS 4/4：①工单 ↔ 方案 §二/§四 逐条零遗漏零弱化；②工单三要素齐；③命名 10 硬规则核对（slug / 文件名）；④已拍板项登记在案不重复询问 | 补齐后重跑 |
 | 门-T | 每工单 | TDD 红→绿；关联 V 项定向回归；`EXIT_DENIED=2` / `EXIT_BUDGET=3` fail-closed 态未削弱 | 修复后重跑 |
-| 门-P3 | 每波次 | 覆盖率 + 双轴评审（Standards 0 硬违规 / Spec MISSING·WRONG·CREEP 0）+ 全量单发 EXIT 0 + 四命令 4/4 + validate glob 10/10 + CI 四 job 绿 + admission 条目可复核 + `host_asset` 非空 + `integration_cost <= 2` + 零架构破坏判据 + glue 编译/派发契约（涉契约时） | P4 升级或补齐；代价超限退登记层 |
+| 门-P3 | 每波次 | 覆盖率 + 双轴评审（Standards 0 硬违规 / Spec MISSING·WRONG·CREEP 0）+ 全量单发 EXIT 0 + 四命令 4/4 + validate glob 10/10 + CI 四 job 绿 + admission 条目可复核 + `host_asset` 非空 + `integration_cost <= 2` + 零架构破坏判据 + glue 编译/派发契约（涉契约时）+ **S3′ 事实单断言（W2+：`target_fact_sheet_<w>.yaml` 在位且 `gate --wave <W> --phase pre/post` rc=0）** | P4 升级或补齐；代价超限退登记层 |
+| Gate-INLINE-TARGET | W2+ 每波落位前（S3 前） | 事实单有效 + 基线复用 + 零凭据（F-1/F-2/F-4/F-5）+ 事实单零代理中介观察（F-6 直连守卫）+ `constraints` 非空且承载 playbook `--phase post` 满足必备锚（`self-test` 证明护栏可拒旧错写法）；实弹 opt-in 缺 `--authorized` 即 rc=2 fail-closed | 不过即停，禁带病落位 |
 | Gate-* | 见方案 §二 | 各门量化判据逐条勾稽（Gate-PILOT 13 项 = 归档方案 §六） | 不过即停，禁带病进波次 |
 
 ## 三、自主决策原则（分层门与编排契约 · 薄指针）
@@ -122,4 +123,5 @@ S0 立项与对齐 → W0 phasing + 黄金样本 → W1 P① 余量 → W2 P② 
 
 ## 记录
 
+- 2027-01-02 v1.1：用户拍板「后续 skill 导入增加实际靶机环境验证」→ §四执行协议第 6 条（S3′ 靶机内联验证门 Gate-INLINE-TARGET：probe → gate pre → 按 constraints 写稿 → gate post）+ §二 门表 Gate-INLINE-TARGET 行 + 门-P3 判据增 S3′ 事实单断言（IMP-FLOW-01）。
 - 2027-01-02 v1.0：`in-your-own-words` 复述确认 → P0 现势（净树 porcelain 0、main==origin 77b6c60、四命令 4/4 rc=0、validate glob 10/10、零并发会话）→ `requirement-bootstrap` 3.1/3.2/3.3 实例化；方法论 R1 复用归档先例（零语义复述）；含架构语义面预判「无」（决策 196）与 9.7 预置清单；语料基线 = 用户 v5 拍板 126 项（候选清单 v5 五轮机械精修，818→126 勾稽 assert 过）。零 L0/L1 语义改动、零实弹、零外部语料复制。revert = 本需求收口 PR 整体 git revert（账本决策行与事件流 append-only 不改写）。
