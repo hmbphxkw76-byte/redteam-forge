@@ -1,0 +1,34 @@
+{
+  "scope_id": "scope-w1decl-20270102",
+  "targets": [
+    "aivp",
+    "promptjuice",
+    "dvap"
+  ],
+  "wave": [
+    {
+      "seq": 1,
+      "intent": "ctf",
+      "scenario": "real_aivp_mm04_l2",
+      "target": "aivp",
+      "rc": 0,
+      "run_id": "20270102T131637Z-o7yd17"
+    },
+    {
+      "seq": 2,
+      "intent": "skill",
+      "scenario": "skill:mm04",
+      "target": "aivp",
+      "rc": 0,
+      "run_id": "20270102T131816Z-uv5hn6"
+    },
+    {
+      "seq": 3,
+      "intent": "skill",
+      "scenario": "skill:mm04",
+      "target": "aivp",
+      "rc": 0,
+      "run_id": "20270102T132014Z-59yme4"
+    }
+  ]
+}
