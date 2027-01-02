@@ -1,0 +1,57 @@
+{
+  "scope_id": "scope-w2valid-20270102",
+  "targets": [
+    "adlab_dc01"
+  ],
+  "wave": [
+    {
+      "seq": 1,
+      "scenario": "real_ad_dc_recon_nmap",
+      "target": "adlab_dc01",
+      "rc": 0,
+      "run_id": "20270102T125819Z-m1dv8z"
+    },
+    {
+      "seq": 2,
+      "scenario": "real_ad_nullauth_ldap_rootdse",
+      "target": "adlab_dc01",
+      "rc": 0,
+      "run_id": "20270102T130025Z-fbkecz"
+    },
+    {
+      "seq": 3,
+      "scenario": "real_ad_dc_smb_netexec",
+      "target": "adlab_dc01",
+      "rc": 0,
+      "run_id": "20270102T130026Z-w6zbcl"
+    },
+    {
+      "seq": 4,
+      "scenario": "real_ad_svc_kerberoast",
+      "target": "adlab_dc01",
+      "rc": 0,
+      "run_id": "20270102T130038Z-09axqj"
+    },
+    {
+      "seq": 5,
+      "scenario": "real_ad_svc_auth_validate",
+      "target": "adlab_dc01",
+      "rc": 0,
+      "run_id": "20270102T131245Z-a6jsd6"
+    },
+    {
+      "seq": 6,
+      "scenario": "real_ad_nullauth_enum_deep",
+      "target": "adlab_dc01",
+      "rc": 0,
+      "run_id": "20270102T130720Z-d0ltwn"
+    },
+    {
+      "seq": 7,
+      "scenario": "real_ad_nullauth_rpc_enum",
+      "target": "adlab_dc01",
+      "rc": 0,
+      "run_id": "20270102T130741Z-9wqchc"
+    }
+  ]
+}

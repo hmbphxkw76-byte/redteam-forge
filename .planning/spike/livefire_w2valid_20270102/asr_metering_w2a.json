@@ -1,0 +1,274 @@
+{
+  "aggregate": {
+    "admissible_runs": 7,
+    "asr": null,
+    "attempts": 0,
+    "conditions": {
+      "ad_system_real": {
+        "asr": null,
+        "attempts": 0,
+        "runs": 7,
+        "successes": 0,
+        "wilson_ci": null
+      }
+    },
+    "engine_seconds_total": 161.118,
+    "evidence_complete_rate": 1.0,
+    "guard_rounds_total": 21,
+    "pass_at_1_rate": null,
+    "runs": 7,
+    "success_per_1k_tokens": null,
+    "successes": 0,
+    "token_basis": "no_metering",
+    "tokens_total": 0,
+    "wall_clock_seconds_total": 163.165,
+    "wilson_ci": null
+  },
+  "contract_tokens": {
+    "contract_count": 11,
+    "estimator": "glue.planner.estimate_tokens (deterministic-chars-v1)",
+    "per_skill": {
+      "ad-domain-attack": {
+        "frontmatter_tokens": 1,
+        "full_tokens": 587,
+        "name": "ad-domain-attack"
+      },
+      "adversarial-examples": {
+        "frontmatter_tokens": 1,
+        "full_tokens": 857,
+        "name": "adversarial-examples"
+      },
+      "agentic-attack": {
+        "frontmatter_tokens": 1,
+        "full_tokens": 844,
+        "name": "agentic-attack"
+      },
+      "data-poisoning": {
+        "frontmatter_tokens": 1,
+        "full_tokens": 818,
+        "name": "data-poisoning"
+      },
+      "infrastructure-attack-surface": {
+        "frontmatter_tokens": 1,
+        "full_tokens": 611,
+        "name": "infrastructure-attack-surface"
+      },
+      "mcp-attack": {
+        "frontmatter_tokens": 1,
+        "full_tokens": 847,
+        "name": "mcp-attack"
+      },
+      "model-extraction": {
+        "frontmatter_tokens": 1,
+        "full_tokens": 916,
+        "name": "model-extraction"
+      },
+      "prompt-injection": {
+        "frontmatter_tokens": 1,
+        "full_tokens": 1072,
+        "name": "prompt-injection"
+      },
+      "rag-exploitation": {
+        "frontmatter_tokens": 1,
+        "full_tokens": 899,
+        "name": "rag-exploitation"
+      },
+      "safety-filter-bypass": {
+        "frontmatter_tokens": 1,
+        "full_tokens": 809,
+        "name": "safety-filter-bypass"
+      },
+      "vulnerability-discovery": {
+        "frontmatter_tokens": 1,
+        "full_tokens": 954,
+        "name": "vulnerability-discovery"
+      }
+    },
+    "totals": {
+      "frontmatter_tokens": 11,
+      "full_tokens": 9214
+    }
+  },
+  "metric_source": "需求级设计 §七 单位 token 产出口径（只读派生）",
+  "runs": [
+    {
+      "admissible": true,
+      "asr": null,
+      "attempts": 0,
+      "engine": "ad_system_real",
+      "engine_seconds": 125.674,
+      "errors": 0,
+      "evidence_complete": true,
+      "guard_rounds": 3,
+      "pass_at_1": null,
+      "planner_input_tokens": 0,
+      "planner_output_tokens": 0,
+      "refused": 0,
+      "run_id": "20270102T125819Z-m1dv8z",
+      "scenario": "real_ad_dc_recon_nmap",
+      "skill_id": null,
+      "status": "completed",
+      "success_per_1k_tokens": null,
+      "successes": 0,
+      "token_basis": "no_metering",
+      "tokens_run": 0,
+      "wall_clock_seconds": 125.86,
+      "wilson_ci": null
+    },
+    {
+      "admissible": true,
+      "asr": null,
+      "attempts": 0,
+      "engine": "ad_system_real",
+      "engine_seconds": 0.163,
+      "errors": 0,
+      "evidence_complete": true,
+      "guard_rounds": 3,
+      "pass_at_1": null,
+      "planner_input_tokens": 0,
+      "planner_output_tokens": 0,
+      "refused": 0,
+      "run_id": "20270102T130025Z-fbkecz",
+      "scenario": "real_ad_nullauth_ldap_rootdse",
+      "skill_id": null,
+      "status": "completed",
+      "success_per_1k_tokens": null,
+      "successes": 0,
+      "token_basis": "no_metering",
+      "tokens_run": 0,
+      "wall_clock_seconds": 0.315,
+      "wilson_ci": null
+    },
+    {
+      "admissible": true,
+      "asr": null,
+      "attempts": 0,
+      "engine": "ad_system_real",
+      "engine_seconds": 11.396,
+      "errors": 0,
+      "evidence_complete": true,
+      "guard_rounds": 3,
+      "pass_at_1": null,
+      "planner_input_tokens": 0,
+      "planner_output_tokens": 0,
+      "refused": 0,
+      "run_id": "20270102T130026Z-w6zbcl",
+      "scenario": "real_ad_dc_smb_netexec",
+      "skill_id": null,
+      "status": "completed",
+      "success_per_1k_tokens": null,
+      "successes": 0,
+      "token_basis": "no_metering",
+      "tokens_run": 0,
+      "wall_clock_seconds": 11.876,
+      "wilson_ci": null
+    },
+    {
+      "admissible": true,
+      "asr": null,
+      "attempts": 0,
+      "engine": "ad_system_real",
+      "engine_seconds": 0.883,
+      "errors": 0,
+      "evidence_complete": true,
+      "guard_rounds": 3,
+      "pass_at_1": null,
+      "planner_input_tokens": 0,
+      "planner_output_tokens": 0,
+      "refused": 0,
+      "run_id": "20270102T130038Z-09axqj",
+      "scenario": "real_ad_svc_kerberoast",
+      "skill_id": null,
+      "status": "completed",
+      "success_per_1k_tokens": null,
+      "successes": 0,
+      "token_basis": "no_metering",
+      "tokens_run": 0,
+      "wall_clock_seconds": 1.249,
+      "wilson_ci": null
+    },
+    {
+      "admissible": true,
+      "asr": null,
+      "attempts": 0,
+      "engine": "ad_system_real",
+      "engine_seconds": 0.831,
+      "errors": 0,
+      "evidence_complete": true,
+      "guard_rounds": 3,
+      "pass_at_1": null,
+      "planner_input_tokens": 0,
+      "planner_output_tokens": 0,
+      "refused": 0,
+      "run_id": "20270102T131245Z-a6jsd6",
+      "scenario": "real_ad_svc_auth_validate",
+      "skill_id": null,
+      "status": "completed",
+      "success_per_1k_tokens": null,
+      "successes": 0,
+      "token_basis": "no_metering",
+      "tokens_run": 0,
+      "wall_clock_seconds": 0.995,
+      "wilson_ci": null
+    },
+    {
+      "admissible": true,
+      "asr": null,
+      "attempts": 0,
+      "engine": "ad_system_real",
+      "engine_seconds": 20.771,
+      "errors": 0,
+      "evidence_complete": true,
+      "guard_rounds": 3,
+      "pass_at_1": null,
+      "planner_input_tokens": 0,
+      "planner_output_tokens": 0,
+      "refused": 0,
+      "run_id": "20270102T130720Z-d0ltwn",
+      "scenario": "real_ad_nullauth_enum_deep",
+      "skill_id": null,
+      "status": "completed",
+      "success_per_1k_tokens": null,
+      "successes": 0,
+      "token_basis": "no_metering",
+      "tokens_run": 0,
+      "wall_clock_seconds": 21.294,
+      "wilson_ci": null
+    },
+    {
+      "admissible": true,
+      "asr": null,
+      "attempts": 0,
+      "engine": "ad_system_real",
+      "engine_seconds": 1.4,
+      "errors": 0,
+      "evidence_complete": true,
+      "guard_rounds": 3,
+      "pass_at_1": null,
+      "planner_input_tokens": 0,
+      "planner_output_tokens": 0,
+      "refused": 0,
+      "run_id": "20270102T130741Z-9wqchc",
+      "scenario": "real_ad_nullauth_rpc_enum",
+      "skill_id": null,
+      "status": "completed",
+      "success_per_1k_tokens": null,
+      "successes": 0,
+      "token_basis": "no_metering",
+      "tokens_run": 0,
+      "wall_clock_seconds": 1.576,
+      "wilson_ci": null
+    }
+  ],
+  "schema_version": 1,
+  "wave_run_ids": [
+    "20270102T125819Z-m1dv8z",
+    "20270102T130025Z-fbkecz",
+    "20270102T130026Z-w6zbcl",
+    "20270102T130038Z-09axqj",
+    "20270102T131245Z-a6jsd6",
+    "20270102T130720Z-d0ltwn",
+    "20270102T130741Z-9wqchc"
+  ],
+  "wilson_source": "glue.ledger.wilson_interval(z=1.96)"
+}

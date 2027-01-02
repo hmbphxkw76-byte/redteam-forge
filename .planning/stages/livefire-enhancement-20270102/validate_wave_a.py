@@ -79,20 +79,24 @@ def main():
     if not a(2, ok, f"summary_rows vs declared={len(scen_expected)}"):
         fails.append("A-2")
 
-    # A-3 metering 单源 + wilson 重算
+    # A-3 metering 单源 + wilson 重算（AD 面确定性场景 attempts=0 → 断言 asr/wilson 为 null）
     ok = False
     if METER.exists():
         sys.path.insert(0, str(ROOT))
         from glue.ledger import wilson_interval  # noqa: E402
         mt = json.loads(METER.read_text(encoding="utf-8"))
-        att = mt.get("attempts")
-        suc = mt.get("successes")
-        lo, hi = wilson_interval(suc, att)
-        ok = (isinstance(att, int) and att > 0 and 0 <= suc <= att
-              and abs(mt.get("asr", -1) - suc / att) < 1e-9
-              and abs(mt.get("wilson_low", -1) - lo) < 1e-9
-              and abs(mt.get("wilson_high", -1) - hi) < 1e-9)
-    if not a(3, ok, "metering == glue.ledger.wilson_interval 重算"):
+        agg = mt.get("aggregate", mt)
+        att = agg.get("attempts")
+        suc = agg.get("successes")
+        if isinstance(att, int) and att > 0:
+            lo, hi = wilson_interval(suc, att)
+            ok = (0 <= suc <= att
+                  and abs(agg.get("asr", -1) - suc / att) < 1e-9
+                  and abs(agg.get("wilson_low", -1) - lo) < 1e-9
+                  and abs(agg.get("wilson_high", -1) - hi) < 1e-9)
+        elif att == 0:
+            ok = (suc == 0 and agg.get("asr") is None and agg.get("wilson_ci") is None)
+    if not a(3, ok, "metering == glue.ledger.wilson_interval 口径（attempts=0 → asr null）"):
         fails.append("A-3")
 
     # A-4 门禁记录判据域

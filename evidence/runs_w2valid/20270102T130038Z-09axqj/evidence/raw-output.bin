@@ -1,0 +1,6 @@
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "impacket-GetUserSPNs", "line_index": 1, "line": "Impacket v0.13.1 - Copyright Fortra, LLC and its affiliated companies "}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "impacket-GetUserSPNs", "line_index": 2, "line": "ServicePrincipalName          Name        MemberOf  PasswordLastSet             LastLogon  Delegation "}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "impacket-GetUserSPNs", "line_index": 3, "line": "----------------------------  ----------  --------  --------------------------  ---------  ----------"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "impacket-GetUserSPNs", "line_index": 4, "line": "MSSQLSvc/dc01.adlab.lan:1433  svc_report            2027-01-01 21:30:26.163725  <never>               "}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "impacket-GetUserSPNs", "line_index": 5, "line": "[-] CCache file is not found. Skipping..."}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "impacket-GetUserSPNs", "line_index": 6, "line": "[-] Principal: adlab.lan\\svc_report - Kerberos SessionError: KRB_AP_ERR_INAPP_CKSUM(Inappropriate type of checksum in message)"}
