@@ -22,9 +22,16 @@
 ### P2 阶段实施（规格驱动）
 
 ```text
-实施 IMP-<工单号>：按工单 done_when 逐条落位；动作类型 = 增强（既有 references/playbook.md 知识文本）；
-provenance 头注必填（源仓库/技能路径/Apache-2.0/吸收日期/去防御审查记录）；TDD 红→绿（核对器落 stages/）；
-零裸命令、零正文复制、零 latest；共享文件零改动（本案预判无）。
+实施 IMP-<工单号>：
+1. 落位：动作类型 = 增强（既有 references/playbook.md 知识文本）；provenance 头注必填
+   （源仓库/技能路径/Apache-2.0/吸收日期/去防御审查记录）；skill.yaml 四段 schema v1 为唯一执行语义（涉契约时）。
+2. 准入：admission 条目按归档 §三 三层判据出具；零裸命令、零正文复制、零 latest。
+3. 验证：TDD 红→绿（核对器落 .planning/stages/cybersecurity-skill-import/，禁入 CI 通道）；
+   索引一律 scripts/generate_index.py --write 回填；触 docs/** 走 arch-ssot-governance 三命令 + R-03 清单。
+4. 纪律：实弹一律经 glue/run.py（签名 scope fail-closed），实弹波次须单独授权；共享文件改动前登记占用；
+   全量套件单发禁并行；完成声明三件套 = 判据逐条勾稽 + 未测/风险清单 + 独立复核。
+5. 会话收尾：调用 handoff（任务/状态/关键路径/未决项/下一步）→ 摘要写回 .planning/execution_status.md 本需求段
+   （总控 §五 单写者）；execution_log.jsonl append-only 追加事件；P0 并发守卫 claim 语义按 scripts/session_preflight.py 处置。
 ```
 
 ### P3 阶段验收（反向对齐 · 单波次）
