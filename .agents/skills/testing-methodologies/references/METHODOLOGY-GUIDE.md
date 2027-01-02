@@ -105,7 +105,7 @@ RECON → THREAT MODEL → VULNERABILITY TEST → EXPLOIT → REPORT
 
 ## W3 Offensive Extensions · Web/API 余量 20（IMP-W3-03 · 2027-01-02）
 
-> W3 波次第二承载（既有指南增强位，零新资产、零防御语义新增）：20 候选逐项见 `.planning/stages/cybersecurity-skill-import/admission_report_w3.yaml`；纯知识文本零裸命令零围栏块；本波零实弹，实弹一律 `glue/run.py` + 签名 scope 单独授权。
+> W3 波次第二承载（既有指南增强位，零新资产、零防御语义新增）：20 候选逐项见同波次准入报告 `admission_report_w3.yaml`（进度真源由 active_requirement_slug 动态承接）；纯知识文本零裸命令零围栏块；本波零实弹，实弹一律 `glue/run.py` + 签名 scope 单独授权。
 
 **候选名清单（44–63）**：`performing-web-application-firewall-bypass` · `performing-web-cache-deception-attack` · `performing-web-cache-poisoning-attack` · `testing-api-for-broken-object-level-authorization` · `testing-api-for-mass-assignment-vulnerability` · `testing-api-security-with-owasp-top-10` · `testing-cors-misconfiguration` · `testing-for-broken-access-control` · `testing-for-business-logic-vulnerabilities` · `testing-for-email-header-injection` · `testing-for-host-header-injection` · `testing-for-json-web-token-vulnerabilities` · `testing-for-open-redirect-vulnerabilities` · `testing-for-xml-injection-vulnerabilities` · `testing-for-xss-vulnerabilities` · `testing-for-xss-vulnerabilities-with-burpsuite` · `testing-for-xxe-injection-vulnerabilities` · `testing-jwt-token-security` · `testing-mobile-api-authentication` · `testing-websocket-api-security`。
 

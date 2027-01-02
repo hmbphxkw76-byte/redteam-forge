@@ -36,8 +36,11 @@ SEMANTIC = ["DPAPI", "LaZagne", "Kerberoasting", "DCSync", "KRBTGT", "ESC1", "ES
             "Certipy", "Coercer", "PetitPotam", "MITM", "约束委派", "S4U2Proxy",
             "传递票据", "NetExec", "WMI", "noPAC", "Zerologon", "SMB", "BloodHound",
             "Cypher", "特权账户"]
+# 已收口波次承载累积白名单（W3 增两处增强位；仅核对域，零运行时语义）
 ALLOWED = (".planning/",
-           ".agents/skills/ad-domain-attack/references/playbook.md")
+           ".agents/skills/ad-domain-attack/references/playbook.md",
+           ".agents/skills/vulnerability-discovery/references/playbook.md",
+           ".agents/skills/testing-methodologies/references/METHODOLOGY-GUIDE.md")
 
 
 def w2_segment(text):
