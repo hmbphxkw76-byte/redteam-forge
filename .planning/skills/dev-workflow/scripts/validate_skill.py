@@ -260,6 +260,11 @@ def main() -> int:
     check("F-09d", f09d_ok,
           "dev-workflow 验收与回写接线 8.4 交接物验真（既有状态机零改）")
 
+    # F-09e 确证性完成声明接线（unified-format 8.5 · L2 轻量 · 热路径豁免）
+    f09e_ok = "8.5" in skill_text and "确证行" in skill_text
+    check("F-09e", f09e_ok,
+          "dev-workflow 完成声明纪律接线 8.5 确证行（禁无证据自评宣布完成 · 既有状态机零改）")
+
     # ── S 规范符合性 ─────────────────────────────────────────────────────────
     banned = re.findall(r"80%|2048|max_agents\s*=\s*3|默认\s*[23]|≤\s*3", skill_text)
     check(

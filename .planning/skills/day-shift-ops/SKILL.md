@@ -55,6 +55,8 @@ description: redteam-forge 白天开发流程技能——高攻击成功率居�
 - 载体：`handoff_gate.py classify_residual`（机械判定，禁临场自行分类）。
 
 > **纠错回写薄指针（8.4 节）**：执行后交接物验真与错误结论回写按 `arch-ssot-governance/references/unified-format.md` 8.4 节 + `ops-improvement-loop` 决策表／五级分级；本技能既有判据／门／流水线零改动（热路径豁免 · ASR 影响: 需评估 · 证据完整性: 正向）。
+> **确证行薄指针（8.5 节）**：完成声明／反思／纠正／核实须按 `arch-ssot-governance/references/unified-format.md` 8.5 节落 CERT 确证行（V|X|P 三态 + 证据指针 + 独立复核），禁裸声明与虚假反思／虚假纠正／虚假报告；本技能既有判据／门／流水线零改动（热路径豁免 · ASR 影响: 需评估 · 证据完整性: 正向）。
+
 
 ### 5.2 交接七检（G1–G7，任一不过 fail-closed）
 
@@ -108,3 +110,4 @@ python .planning/skills/day-shift-ops/scripts/validate_skill.py
 - 2026-12-27 v1.1：交接缺口①②关闭（优化方案 `.planning/spike/day_shift_optimize_plan_2026-12-27.md` P2 用户拍板）——①apply 在飞检测 fail-closed（`in_flight_queue_pending` 谓词；在飞未全 done 拒 apply 强制走 append，防双派发）；②`--mode append` 分支 B 机械载体（持锁临界区重读 + 最小写窗追加 + 禁触 status 列自检 + 同 handoff_id 幂等 + 无在飞拒并提示 apply）；锁生命周期内聚（fail-closed 退出即清，TDD 抓出残留锁缺陷后修复）；测试 31 用例。手册 v2.7 零改动（append = 机械化既有 2.1.G 语义）。
 - 2026-12-27 v1.0：初版落盘（用户拍板 5 项决策：全量残单交接/三触发合一/L1+L2 双域分析/手册仅增交接接口节 bump v2.7/命名 day-shift-ops 落 `.planning/skills/`）。TDD 红（23285fd）→ 绿笔实装三脚本 + SKILL.md。设计稿 = 同目录 DESIGN.md（v1.0，12 节）。
 - 2027-01-02（纠错回写闭环 · L2 轻量 · 用户拍板四项推荐值）：接入 unified-format 8.4 节执行后纠错回写与交接物验真薄指针，全体技能生效；既有判据／门／流水线零改动（热路径豁免），未 bump 版本。
+- 2027-01-02（确证行与反虚假闭环 · L2 轻量 · 用户拍板三项推荐值）：接入 unified-format 8.5 节确证行（CERT 三态）与反虚假三禁薄指针，全体技能生效；既有判据／门／流水线零改动（热路径豁免），未 bump 版本。

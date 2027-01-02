@@ -69,6 +69,8 @@ description: redteam-forge ROE 创建标准技能——攻击正式开始前起�
 - 禁伪造确认事件与 digest；execution_log append-only。
 
 > **纠错回写薄指针（8.4 节）**：执行后交接物验真与错误结论回写按 `arch-ssot-governance/references/unified-format.md` 8.4 节 + `ops-improvement-loop` 决策表／五级分级；本技能既有判据／门／流水线零改动（热路径豁免 · ASR 影响: 需评估 · 证据完整性: 正向）。
+> **确证行薄指针（8.5 节）**：完成声明／反思／纠正／核实须按 `arch-ssot-governance/references/unified-format.md` 8.5 节落 CERT 确证行（V|X|P 三态 + 证据指针 + 独立复核），禁裸声明与虚假反思／虚假纠正／虚假报告；本技能既有判据／门／流水线零改动（热路径豁免 · ASR 影响: 需评估 · 证据完整性: 正向）。
+
 
 ## 五、产出落点
 
@@ -89,3 +91,4 @@ description: redteam-forge ROE 创建标准技能——攻击正式开始前起�
 
 - 2026-12-30 v1.0 创建（ROE-P0-02/P0-03 工单 · roe-implementation 需求）：设计 §7 四相流水线 A–D 落位；机检脚本 roe_check.py（完整性/缺口检测 fail-closed/单源双形态 digest）+ tests/test_roe_authoring.py 24 用例（TDD 红→绿）；三件登记（README §7.1 + linkage-map §二）同批；S-EX-3 分级定位 = 治理/流程技能（bookkeeping 层，非攻击面资产）。
 - 2027-01-02（纠错回写闭环 · L2 轻量 · 用户拍板四项推荐值）：接入 unified-format 8.4 节执行后纠错回写与交接物验真薄指针，全体技能生效；既有判据／门／流水线零改动（热路径豁免），未 bump 版本。
+- 2027-01-02（确证行与反虚假闭环 · L2 轻量 · 用户拍板三项推荐值）：接入 unified-format 8.5 节确证行（CERT 三态）与反虚假三禁薄指针，全体技能生效；既有判据／门／流水线零改动（热路径豁免），未 bump 版本。

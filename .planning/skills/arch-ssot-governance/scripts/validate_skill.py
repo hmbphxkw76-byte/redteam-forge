@@ -252,6 +252,29 @@ def main() -> int:
     check("S-11", s11_ok,
           f"8.4 纠错回写门在位 + 全体技能指针覆盖（未覆盖={uncovered or '无'}）")
 
+    # S-12 确证性完成声明与反虚假闭环覆盖度（unified-format 8.5 全体技能生效 · 2027-01-02 · L2 轻量）
+    # 旧错必失败（决策 177）：在 v1.3 并发丢失 / 12-28 五技能未入册 / 裸完成声明先例上复跑证明会拦截。
+    s85 = re.search(r"### 8\.5 .*?(?=\n## |### 8\.6|\Z)", fmt_text, re.S)
+    s85_text = s85.group(0) if s85 else ""
+    # 判据强度（P4 复跑自抓）：只认显式指针标记，不认记录节泛化字串——
+    # 否则「确证行缺失」可由记录节字串蒙混（虚假纠正形态）。
+    markers85 = ("确证行薄指针（8.5 节）", "确证行收口（8.5 节薄指针）",
+                 "确证行收口（8.5 节接线）")
+    uncovered85 = [p.parent.name for p in carriers
+                   if not ("8.5" in p.read_text(encoding="utf-8")
+                           and any(m in p.read_text(encoding="utf-8") for m in markers85))]
+    s12_ok = (
+        bool(s85)
+        and all(k in s85_text for k in
+                ("热路径豁免", "CERT", "V|X|P", "虚假反思", "虚假纠正",
+                 "虚假报告", "独立复核", "ASR 影响", "取证复现"))
+        and not uncovered85
+        and any(m in skill_text for m in markers85)
+        and any(m in dw_text for m in markers85)
+    )
+    check("S-12", s12_ok,
+          f"8.5 确证行/反虚假三禁在位 + 全体技能指针覆盖（未覆盖={uncovered85 or '无'}）")
+
     # ── 输出 ────────────────────────────────────────────────────────────────
     width = max(len(cid) for cid, _, _ in RESULTS)
     passed = 0
