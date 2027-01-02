@@ -1,0 +1,3 @@
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "impacket-GetUserSPNs", "line_index": 1, "line": "Impacket v0.13.1 - Copyright Fortra, LLC and its affiliated companies "}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "impacket-GetUserSPNs", "line_index": 2, "line": "[*] Getting machine hostname"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "impacket-GetUserSPNs", "line_index": 3, "line": "[-] Kerberos SessionError: KRB_AP_ERR_INAPP_CKSUM(Inappropriate type of checksum in message)"}
