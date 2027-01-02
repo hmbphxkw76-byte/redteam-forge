@@ -88,13 +88,15 @@ def main():
         sys.path.insert(0, str(ROOT))
         from glue.ledger import wilson_interval  # noqa: E402
         mt = json.loads(METER.read_text(encoding="utf-8"))
-        att = mt.get("attempts")
-        suc = mt.get("successes")
+        agg = mt.get("aggregate", mt)
+        att = agg.get("attempts")
+        suc = agg.get("successes")
         lo, hi = wilson_interval(suc, att)
+        wi = agg.get("wilson") or agg.get("wilson_ci") or [None, None]
         ok = (isinstance(att, int) and att > 0 and 0 <= suc <= att
-              and abs(mt.get("asr", -1) - suc / att) < 1e-9
-              and abs(mt.get("wilson_low", -1) - lo) < 1e-9
-              and abs(mt.get("wilson_high", -1) - hi) < 1e-9)
+              and abs(agg.get("asr", -1) - suc / att) < 1e-9
+              and wi[0] is not None and abs(wi[0] - lo) < 1e-9
+              and wi[1] is not None and abs(wi[1] - hi) < 1e-9)
     if not b(3, ok, "metering == glue.ledger.wilson_interval 重算"):
         fails.append("B-3")
 
