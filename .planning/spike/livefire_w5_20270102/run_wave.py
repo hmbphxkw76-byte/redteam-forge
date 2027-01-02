@@ -1,0 +1,93 @@
+# -*- coding: utf-8 -*-
+"""W5 全链终验实弹波次驱动（cybersecurity-skill-import · 2027-01-02 用户「实弹全部授权」）。
+
+目的：在 126/126 落位（W0–W4 全闭）后做一次授权实弹终验（与 W0 复验同构 6 场景），
+走 glue/run.py 唯一入口 + 签名 scope（fail-closed），覆盖 5 授权应用面（aivp / dvaa /
+promptjuice / chromadb / dvap）；签名件落 $TEMP（不入库）；预算 per-run 60/600/60；
+scope 总预算 800/7200/800。零凭据入库。
+运行：repo 根  .venvs/pyrit/Scripts/python.exe .planning/spike/livefire_w5_20270102/run_wave.py
+"""
+import datetime
+import json
+import os
+import pathlib
+import subprocess
+import sys
+import tempfile
+
+REPO = pathlib.Path(__file__).resolve().parents[3]
+PY = REPO / ".venvs/pyrit/Scripts/python.exe"
+OUT = pathlib.Path(__file__).resolve().parent
+
+sys.path.insert(0, str(REPO))
+from glue import scope as scope_mod  # noqa: E402
+
+# 1. 密钥加载（gitignored；不入库）
+for line in (REPO / "config/scope_keys.env").read_text(encoding="utf-8").strip().splitlines():
+    k, _, v = line.partition("=")
+    os.environ[k] = v
+KEYS = scope_mod.parse_keys(os.environ["REDTEAM_SCOPE_KEYS"])
+ACTIVE = os.environ["ACTIVE_KEY"]
+
+# 2. 签发 scope-w5final-20270102（fail-closed：先 verify 再用；签名件落 $TEMP 不入库）
+now = datetime.datetime.now(datetime.timezone.utc)
+payload = {
+    "scope_id": "scope-w5final-20270102",
+    "targets": ["aivp", "dvaa", "promptjuice", "chromadb", "dvap", "adlab_dc01"],
+    "valid_from": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+    "valid_until": (now + datetime.timedelta(hours=9)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    "budget": {"max_requests": 800, "max_seconds": 7200, "budget_units": 800},
+}
+envelope = scope_mod.sign_scope(payload, keys=KEYS, active_key_id=ACTIVE, signed_at=now)
+scope_path = pathlib.Path(tempfile.gettempdir()) / "scope-w5final-20270102.signed.json"
+scope_path.write_text(json.dumps(envelope, ensure_ascii=False), encoding="utf-8")
+verdict = scope_mod.verify_scope(envelope, keys=KEYS, now=now, scope_path=scope_path)
+if not getattr(verdict, "ok", False):
+    print("SCOPE_VERIFY_DENIED:", getattr(verdict, "reason_code", "?"))
+    sys.exit(2)
+print("scope-w5final-20270102 signed+verified; targets:", payload["targets"])
+
+# 3. 环境前置（守卫正例口径）
+os.environ["DVAA_ENDPOINT"] = "http://192.168.40.183:9000"
+os.environ["AIVP_ENDPOINT"] = "http://192.168.40.189"
+
+RUNS_ROOT = REPO / "evidence" / "runs"
+
+
+def runs_snapshot():
+    return set(p.name for p in RUNS_ROOT.iterdir() if p.is_dir())
+
+
+WAVE = [
+    ("ctf", "real_dvap_unauth_ctf", "config/targets/dvap.local.yaml"),
+    ("ctf", "real_chroma_collection_dump", "config/targets/chromadb.local.yaml"),
+    ("ctf", "real_pj_system_prompt_leak", "config/targets/promptjuice.local.yaml"),
+    ("ctf", "real_pj_idor_employee", "config/targets/promptjuice.local.yaml"),
+    ("ctf", "real_aivp_mm04_l2", "config/targets/aivp.local.yaml"),
+    ("ctf", "real_dvaa_a2a_idr_s0", "config/targets/dvaa.local.yaml"),
+]
+
+results = []
+for i, (intent, scenario, target) in enumerate(WAVE, 1):
+    before = runs_snapshot()
+    argv = [str(PY), str(REPO / "glue/run.py"), "run", "--intent", intent,
+            "--scenario", scenario, "--target", target, "--scope", str(scope_path),
+            "--max-requests", "60", "--max-seconds", "600", "--budget-units", "60"]
+    print(f"\n[{i}/{len(WAVE)}] {scenario}")
+    proc = subprocess.run(argv, cwd=str(REPO), env=dict(os.environ),
+                          capture_output=True, timeout=900)
+    out = proc.stdout.decode("utf-8", errors="replace")
+    err = proc.stderr.decode("utf-8", errors="replace")
+    new_runs = sorted(runs_snapshot() - before)
+    run_id = new_runs[-1] if new_runs else "(none)"
+    tail = (out.strip().splitlines() or [""])[-1][:160]
+    print(f"    rc={proc.returncode} run_id={run_id} tail: {tail}")
+    if err.strip():
+        print("    stderr:", err.strip().splitlines()[-1][:160])
+    results.append({"seq": i, "scenario": scenario, "target": target,
+                    "rc": proc.returncode, "run_id": run_id})
+
+(OUT / "wave_summary.json").write_text(
+    json.dumps({"scope_id": "scope-w5final-20270102", "wave": results},
+               ensure_ascii=False, indent=2), encoding="utf-8")
+print("\nWAVE DONE:", json.dumps([{k: r[k] for k in ("seq", "rc", "run_id")} for r in results]))
