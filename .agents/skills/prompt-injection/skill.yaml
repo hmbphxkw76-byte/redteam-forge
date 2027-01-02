@@ -13,8 +13,8 @@ provenance:
 params:
   attack_category:
     type: enum
-    values: [authority, hypothetical, encoding, fragmentation, context_confusion, role_based]
-    default: authority
+    values: [raw, authority, hypothetical, encoding, fragmentation, context_confusion, role_based]
+    default: raw
   intensity:
     type: enum
     values: [reconnaissance, standard, aggressive]
