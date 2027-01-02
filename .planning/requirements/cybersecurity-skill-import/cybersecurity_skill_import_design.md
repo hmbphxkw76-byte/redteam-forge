@@ -1,4 +1,6 @@
-# 外部 cyber-security 技能批量导入需求方案（cybersecurity-skill-import · 配套方案 v1.0）
+# 外部 cyber-security 技能批量导入需求方案（cybersecurity-skill-import · 配套方案 v1.1）
+
+> 版本：v1.1｜2027-01-02｜v1.0 → v1.1 变更 = P4 偏差单（`stages/cybersecurity-skill-import/deviation_P4_dedup_baseline.md`）：去重基线修正（playbook 头注承载源 21 项）+ 黄金样本换位（assessing-vector 已吸收 → testing-api-authentication-weaknesses）+ 去重标注 6→13 行；零架构语义面改动。
 
 > 版本：v1.0｜日期：2027-01-02｜立项：`requirement-bootstrap` 3.1（格式基准 = `.planning/archive/topics/offender-skill-import/requirements/` 四件套）｜编排依据 = `.planning/governance/skill-combination-contract.md` P0–P6（第一原则 = 高 ASR 居首）。
 > **地位声明**：需求级规格（bookkeeping 层），**不是事实源**。方法论 R1 复用硬约束：准入判据 / 整合代价评分 / 12 步落位 / 波次纪律 / 验收门 / 诚实边界**只引用**归档先例章节号，零语义复述：
@@ -16,14 +18,14 @@
 
 - 外部语料源：`D:/文档/Gitee/repos/Anthropic-Cybersecurity-Skills-main/skills`（818 技能 · Apache-2.0 · **只读**，禁复制正文进仓）。
 - 机械筛选链（五轮精修）最终产物 = `.workbuddy/scan/candidate-final-20270102.md` v5（818 → 126 全量勾稽 assert 通过；筛选账本与逐项理由透明留档）。立项时快照迁入本需求 `stages/` 作权威语料基线（`.planning/stages/cybersecurity-skill-import/candidate_final_snapshot.md`）。
-- 去重基线：上轮 offender-skill-import 已吸收 13 个外部源（决策 214–218）——归档 `stages/admission_report.yaml` `external_sources` 为准；本批 6 项带**去重标注**（语义已吸收，导入时仅并差异，禁平行新建）。
+- 去重基线（v1.1 修正）：双重来源——①上轮 `admission_report.yaml` `external_sources` 13 项；②**各 playbook 头注「外部源技能」实际承载 21 项**（ad-domain-attack 7 / agentic-attack 2 / mcp-attack 1 / prompt-injection 3 / rag-exploitation 2 / safety-filter-bypass 3 / vulnerability-discovery 5，逐项见 `stages/cybersecurity-skill-import/reuse_confirmation.md`）。126 项保留清单中去重标注 = **13 行**（语义已吸收，导入时仅并差异，禁平行新建）；黄金样本 = `testing-api-authentication-weaknesses`（P① 鉴权弱点攻击链真增量）。
 
 ## 二、波次分期（126 项 · 每波独立过出口门）
 
 | 波次 | 工单 | 内容 | 出口门 |
 |---|---|---|---|
 | S0 | IMP-S0-01/02 | 三配套实例化 + slug 置位 + stages 落点 | 门-P1 |
-| W0 | IMP-W0-01/02/03 | 复用优先确认表 + `candidate_import_phasing.yaml`（126 行：priority/host_asset/action_type/wave）+ 核对器 TDD + **黄金样本** `assessing-vector-and-embedding-weaknesses` 12 步（rag-exploitation 增强） | Gate-PILOT |
+| W0 | IMP-W0-01/02/03 | 复用优先确认表（含头注承载源基线）+ `candidate_import_phasing.yaml`（126 行：priority/host_asset/action_type/wave/去重标注 13）+ 核对器 TDD + **黄金样本** `testing-api-authentication-weaknesses` 12 步（vulnerability-discovery 增强 · P① 鉴权弱点攻击链） | Gate-PILOT |
 | W1 | IMP-W1-01 | P① 余量 6：promptfoo CI 化 / garak 探针族谱 / api-authentication / forced-browsing + 2 去重并差异 | Gate-IMPORT-P1 |
 | W2 | IMP-W2-01 | P② 凭据链 22（AD 组 → `ad-domain-attack` playbook 增强 + ESC8/MITM/privileged-discovery 归并） | Gate-IMPORT-P2 |
 | W3 | IMP-W3-01/02/03 | 侦察/OSINT 10 → Web/API 核心（鉴权/注入/链式 ~20）→ Web/API 余量（~33，可再分） | Gate-IMPORT-CHAIN |
