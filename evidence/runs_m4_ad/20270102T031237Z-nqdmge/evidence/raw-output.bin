@@ -1,0 +1,8 @@
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "smbclient", "line_index": 1, "line": "\tSharename       Type      Comment"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "smbclient", "line_index": 2, "line": "\t---------       ----      -------"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "smbclient", "line_index": 3, "line": "\tsysvol          Disk      "}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "smbclient", "line_index": 4, "line": "\tnetlogon        Disk      "}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "smbclient", "line_index": 5, "line": "\tIPC$            IPC       IPC Service (Samba 4.19.5-Ubuntu)"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "smbclient", "line_index": 6, "line": "Reconnecting with SMB1 for workgroup listing."}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "smbclient", "line_index": 7, "line": "Protocol negotiation to server 192.168.40.185 (for a protocol between LANMAN1 and NT1) failed: NT_STATUS_INVALID_NETWORK_RESPONSE"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "smbclient", "line_index": 8, "line": "Unable to connect with SMB1 -- no workgroup available"}

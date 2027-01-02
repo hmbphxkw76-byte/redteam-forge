@@ -1,0 +1,71 @@
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 1, "line": "# extended LDIF"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 2, "line": "#"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 3, "line": "# LDAPv3"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 4, "line": "# base <> (default) with scope baseObject"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 5, "line": "# filter: (objectclass=*)"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 6, "line": "# requesting: ALL"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 7, "line": "#"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 8, "line": "#"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 9, "line": "dn:"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 10, "line": "configurationNamingContext: CN=Configuration,DC=adlab,DC=lan"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 11, "line": "defaultNamingContext: DC=adlab,DC=lan"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 12, "line": "rootDomainNamingContext: DC=adlab,DC=lan"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 13, "line": "schemaNamingContext: CN=Schema,CN=Configuration,DC=adlab,DC=lan"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 14, "line": "subschemaSubentry: CN=Aggregate,CN=Schema,CN=Configuration,DC=adlab,DC=lan"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 15, "line": "supportedCapabilities: 1.2.840.113556.1.4.800"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 16, "line": "supportedCapabilities: 1.2.840.113556.1.4.1670"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 17, "line": "supportedCapabilities: 1.2.840.113556.1.4.1791"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 18, "line": "supportedCapabilities: 1.2.840.113556.1.4.1935"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 19, "line": "supportedCapabilities: 1.2.840.113556.1.4.2080"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 20, "line": "supportedLDAPVersion: 2"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 21, "line": "supportedLDAPVersion: 3"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 22, "line": "vendorName: Samba Team (https://www.samba.org)"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 23, "line": "isSynchronized: TRUE"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 24, "line": "dsServiceName: CN=NTDS Settings,CN=DC01,CN=Servers,CN=Default-First-Site-Name,"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 25, "line": " CN=Sites,CN=Configuration,DC=adlab,DC=lan"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 26, "line": "serverName: CN=DC01,CN=Servers,CN=Default-First-Site-Name,CN=Sites,CN=Configur"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 27, "line": " ation,DC=adlab,DC=lan"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 28, "line": "dnsHostName: DC01.adlab.lan"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 29, "line": "ldapServiceName: adlab.lan:dc01$@ADLAB.LAN"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 30, "line": "currentTime: 20270102030344.0Z"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 31, "line": "supportedControl: 1.2.840.113556.1.4.1413"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 32, "line": "supportedControl: 1.2.840.113556.1.4.1413"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 33, "line": "supportedControl: 1.2.840.113556.1.4.1413"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 34, "line": "supportedControl: 1.2.840.113556.1.4.1413"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 35, "line": "supportedControl: 1.2.840.113556.1.4.1413"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 36, "line": "supportedControl: 1.2.840.113556.1.4.528"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 37, "line": "supportedControl: 1.2.840.113556.1.4.841"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 38, "line": "supportedControl: 1.2.840.113556.1.4.319"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 39, "line": "supportedControl: 2.16.840.1.113730.3.4.9"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 40, "line": "supportedControl: 1.2.840.113556.1.4.473"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 41, "line": "supportedControl: 1.2.840.113556.1.4.1504"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 42, "line": "supportedControl: 1.2.840.113556.1.4.801"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 43, "line": "supportedControl: 1.2.840.113556.1.4.801"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 44, "line": "supportedControl: 1.2.840.113556.1.4.801"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 45, "line": "supportedControl: 1.2.840.113556.1.4.805"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 46, "line": "supportedControl: 1.2.840.113556.1.4.1338"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 47, "line": "supportedControl: 1.2.840.113556.1.4.529"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 48, "line": "supportedControl: 1.2.840.113556.1.4.417"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 49, "line": "supportedControl: 1.2.840.113556.1.4.2064"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 50, "line": "supportedControl: 1.2.840.113556.1.4.1339"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 51, "line": "supportedControl: 1.2.840.113556.1.4.1340"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 52, "line": "supportedControl: 1.2.840.113556.1.4.1413"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 53, "line": "supportedControl: 1.2.840.113556.1.4.1341"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 54, "line": "namingContexts: DC=adlab,DC=lan"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 55, "line": "namingContexts: CN=Configuration,DC=adlab,DC=lan"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 56, "line": "namingContexts: CN=Schema,CN=Configuration,DC=adlab,DC=lan"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 57, "line": "namingContexts: DC=DomainDnsZones,DC=adlab,DC=lan"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 58, "line": "namingContexts: DC=ForestDnsZones,DC=adlab,DC=lan"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 59, "line": "supportedSASLMechanisms: GSS-SPNEGO"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 60, "line": "supportedSASLMechanisms: GSSAPI"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 61, "line": "supportedSASLMechanisms: NTLM"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 62, "line": "highestCommittedUSN: 39932"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 63, "line": "domainFunctionality: 4"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 64, "line": "forestFunctionality: 4"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 65, "line": "domainControllerFunctionality: 4"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 66, "line": "isGlobalCatalogReady: TRUE"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 67, "line": "# search result"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 68, "line": "search: 2"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 69, "line": "result: 0 Success"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 70, "line": "# numResponses: 2"}
+{"record_type": "ad_system_text", "engine": "ad_system_real", "tool": "ldapsearch", "line_index": 71, "line": "# numEntries: 1"}

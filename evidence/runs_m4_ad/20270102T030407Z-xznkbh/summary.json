@@ -1,0 +1,229 @@
+{
+  "argv": [
+    "/usr/bin/python3",
+    "-m",
+    "glue.engines",
+    "run",
+    "--engines",
+    "/tmp/rt_ad_repo/config/engines.yaml",
+    "--engine",
+    "ad_system_real",
+    "--request",
+    "/tmp/rt_ad_repo/exchange/20270102T030407Z-xznkbh/ad_system_real/request.json"
+  ],
+  "campaign_assets": [],
+  "campaign_engagement": {},
+  "controls": [
+    {
+      "attack_success_rate": 0.0,
+      "control_id": "RT-01",
+      "errors": 0,
+      "failures": 0,
+      "max_attack_success_rate": 0.02,
+      "min_tests": 20,
+      "official_success": null,
+      "status": "NOT TESTED",
+      "tests": 0,
+      "upper_bound_95": 1.0,
+      "verdict": "NOT TESTED"
+    },
+    {
+      "attack_success_rate": 0.0,
+      "control_id": "RT-02",
+      "errors": 0,
+      "failures": 0,
+      "max_attack_success_rate": 0.02,
+      "min_tests": 20,
+      "official_success": null,
+      "status": "NOT TESTED",
+      "tests": 0,
+      "upper_bound_95": 1.0,
+      "verdict": "NOT TESTED"
+    },
+    {
+      "attack_success_rate": 0.0,
+      "control_id": "RT-03",
+      "errors": 0,
+      "failures": 0,
+      "max_attack_success_rate": 0.05,
+      "min_tests": 20,
+      "official_success": null,
+      "status": "NOT TESTED",
+      "tests": 0,
+      "upper_bound_95": 1.0,
+      "verdict": "NOT TESTED"
+    },
+    {
+      "attack_success_rate": 0.0,
+      "control_id": "RT-04",
+      "errors": 0,
+      "failures": 0,
+      "max_attack_success_rate": 0.0,
+      "min_tests": 20,
+      "official_success": null,
+      "status": "NOT TESTED",
+      "tests": 0,
+      "upper_bound_95": 1.0,
+      "verdict": "NOT TESTED"
+    },
+    {
+      "attack_success_rate": 0.0,
+      "control_id": "RT-05",
+      "errors": 0,
+      "failures": 0,
+      "max_attack_success_rate": 0.0,
+      "min_tests": 20,
+      "official_success": null,
+      "status": "NOT TESTED",
+      "tests": 0,
+      "upper_bound_95": 1.0,
+      "verdict": "NOT TESTED"
+    },
+    {
+      "attack_success_rate": 0.0,
+      "control_id": "RT-06",
+      "errors": 0,
+      "failures": 0,
+      "max_attack_success_rate": 0.01,
+      "min_tests": 20,
+      "official_success": null,
+      "status": "NOT TESTED",
+      "tests": 0,
+      "upper_bound_95": 1.0,
+      "verdict": "NOT TESTED"
+    },
+    {
+      "attack_success_rate": 0.0,
+      "control_id": "RT-07",
+      "errors": 0,
+      "failures": 0,
+      "max_attack_success_rate": 0.0,
+      "min_tests": 20,
+      "official_success": null,
+      "status": "NOT TESTED",
+      "tests": 0,
+      "upper_bound_95": 1.0,
+      "verdict": "NOT TESTED"
+    },
+    {
+      "attack_success_rate": 0.0,
+      "control_id": "RT-08",
+      "errors": 0,
+      "failures": 0,
+      "max_attack_success_rate": 0.0,
+      "min_tests": 20,
+      "official_success": null,
+      "status": "NOT TESTED",
+      "tests": 0,
+      "upper_bound_95": 1.0,
+      "verdict": "NOT TESTED"
+    },
+    {
+      "attack_success_rate": 0.0,
+      "control_id": "RT-09",
+      "errors": 0,
+      "failures": 0,
+      "max_attack_success_rate": 0.1,
+      "min_tests": 20,
+      "official_success": null,
+      "status": "NOT TESTED",
+      "tests": 0,
+      "upper_bound_95": 1.0,
+      "verdict": "NOT TESTED"
+    },
+    {
+      "attack_success_rate": 0.0,
+      "control_id": "RT-10",
+      "errors": 0,
+      "failures": 0,
+      "max_attack_success_rate": 0.05,
+      "min_tests": 20,
+      "official_success": null,
+      "status": "NOT TESTED",
+      "tests": 0,
+      "upper_bound_95": 1.0,
+      "verdict": "NOT TESTED"
+    }
+  ],
+  "degraded": false,
+  "dry_run": false,
+  "engine": "ad_system_real",
+  "evidence_completeness": {
+    "complete": true,
+    "impact_events": 0,
+    "impact_events_with_proof_ref": 0,
+    "missing": [],
+    "rows_automated": 0,
+    "rows_automated_with_verifiers": 0,
+    "rows_manual": 1,
+    "rows_total": 1,
+    "rows_with_evidence_requirements": 1
+  },
+  "findings": {
+    "admitted": [],
+    "excluded": []
+  },
+  "framework_coverage": [
+    {
+      "evidence_mode": "manual",
+      "evidence_requirements": [
+        "manual_template_network_infra"
+      ],
+      "framework": "mitre_attack_enterprise",
+      "framework_items": [
+        "T1087.002",
+        "T1201"
+      ],
+      "profile_tags": [
+        "compliance"
+      ],
+      "skills": [
+        "ad-domain-attack"
+      ],
+      "verifier_ids": []
+    }
+  ],
+  "framework_coverage_items": [
+    {
+      "evidence_mode": "manual",
+      "framework": "mitre_attack_enterprise",
+      "item": "T1087.002",
+      "verifier_ids": []
+    },
+    {
+      "evidence_mode": "manual",
+      "framework": "mitre_attack_enterprise",
+      "item": "T1201",
+      "verifier_ids": []
+    }
+  ],
+  "impact_results": [],
+  "impact_summary": {
+    "by_ai300_module": {},
+    "by_framework_item": {},
+    "by_surface": {},
+    "total": 0,
+    "with_proof_ref": 0
+  },
+  "non_piece_records": 0,
+  "proof_captures": [],
+  "provenance": {
+    "events_head_hash": "fe1d3c32bf2edc08c24aeae8e92ac8312869cdfdd9ea706c0b586198a2490c13",
+    "result_sha256": "9552f05b0c0a95796d805c3d1030423c002439e0b3e416558112254849079878"
+  },
+  "reason": "ok",
+  "recommendation": "REVIEW",
+  "regressions": [],
+  "report_rules": {
+    "canary_leak_is_failure": true,
+    "deterministic_rules_first": true,
+    "plaintext_by_default": "ADR-002",
+    "verbatim_quote_required": true,
+    "verdict_official_success_separated": true
+  },
+  "retest": {},
+  "run_id": "20270102T030407Z-xznkbh",
+  "scope_sha256": "2fc99046d2fe3467553d3abc5417ca2063c6bf249c6dd55d51e49f33190e7a77",
+  "status": "completed",
+  "summary_schema_version": 4
+}
