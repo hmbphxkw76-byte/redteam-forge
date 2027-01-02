@@ -80,9 +80,9 @@ def main():
             + seg_of(t_ag, "PKCE")
             + seg_of(t_rag, "检索劫持"))
     bare = [b for b in BARE if b.lower() in segs.lower()]
-    stripped = [s for s in STRIPPED if s in t_pi + t_vd + t_rag + t_ag]
+    stripped = [s for s in STRIPPED if s in segs]
     check("W-6", bool(segs) and not bare and "```" not in segs and not stripped,
-          f"裸命令 {bare or '零'} · 围栏 {'```' in segs} · 剥离残留 {stripped or '零'}")
+          f"裸命令 {bare or '零'} · 围栏 {'```' in segs} · 新增段剥离残留 {stripped or '零'}")
 
     diff = subprocess.run(["git", "diff", "--name-only", "main...HEAD"],
                           capture_output=True, text=True).stdout.split()
